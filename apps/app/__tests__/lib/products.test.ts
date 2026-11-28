@@ -3,9 +3,17 @@
  * The API returns at most 100 products per request and no total.
  */
 import { apiClient } from '@/lib/api';
-import { getAllDashboardProducts, getDashboardProducts } from '@/lib/products';
+import {
+  getAllDashboardProducts,
+  getDashboardProducts,
+  getProductLike,
+  likeProduct,
+  unlikeProduct,
+} from '@/lib/products';
 
-jest.mock('@/lib/api', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('@/lib/api', () => ({
+  apiClient: { get: jest.fn(), put: jest.fn(), delete: jest.fn() },
+}));
 
 const getMock = jest.mocked(apiClient.get);
 
@@ -66,5 +74,27 @@ describe('getAllDashboardProducts', () => {
   it('lets a failing page fail the whole read', async () => {
     getMock.mockResolvedValueOnce(products(100)).mockRejectedValueOnce(new Error('boom'));
     await expect(getAllDashboardProducts()).rejects.toThrow('boom');
+  });
+});
+
+describe('product likes (TTW-277)', () => {
+  const state = { productId: 'p1', likedByMe: true, likeCount: 3 };
+
+  it('reads whether the signed-in user likes the product', async () => {
+    getMock.mockResolvedValue(state);
+    await expect(getProductLike('p1')).resolves.toEqual(state);
+    expect(getMock).toHaveBeenCalledWith('/products/p1/like');
+  });
+
+  it('likes with PUT and no body', async () => {
+    jest.mocked(apiClient.put).mockResolvedValue(state);
+    await expect(likeProduct('p1')).resolves.toEqual(state);
+    expect(apiClient.put).toHaveBeenCalledWith('/products/p1/like');
+  });
+
+  it('removes the like with DELETE and no body', async () => {
+    jest.mocked(apiClient.delete).mockResolvedValue({ ...state, likedByMe: false });
+    await expect(unlikeProduct('p1')).resolves.toMatchObject({ likedByMe: false });
+    expect(apiClient.delete).toHaveBeenCalledWith('/products/p1/like');
   });
 });

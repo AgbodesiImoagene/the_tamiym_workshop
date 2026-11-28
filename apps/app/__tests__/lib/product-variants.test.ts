@@ -2,7 +2,13 @@
  * TTW-092: the product page offers colours and sizes built from the variants the API
  * returns, and only variants that can really be bought are selectable.
  */
-import { groupVariantsByColor, headlinePrice, imagesForColor } from '@/lib/product-variants';
+import {
+  bulkTierRange,
+  bulkTierTables,
+  groupVariantsByColor,
+  headlinePrice,
+  imagesForColor,
+} from '@/lib/product-variants';
 import type { DashboardProductDetail } from '@/lib/products';
 
 function variant(
@@ -313,5 +319,127 @@ describe('headlinePrice (TTW-268)', () => {
 
     expect(priceOf(detail)).toBeNull();
     expect(headlinePrice({ ...detail, variants: [] }, undefined)).toBeNull();
+  });
+});
+
+describe('bulkTierRange (TTW-277)', () => {
+  const tier = { pricePerUnit: 4000, currency: 'NGN' };
+
+  it('writes a closed range, an open range and a single quantity', () => {
+    expect(bulkTierRange({ ...tier, minQuantity: 10, maxQuantity: 24 })).toBe('10–24');
+    expect(bulkTierRange({ ...tier, minQuantity: 25, maxQuantity: null })).toBe('25 or more');
+    expect(bulkTierRange({ ...tier, minQuantity: 5, maxQuantity: 5 })).toBe('5');
+  });
+});
+
+describe('bulkTierTables (TTW-277)', () => {
+  const productTiers = [
+    { minQuantity: 10, maxQuantity: 24, pricePerUnit: 4000, currency: 'NGN' },
+    { minQuantity: 25, maxQuantity: null, pricePerUnit: 3500, currency: 'NGN' },
+  ];
+  const ownTiers = [{ minQuantity: 5, maxQuantity: null, pricePerUnit: 4200, currency: 'NGN' }];
+  const BLACK: [string, string] = ['BLACK', 'Black'];
+  const WHITE: [string, string] = ['WHITE', 'White'];
+
+  const tables = (detail: DashboardProductDetail, colour = 0) =>
+    bulkTierTables(detail, groupVariantsByColor(detail)[colour]);
+  const withProductTiers = (variants: DashboardProductDetail['variants']) => ({
+    ...product(variants),
+    bulkPricingTiers: productTiers,
+  });
+
+  it('gives one table without size names when every size has the product tiers', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S'], { bulkPricingTiers: [] }),
+      variant('v2', BLACK, ['M', 'M'], { bulkPricingTiers: [] }),
+    ]);
+
+    expect(tables(detail)).toEqual([{ sizes: [], tiers: productTiers }]);
+  });
+
+  it('replaces the product tiers with the tiers of a variant, and names the sizes', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S']),
+      variant('v2', BLACK, ['M', 'M']),
+      variant('v3', BLACK, ['XL', 'XL'], { bulkPricingTiers: ownTiers }),
+    ]);
+
+    expect(tables(detail)).toEqual([
+      { sizes: ['S', 'M'], tiers: productTiers },
+      { sizes: ['XL'], tiers: ownTiers },
+    ]);
+  });
+
+  it('shares one table between variants whose own tiers are the same', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S'], { bulkPricingTiers: ownTiers }),
+      variant('v2', BLACK, ['M', 'M'], { bulkPricingTiers: [{ ...ownTiers[0] }] }),
+    ]);
+
+    expect(tables(detail)).toEqual([{ sizes: [], tiers: ownTiers }]);
+  });
+
+  it('looks only at the sizes of the chosen colour', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S']),
+      variant('v2', WHITE, ['S', 'S'], { bulkPricingTiers: ownTiers }),
+    ]);
+
+    expect(tables(detail, 0)).toEqual([{ sizes: [], tiers: productTiers }]);
+    expect(tables(detail, 1)).toEqual([{ sizes: [], tiers: ownTiers }]);
+  });
+
+  it('names the sizes of the only table when other sizes have no bulk price', () => {
+    const detail = product([
+      variant('v1', BLACK, ['S', 'S']),
+      variant('v2', BLACK, ['M', 'M'], { bulkPricingTiers: ownTiers }),
+    ]);
+
+    expect(tables(detail)).toEqual([{ sizes: ['M'], tiers: ownTiers }]);
+  });
+
+  it('ignores sizes that cannot be bought while another one can', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S']),
+      variant('v2', BLACK, ['M', 'M'], { isAvailable: false, bulkPricingTiers: ownTiers }),
+    ]);
+
+    expect(tables(detail)).toEqual([{ sizes: [], tiers: productTiers }]);
+  });
+
+  it('looks at every size when none can be bought', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['S', 'S'], { inStock: false, availableQuantity: 0 }),
+      variant('v2', BLACK, ['M', 'M'], { isAvailable: false, bulkPricingTiers: ownTiers }),
+    ]);
+
+    expect(tables(detail).map((table) => table.sizes)).toEqual([['S'], ['M']]);
+  });
+
+  it('names sizes by their variant when two variants share a size label', () => {
+    const detail = withProductTiers([
+      variant('v1', BLACK, ['M', 'M'], { name: 'Black M Slim' }),
+      variant('v2', BLACK, ['M', 'M'], { name: 'Black M Loose', bulkPricingTiers: ownTiers }),
+      variant('v3', BLACK, ['L', 'L']),
+    ]);
+
+    expect(tables(detail).map((table) => table.sizes)).toEqual([
+      ['Black M Slim', 'L'],
+      ['Black M Loose'],
+    ]);
+  });
+
+  it('gives the product tiers of a product without variants', () => {
+    expect(bulkTierTables(withProductTiers([]), undefined)).toEqual([
+      { sizes: [], tiers: productTiers },
+    ]);
+  });
+
+  it('gives nothing without tiers, including an answer without the fields', () => {
+    expect(tables(product([variant('v1', BLACK, ['S', 'S'])]))).toEqual([]);
+    expect(
+      tables({ ...product([variant('v1', BLACK, ['S', 'S'])]), bulkPricingTiers: [] })
+    ).toEqual([]);
+    expect(bulkTierTables(product([]), undefined)).toEqual([]);
   });
 });

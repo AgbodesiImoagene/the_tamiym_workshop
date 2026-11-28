@@ -2,13 +2,21 @@
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
+import { ProductLikeButton } from '@/components/product-like-button';
 import { ApiError } from '@/lib/auth';
 import { addCartItem } from '@/lib/cart-store';
 import { quoteOrder, type OrderQuote } from '@/lib/checkout';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
 import { getDesign } from '@/lib/designs';
 import { getUserAddresses } from '@/lib/profile';
-import { groupVariantsByColor, headlinePrice, imagesForColor } from '@/lib/product-variants';
+import {
+  bulkTierRange,
+  bulkTierTables,
+  groupVariantsByColor,
+  headlinePrice,
+  imagesForColor,
+  type BulkTierTable,
+} from '@/lib/product-variants';
 import { getDashboardProductDetail, getDashboardProducts } from '@/lib/products';
 import { Badge, Button } from '@tamiym/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -85,6 +93,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
   );
   const mainImage = images[selectedImage] ?? images[0];
   const price = product ? headlinePrice(product, activeGroup) : null;
+  const bulkTables = product ? bulkTierTables(product, activeGroup) : [];
   const inStock = activeGroup?.choices.some((choice) => choice.purchasable) ?? false;
   const showColours = groups.length > 1 || !!activeGroup?.isColor;
   const canBuy = groups.some((group) => group.choices.some((choice) => choice.purchasable));
@@ -270,9 +279,16 @@ function ProductDetailContent({ productId }: { productId: string }) {
 
               <div className="space-y-6">
                 <div className="space-y-2">
-                  {product.category?.name ? (
-                    <p className="text-sm text-muted-foreground">{product.category.name}</p>
-                  ) : null}
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="text-sm text-muted-foreground">{product.category?.name}</p>
+                    {typeof product.likeCount === 'number' ? (
+                      <ProductLikeButton
+                        productId={product.id}
+                        userId={user.id}
+                        initialCount={product.likeCount}
+                      />
+                    ) : null}
+                  </div>
                   <h1 className="text-[32px] font-bold tracking-[-0.02em] text-foreground">
                     {product.name}
                   </h1>
@@ -304,6 +320,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
                     ) : null}
                   </p>
                 </div>
+
+                {bulkTables.length > 0 ? <BulkPrices tables={bulkTables} /> : null}
 
                 {designId ? (
                   <div className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3">
@@ -580,5 +598,55 @@ function ProductDetailContent({ productId }: { productId: string }) {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** Volume prices of the chosen colour (TTW-277). Display only: the quote gives the price. */
+function BulkPrices({ tables }: { tables: BulkTierTable[] }) {
+  return (
+    <section aria-labelledby="bulk-prices-heading" className="space-y-2">
+      <h2 id="bulk-prices-heading" className="text-sm font-semibold text-foreground">
+        Bulk prices
+      </h2>
+      {tables.map((table, index) => (
+        <table key={index} className="w-full max-w-sm border-collapse text-sm text-foreground">
+          <caption
+            className={
+              table.sizes.length > 0
+                ? 'pb-1 text-left text-xs font-semibold text-foreground'
+                : 'sr-only'
+            }
+          >
+            {table.sizes.length > 0
+              ? `${table.sizes.length === 1 ? 'Size' : 'Sizes'} ${table.sizes.join(', ')}`
+              : 'Bulk prices for every size'}
+          </caption>
+          <thead>
+            <tr className="border-b border-border text-xs text-muted-foreground">
+              <th scope="col" className="py-1 text-left font-medium">
+                Quantity per size
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                Price each
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.tiers.map((tier) => (
+              <tr key={tier.minQuantity} className="border-b border-border">
+                <td className="py-1.5">{bulkTierRange(tier)}</td>
+                <td className="py-1.5 text-right font-semibold">
+                  {formatCurrency(tier.pricePerUnit, tier.currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Quantities count separately for each colour, size and design. Extra charges may apply; the
+        final price is calculated at checkout.
+      </p>
+    </section>
   );
 }

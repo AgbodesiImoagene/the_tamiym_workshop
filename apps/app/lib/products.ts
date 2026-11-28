@@ -32,7 +32,19 @@ export interface DashboardProduct {
   bulkTier?: { minQuantity: number; pricePerUnit: number } | null;
 }
 
+/** A volume price (TTW-269). Display only: the server quote gives the price. */
+export interface BulkPricingTier {
+  minQuantity: number;
+  /** `null` for a tier without an upper limit. */
+  maxQuantity: number | null;
+  pricePerUnit: number;
+  currency: string;
+}
+
 export interface DashboardProductDetail extends DashboardProduct {
+  likeCount?: number;
+  /** Product-level tiers, lowest quantity first. */
+  bulkPricingTiers?: BulkPricingTier[];
   resolvedBasePrice?: number | null;
   resolvedBaseCompareAt?: number | null;
   resolvedCurrency?: string;
@@ -53,6 +65,8 @@ export interface DashboardProductDetail extends DashboardProduct {
     resolvedPrice?: number | null;
     resolvedCompareAt?: number | null;
     resolvedCurrency: string;
+    /** The variant's own tiers; when not empty they replace the product tiers. */
+    bulkPricingTiers?: BulkPricingTier[];
     optionValues: Array<{
       option: {
         code: string;
@@ -113,4 +127,25 @@ export async function getAllDashboardProducts() {
 
 export async function getDashboardProductDetail(productId: string) {
   return apiClient.get<DashboardProductDetail>(`/products/${productId}`);
+}
+
+/** The like of the signed-in user on one product, with the count of all likes. */
+export interface ProductLikeState {
+  productId: string;
+  likedByMe: boolean;
+  likeCount: number;
+}
+
+export async function getProductLike(productId: string) {
+  return apiClient.get<ProductLikeState>(`/products/${productId}/like`);
+}
+
+/** Idempotent: liking twice changes nothing. */
+export async function likeProduct(productId: string) {
+  return apiClient.put<ProductLikeState>(`/products/${productId}/like`);
+}
+
+/** Idempotent: removing a like that does not exist changes nothing. */
+export async function unlikeProduct(productId: string) {
+  return apiClient.delete<ProductLikeState>(`/products/${productId}/like`);
 }
