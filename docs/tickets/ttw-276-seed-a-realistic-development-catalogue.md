@@ -338,10 +338,14 @@ After review 5: `jest scripts/dev-seed` 4 suites, 89 tests passed; `typecheck`, 
 (0 errors), `prettier --check` and `pnpm docs:validate` pass. The reviewer ran the
 integration test (5 of 5); it was not repeated for the comment change.
 
+2026-11-28, CI on the integration branch (run 46169436129): "API Open Handles" timed out at
+360 s with 81 of 82 e2e spec files passed and `app.e2e-spec.ts` left; "API Integration" passed
+and `dev-seed.e2e-spec.ts` took 26 s. Deviation approved by the product owner: the budget in
+`.github/workflows/ci.yml` is raised to 480 s.
+
 ## Completion summary
 
-Implemented and reviewed; not committed. Left: commit, merge and push when asked, then read
-the CI durations (M6). Until the branch is merged, `seed:dev` exists only in it. The
+Implemented, reviewed and committed. Left: green CI, then merge and push of `main`. The
 development database has no admin: create one with `DEV_SEED_ADMIN_PASSWORD`. Follow-ups:
 best seller and express production flags on a few seeded products (TTW-267 is in `main`; the
 command does not update existing products), shared palette of TTW-266, cart picture storage
