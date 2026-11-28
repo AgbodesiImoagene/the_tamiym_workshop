@@ -18099,10 +18099,10 @@
             "description": "Variant inventory (stock, reserved, lowStockThreshold)"
           },
           "404": {
-            "description": "Variant not found"
+            "description": "Variant not found, or its product is not published"
           }
         },
-        "summary": "Get inventory for a variant",
+        "summary": "Get inventory for a variant of a published product",
         "tags": [
           "Products"
         ]

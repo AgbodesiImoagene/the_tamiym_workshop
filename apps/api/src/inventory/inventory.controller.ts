@@ -13,7 +13,9 @@ export class InventoryController {
    */
   @Get('variant/:variantId')
   @Public()
-  @ApiOperation({ summary: 'Get inventory for a variant' })
+  @ApiOperation({
+    summary: 'Get inventory for a variant of a published product',
+  })
   @ApiParam({ name: 'variantId', description: 'Product variant ID' })
   @ApiResponse({
     status: 200,
@@ -45,7 +47,10 @@ export class InventoryController {
       },
     },
   })
-  @ApiResponse({ status: 404, description: 'Variant not found' })
+  @ApiResponse({
+    status: 404,
+    description: 'Variant not found, or its product is not published',
+  })
   getByVariantId(@Param('variantId') variantId: string) {
     return this.inventoryService.getByVariantId(variantId);
   }

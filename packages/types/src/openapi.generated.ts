@@ -2931,7 +2931,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get inventory for a variant */
+        /** Get inventory for a variant of a published product */
         get: operations["InventoryController_getByVariantId"];
         put?: never;
         post?: never;
@@ -14314,7 +14314,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Variant not found */
+            /** @description Variant not found, or its product is not published */
             404: {
                 headers: {
                     [name: string]: unknown;
