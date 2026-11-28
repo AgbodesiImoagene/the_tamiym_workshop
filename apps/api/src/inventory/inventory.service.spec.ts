@@ -10,7 +10,8 @@ const mockVariant = {
   name: 'Small / Red',
   sku: 'SKU-S-RED',
   isAvailable: true,
-  product: { id: 'prod-1', name: 'Tee', slug: 'tee' },
+  // TTW-279: the read looks at the product status.
+  product: { id: 'prod-1', name: 'Tee', slug: 'tee', status: 'ACTIVE' },
   inventory: {
     id: 'inv-1',
     variantId: 'var-1',
@@ -62,6 +63,20 @@ describe('InventoryService', () => {
   });
 
   describe('getByVariantId', () => {
+    it.each(['DRAFT', 'ARCHIVED'])(
+      'should answer not found for a %s product',
+      async (status) => {
+        (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue({
+          ...mockVariant,
+          product: { ...mockVariant.product, status },
+        });
+
+        await expect(service.getByVariantId('var-1')).rejects.toThrow(
+          NotFoundException,
+        );
+      },
+    );
+
     it('should return variant with inventory', async () => {
       (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(
         mockVariant,
