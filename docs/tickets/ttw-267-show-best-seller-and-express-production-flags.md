@@ -1,7 +1,7 @@
 # TTW-267 — Show the "Best Seller" badge and the express production tag from product flags
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (implemented, reviewed, committed and merged into local `main`; CI not run)\
+**Status:** Complete\
 **Risk:** High (schema change, admin write, admin screen)\
 **Blocked by:** None\
 **Blocks:** None
@@ -137,6 +137,12 @@ Run on 2026-11-25, worktree on `ecdbd71` plus the uncommitted TTW-267 changes, N
 - Visual check from those screenshots: customer card at 1440 and 390 px wide (badge at the top left of the photo area, tag under "No Minimum"), admin switches. The seed has no product photo, so the badge was seen on the "Image not available" placeholder only; not compared pixel by pixel with Figma.
 - Both throwaway databases, Redis databases 7 and 15, the temporary Playwright config, the screenshot spec and the worktree `.env.test` were removed.
 - Not verified: CI (nothing pushed), the other Playwright projects and specs, the shared development database.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Independent review of the merged code, 2026-11-28 (separate read-only reviewer, implementation
+and security): **PASS**, minor findings only.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

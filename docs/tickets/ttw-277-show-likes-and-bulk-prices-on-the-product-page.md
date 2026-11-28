@@ -1,7 +1,7 @@
 # TTW-277 — Show likes and bulk prices on the customer product page
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (reviewed, committed and merged into local `main`; Playwright and CI not run)\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** None (API shipped by TTW-269, page completed by TTW-268)\
 **Blocks:** None
@@ -225,6 +225,10 @@ After the wording change, same day: the updated test failed first (1 failed, 4 p
 `product-detail-bulk-prices` 5 passed; app `typecheck` and `lint` clean; the note read in the browser at
 desktop and mobile width (throwaway database, since dropped), no horizontal overflow, no console error.
 The full app suite was not rerun after this text change.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

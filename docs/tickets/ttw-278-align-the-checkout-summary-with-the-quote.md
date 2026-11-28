@@ -1,7 +1,7 @@
 # TTW-278 — Show the quoted amounts in the checkout order summary
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (reviewed, committed and merged into local `main`; Playwright and CI not run)\
+**Status:** Complete\
 **Risk:** Standard (money shown at checkout; display only)\
 **Blocked by:** None\
 **Blocks:** None
@@ -161,6 +161,10 @@ Same reviewer: 64 checkout tests and app typecheck run. Open, none blocking:
   - mobile 375×812 (before the review fixes): no horizontal overflow. No console error. No order placed.
 - Servers stopped, database `tamiym_workshop_test_ttw278` dropped, Redis DB 11 flushed.
 - Not run: Playwright e2e, CI.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

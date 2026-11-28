@@ -1,7 +1,7 @@
 # TTW-273 — Hide unpublished products on the public workshop route
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress (merged into local `main` on 2026-11-28; not pushed, independent review pending)\
+**Status:** Complete\
 **Risk:** High (public route, data exposure)\
 **Blocked by:** None\
 **Blocks:** None
@@ -105,6 +105,12 @@ Run on 2026-11-28, branch `claude/ttw-273-hide-unpublished-workshop` from `main`
 - The committed Playwright test intercepts the workshop request with a 404, because archiving a seeded product would disturb the specs running in parallel.
 - Both throwaway databases, Redis database 7 and the temporary files were removed.
 - Not verified: the whole API e2e and app Jest suites, the other Playwright specs, CI (nothing pushed), the shared page of a withdrawn product in a browser (unit test of the fallback only).
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Independent review of the merged code, 2026-11-28 (separate read-only reviewer, implementation
+and security): **PASS**, no blocking finding. This replaces the "pending" notes above.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

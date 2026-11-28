@@ -1,7 +1,7 @@
 # TTW-265 — Show a notification when the profile data is saved
 
 **Epic:** Customer app
-**Status:** In review
+**Status:** In review (merged and pushed, CI passed; notifications not walked in a browser)
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None
@@ -36,9 +36,9 @@ Reuse the existing toast. In `apps/app/components/customer-settings-form.tsx` ca
 
 ## Acceptance criteria
 
-- [ ] A toast confirms a saved profile, password and shipping address.
-- [ ] A toast shows the reason when a save is refused (also for the password).
-- [ ] Typecheck, lint and tests of `app` pass.
+- [x] A toast confirms a saved profile, password and shipping address.
+- [x] A toast shows the reason when a save is refused (also for the password).
+- [x] Typecheck, lint and tests of `app` pass.
 
 ## Out of scope
 
@@ -69,6 +69,10 @@ To do.
 - 2026-11-28, approved by the product owner: `settings.comprehensive.spec.ts` now matches the password labels exactly. Not run locally; the Comprehensive workflow runs it.
 - Not run: Playwright, browser check, CI.
 - Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). The `settings` e2e failure is confirmed by reading the code.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+The criteria are covered by unit tests. Left: walk the notifications in a browser.
 
 ## Completion summary
 

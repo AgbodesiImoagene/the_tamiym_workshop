@@ -233,6 +233,10 @@ covers 2 to 4`.
 The throwaway databases were dropped and this worktree's `apps/api/.env.test`
 removed after the runs.
 
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
+
 ## Completion summary
 
 The quote now loads only product-level tiers as the fallback

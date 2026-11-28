@@ -1,7 +1,7 @@
 # TTW-269 — Add product likes and bulk pricing tiers to the product API
 
 **Epic:** 8 — Client review delivery\
-**Status:** Complete (committed and merged into local `main`; CI not run)\
+**Status:** Complete\
 **Risk:** High (schema change, authenticated writes, personal data)\
 **Blocked by:** None\
 **Blocks:** The likes counter and the bulk price table of the customer product page
@@ -183,6 +183,10 @@ The four failures are in code this ticket does not touch and passed when rerun a
 After the last change: `jest src/privacy` 24/24; `pnpm --filter api typecheck` and `pnpm docs:validate` pass; Prettier and ESLint pass on the changed files.
 
 Not verified: no browser walk (no front change); load behaviour; an admin-surface session; the merged result with the parallel tickets.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

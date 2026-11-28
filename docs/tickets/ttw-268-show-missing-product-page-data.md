@@ -1,7 +1,7 @@
 # TTW-268 — Show the missing product data on the customer product page
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (implemented, verified and reviewed; Playwright e2e not run)\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** None
@@ -193,6 +193,10 @@ typecheck and lint clean; `pnpm playwright:validate` passed. Prettier reports on
 - Not run: Playwright e2e (its ports are held by the running dev servers). Selectors used by the existing
   specs were checked by reading them. Not walked in the browser: ordering a saved design, a product with
   a real photo.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

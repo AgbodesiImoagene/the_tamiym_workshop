@@ -1,7 +1,7 @@
 # TTW-266 — Store product colours as hex codes and pick them by name
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress (reviewed, committed and merged into local `main`; shared database repair not run)\
+**Status:** In progress (reviewed, merged and pushed, CI passed; shared database repair not run)\
 **Risk:** High (admin write validation, admin screen, data repair script)\
 **Blocked by:** None\
 **Blocks:** None
@@ -140,6 +140,9 @@ Browser check: screenshots of the picker at 1440 px and 375 px (search "gre", ch
 One full `turbo run test` on 2026-11-25 failed one test of `apps/app` (`product-list-page.test.tsx`, not changed here) on a heavily loaded machine; it passed alone, in the next app run and in both later full runs.
 
 Not run: the full Playwright suite, the full API integration suite, `pnpm build` of web and app, `audit:prod`, CI (nothing is pushed), and the repair script on any shared database.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
 
 ## Completion summary
 

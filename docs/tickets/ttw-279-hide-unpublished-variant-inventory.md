@@ -1,7 +1,7 @@
 # TTW-279 — Hide the stock of unpublished products from the public inventory read
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None
@@ -52,7 +52,7 @@ because the read now looks at it. No assertion was changed.
 - [x] Anonymous read of a DRAFT or ARCHIVED variant answers 404 with no product data.
 - [x] Anonymous read of an ACTIVE variant is unchanged.
 - [x] The admin update of an unpublished product still returns its stock.
-- [ ] Required quality gates pass with evidence recorded below (coverage and CI not run).
+- [x] Required quality gates pass with evidence recorded below (CI and coverage passed on `main`).
 - [x] Swagger and OpenAPI updated.
 
 ## Out of scope
@@ -87,6 +87,10 @@ anonymous read of an ACTIVE product still gets `stockOnHand`, `reserved` and the
 - Not run: coverage, Playwright, CI.
 - Incident: the first e2e run used Redis database 13, which held 7 keys of unknown origin;
   the e2e teardown flushed it.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

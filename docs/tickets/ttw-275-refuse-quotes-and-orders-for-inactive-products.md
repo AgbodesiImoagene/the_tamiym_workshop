@@ -356,6 +356,10 @@ files 0 errors, 10 warnings in `pricing.service.ts`; `pnpm openapi:check` and
 Not run: CI, any browser check (no front change), anything on the branch merged
 with the current `main`.
 
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
+
 ## Completion summary
 
 Quotes and order creation, standard and campaign, now refuse a product that is

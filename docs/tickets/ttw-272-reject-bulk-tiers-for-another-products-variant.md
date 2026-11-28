@@ -1,7 +1,7 @@
 # TTW-272 — Reject bulk tiers for another product's variant
 
 **Epic:** 2 — Security and trust boundaries  
-**Status:** Complete (committed on the ticket branch; not merged or pushed)  
+**Status:** Complete  
 **Risk:** Critical  
 **Blocked by:** None  
 **Blocks:** None
@@ -188,6 +188,10 @@ After the race test fix, 2026-11-28:
 - Temporary detached copy of `main` (`6d683e7`, with TTW-266, TTW-268 and TTW-271) plus this change: `migrations:check` pass; e2e `bulk-pricing|schema-reconciliation|pricing-quote|products.e2e|product-colour-options|admin-product-surcharges|view-surcharge-precedence|order-quote-design-check|seed-e2e` 12 suites, 119 tests passed; unit `bulk-pricing|pricing.service|products` 12 suites, 293 tests passed. Earlier on the same copy: typecheck and `openapi:check` pass. The copy was removed.
 
 Not run: Playwright (no front-end change; CI runs it on push), the full API e2e suite, `coverage:diff` and `coverage:ratchet`. The full API unit suite and full lint ran on 2026-11-25, before comment and test edits.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

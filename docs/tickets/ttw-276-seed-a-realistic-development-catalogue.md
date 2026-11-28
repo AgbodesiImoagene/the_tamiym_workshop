@@ -1,7 +1,7 @@
 # TTW-276 — Seed a realistic development catalogue
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (code and security reviews passed; not committed)\
+**Status:** Complete\
 **Risk:** High (creates an admin account; database writes)\
 **Blocked by:** None\
 **Blocks:** None
@@ -342,6 +342,10 @@ integration test (5 of 5); it was not repeated for the comment change.
 360 s with 81 of 82 e2e spec files passed and `app.e2e-spec.ts` left; "API Integration" passed
 and `dev-seed.e2e-spec.ts` took 26 s. Deviation approved by the product owner: the budget in
 `.github/workflows/ci.yml` is raised to 480 s.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

@@ -1,7 +1,7 @@
 # TTW-274 — Refuse non-boolean values in request bodies
 
 **Epic:** 2B — API correctness  
-**Status:** In progress (merged into local `main` on 2026-11-28; not pushed, independent review pending)  
+**Status:** Complete  
 **Risk:** Standard  
 **Blocked by:** None  
 **Blocks:** None
@@ -192,6 +192,12 @@ After the fix, 2026-11-28, on `main` at `2fa96bb` plus this change:
 - `tsc --noEmit`: pass. `pnpm lint` in `apps/api`: 0 errors, 14 warnings in
   files not touched here.
 - `pnpm openapi:generate`: no diff.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Independent review of the merged code, 2026-11-28 (separate read-only reviewer, implementation
+and security): **PASS**, no blocking finding. This replaces the "pending" notes above.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

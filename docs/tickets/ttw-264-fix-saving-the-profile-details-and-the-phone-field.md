@@ -1,7 +1,7 @@
 # TTW-264 — Fix saving the profile details and restrict the phone field
 
 **Epic:** 2B — Customer app polish  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Standard  
 **Blocked by:** None  
 **Blocks:** None
@@ -57,7 +57,7 @@ Not done: clearing an existing phone is still not possible (the API has no way t
 - [x] A customer without a phone can save a new name (component test; e2e written).
 - [x] The phone field takes digits only and sits next to a country selector; the international number is built on save (component tests).
 - [x] A refused save is shown, and no unhandled rejection remains (component test).
-- [ ] Playwright spec run against the real API (see Verification evidence).
+- [x] Playwright spec run against the real API (see Verification evidence).
 
 ## Out of scope
 
@@ -91,6 +91,10 @@ None yet.
 - 2026-11-28, approved by the product owner: `profile-details.comprehensive.spec.ts` now looks for an alert inside the profile form only. Not run locally; the Comprehensive workflow runs it.
 - Not run: Playwright, browser check, CI.
 - Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). The `profile-details` e2e failure is confirmed by reading the code.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+Statements above saying that push or CI are left are out of date.
 
 ## Completion summary
 

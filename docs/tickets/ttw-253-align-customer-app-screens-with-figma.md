@@ -1,7 +1,7 @@
 # TTW-253 — Align the customer app screens with the approved Figma
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress (slice 1: Product list card)\
+**Status:** In progress (slice 1: Product list card, merged and pushed)\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** TTW-254 (visual bug fixes), TTW-255 (general polish)
@@ -175,6 +175,10 @@ Bug fix, product page image, 2026-11-25 (reported by the product owner: after cl
 - `pnpm --filter app test`: 62 suites, 610 tests passed; app typecheck and lint clean.
 - Not run: Playwright, browser check, CI.
 - Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). Weak points left: `border-black/10` and `border-black/50`, focus ring contrast, colour squares not clickable, a main image with several roles may keep the thumbnail.
+
+2026-11-28: merged into `main` and pushed (`377f55c`). On that commit, CI (run 46175322967) and
+Playwright Comprehensive (run 46175323016) passed.
+The ticket stays open: audit rows other than the product list card, and the criteria above.
 
 ## Completion summary
 
