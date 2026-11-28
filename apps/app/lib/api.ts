@@ -331,6 +331,9 @@ export class ApiClient {
         const data = await response.json();
         if (typeof data.message === 'string') {
           error.message = data.message;
+        } else if (Array.isArray(data.message)) {
+          // The validation pipe lists every refusal.
+          error.message = data.message.join('. ') || data.error || response.statusText;
         } else if (data.message && typeof data.message === 'object') {
           error.message = data.message.message || data.error || response.statusText;
           if (typeof data.message.code === 'string') {

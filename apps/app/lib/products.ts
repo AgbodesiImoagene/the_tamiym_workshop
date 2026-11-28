@@ -17,6 +17,7 @@ export interface DashboardProduct {
   }>;
   productImageRoles: Array<{
     image: {
+      id?: string;
       url?: string | null;
       altText?: string | null;
     } | null;

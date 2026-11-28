@@ -163,6 +163,19 @@ Bug fix, product page image, 2026-11-25 (reported by the product owner: after cl
 - Not verified in the browser: the order cards (the test customer has no order) and the empty-catalogue preview cards (the dev catalogue is not empty). Unit tests only.
 - Not changed: the two "Quick Tutorial Videos" thumbnails on the dashboard home are not product images.
 
+2026-11-28, fixes after the independent review (FAIL), branch `claude/ttw-264-review-fixes`:
+
+- The product page no longer falls back to another colour's photo, and lists a main image once.
+- The card link is the product name stretched over the card, so price, sizes and colours stay
+  readable by screen readers; the badges still describe the link.
+- Hard-coded radius, background and focus colour replaced by theme tokens (`rounded-3xl`,
+  `rounded-sm`, `bg-muted`, `outline-ring`): corners are 24px instead of 28px.
+- New tests seen failing first in `product-variants.test.ts` and `product-list-card.test.tsx`.
+
+- `pnpm --filter app test`: 62 suites, 610 tests passed; app typecheck and lint clean.
+- Not run: Playwright, browser check, CI.
+- Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). Weak points left: `border-black/10` and `border-black/50`, focus ring contrast, colour squares not clickable, a main image with several roles may keep the thumbnail.
+
 ## Completion summary
 
 Not complete. Done: Product list card (audit row 6) except badge and tag. Left: "Best Seller" / "2-Day Express" (needs a decision and an API field); let the API accept `colour` as a colour option (proposed, not decided); visual check against Figma while signed in; Playwright re-run on a clean throwaway DB; the other audit rows.

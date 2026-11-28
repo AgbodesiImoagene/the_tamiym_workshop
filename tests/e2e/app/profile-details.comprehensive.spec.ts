@@ -37,7 +37,8 @@ test.describe('Profile personal details @comprehensive @app', () => {
     const nameSaved = page.waitForResponse(isProfileSave);
     await form.getByRole('button', { name: 'Save' }).click();
     expect((await nameSaved).status()).toBe(200);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    // Within the form: Next.js keeps its own route announcer with role="alert" on the page.
+    await expect(form.getByRole('alert')).toHaveCount(0);
 
     // The phone is a country and digits only: letters, spaces and dashes never reach the field,
     // and a local number with its leading 0 becomes the international one.

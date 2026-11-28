@@ -134,7 +134,7 @@ export default function DashboardProductsPage() {
                 const imageUrl = product.productImageRoles[0]?.image?.url;
                 const bestSellerId = `best-seller-${product.id}`;
                 const expressId = `express-${product.id}`;
-                // The link's own label replaces its content, so the badges are its description.
+                // The badges are not part of the link's name, so they describe it.
                 const badgeIds = [
                   product.isBestSeller ? bestSellerId : null,
                   product.expressProduction ? expressId : null,
@@ -143,69 +143,73 @@ export default function DashboardProductsPage() {
                   .join(' ');
 
                 return (
-                  <article key={product.id} className="bg-background">
-                    <Link
-                      href={`/dashboard/products/${product.id}`}
-                      aria-label={`View product: ${product.name}`}
-                      aria-describedby={badgeIds || undefined}
-                      className="group block overflow-hidden rounded-[28px] border border-border transition-shadow duration-200 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1e39d2]"
-                    >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#f4f6f9]">
-                        {imageUrl ? (
-                          <Image
-                            src={imageUrl}
-                            alt={product.productImageRoles[0]?.image?.altText || product.name}
-                            fill
-                            className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                            sizes="(min-width: 1280px) 305px, (min-width: 768px) 45vw, 100vw"
-                          />
-                        ) : (
-                          <ProductImagePlaceholder />
-                        )}
-                        {product.isBestSeller ? (
-                          // The left padding keeps the text clear of the rounded corner.
-                          <span
-                            id={bestSellerId}
-                            className="absolute left-0 top-0 rounded-br-xl bg-tamiym-blue py-1.5 pl-5 pr-3 text-xs font-semibold text-white"
-                          >
-                            Best Seller
-                          </span>
-                        ) : null}
-                      </div>
+                  // The link is the product name, stretched over the card: the whole card
+                  // is clickable and the rest of its content stays readable.
+                  <article
+                    key={product.id}
+                    className="group relative overflow-hidden rounded-3xl border border-border bg-background transition-shadow duration-200 hover:shadow-md focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-ring"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                      {imageUrl ? (
+                        <Image
+                          src={imageUrl}
+                          alt={product.productImageRoles[0]?.image?.altText || product.name}
+                          fill
+                          className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          sizes="(min-width: 1280px) 305px, (min-width: 768px) 45vw, 100vw"
+                        />
+                      ) : (
+                        <ProductImagePlaceholder />
+                      )}
+                      {product.isBestSeller ? (
+                        // The left padding keeps the text clear of the rounded corner.
+                        <span
+                          id={bestSellerId}
+                          className="absolute left-0 top-0 rounded-br-xl bg-tamiym-blue py-1.5 pl-5 pr-3 text-xs font-semibold text-white"
+                        >
+                          Best Seller
+                        </span>
+                      ) : null}
+                    </div>
 
-                      <div className="space-y-2 px-4 pb-4 pt-3">
-                        {product.colors && product.colors.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {product.colors.map((color) => (
-                              <span
-                                key={`${product.id}-${color.code}`}
-                                data-testid="product-colour"
-                                role="img"
-                                aria-label={color.name}
-                                title={color.name}
-                                className="h-3.5 w-3.5 rounded-[3px] border border-black/10 bg-muted"
-                                style={color.hex ? { backgroundColor: color.hex } : undefined}
-                              />
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2">
-                            <p className="text-base font-bold">{product.name}</p>
-                            {product.sizeRange ? (
-                              <span className="border-l border-black/50 pl-1.5 text-sm text-black/70">
-                                {product.sizeRange}
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="text-sm text-black/80">{priceLine(product)}</p>
-                          <p className="text-sm text-black/70">No Minimum</p>
-                          {product.expressProduction ? (
-                            <ExpressProductionTag id={expressId} />
+                    <div className="space-y-2 px-4 pb-4 pt-3">
+                      {product.colors && product.colors.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {product.colors.map((color) => (
+                            <span
+                              key={`${product.id}-${color.code}`}
+                              data-testid="product-colour"
+                              role="img"
+                              aria-label={color.name}
+                              title={color.name}
+                              // Above the stretched link, so the colour name shows on hover.
+                              className="relative z-10 h-3.5 w-3.5 rounded-sm border border-black/10 bg-muted"
+                              style={color.hex ? { backgroundColor: color.hex } : undefined}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                          <Link
+                            href={`/dashboard/products/${product.id}`}
+                            aria-label={`View product: ${product.name}`}
+                            aria-describedby={badgeIds || undefined}
+                            className="text-base font-bold outline-none after:absolute after:inset-0"
+                          >
+                            {product.name}
+                          </Link>
+                          {product.sizeRange ? (
+                            <span className="border-l border-black/50 pl-1.5 text-sm text-black/70">
+                              {product.sizeRange}
+                            </span>
                           ) : null}
                         </div>
+                        <p className="text-sm text-black/80">{priceLine(product)}</p>
+                        <p className="text-sm text-black/70">No Minimum</p>
+                        {product.expressProduction ? <ExpressProductionTag id={expressId} /> : null}
                       </div>
-                    </Link>
+                    </div>
                   </article>
                 );
               })}
