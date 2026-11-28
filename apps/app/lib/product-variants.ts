@@ -166,7 +166,7 @@ export function headlinePrice(
 
 /**
  * Images of the chosen colour, else the images that belong to no variant, else the product's
- * main images (the ones the product list shows), else none.
+ * main images (the ones the product list shows), else none. Never another colour's photo.
  */
 export function imagesForColor(detail: DashboardProductDetail, group: ColorGroup): ProductImage[] {
   const variantIds = new Set(group.choices.map((choice) => choice.variantId));
@@ -185,9 +185,14 @@ export function imagesForColor(detail: DashboardProductDetail, group: ColorGroup
   const shared = usable.filter((image) => !image.variantId);
   if (shared.length > 0) return shared.map(toImage);
 
-  return detail.productImageRoles.flatMap((role, index) =>
-    role.image?.url
-      ? [{ id: `role-${index}`, url: role.image.url, altText: role.image.altText ?? null }]
-      : []
-  );
+  // Reaching here, every image tied to a variant shows another colour.
+  const seen = new Set(usable.filter((image) => image.variantId).map((image) => image.id));
+  return detail.productImageRoles.flatMap((role, index) => {
+    const image = role.image;
+    if (!image?.url) return [];
+    const key = image.id ?? image.url;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ id: `role-${index}`, url: image.url, altText: image.altText ?? null }];
+  });
 }

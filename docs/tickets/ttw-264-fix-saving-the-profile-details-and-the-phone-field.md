@@ -76,6 +76,22 @@ None yet.
 - Reproduction first: the 5 new component tests failed before the change (phone sent empty, no sanitising, no error shown) and pass after it.
 - `pnpm --filter app test` and lint: see the completion run.
 
+2026-11-28, fixes after the independent review (FAIL), branch `claude/ttw-264-review-fixes`:
+
+- `ApiClient` passes on the validation pipe's message list instead of "Bad Request". The mock of
+  "explains a phone refused by the API" now has the shape the client produces.
+- A pasted number is no longer cut before the separators are removed (no `maxLength`; digits are
+  capped at 20, beyond any valid number).
+- Emptying a saved phone says the number was not removed and shows it again.
+- New tests seen failing first (`api-error-message.test.ts`, `customer-settings-form.test.tsx`).
+- Fixed after the re-review (see the end of this section): `profile-details.comprehensive.spec.ts` expects no `role="alert"` on the page (expected
+  to fail on the Next route announcer, not confirmed); screen reader support of the country list.
+
+- `pnpm --filter app test`: 62 suites, 610 tests passed; app typecheck and lint clean.
+- 2026-11-28, approved by the product owner: `profile-details.comprehensive.spec.ts` now looks for an alert inside the profile form only. Not run locally; the Comprehensive workflow runs it.
+- Not run: Playwright, browser check, CI.
+- Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). The `profile-details` e2e failure is confirmed by reading the code.
+
 ## Completion summary
 
 To fill in.

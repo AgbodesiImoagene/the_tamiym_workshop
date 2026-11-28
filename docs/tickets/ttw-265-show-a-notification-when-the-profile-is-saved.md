@@ -58,6 +58,18 @@ To do.
 - `pnpm --filter app typecheck`: OK. `pnpm --filter app lint`: OK.
 - Not done: run in the browser (needs a signed-in session); no independent review yet.
 
+2026-11-28, fixes after the independent review (FAIL), branch `claude/ttw-264-review-fixes`:
+
+- A refused password or profile now shows the API's reason (see TTW-264, `ApiClient`).
+- Fixed after the re-review: `settings.comprehensive.spec.ts` uses `getByLabel('Previous Password')` /
+  `'New Password'`, which also match the show buttons (expected to fail, not confirmed);
+  password `autoComplete` attributes.
+
+- `pnpm --filter app test`: 62 suites, 610 tests passed; app typecheck and lint clean.
+- 2026-11-28, approved by the product owner: `settings.comprehensive.spec.ts` now matches the password labels exactly. Not run locally; the Comprehensive workflow runs it.
+- Not run: Playwright, browser check, CI.
+- Independent re-review, 2026-11-28: **PASS** (no critical, high or medium finding). The `settings` e2e failure is confirmed by reading the code.
+
 ## Completion summary
 
 Also added at the product owner's request: under "Previous Password" (Settings page only; the Profile page's first field is "Create Password"), a button "Forgot your previous password? Email me a reset link" calls the existing public `POST /auth/forgot-password` with the account email and confirms with a toast. The emailed link opens the existing reset page. Tests: 52 passed, typecheck and lint OK.

@@ -10,8 +10,9 @@ describeViewportMatrix('Customer settings forms @comprehensive @app', () => {
 
     await expect(customerPage.getByLabel('First Name')).toBeVisible();
     await expect(customerPage.getByLabel('Surname')).toBeVisible();
-    await expect(customerPage.getByLabel('Previous Password')).toBeVisible();
-    await expect(customerPage.getByLabel('New Password')).toBeVisible();
+    // Exact: the "Show previous password" / "Show new password" buttons also contain the label.
+    await expect(customerPage.getByLabel('Previous Password', { exact: true })).toBeVisible();
+    await expect(customerPage.getByLabel('New Password', { exact: true })).toBeVisible();
     await expect(customerPage.getByLabel('Street Address')).toBeVisible();
     // TTW-192: the state and the LGA are chosen from lists, not typed.
     await expect(customerPage.getByLabel('State')).not.toHaveJSProperty('tagName', 'INPUT');

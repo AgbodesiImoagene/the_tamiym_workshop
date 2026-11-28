@@ -266,6 +266,22 @@ describe('product list card badges (TTW-267)', () => {
     expect(within(card).queryByText(EXPRESS)).not.toBeInTheDocument();
   });
 
+  it('keeps the price, sizes and colours readable outside the link (TTW-253)', async () => {
+    renderPage([tee]);
+    const card = await cardOf('Classic Tee');
+    const link = within(card).getByRole('link');
+
+    // The link's label replaces whatever it contains: this content must not be inside it.
+    for (const element of [
+      within(card).getByText('S-5XL'),
+      within(card).getByText('NGN 3800 each for 30 items'),
+      within(card).getByText('No Minimum'),
+      within(card).getByRole('img', { name: 'Red' }),
+    ]) {
+      expect(link).not.toContainElement(element);
+    }
+  });
+
   it('describes the card link with its badges, for screen readers', async () => {
     renderPage([{ ...tee, isBestSeller: true, expressProduction: true }, bareProduct]);
     const flagged = await cardOf('Classic Tee');

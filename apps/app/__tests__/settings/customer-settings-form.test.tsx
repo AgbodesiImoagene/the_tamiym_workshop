@@ -705,7 +705,8 @@ describe('CustomerSettingsForm personal details', () => {
 
   it('explains a phone refused by the API', async () => {
     (updateUserProfile as jest.Mock).mockRejectedValue({
-      message: ['phone must be a valid phone number'],
+      // The shape ApiClient produces: the API's message list, joined (api-error-message.test).
+      message: 'phone must be a valid phone number',
       statusCode: 400,
     });
     renderForm('Profile');
@@ -715,6 +716,57 @@ describe('CustomerSettingsForm personal details', () => {
     saveDetails();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid phone number/i);
+  });
+
+  it('never cuts a pasted number into a different, valid one', async () => {
+    renderForm('Profile');
+    await loaded();
+
+    // A German number pasted while Nigeria is selected: it must be refused as a whole.
+    fireEvent.change(phoneInput(), { target: { value: '+49 30 1234 56789' } });
+
+    expect(phoneInput()).not.toHaveAttribute('maxlength');
+    expect(phoneInput()).toHaveValue('4930123456789');
+    saveDetails();
+    expect(
+      await screen.findByText(/valid phone number for the selected country/i)
+    ).toBeInTheDocument();
+    expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('accepts a pasted number that already starts with the calling code', async () => {
+    renderForm('Profile');
+    await loaded();
+
+    fireEvent.change(phoneInput(), { target: { value: '+234 801 234 5678' } });
+    saveDetails();
+
+    await waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+    expect(profilePayloads()[0].phone).toBe('+2348012345678');
+  });
+
+  it('says the saved number was kept when the field is emptied', async () => {
+    (getUserProfile as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      email: 'buyer@example.com',
+      firstName: 'Ada',
+      lastName: 'Obi',
+      phone: '+2348012345678',
+    });
+    renderForm('Profile');
+    await loaded();
+    await waitFor(() => expect(phoneInput()).toHaveValue('8012345678'));
+
+    fireEvent.change(phoneInput(), { target: { value: '' } });
+    saveDetails();
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Profile updated. Your phone number was not removed.'
+      )
+    );
+    expect(toast.success).not.toHaveBeenCalledWith('Profile updated');
+    expect(phoneInput()).toHaveValue('8012345678');
   });
 });
 

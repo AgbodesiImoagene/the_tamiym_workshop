@@ -176,6 +176,30 @@ describe('imagesForColor', () => {
     expect(imagesForColor(detail, red).map((image) => image.url)).toEqual(['/main.png']);
   });
 
+  it("never shows another colour's photo as the main image (TTW-253)", () => {
+    const detail: DashboardProductDetail = {
+      ...product(
+        [variant('v9', ['RED', 'Red'], ['S', 'S'])],
+        [{ id: 'i1', variantId: 'v1', url: '/black-front.png', altText: null }]
+      ),
+      productImageRoles: [{ image: { id: 'i1', url: '/black-thumb.png', altText: null } }],
+    };
+    const [red] = groupVariantsByColor(detail);
+
+    expect(imagesForColor(detail, red)).toEqual([]);
+  });
+
+  it('lists a main image only once when it has several roles (TTW-253)', () => {
+    const main = { image: { id: 'm1', url: '/main.png', altText: null } };
+    const detail: DashboardProductDetail = {
+      ...product([variant('v9', ['RED', 'Red'], ['S', 'S'])]),
+      productImageRoles: [main, main],
+    };
+    const [red] = groupVariantsByColor(detail);
+
+    expect(imagesForColor(detail, red).map((image) => image.url)).toEqual(['/main.png']);
+  });
+
   it('returns nothing when the product has no usable image', () => {
     const detail = product([variant('v9', ['RED', 'Red'], ['S', 'S'])]);
     const [red] = groupVariantsByColor(detail);

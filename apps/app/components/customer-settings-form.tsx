@@ -70,6 +70,7 @@ const STATE_NOT_LISTED_MESSAGE = 'Choose a state from the list.';
 // TTW-264: the phone is a country (calling code) and digits only. The international number
 // the API wants is built on save; an empty phone means "no phone" and is not sent.
 const PHONE_INVALID_MESSAGE = 'Enter a valid phone number for the selected country.';
+const PHONE_MAX_DIGITS = 20;
 
 const profileSchema = z
   .object({
@@ -268,8 +269,17 @@ export function CustomerSettingsForm({
 
   const profileMutation = useMutation({
     mutationFn: updateUserProfile,
-    onSuccess: async () => {
+    onSuccess: async (_data, sent) => {
       await queryClient.invalidateQueries({ queryKey: ['user-profile'] });
+      // The API cannot remove a number yet: say so, and show the one that was kept.
+      const saved = profileQuery.data?.phone;
+      if (saved && !sent.phone) {
+        const kept = splitStoredPhone(saved);
+        profileForm.setValue('phone', kept.digits);
+        profileForm.setValue('phoneCountry', kept.country);
+        toast.success('Profile updated. Your phone number was not removed.');
+        return;
+      }
       toast.success('Profile updated');
     },
     onError: (error) => toast.error(profileSaveMessage(error)),
@@ -415,11 +425,14 @@ export function CustomerSettingsForm({
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel-national"
-                        maxLength={15}
                         placeholder="8012345678"
                         className="min-w-[160px] flex-1"
                         {...field}
-                        onChange={(event) => field.onChange(digitsOnly(event.target.value))}
+                        onChange={(event) =>
+                          // Cut only after removing the separators, and far enough past the
+                          // 15 digits of E.164 that a cut number can never be a valid one.
+                          field.onChange(digitsOnly(event.target.value).slice(0, PHONE_MAX_DIGITS))
+                        }
                       />
                     </FormControl>
                   </div>
