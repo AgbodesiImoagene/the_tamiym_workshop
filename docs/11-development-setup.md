@@ -81,6 +81,92 @@ Minimum API env vars (example names):
   - updated seed if relevant
   - tests updated
 
+## Development database and catalogue (TTW-276)
+
+Keep development and tests on two databases: tests leave thousands of rows behind, and the
+catalogue becomes unreadable. `.env` and `.env.local` point at a `_dev` database,
+`.env.test` keeps its test database.
+
+1. Create the database once. Without Docker (EDB installer on macOS):
+
+   ```bash
+   /Library/PostgreSQL/17/bin/createdb -h localhost -U postgres tamiym_workshop_dev
+   ```
+
+   With the Compose services:
+
+   ```bash
+   docker exec tamiym-postgres psql -U postgres -c "CREATE DATABASE tamiym_workshop_dev;"
+   ```
+
+2. In both `apps/api/.env` (Prisma CLI) and `apps/api/.env.local` (the API), set the
+   database name of `DATABASE_URL` to `tamiym_workshop_dev`. Do not change `.env.test`.
+3. Apply the schema, load the Nigerian states and LGAs, then the catalogue:
+
+   ```bash
+   pnpm --filter api exec prisma migrate deploy
+   ```
+
+   ```bash
+   pnpm --filter api exec prisma db seed
+   ```
+
+   ```bash
+   pnpm --filter api seed:dev
+   ```
+
+4. Restart the API so that it reads the new database.
+
+`seed:dev` writes six categories and 24 active products with colours, sizes, variants, stock,
+naira prices, bulk tiers, a front design view and a drawn picture, plus the account
+`customer@dev.tamiym.test` (password: `DEV_PASSWORD` in
+`apps/api/scripts/dev-seed/seed-catalogue.ts`).
+
+The admin account `admin@dev.tamiym.test` is created only when `DEV_SEED_ADMIN_PASSWORD` is
+set. It follows the registration rules (at least eight characters with an upper case letter, a
+lower case letter, a digit and a symbol) and must not contain the word "password". Give it for
+one run only, typed at a prompt that shows nothing, so that it stays out of files and of the
+shell history. The parentheses make sure it is gone afterwards, even after Ctrl-C:
+
+```bash
+(IFS= read -rs P && DEV_SEED_ADMIN_PASSWORD="$P" pnpm --filter api seed:dev)
+```
+
+Do not write it in an environment file: a `#` in an unquoted value cuts it, and the file keeps
+it. Sign in at once and enrol TOTP: until then, the first person to sign in with the password
+does. The command never changes an account that exists; it warns when the holder of one of
+these emails is not the account it creates, or when an admin has the committed password.
+
+To change the password of an admin that exists:
+
+```bash
+(IFS= read -rs P && ADMIN_PASSWORD="$P" pnpm --filter api admin:create -- --email admin@dev.tamiym.test)
+```
+
+`admin:create` applies no password rule, reads `apps/api/.env`, and keeps the open sessions and
+the TOTP enrolment. If someone else may have signed in, delete the account instead and run the
+seed again:
+
+```bash
+/Library/PostgreSQL/17/bin/psql -h localhost -U postgres -d tamiym_workshop_dev -c "delete from users where email = 'admin@dev.tamiym.test'"
+```
+
+- It can be run again: it only creates what is missing. A category, product or account that
+  exists is never changed, even if you edited, renamed or erased it. To get a seeded product
+  back as new, delete it in the admin and run the command again (the admin refuses to delete
+  a product that has orders or designs).
+- Each product is written in one transaction. If one fails (for example a variant made by
+  hand already uses its SKU), the command stops, that product is not written, and a new run
+  carries on once the cause is removed.
+- It refuses any database that is not local or whose name does not end in `_dev`, and any
+  `DATABASE_URL` with a query parameter other than `schema`. "Local" is what the URL says: do
+  not point it at a tunnel to another machine.
+- It creates no shipping zone or rate, so a checkout cannot be completed until an admin adds
+  them. It creates no order, campaign or design.
+- After pulling new migrations, run `prisma migrate deploy` again.
+- Stop the development servers before a local Playwright run: Playwright reuses a running
+  API, which would read the development database while the fixtures are in the test one.
+
 ## Standard dev commands (expected)
 
 The repo should provide these root-level scripts:
