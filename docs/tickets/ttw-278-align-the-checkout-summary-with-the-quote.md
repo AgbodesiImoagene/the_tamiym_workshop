@@ -1,7 +1,7 @@
 # TTW-278 — Show the quoted amounts in the checkout order summary
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (implemented, verified, independent review PASS; not committed)\
+**Status:** In review (reviewed, committed and merged into local `main`; Playwright and CI not run)\
 **Risk:** Standard (money shown at checkout; display only)\
 **Blocked by:** None\
 **Blocks:** None
@@ -169,3 +169,11 @@ and rounding written so that the rows add up. Front only; no API, order or payme
 
 Left to do: commit when the product owner asks, then merge; Playwright e2e and CI on a push; the TTW-278
 row in the local `docs/tickets/ROADMAP.md`; the open review points above.
+
+## Merge into local main (2026-11-28)
+
+TTW-277 (`47c576c`) and TTW-278 (`10a6ea7`) combined on top of `main` (`701ea57`). One
+conflict, in `docs/tickets/README.md` (both rows kept). On the combined tree: `typecheck`
+and `lint` 6/6; app tests 65 suites / 657 passed; `docs:validate` and
+`playwright:validate` passed. Prettier reports only `apps/app/app/globals.css`, changed by
+neither ticket. Not run: Playwright e2e, CI.

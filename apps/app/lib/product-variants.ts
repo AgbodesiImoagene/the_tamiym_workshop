@@ -3,7 +3,7 @@
  * product page. Pure and display-only: the server quote stays the price authority.
  */
 
-import type { DashboardProductDetail } from './products';
+import type { BulkPricingTier, DashboardProductDetail } from './products';
 
 type Variant = DashboardProductDetail['variants'][number];
 
@@ -37,6 +37,12 @@ export interface HeadlinePrice {
   currency: string;
   /** True when the sizes behind this price do not all cost the same. */
   from: boolean;
+}
+
+export interface BulkTierTable {
+  /** Sizes the prices apply to; empty when they apply to every size considered. */
+  sizes: string[];
+  tiers: BulkPricingTier[];
 }
 
 export interface ProductImage {
@@ -114,6 +120,12 @@ function withCompareAt(amount: number, compareAt: unknown): number | null {
   return former !== null && former > amount ? former : null;
 }
 
+/** The sizes behind the prices shown: the purchasable ones, all when none is. */
+function consideredChoices(group: ColorGroup): VariantChoice[] {
+  const purchasable = group.choices.filter((choice) => choice.purchasable);
+  return purchasable.length > 0 ? purchasable : group.choices;
+}
+
 /**
  * The large price of the page: the cheapest size of the colour among those that can be
  * bought (all of them when none can), else the product base price when it has no variant.
@@ -131,10 +143,7 @@ export function headlinePrice(
     return { amount, compareAt, currency: baseCurrency, from: false };
   }
 
-  const purchasable = group.choices.filter((choice) => choice.purchasable);
-  const ids = new Set(
-    (purchasable.length > 0 ? purchasable : group.choices).map((choice) => choice.variantId)
-  );
+  const ids = new Set(consideredChoices(group).map((choice) => choice.variantId));
   const priced = detail.variants.flatMap((variant) => {
     if (!ids.has(variant.id)) return [];
     const own = toAmount(variant.resolvedPrice);
@@ -162,6 +171,46 @@ export function headlinePrice(
     compareAt: formers.every((former) => former !== null) ? Math.min(...formers) : null,
     from: priced.some((entry) => entry.amount !== lowest.amount),
   };
+}
+
+export function bulkTierRange({ minQuantity, maxQuantity }: BulkPricingTier): string {
+  if (maxQuantity === null) return `${minQuantity} or more`;
+  return maxQuantity === minQuantity ? `${minQuantity}` : `${minQuantity}–${maxQuantity}`;
+}
+
+/**
+ * Volume prices of a colour, one table per distinct set of tiers. Same rule as the quote: a
+ * size with tiers of its own uses only those, else the product tiers. Sizes considered are
+ * those of `headlinePrice`: the purchasable ones, all when none is. Display only.
+ */
+export function bulkTierTables(
+  detail: DashboardProductDetail,
+  group: ColorGroup | undefined
+): BulkTierTable[] {
+  const productTiers = detail.bulkPricingTiers ?? [];
+  if (!group) return productTiers.length > 0 ? [{ sizes: [], tiers: productTiers }] : [];
+
+  const choices = consideredChoices(group);
+  // Another option can give two variants of a colour the same size: the variant name then.
+  const nameOf = (choice: VariantChoice) =>
+    choices.filter((other) => other.sizeLabel === choice.sizeLabel).length > 1
+      ? choice.variantName
+      : choice.sizeLabel;
+  const tables = new Map<string, BulkTierTable>();
+  for (const choice of choices) {
+    const own = detail.variants.find((variant) => variant.id === choice.variantId);
+    const tiers = own?.bulkPricingTiers?.length ? own.bulkPricingTiers : productTiers;
+    if (tiers.length === 0) continue;
+    const key = JSON.stringify(
+      tiers.map((tier) => [tier.minQuantity, tier.maxQuantity, tier.pricePerUnit, tier.currency])
+    );
+    const table = tables.get(key);
+    if (table) table.sizes.push(nameOf(choice));
+    else tables.set(key, { sizes: [nameOf(choice)], tiers });
+  }
+  return [...tables.values()].map((table) =>
+    table.sizes.length === choices.length ? { ...table, sizes: [] } : table
+  );
 }
 
 /**
