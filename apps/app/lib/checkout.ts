@@ -15,6 +15,10 @@ export interface OrderQuote {
   shippingFee: number;
   vatAmount: number;
   totalAmount: number;
+  /** True when `vatAmount` is already part of the prices (TTW-278). */
+  pricesIncludeVat?: boolean;
+  /** What rounding the total added (above 0) or removed (below 0). */
+  roundingAdjustment?: number;
   /** One entry per quoted line: the server unit price, view surcharge included (TTW-058). */
   items: Array<{
     variantId: string;

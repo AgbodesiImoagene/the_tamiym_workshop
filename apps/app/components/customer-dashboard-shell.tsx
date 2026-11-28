@@ -177,11 +177,17 @@ export function CustomerDashboardShell({
   );
 }
 
-export function formatCurrency(amount: number, currency: string) {
+/** Whole units by default; `withMinorUnits` writes the kobo too (TTW-278). */
+export function formatCurrency(
+  amount: number,
+  currency: string,
+  { withMinorUnits = false }: { withMinorUnits?: boolean } = {}
+) {
   return new Intl.NumberFormat('en-NG', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: withMinorUnits ? 2 : 0,
+    maximumFractionDigits: withMinorUnits ? 2 : 0,
   }).format(amount);
 }
 

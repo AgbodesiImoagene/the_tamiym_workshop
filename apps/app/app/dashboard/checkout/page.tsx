@@ -29,7 +29,7 @@ import { getUserAddresses, type ShippingAddress, upsertPrimaryAddress } from '@/
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useCurrentUser } from '@/lib/current-user';
 
 interface CheckoutFormState {
@@ -60,6 +60,51 @@ function addressToForm(address?: ShippingAddress | null): CheckoutFormState {
     country: address?.country || 'Nigeria',
     instructions: address?.instructions || '',
   };
+}
+
+/**
+ * Whether the amounts of a quote are written with kobo (TTW-278): as soon as one that takes
+ * part in a sum has some. Rounded to whole naira, the rows could miss the total by one.
+ */
+function needsMinorUnits(quote: OrderQuote) {
+  const summed = [
+    ...(quote.items ?? []).map((entry) => entry.lineTotal),
+    quote.subtotalAmount,
+    quote.discountAmount,
+    quote.shippingFee,
+    // VAT already included in the prices is not added to anything.
+    quote.pricesIncludeVat ? 0 : quote.vatAmount,
+  ];
+  return summed.some((amount) => Math.round(amount * 100) % 100 !== 0);
+}
+
+function quoteMoney(quote: OrderQuote) {
+  const withMinorUnits = needsMinorUnits(quote);
+  return (amount: number) => formatCurrency(amount, quote.currency, { withMinorUnits });
+}
+
+/** Once a quote is shown its line total is the amount; the cart price until then (TTW-278). */
+function lineAmount(item: CartItem, quote: OrderQuote | null) {
+  // A cart holds one line per variant and design, and so does its quote.
+  const quoted = quote?.items?.find(
+    (entry) =>
+      entry.variantId === item.variantId && (entry.designId ?? null) === (item.designId ?? null)
+  );
+  return quoted
+    ? quoteMoney(quote!)(quoted.lineTotal)
+    : formatCurrency(item.unitPrice * item.quantity, item.currency);
+}
+
+/** An amount with its sign, for the rows that add to or take from the total. */
+function signedAmount(amount: number, quote: OrderQuote) {
+  return `${amount < 0 ? '−' : '+'}${quoteMoney(quote)(Math.abs(amount))}`;
+}
+
+/** Below one naira a rounding is only written with the kobo of the other rows. */
+function showsRounding(quote: OrderQuote) {
+  const adjustment = quote.roundingAdjustment ?? 0;
+  if (adjustment === 0) return false;
+  return Math.abs(adjustment) >= 1 || needsMinorUnits(quote);
 }
 
 function toOrderItems(lines: CartItem[]) {
@@ -165,13 +210,18 @@ export default function DashboardCheckoutPage() {
   const lgas = lgasQuery.data ?? [];
   const savedStateNotListed = !!states && !selectedState && form.state.trim() !== '';
 
+  // Counts the address edits, to know whether one happened while a quote was on its way.
+  const addressEdits = useRef(0);
+
   // Editing the address invalidates the quote, so the edited address is saved and priced.
   function updateField(field: keyof CheckoutFormState, value: string) {
+    addressEdits.current += 1;
     setForm((current) => ({ ...current, [field]: value }));
     setQuote(null);
   }
 
   function selectState(code: string) {
+    addressEdits.current += 1;
     const next = states?.find((item) => item.code === code);
     setForm((current) => ({
       ...current,
@@ -211,11 +261,15 @@ export default function DashboardCheckoutPage() {
       if (savedAddressJson !== null && savedAddressJson !== JSON.stringify(form)) {
         rotateCartIdempotencyKey();
       }
+      const revision = getCart()?.idempotencyKey;
+      const edits = addressEdits.current;
       const shippingAddressId = await ensureAddress();
       const nextQuote = await quoteOrder({
         shippingAddressId,
         items: orderItems,
       });
+      // The cart or the address changed meanwhile: this quote prices something else.
+      if (edits !== addressEdits.current || revision !== getCart()?.idempotencyKey) return;
       setQuote(nextQuote);
     } catch (err) {
       if (isShippingNotCovered(err)) {
@@ -551,6 +605,7 @@ export default function DashboardCheckoutPage() {
                 {items.map((item) => (
                   <div
                     key={cartLineKey(item)}
+                    data-testid="summary-line"
                     className="flex items-start justify-between gap-4 text-sm"
                   >
                     <div>
@@ -564,9 +619,7 @@ export default function DashboardCheckoutPage() {
                         </p>
                       ) : null}
                     </div>
-                    <span className="font-semibold text-black">
-                      {formatCurrency(item.unitPrice * item.quantity, item.currency)}
-                    </span>
+                    <span className="font-semibold text-black">{lineAmount(item, quote)}</span>
                   </div>
                 ))}
               </div>
@@ -599,26 +652,46 @@ export default function DashboardCheckoutPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-black/70">Items subtotal</span>
                   <span className="font-semibold text-black">
-                    {formatCurrency(subtotal, currency)}
+                    {quote
+                      ? quoteMoney(quote)(quote.subtotalAmount)
+                      : formatCurrency(subtotal, currency)}
                   </span>
                 </div>
+                {quote && quote.discountAmount > 0 ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-black/70">Discount</span>
+                    <span className="font-semibold text-black">
+                      {signedAmount(-quote.discountAmount, quote)}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between">
                   <span className="text-black/70">Shipping</span>
                   <span className="font-semibold text-black">
-                    {quote ? formatCurrency(quote.shippingFee, quote.currency) : 'Quote first'}
+                    {quote ? quoteMoney(quote)(quote.shippingFee) : 'Quote first'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-black/70">VAT</span>
+                  <span className="text-black/70">
+                    {quote?.pricesIncludeVat ? 'VAT (included)' : 'VAT'}
+                  </span>
                   <span className="font-semibold text-black">
-                    {quote ? formatCurrency(quote.vatAmount, quote.currency) : 'Quote first'}
+                    {quote ? quoteMoney(quote)(quote.vatAmount) : 'Quote first'}
                   </span>
                 </div>
+                {quote && showsRounding(quote) ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-black/70">Rounding</span>
+                    <span className="font-semibold text-black">
+                      {signedAmount(quote.roundingAdjustment!, quote)}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between border-t border-black/10 pt-3">
                   <span className="font-semibold text-black">Total</span>
                   <span className="text-lg font-bold text-black">
                     {quote
-                      ? formatCurrency(quote.totalAmount, quote.currency)
+                      ? quoteMoney(quote)(quote.totalAmount)
                       : formatCurrency(subtotal, currency)}
                   </span>
                 </div>
