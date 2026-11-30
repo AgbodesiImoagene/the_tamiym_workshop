@@ -18,6 +18,7 @@ import LayerList, { type LayerItem } from './LayerList';
 import type { WorkshopCanvasControls, WorkshopHistoryState } from './WorkshopCanvas';
 import {
   createDesign,
+  getDesign,
   updateDesign,
   uploadThumbnail,
   type Design,
@@ -40,6 +41,14 @@ interface WorkshopEditorProps {
 }
 
 const AUTOSAVE_DELAY_MS = 3000;
+/** TTW-290: how many times a design changed during its preparation is saved before giving up. */
+const ORDER_ATTEMPTS = 3;
+/** A side that never loads, or a request that never answers, must not hold the order for ever. */
+const ORDER_TIMEOUT_MS = 30_000;
+const ORDER_FAILED_MESSAGE = 'We could not prepare your design for ordering. Please try again.';
+
+/** Checking what must be saved, waiting for the canvas of a side, then saving. */
+type OrderStage = 'checking' | 'waiting' | 'saving';
 
 /**
  * Top-level Design Workshop editor shell.
@@ -103,19 +112,64 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
   // captured when it was scheduled.
   const handleSaveRef = useRef<(withThumbnail?: boolean) => Promise<void>>(async () => {});
 
+  // TTW-290: the order being prepared, if any.
+  const [orderStage, setOrderStage] = useState<OrderStage | null>(null);
+  const orderStageRef = useRef(orderStage);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  // Changes with every order started or ended: a late answer of an ended one is ignored.
+  const orderRunRef = useRef(0);
+  const orderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The artwork of the open side could not be loaded.
+  const sideFailedRef = useRef(false);
+  // Artwork changes of the customer, and how many of them the saved picture shows.
+  const changesRef = useRef(0);
+  const picturedChangesRef = useRef(0);
+  // A customer who left the editor during the preparation is not sent to the product page.
+  const mountedRef = useRef(false);
+
   const scheduleAutoSave = useCallback(() => {
     if (!designId) return; // Only auto-save after first explicit save
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = setTimeout(() => {
-      void handleSaveRef.current(false);
+      // An order saves by itself: a second save could overtake it with an older design.
+      if (!orderStageRef.current) void handleSaveRef.current(false);
     }, AUTOSAVE_DELAY_MS);
   }, [designId]);
 
-  // Clear autosave on unmount
+  // Clear the timers on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      if (orderTimerRef.current) clearTimeout(orderTimerRef.current);
     };
+  }, []);
+
+  const moveToOrderStage = useCallback((stage: OrderStage | null) => {
+    orderStageRef.current = stage;
+    setOrderStage(stage);
+  }, []);
+
+  /** TTW-290: the customer stays in the workshop. */
+  const endOrder = useCallback(
+    (failed: boolean) => {
+      orderRunRef.current += 1;
+      if (orderTimerRef.current) clearTimeout(orderTimerRef.current);
+      moveToOrderStage(null);
+      setIsSaving(false);
+      if (failed) setOrderError(ORDER_FAILED_MESSAGE);
+      // What the order held back is still to be saved.
+      if (mountedRef.current && changesRef.current !== picturedChangesRef.current) {
+        scheduleAutoSave();
+      }
+    },
+    [moveToOrderStage, scheduleAutoSave]
+  );
+
+  const handleHistoryChange = useCallback((state: WorkshopHistoryState) => {
+    if (state.canUndo || state.canRedo) changesRef.current += 1;
+    setHistory(state);
   }, []);
 
   const handleLayersChange = useCallback(
@@ -151,18 +205,22 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     []
   );
 
+  // TTW-103: a text is measured and drawn in the fallback font until its font has arrived.
+  // A font request that never answers must not block saving: wait a few seconds at most.
+  const waitForFonts = useCallback(async () => {
+    let giveUp: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all([controlRef.current?.fontsReady?.(), document.fonts?.ready]),
+      new Promise((resolve) => {
+        giveUp = setTimeout(resolve, FONTS_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(giveUp);
+  }, []);
+
   const captureThumbnail = useCallback(async (): Promise<Blob | null> => {
     try {
-      // TTW-103: the picture must show the fonts, not the fallback while they download.
-      // A font request that never answers must not block saving: wait a few seconds at most.
-      let giveUp: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        Promise.all([controlRef.current?.fontsReady?.(), document.fonts?.ready]),
-        new Promise((resolve) => {
-          giveUp = setTimeout(resolve, FONTS_WAIT_MS);
-        }),
-      ]);
-      clearTimeout(giveUp);
+      await waitForFonts();
       const dataUrl = controlRef.current?.toDataURL({
         format: 'webp',
         quality: 0.8,
@@ -173,7 +231,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     } catch {
       return null;
     }
-  }, []);
+  }, [waitForFonts]);
 
   const handleSave = useCallback(
     async (withThumbnail = true) => {
@@ -184,6 +242,8 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
       // The auto-save leaves the customer typing.
       if (withThumbnail) controlRef.current?.finishTextEditing?.();
       const latest = designDataRef.current;
+      // The changes `latest` holds: one made while the save runs is not counted as pictured.
+      const changes = changesRef.current;
 
       try {
         let savedDesign: Design;
@@ -208,9 +268,12 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
         if (withThumbnail && savedDesign) {
           const blob = await captureThumbnail();
           if (blob) {
-            await uploadThumbnail(savedDesign.id, blob).catch(() => {
+            try {
+              await uploadThumbnail(savedDesign.id, blob);
+              picturedChangesRef.current = changes;
+            } catch {
               // Non-fatal — thumbnail upload failure should not block save
-            });
+            }
           }
         }
       } catch (err: unknown) {
@@ -229,6 +292,79 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
   useEffect(() => {
     handleSaveRef.current = handleSave;
   }, [handleSave]);
+
+  const openProductPage = useCallback(() => {
+    if (orderTimerRef.current) clearTimeout(orderTimerRef.current);
+    router.push(`/dashboard/products/${product.id}?designId=${designId}`);
+  }, [router, product.id, designId]);
+
+  /**
+   * TTW-290: save what the canvas shows, picture it again, then open the product page. The order
+   * link used to leave at once: a pending auto-save was cancelled, and the auto-save takes no
+   * picture.
+   */
+  const saveAndOrder = useCallback(async () => {
+    if (!designId) return;
+    const run = orderRunRef.current;
+    const wanted = () => mountedRef.current && orderRunRef.current === run;
+    // A text being typed is reported only when its editing ends.
+    const finishTyping = () => controlRef.current?.finishTextEditing?.();
+    moveToOrderStage('saving');
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      // Again while the customer goes on changing the design.
+      for (let attempt = 0; attempt < ORDER_ATTEMPTS; attempt += 1) {
+        // The sizes of the texts are the real ones once their fonts are there.
+        await waitForFonts();
+        if (!wanted()) return;
+        finishTyping();
+        const sent = designDataRef.current;
+        const changes = changesRef.current;
+        await updateDesign(designId, {
+          name: designName.trim() ? designName : undefined,
+          designData: sent,
+        });
+        if (!wanted()) return;
+        finishTyping();
+        const blob = await captureThumbnail();
+        if (!blob) throw new Error('The canvas could not be pictured');
+        if (!wanted()) return;
+        await uploadThumbnail(designId, blob);
+        if (!wanted()) return;
+        picturedChangesRef.current = changes;
+        finishTyping();
+        if (designDataRef.current === sent) {
+          openProductPage();
+          return;
+        }
+      }
+      throw new Error('The design kept changing');
+    } catch {
+      if (wanted()) endOrder(true);
+    }
+  }, [
+    designId,
+    designName,
+    waitForFonts,
+    captureThumbnail,
+    moveToOrderStage,
+    openProductPage,
+    endOrder,
+  ]);
+
+  const handleReadyChange = useCallback(
+    (ready: boolean) => {
+      setCanvasReady(ready);
+      if (ready && orderStageRef.current === 'waiting') void saveAndOrder();
+    },
+    [saveAndOrder]
+  );
+
+  const handleLoadFailed = useCallback(() => {
+    sideFailedRef.current = true;
+    if (orderStageRef.current === 'waiting') endOrder(true);
+  }, [endOrder]);
 
   // Artwork shows only inside the print area, so a new layer starts at its centre (a layer is
   // positioned by its centre). Without a print area the tool's own start position is kept.
@@ -271,6 +407,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
 
   // The canvas is rebuilt on every view change: selection and history start again.
   const handleViewChange = useCallback((viewKey: string) => {
+    sideFailedRef.current = false;
     // TTW-284: a text still being typed is reported now, while its side is the open one.
     controlRef.current?.finishTextEditing?.();
     setSelectedLayerId(null);
@@ -303,6 +440,59 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selectedLayerId, history]);
+
+  const handleOrder = async () => {
+    if (!designId || orderStageRef.current || isSaving) return;
+    setOrderError(null);
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    orderRunRef.current += 1;
+    const run = orderRunRef.current;
+    moveToOrderStage('checking');
+    orderTimerRef.current = setTimeout(() => endOrder(true), ORDER_TIMEOUT_MS);
+    controlRef.current?.finishTextEditing?.();
+
+    // An approved design whose artwork did not change keeps its picture and is not saved: a
+    // new picture would send it back to review (a picture can only tighten a status).
+    if (changesRef.current === picturedChangesRef.current) {
+      try {
+        const current = await getDesign(designId);
+        if (!mountedRef.current || orderRunRef.current !== run) return;
+        if (current.moderationStatus === 'APPROVED' && current.thumbnailUrl) {
+          if (designName.trim() && designName !== current.name) {
+            await updateDesign(designId, { name: designName });
+            if (!mountedRef.current || orderRunRef.current !== run) return;
+          }
+          // Still unchanged after those waits: otherwise it is saved like any other.
+          controlRef.current?.finishTextEditing?.();
+          if (changesRef.current === picturedChangesRef.current) {
+            openProductPage();
+            return;
+          }
+        }
+      } catch {
+        if (orderRunRef.current === run) endOrder(true);
+        return;
+      }
+    }
+
+    // The picture is of the open side: never of a blank one while another holds the design.
+    const hasArtwork = (key: string) =>
+      (designDataRef.current.views[key]?.fabricJson?.objects.length ?? 0) > 0;
+    const other = hasArtwork(activeViewKey)
+      ? undefined
+      : designableViews.find((v) => hasArtwork(v.key));
+    moveToOrderStage('waiting');
+    if (other) handleViewChange(other.key);
+    else if (sideFailedRef.current) endOrder(true);
+    else if (controlRef.current) void saveAndOrder();
+  };
+
+  // A tab clicked before the saving starts gives up the order; once saving, the side stays.
+  const handleViewTab = (viewKey: string) => {
+    if (orderStageRef.current === 'saving') return;
+    if (orderStageRef.current) endOrder(false);
+    handleViewChange(viewKey);
+  };
 
   const activeView = designableViews.find((v) => v.key === activeViewKey);
 
@@ -420,6 +610,9 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
         isSaving={isSaving}
         onNameChange={setDesignName}
         onSave={() => handleSave(true)}
+        onOrder={() => void handleOrder()}
+        isOrdering={orderStage !== null}
+        orderError={orderError}
       />
 
       {/* Share (only after first save) */}
@@ -442,8 +635,9 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
           fabricJson={designData.views[activeViewKey]?.fabricJson ?? null}
           onLayersChange={(json) => handleLayersChange(activeViewKey, json)}
           onSelectionChange={setSelectedLayerId}
-          onHistoryChange={setHistory}
-          onReadyChange={setCanvasReady}
+          onHistoryChange={handleHistoryChange}
+          onReadyChange={handleReadyChange}
+          onLoadFailed={handleLoadFailed}
           controlRef={controlRef}
         />
       )}
@@ -482,7 +676,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
             views={designableViews}
             activeViewKey={activeViewKey}
             designData={designData}
-            onViewChange={handleViewChange}
+            onViewChange={handleViewTab}
           />
         </WorkshopToolRail>
 

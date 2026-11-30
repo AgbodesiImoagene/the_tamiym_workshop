@@ -12,6 +12,11 @@ interface SavePanelProps {
   isSaving: boolean;
   onNameChange: (name: string) => void;
   onSave: () => void;
+  /** TTW-290: saves the design and takes its picture, then opens the product page. */
+  onOrder?: () => void;
+  /** The order is being prepared. */
+  isOrdering?: boolean;
+  orderError?: string | null;
   onCaptureThumbnail?: () => Promise<Blob | null>;
 }
 
@@ -26,6 +31,9 @@ export default function SavePanel({
   isSaving,
   onNameChange,
   onSave,
+  onOrder,
+  isOrdering = false,
+  orderError,
 }: SavePanelProps) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
@@ -44,22 +52,45 @@ export default function SavePanel({
             value={designName}
             onChange={(e) => onNameChange(e.target.value)}
             placeholder="My design"
-            disabled={isSaving}
+            disabled={isSaving || isOrdering}
           />
         )}
       </div>
 
-      <Button size="sm" onClick={onSave} disabled={isSaving || !designName.trim()}>
+      <Button size="sm" onClick={onSave} disabled={isSaving || isOrdering || !designName.trim()}>
         {isSaving ? 'Saving…' : 'Save'}
       </Button>
 
-      {designId && productId && !isSaving ? (
-        <Link
-          href={`/dashboard/products/${productId}?designId=${designId}`}
-          className="text-center text-sm font-semibold text-primary hover:underline"
-        >
-          Order this design
-        </Link>
+      {/* Always there, so that what appears in it is announced. */}
+      <span aria-live="polite" className="sr-only">
+        {isOrdering ? 'Preparing your design for ordering' : ''}
+      </span>
+      <div className="text-center">
+        {/* It stays while the order is prepared: removing it would lose the keyboard focus. */}
+        {designId && productId && (isOrdering || !isSaving) ? (
+          <Link
+            href={`/dashboard/products/${productId}?designId=${designId}`}
+            aria-disabled={isOrdering || undefined}
+            onClick={
+              onOrder
+                ? (event) => {
+                    // "Open in a new tab" is left to the browser.
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onOrder();
+                  }
+                : undefined
+            }
+            className="text-sm font-semibold text-primary hover:underline aria-disabled:text-muted-foreground"
+          >
+            {isOrdering ? 'Preparing your order…' : 'Order this design'}
+          </Link>
+        ) : null}
+      </div>
+      {orderError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {orderError}
+        </p>
       ) : null}
     </div>
   );

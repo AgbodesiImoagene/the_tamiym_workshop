@@ -335,6 +335,24 @@ describe('WorkshopCanvas when a saved layer cannot be loaded (TTW-284)', () => {
     }
   });
 
+  it('tells the editor that the side could not be loaded (TTW-290)', async () => {
+    enliven().mockRejectedValueOnce(new Error('network'));
+    const onLoadFailed = jest.fn();
+
+    render(
+      <WorkshopCanvas
+        viewKey="front"
+        printArea={null}
+        templateLayers={PICTURES.front}
+        activeEffects={NO_EFFECTS}
+        fabricJson={saved}
+        onLoadFailed={onLoadFailed}
+      />
+    );
+
+    await waitFor(() => expect(onLoadFailed).toHaveBeenCalledTimes(1));
+  });
+
   it('tries again when the side is opened again, and drops the message', async () => {
     enliven().mockRejectedValueOnce(new Error('network'));
     const { open, onLayersChange, onReadyChange } = renderSaved();

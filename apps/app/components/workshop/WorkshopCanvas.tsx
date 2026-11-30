@@ -57,6 +57,8 @@ interface WorkshopCanvasProps {
   onHistoryChange?: (state: WorkshopHistoryState) => void;
   /** True once the controls can be used (the layers are loaded), false when they are gone. */
   onReadyChange?: (ready: boolean) => void;
+  /** A saved layer of the view could not be loaded: the controls will not come (TTW-290). */
+  onLoadFailed?: () => void;
   /** Receives the canvas controls once the canvas is ready (editable canvases only). */
   controlRef?: { current: WorkshopCanvasControls | null };
   readOnly?: boolean;
@@ -119,6 +121,7 @@ export default function WorkshopCanvas({
   onSelectionChange,
   onHistoryChange,
   onReadyChange,
+  onLoadFailed,
   controlRef,
   readOnly = false,
 }: WorkshopCanvasProps) {
@@ -143,11 +146,13 @@ export default function WorkshopCanvas({
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onHistoryChangeRef = useRef(onHistoryChange);
   const onReadyChangeRef = useRef(onReadyChange);
+  const onLoadFailedRef = useRef(onLoadFailed);
   useEffect(() => {
     onLayersChangeRef.current = onLayersChange;
     onSelectionChangeRef.current = onSelectionChange;
     onHistoryChangeRef.current = onHistoryChange;
     onReadyChangeRef.current = onReadyChange;
+    onLoadFailedRef.current = onLoadFailed;
   });
 
   const buildLayerKey = (layerId: string) => `__template_${layerId}`;
@@ -620,6 +625,7 @@ export default function WorkshopCanvas({
           // TTW-284: no history and no controls, so nothing is reported and the design keeps
           // every layer. Opening the view again, or reloading the page, tries again.
           setLoadFailed(true);
+          onLoadFailedRef.current?.();
           return;
         }
 

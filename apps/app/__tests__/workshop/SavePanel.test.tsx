@@ -108,3 +108,24 @@ describe('SavePanel, ordering the design (TTW-058)', () => {
     expect(screen.queryByRole('link', { name: 'Order this design' })).not.toBeInTheDocument();
   });
 });
+
+describe('SavePanel, a modified click on the order link (TTW-290)', () => {
+  it.each(['metaKey', 'ctrlKey', 'shiftKey'])('is left to the browser with %s', (key) => {
+    const onOrder = jest.fn();
+    render(
+      <SavePanel
+        designId="d1"
+        productId="p1"
+        designName="My Design"
+        isSaving={false}
+        onNameChange={jest.fn()}
+        onSave={jest.fn()}
+        onOrder={onOrder}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Order this design' }), { [key]: true });
+
+    expect(onOrder).not.toHaveBeenCalled();
+  });
+});
