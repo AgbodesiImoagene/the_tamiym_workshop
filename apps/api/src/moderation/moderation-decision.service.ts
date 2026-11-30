@@ -28,8 +28,14 @@ import {
   adminReasonCodesForOutcome,
   aiReasonCodesForOutcome,
   customerExplanationForOutcome,
+  isAdverseOutcome,
   type ModerationReasonCode,
 } from './moderation.constants';
+import {
+  hasUnliftedRejection,
+  isHeldForReview,
+  latestHumanDecisionId,
+} from './design-review';
 
 export type RecordDecisionInput = {
   subjectType: ModerationSubjectType;
@@ -71,7 +77,49 @@ export class ModerationDecisionService {
     return this.prisma.$transaction((tx) => this.recordDecisionInTx(tx, input));
   }
 
+  /**
+   * TTW-286: lock a design until the transaction ends and read what a new decision depends
+   * on.
+   */
+  async lockDesignReviewInTx(tx: Tx, designId: string) {
+    await this.lockDesignRow(tx, designId);
+    const design = await tx.design.findUnique({
+      where: { id: designId },
+      select: {
+        moderationStatus: true,
+        designData: true,
+        thumbnailUrl: true,
+      },
+    });
+    if (!design) return null;
+    const adverse = isAdverseOutcome(design.moderationStatus);
+    return {
+      status: design.moderationStatus,
+      designData: design.designData,
+      thumbnailUrl: design.thumbnailUrl,
+      underReview: adverse || (await isHeldForReview(tx, designId)),
+      rejectionUnlifted:
+        design.moderationStatus === ModerationStatus.REJECTED ||
+        (await hasUnliftedRejection(tx, designId)),
+      humanDecisionId: await latestHumanDecisionId(tx, designId),
+    };
+  }
+
+  /** TTW-286: read before a screening, to see afterwards whether a person decided meanwhile. */
+  latestHumanDesignDecisionId(designId: string) {
+    return latestHumanDecisionId(this.prisma, designId);
+  }
+
+  private async lockDesignRow(tx: Tx, designId: string) {
+    await tx.$queryRaw`SELECT id FROM designs WHERE id = ${designId} FOR UPDATE`;
+  }
+
   async recordDecisionInTx(tx: Tx, input: RecordDecisionInput) {
+    // TTW-286: every writer takes the design first, then its appeals, so that two decisions
+    // on one design wait for each other instead of deadlocking.
+    if (input.subjectType === ModerationSubjectType.DESIGN) {
+      await this.lockDesignRow(tx, input.subjectId);
+    }
     const policyVersion = input.policyVersion ?? MODERATION_POLICY_VERSION;
     const modelVersion =
       input.modelVersion !== undefined
@@ -426,6 +474,17 @@ export class ModerationDecisionService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // TTW-286: the design is locked before its appeals, as by every other writer. The
+      // subject is read without a lock; the appeal is read again once both are locked.
+      const subject = await tx.moderationAppeal.findUnique({
+        where: { id: appealId },
+        select: {
+          decision: { select: { subjectType: true, subjectId: true } },
+        },
+      });
+      if (subject?.decision.subjectType === ModerationSubjectType.DESIGN) {
+        await this.lockDesignRow(tx, subject.decision.subjectId);
+      }
       await tx.$queryRaw`
         SELECT id FROM moderation_appeals WHERE id = ${appealId} FOR UPDATE
       `;
@@ -593,9 +652,8 @@ export class ModerationDecisionService {
       input.actorKind === ModerationActorKind.APPEAL_RESOLUTION;
     if (!eventName || !human) return;
 
-    // Serialise concurrent decisions on this design so the "already said" check
-    // below cannot be raced.
-    await tx.$queryRaw`SELECT id FROM designs WHERE id = ${input.subjectId} FOR UPDATE`;
+    // The design row is locked (`recordDecisionInTx`), so the "already said" check below
+    // cannot be raced.
     const design = await tx.design.findUnique({
       where: { id: input.subjectId },
       select: {

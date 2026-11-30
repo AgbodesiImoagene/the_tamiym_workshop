@@ -26,6 +26,10 @@ export const MODERATION_REASON = {
   APPEAL_UPHELD: 'APPEAL_UPHELD',
   APPEAL_OVERTURNED: 'APPEAL_OVERTURNED',
   SYSTEM_RESUBMIT: 'SYSTEM_RESUBMIT',
+  /** TTW-286: held for a person; automatic screening may not approve it. */
+  SYSTEM_REVIEW_REQUIRED: 'SYSTEM_REVIEW_REQUIRED',
+  /** TTW-286: a copy of a design whose rejection no person has lifted. */
+  SYSTEM_REJECTION_HELD: 'SYSTEM_REJECTION_HELD',
 } as const;
 
 export type ModerationReasonCode =
@@ -124,6 +128,14 @@ export function aiReasonCodesForOutcome(
     return [MODERATION_REASON.AI_NO_CONTENT];
   }
   return [MODERATION_REASON.AI_UNAVAILABLE];
+}
+
+/** A verdict against the content: only a person may lift it (TTW-286). */
+export function isAdverseOutcome(outcome: ModerationStatus): boolean {
+  return (
+    outcome === ModerationStatus.REJECTED ||
+    outcome === ModerationStatus.FLAGGED
+  );
 }
 
 export function adminReasonCodesForOutcome(

@@ -16,6 +16,13 @@ Failure scenario: a supporter opens a live campaign, a moderator rejects the org
 
 Not known yet: how long that window is in practice, and whether `TTW-142` (freeze live campaigns) already makes the design uneditable once a campaign is live. If it does, only a moderation rejection of a live campaign's design remains. Check this before designing.
 
+Partly covered on 2026-11-30 by [TTW-286](ttw-286-keep-a-moderation-verdict-across-saves.md):
+campaign quotes and `createCampaignOrder` (inside the transaction) now refuse a design that was
+rejected and not approved since (`assertDesignsNotRejected`). Still open here: the client's answer
+about orders already paid, the `CampaignProduct` match inside the transaction, a design row lock
+(a rejection landing between that check and the copy still passes), and the web checkout message
+with its Playwright coverage.
+
 ## Proposal
 
 - Decide with the client what happens to supporters' orders when a live campaign's design is rejected (this is why the ticket waits for Q23 and Q25): refuse new orders, and say what happens to orders already paid.

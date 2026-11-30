@@ -55,6 +55,8 @@ describe('DesignsService', () => {
     recordAiDecisionInTx: jest.Mock;
     recordAdminDecision: jest.Mock;
     recordDecisionInTx: jest.Mock;
+    lockDesignReviewInTx: jest.Mock;
+    latestHumanDesignDecisionId: jest.Mock;
   };
   let s3: jest.Mocked<S3Service>;
   let config: { get: jest.Mock };
@@ -108,6 +110,24 @@ describe('DesignsService', () => {
       recordAiDecisionInTx: jest.fn().mockResolvedValue({ id: 'dec-1' }),
       recordAdminDecision: jest.fn().mockResolvedValue({ id: 'dec-1' }),
       recordDecisionInTx: jest.fn().mockResolvedValue({ id: 'dec-1' }),
+      latestHumanDesignDecisionId: jest.fn().mockResolvedValue(null),
+      // TTW-286: the locked read, answered from the design the test gave to `findUnique`.
+      lockDesignReviewInTx: jest.fn(async () => {
+        const design = await (
+          mockPrisma.design as { findUnique: jest.Mock }
+        ).findUnique();
+        return {
+          status: design.moderationStatus,
+          designData: design.designData,
+          thumbnailUrl: design.thumbnailUrl,
+          underReview:
+            design.moderationStatus === ModerationStatus.REJECTED ||
+            design.moderationStatus === ModerationStatus.FLAGGED,
+          rejectionUnlifted:
+            design.moderationStatus === ModerationStatus.REJECTED,
+          humanDecisionId: null,
+        };
+      }),
     };
 
     const mockS3 = {
@@ -1607,6 +1627,34 @@ describe('DesignsService', () => {
           outcome: ModerationStatus.PENDING,
           notes: OFF_NOTES,
         }),
+      );
+    });
+
+    it('holds the design when the document changed between the read and the write (TTW-286)', async () => {
+      aiScreening = 'true';
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue({
+        ...mockDesign,
+        productId: 'prod-1',
+        designData: textDesign,
+      });
+      (prisma.design.findUniqueOrThrow as jest.Mock).mockResolvedValue(
+        mockDesign,
+      );
+      moderationDecisions.lockDesignReviewInTx.mockResolvedValueOnce({
+        status: ModerationStatus.APPROVED,
+        designData: { version: 1, views: {} },
+        thumbnailUrl: null,
+        underReview: false,
+        rejectionUnlifted: false,
+        humanDecisionId: null,
+      });
+
+      await service.update('user-1', 'design-1', { designData: textDesign });
+
+      expect(moderationService.moderate).not.toHaveBeenCalled();
+      expect(moderationDecisions.recordAiDecisionInTx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ outcome: ModerationStatus.PENDING }),
       );
     });
 

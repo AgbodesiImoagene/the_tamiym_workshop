@@ -43,7 +43,10 @@ import type {
   ShipmentSummaryLine,
 } from '../shipping/shipping.types';
 import { formatVariantDisplaySnapshot } from '../orders/order-item-snapshot';
-import { assertDesignsOrderableBy } from './design-order-eligibility';
+import {
+  assertDesignsNotRejected,
+  assertDesignsOrderableBy,
+} from './design-order-eligibility';
 import {
   isProductOrderable,
   productNotAvailable,
@@ -225,7 +228,18 @@ export class PricingService {
       campaignId: campaignId,
       quantity: i.quantity,
     }));
-    return this.runPipeline(items, address, 'campaign', campaignId);
+    const quote = await this.runPipeline(
+      items,
+      address,
+      'campaign',
+      campaignId,
+    );
+    // TTW-286: after the pipeline, which refuses a design the campaign does not sell.
+    await assertDesignsNotRejected(
+      this.prisma,
+      quote.items.map((item) => item.designId),
+    );
+    return quote;
   }
 
   private async validateAddressForUser(

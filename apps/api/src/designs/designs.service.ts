@@ -23,6 +23,7 @@ import {
 import {
   aiReasonCodesForOutcome,
   hashRevision,
+  isAdverseOutcome,
   MODERATION_REASON,
 } from '../moderation/moderation.constants';
 import { S3Service } from '../storage/s3.service';
@@ -34,6 +35,12 @@ import {
   DESIGN_CONTENT_ERROR,
   inspectDesignContent,
 } from './design-content.validator';
+import { sameDocument } from './design-content-compare';
+import {
+  decisionAfterSave,
+  stricterStatus,
+  type Screening,
+} from './design-review-decision';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
@@ -73,22 +80,12 @@ type DesignDataViews = Record<
   }
 >;
 
-const STATUS_SEVERITY: Record<ModerationStatus, number> = {
-  [ModerationStatus.APPROVED]: 0,
-  [ModerationStatus.PENDING]: 1,
-  [ModerationStatus.FLAGGED]: 2,
-  [ModerationStatus.REJECTED]: 3,
+/** The save found the document changed by someone else since it was read. */
+const CHANGED_DURING_SAVE: Screening = {
+  moderationStatus: ModerationStatus.PENDING,
+  moderationNotes: 'The design changed while it was being saved',
+  maxScore: 0,
 };
-
-/** The stricter of two moderation statuses (APPROVED < PENDING < FLAGGED < REJECTED). */
-function stricterStatus(
-  current: ModerationStatus,
-  incoming: ModerationStatus,
-): ModerationStatus {
-  return STATUS_SEVERITY[incoming] > STATUS_SEVERITY[current]
-    ? incoming
-    : current;
-}
 
 @Injectable()
 export class DesignsService {
@@ -523,40 +520,51 @@ export class DesignsService {
     } as const;
 
     if (contentChanged) {
-      const newData = (dto.designData ?? existing.designData) as Record<
-        string,
-        unknown
-      >;
-      const { moderationStatus, moderationNotes, maxScore } =
-        await this.moderateDesign(newData);
+      const newData = dto.designData as Record<string, unknown>;
+      // TTW-286: screening happens outside the transaction (it calls the AI), the decision
+      // inside it, against the design as it is by then.
+      const asRead = {
+        status: existing.moderationStatus,
+        humanDecisionId:
+          await this.moderationDecisions.latestHumanDesignDecisionId(id),
+      };
+      const screening = sameDocument(existing.designData, newData)
+        ? null
+        : await this.moderateDesign(newData);
 
       const updated = await this.prisma.$transaction(async (tx) => {
+        const current = await this.moderationDecisions.lockDesignReviewInTx(
+          tx,
+          id,
+        );
+        if (!current) throw new NotFoundException('Design not found');
+
         await tx.design.update({
           where: { id },
           data: {
             ...(dto.name && { name: dto.name }),
-            ...(dto.designData !== undefined && {
-              designData: dto.designData as object,
-            }),
+            designData: newData as object,
           },
         });
 
-        await this.moderationDecisions.recordAiDecisionInTx(tx, {
-          subjectType: ModerationSubjectType.DESIGN,
-          subjectId: id,
-          outcome: moderationStatus,
-          notes: moderationNotes,
-          maxScore,
-          revisionHash: hashRevision({
-            designData: dto.designData ?? existing.designData,
-            thumbnailUrl: existing.thumbnailUrl,
-          }),
-          reasonCodes: aiReasonCodesForOutcome(
-            moderationStatus,
-            moderationNotes,
-          ),
-          withdrawPendingAppeals: true,
-        });
+        const decision = decisionAfterSave(
+          asRead,
+          current,
+          newData,
+          screening ?? CHANGED_DURING_SAVE,
+        );
+        if (decision) {
+          await this.moderationDecisions.recordAiDecisionInTx(tx, {
+            subjectType: ModerationSubjectType.DESIGN,
+            subjectId: id,
+            ...decision,
+            revisionHash: hashRevision({
+              designData: newData,
+              thumbnailUrl: current.thumbnailUrl,
+            }),
+            withdrawPendingAppeals: true,
+          });
+        }
 
         return tx.design.findUniqueOrThrow({
           where: { id },
@@ -710,32 +718,33 @@ export class DesignsService {
       design.designData as Record<string, unknown>,
       webp,
     );
-    // A new picture can only tighten the status, never lift it: an admin's REJECTED or a
-    // pending/flagged review is not undone by the AI scoring a replacement picture.
-    const outcome = stricterStatus(
-      design.moderationStatus,
-      ai.moderationStatus,
-    );
-
     const thumbnailUrl = designThumbnailPath(id);
     // The status is committed BEFORE the picture replaces the old object, so a visitor can
     // never read a new, unscreened picture of a design that still shows as APPROVED.
     await this.prisma.$transaction(async (tx) => {
-      if (outcome !== design.moderationStatus) {
-        await this.moderationDecisions.recordAiDecisionInTx(tx, {
-          subjectType: ModerationSubjectType.DESIGN,
-          subjectId: id,
-          outcome,
-          notes: ai.moderationNotes,
-          maxScore: ai.maxScore,
-          revisionHash: hashRevision({
-            designData: design.designData,
-            thumbnailUrl: `sha256:${createHash('sha256').update(webp).digest('hex')}`,
-          }),
-          reasonCodes: aiReasonCodesForOutcome(outcome, ai.moderationNotes),
-          withdrawPendingAppeals: true,
-        });
-      }
+      // TTW-286: read under the row lock, so a decision taken during the screening stands.
+      const current = await this.moderationDecisions.lockDesignReviewInTx(
+        tx,
+        id,
+      );
+      if (!current) throw new NotFoundException('Design not found');
+      // A new picture can only tighten the status, never lift it: an admin's REJECTED or a
+      // pending/flagged review is not undone by the AI scoring a replacement picture.
+      const outcome = stricterStatus(current.status, ai.moderationStatus);
+      if (outcome === current.status) return;
+      await this.moderationDecisions.recordAiDecisionInTx(tx, {
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: id,
+        outcome,
+        notes: ai.moderationNotes,
+        maxScore: ai.maxScore,
+        revisionHash: hashRevision({
+          designData: current.designData,
+          thumbnailUrl: `sha256:${createHash('sha256').update(webp).digest('hex')}`,
+        }),
+        reasonCodes: aiReasonCodesForOutcome(outcome, ai.moderationNotes),
+        withdrawPendingAppeals: true,
+      });
     });
 
     await this.s3.uploadPrivateObject({
@@ -817,13 +826,23 @@ export class DesignsService {
     } as const;
 
     const cloned = await this.prisma.$transaction(async (tx) => {
+      // TTW-286: the copy keeps a verdict against the original. A copy of a design that is
+      // waiting for a person after such a verdict cannot be approved automatically either.
+      const current = await this.moderationDecisions.lockDesignReviewInTx(
+        tx,
+        id,
+      );
+      if (!current) throw new NotFoundException('Design not found');
+      const adverse = isAdverseOutcome(current.status);
+      const status = adverse ? current.status : ModerationStatus.PENDING;
+
       const design = await tx.design.create({
         data: {
           userId,
           productId: original.productId,
           name: `Copy of ${original.name}`,
-          designData: original.designData as object,
-          moderationStatus: ModerationStatus.PENDING,
+          designData: current.designData as object,
+          moderationStatus: status,
         },
         include: productInclude,
       });
@@ -831,11 +850,20 @@ export class DesignsService {
       await this.moderationDecisions.recordDecisionInTx(tx, {
         subjectType: ModerationSubjectType.DESIGN,
         subjectId: design.id,
-        outcome: ModerationStatus.PENDING,
+        outcome: status,
         actorKind: ModerationActorKind.SYSTEM,
-        reasonCodes: [MODERATION_REASON.SYSTEM_RESUBMIT],
+        reasonCodes: [
+          MODERATION_REASON.SYSTEM_RESUBMIT,
+          ...(current.underReview && !adverse
+            ? [MODERATION_REASON.SYSTEM_REVIEW_REQUIRED]
+            : []),
+          // A copy has no rejection in its own history: this mark keeps it unorderable.
+          ...(current.rejectionUnlifted && status !== ModerationStatus.REJECTED
+            ? [MODERATION_REASON.SYSTEM_REJECTION_HELD]
+            : []),
+        ],
         revisionHash: hashRevision({
-          designData: original.designData,
+          designData: current.designData,
           thumbnailUrl: original.thumbnailUrl,
           duplicatedFrom: id,
         }),

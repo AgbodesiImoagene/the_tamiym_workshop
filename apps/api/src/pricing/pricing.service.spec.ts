@@ -126,6 +126,8 @@ describe('PricingService', () => {
 
   beforeEach(async () => {
     const mockPrisma = {
+      // TTW-286: no rejection in the history of the designs of these tests.
+      moderationDecision: { findFirst: jest.fn().mockResolvedValue(null) },
       address: {
         findUnique: jest.fn().mockResolvedValue(mockAddress),
       },

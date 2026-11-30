@@ -35,7 +35,34 @@ This matrix is the working source of truth for immutable decisions, owner appeal
 
 ## Content edit / new automated decision
 
-When content is edited or a new AI decision is recorded for the same `subjectType` + `subjectId`, all `PENDING` appeals for that subject are auto-`WITHDRAWN`.
+When content is edited or a new AI decision is recorded for the same `subjectType` + `subjectId`, all `PENDING` appeals for that subject are auto-`WITHDRAWN`. For designs, the next section says when a save counts as an edit.
+
+## Designs: saving and copying under a verdict (TTW-286)
+
+Product owner decisions of 2026-11-30. `REJECTED` and `FLAGGED` are verdicts against a design.
+
+| Owner action or event                                   | Effect                                                                               |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Save with an unchanged document                         | No decision, no status change, appeals kept                                          |
+| Verdict in force, no text or image changed              | Document saved; no decision, status and appeals kept                                 |
+| `REJECTED`, a text or image changed                     | `PENDING` for an admin (or `FLAGGED` / `REJECTED` if screening says so)              |
+| `FLAGGED`, a text or image changed                      | Stays `FLAGGED` (or `REJECTED` if screening says so)                                 |
+| Later saves while no person has approved                | Never `APPROVED` automatically (`SYSTEM_REVIEW_REQUIRED` when an approval was held)  |
+| Duplicate a `REJECTED` or `FLAGGED` design              | The copy gets the same verdict (`SYSTEM_RESUBMIT`), no e-mail, its own appeal window |
+| Duplicate a design waiting for a person after a verdict | The copy is `PENDING` and cannot be approved automatically                           |
+| Rejected, then changed or copied, not approved since    | Cannot be quoted or ordered, standard or campaign (`DESIGN_REJECTED`)                |
+| A person decides while a save is being screened         | The decision stands, unless the content changed and the screening is stricter        |
+| A person approves while changed content is screened     | The save is screened as one made after the approval                                  |
+
+A design is **under review** while, among its decisions that are adverse, made by a person or marked `SYSTEM_REVIEW_REQUIRED`, the latest is not `APPROVED`. An admin or appeal approval ends it.
+
+A **rejection is unlifted** while, among its rejections, the approvals made by a person and the marks `SYSTEM_REJECTION_HELD` (copies), the latest is a rejection or such a mark. Only an admin approval, or an appeal resolved to `APPROVED`, lifts it: a flag or a refused appeal does not (product owner, 2026-11-30). Standard and campaign quotes and orders apply this to every design whose status is not `APPROVED`.
+
+A text or image change is judged on the words of text layers and the uploads of image layers, by side; place, size, colour and order do not count. Any other difference in words or uploads counts, even one the print shop would not see: it can make a `REJECTED` design `PENDING`, and the ordering rule above is what keeps it from being ordered.
+
+The status is decided in the write transaction with the design row locked, after screening. Every design decision and appeal resolution locks the design before its appeals.
+
+Not covered: the same content created again as a new design; other `PENDING` and `FLAGGED` designs remain orderable (client decision Q28). These rules are about saving the design document: a new thumbnail can still only tighten a status (TTW-237), so the Save button can send an unchanged approved design back to `PENDING` while screening is off.
 
 ## Availability while an appeal is pending
 
@@ -59,7 +86,7 @@ If the challenged decision has `actorKind === ADMIN` and `actorUserId` is set, t
 
 ## Reason codes (string array)
 
-`AI_APPROVE`, `AI_FLAG`, `AI_REJECT`, `AI_UNAVAILABLE`, `AI_NO_CONTENT`, `ADMIN_APPROVE`, `ADMIN_REJECT`, `ADMIN_FLAG`, `LEGACY_BACKFILL`, `APPEAL_UPHELD`, `APPEAL_OVERTURNED`, `SYSTEM_RESUBMIT`
+`AI_APPROVE`, `AI_FLAG`, `AI_REJECT`, `AI_UNAVAILABLE`, `AI_NO_CONTENT`, `ADMIN_APPROVE`, `ADMIN_REJECT`, `ADMIN_FLAG`, `LEGACY_BACKFILL`, `APPEAL_UPHELD`, `APPEAL_OVERTURNED`, `SYSTEM_RESUBMIT`, `SYSTEM_REVIEW_REQUIRED`, `SYSTEM_REJECTION_HELD`
 
 ## Model version
 

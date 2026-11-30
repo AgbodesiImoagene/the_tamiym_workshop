@@ -11,7 +11,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
-import { assertDesignsOrderableBy } from '../pricing/design-order-eligibility';
+import {
+  assertDesignsNotRejected,
+  assertDesignsOrderableBy,
+} from '../pricing/design-order-eligibility';
 import { lockOrderableProducts } from '../pricing/product-orderability';
 import { CreateOrderDto } from './dto/create-order.dto';
 import {
@@ -379,6 +382,11 @@ export class OrdersService {
           await lockOrderableProducts(
             tx,
             quote.items.map((item) => item.variantId),
+          );
+          // TTW-286: the copy must not outlive the check made by the quote.
+          await assertDesignsNotRejected(
+            tx,
+            quote.items.map((item) => item.designId),
           );
           const designSnapshots = await this.snapshotDesigns(
             tx,

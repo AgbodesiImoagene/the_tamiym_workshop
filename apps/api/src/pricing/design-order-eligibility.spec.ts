@@ -25,6 +25,7 @@ describe('assertDesignsOrderableBy', () => {
   const make = (d: unknown, v: unknown = { productId: 'prod-1' }) => ({
     design: { findUnique: jest.fn().mockResolvedValue(d) },
     productVariant: { findUnique: jest.fn().mockResolvedValue(v) },
+    moderationDecision: { findFirst: jest.fn().mockResolvedValue(null) },
   });
   const line = { variantId: 'var-1', designId: 'design-1' };
 
@@ -145,5 +146,38 @@ describe('assertDesignsOrderableBy', () => {
         { variantId: 'var-1', designId: 'design-bad' },
       ]),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  describe('a rejection nobody has lifted (TTW-286)', () => {
+    const withHistory = (status: ModerationStatus, latest: unknown) => ({
+      ...make(design({ moderationStatus: status })),
+      moderationDecision: { findFirst: jest.fn().mockResolvedValue(latest) },
+    });
+
+    it.each([
+      [ModerationStatus.PENDING, { outcome: 'REJECTED', reasonCodes: [] }],
+      [ModerationStatus.FLAGGED, { outcome: 'REJECTED', reasonCodes: [] }],
+      [
+        ModerationStatus.PENDING,
+        { outcome: 'PENDING', reasonCodes: ['SYSTEM_REJECTION_HELD'] },
+      ],
+    ])('refuses a %s design with DESIGN_REJECTED', async (status, latest) => {
+      await expect(
+        assertDesignsOrderableBy(withHistory(status, latest), 'user-1', [line]),
+      ).rejects.toMatchObject({ response: { code: 'DESIGN_REJECTED' } });
+    });
+
+    it.each([
+      ['no such decision', null],
+      ['a later approval', { outcome: 'APPROVED', reasonCodes: [] }],
+    ])('lets a waiting design pass with %s', async (_name, latest) => {
+      await expect(
+        assertDesignsOrderableBy(
+          withHistory(ModerationStatus.PENDING, latest),
+          'user-1',
+          [line],
+        ),
+      ).resolves.toBeUndefined();
+    });
   });
 });
