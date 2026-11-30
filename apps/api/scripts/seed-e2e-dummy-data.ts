@@ -889,6 +889,20 @@ async function main() {
       },
     });
 
+    // TTW-283: the hoodie front also has a print area. The photo must stay visible around it, and
+    // a design must still save.
+    await prisma.printArea.create({
+      data: {
+        id: 'e2e-print-area-hoodie-front',
+        productId: IDS.products.hoodie,
+        productViewId: IDS.productViews.hoodieFront,
+        x: 0.2,
+        y: 0.25,
+        width: 0.6,
+        height: 0.5,
+      },
+    });
+
     await prisma.productOption.createMany({
       data: [
         {

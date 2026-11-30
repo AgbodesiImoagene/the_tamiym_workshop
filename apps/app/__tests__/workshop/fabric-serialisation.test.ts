@@ -3,7 +3,7 @@
  * tests use a fake). The layer id lives in `data`, and Fabric only keeps extra properties
  * in `toObject(props)`: `toJSON()` ignores the list and would drop it on save.
  */
-import { IText } from 'fabric';
+import { IText, Rect } from 'fabric';
 
 // WorkshopCanvas passes custom property names, which Fabric's typings do not list.
 interface Serialisable {
@@ -25,5 +25,15 @@ describe('Fabric serialisation of layer data', () => {
 
   it('drops data from toJSON(), which is why toObject is used', () => {
     expect(text().toJSON().data).toBeUndefined();
+  });
+
+  // TTW-283: the server refuses `clipPath` in a saved design, so the print-area clip of a layer
+  // must stay out of what is saved.
+  it('leaves a clip path marked excludeFromExport out of toObject', () => {
+    const clipped = new IText('Hello', {
+      clipPath: new Rect({ width: 10, height: 10, excludeFromExport: true }),
+    }) as unknown as Serialisable;
+
+    expect(clipped.toObject(['data']).clipPath).toBeUndefined();
   });
 });

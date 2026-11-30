@@ -122,6 +122,8 @@ Found and fixed on 2026-11-21, with the product owner's approval (commit `1582b0
 - Checked in the running app afterwards, with a real product photo and a print area added to the local database only: the painted window is exactly 180 to 420 on both axes.
 
 Decided by the product owner on 2026-11-21: only the print area must be visible. The print-area clip stays on the whole canvas, so the product photo and the customer's layers both show only inside the print area. No change.
+Replaced on 2026-11-30 by [TTW-283](ttw-283-show-the-whole-product-in-the-design-workshop.md): the whole
+product is visible and only the layers are clipped.
 
 ## Completion summary
 

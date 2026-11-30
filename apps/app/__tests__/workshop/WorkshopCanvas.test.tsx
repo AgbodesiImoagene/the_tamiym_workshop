@@ -48,6 +48,9 @@ jest.mock('fabric', () => ({
     set: jest.fn(),
     toJSON: jest.fn().mockReturnValue({}),
   })),
+  util: {
+    enlivenObjects: jest.fn().mockResolvedValue([{ set: jest.fn() }]),
+  },
 }));
 
 import WorkshopCanvas from '@/components/workshop/WorkshopCanvas';
@@ -120,7 +123,8 @@ describe('WorkshopCanvas', () => {
           printArea={SAMPLE_PRINT_AREA}
           templateLayers={[]}
           activeEffects={[]}
-          fabricJson={{ objects: [] }}
+          // TTW-283: the clip is created for a customer layer, so the canvas needs one.
+          fabricJson={{ objects: [{ type: 'i-text', text: 'Saved' }] }}
         />
       );
       const RectMock = jest.requireMock('fabric').Rect;

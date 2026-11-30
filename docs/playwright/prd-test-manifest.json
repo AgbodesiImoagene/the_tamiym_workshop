@@ -224,7 +224,7 @@
     {
       "id": "APP-WORKSHOP-LAYOUT",
       "surface": "app",
-      "feature": "Design workshop layout: dashboard sidebar, left tool rail, product photo behind the canvas, phone width",
+      "feature": "Design workshop layout: dashboard sidebar, left tool rail, whole product photo behind the canvas, print-area outline and save, phone width",
       "prd_ref": "Design Workshop",
       "automation": "automated",
       "tests": ["tests/e2e/app/design-workshop.layout.spec.ts"],

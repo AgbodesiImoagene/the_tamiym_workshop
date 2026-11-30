@@ -216,7 +216,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     handleSaveRef.current = handleSave;
   }, [handleSave]);
 
-  // The canvas shows only the print area, so a new layer starts at its centre (a layer is
+  // Artwork shows only inside the print area, so a new layer starts at its centre (a layer is
   // positioned by its centre). Without a print area the tool's own start position is kept.
   const placeAtPrintAreaCentre = useCallback(
     (layer: Record<string, unknown>): Record<string, unknown> => {

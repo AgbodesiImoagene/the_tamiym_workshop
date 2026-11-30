@@ -1,6 +1,6 @@
 /**
  * TTW-105: a text or an image added from the tools is placed at the centre of the print area,
- * so the customer sees it at once (the canvas shows only the print area). Without a print area
+ * so the customer sees it at once (artwork shows only inside the print area). Without a print area
  * nothing changes: the layer keeps its usual starting position.
  */
 import { useEffect } from 'react';

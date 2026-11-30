@@ -6,7 +6,8 @@ import { test } from '../fixtures/test';
  * rail, the open tool next to it, the canvas with the product photo behind the layers.
  * Layout only: the tools keep working as before.
  * Seeded Classic Tee (`e2e-product-classic-tee`): one designable view, with options.
- * Seeded Campus Hoodie (`e2e-product-campus-hoodie`): its front view has a product photo.
+ * Seeded Campus Hoodie (`e2e-product-campus-hoodie`): its front view has a product photo and a
+ * print area (TTW-283).
  */
 const TEE_PRODUCT_ID = 'e2e-product-classic-tee';
 const HOODIE_PRODUCT_ID = 'e2e-product-campus-hoodie';
@@ -75,6 +76,30 @@ test.describe('Design workshop layout @app', () => {
     await page.goto(`/dashboard/design/new/${TEE_PRODUCT_ID}`);
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect.poll(paintedShare).toBe(0);
+  });
+
+  test('a product with a print area shows the area and saves a design (TTW-283)', async ({
+    customerPage: page,
+  }) => {
+    await page.goto(`/dashboard/design/new/${HOODIE_PRODUCT_ID}`);
+    await expect(page.getByTestId('print-area-outline')).toBeVisible();
+
+    const label = `Area ${Date.now()}`;
+    await page.getByPlaceholder('Enter text…').fill(label);
+    await page.getByRole('button', { name: 'Add to canvas' }).click();
+    await expect(page.getByRole('button', { name: `Select ${label}` })).toBeVisible();
+
+    const created = page.waitForResponse(
+      (response) => response.url().endsWith('/v1/designs') && response.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await created).status()).toBe(201);
+
+    // Saved, reopened: the layer and the outline are there.
+    await expect(page).toHaveURL(/\/dashboard\/design\/[^/]+\/edit/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: `Select ${label}` })).toBeVisible();
+    await expect(page.getByTestId('print-area-outline')).toBeVisible();
   });
 
   test('fits a phone screen', async ({ customerPage: page }) => {

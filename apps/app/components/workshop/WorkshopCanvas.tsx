@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { imageCrossOrigin } from '@/lib/designs';
 import type { FabricJson, PrintArea, TemplateLayer, TemplateEffect } from '@/lib/designs';
 import { DEFAULT_CANVAS_SIZE } from '@/lib/image-resolution';
@@ -95,7 +95,8 @@ function assignLayerIds(canvas: FabricCanvas) {
  * WorkshopCanvas wraps a Fabric.js canvas. It:
  * - Renders template layers as non-interactive FabricImage objects at their zIndex/blendMode
  * - Applies option-value effects (TINT via BlendColor filter, REPLACE_IMAGE by swapping src)
- * - Clips user layers to the PrintArea bounds
+ * - Clips each user layer to the PrintArea bounds, so the whole product stays visible, and
+ *   outlines that area on an editable canvas (TTW-283)
  * - Fires `onLayersChange` on every modification with the serialised user-layer JSON
  * - Gives the editor controls to add, delete, select, reorder, undo and redo customer layers
  *
@@ -145,6 +146,20 @@ export default function WorkshopCanvas({
   });
 
   const buildLayerKey = (layerId: string) => `__template_${layerId}`;
+
+  /** The print area in canvas pixels, placed by its top-left corner. */
+  const printBox = useMemo(
+    () =>
+      printArea
+        ? {
+            left: printArea.x * width,
+            top: printArea.y * height,
+            width: printArea.width * width,
+            height: printArea.height * height,
+          }
+        : null,
+    [printArea, width, height]
+  );
 
   const clearTemplateLayers = useCallback((canvas: FabricCanvas) => {
     const toRemove = canvas.getObjects().filter((o: FabricCanvas) => o.data?.isTemplateLayer);
@@ -214,23 +229,25 @@ export default function WorkshopCanvas({
     [templateLayers, activeEffects, width, height]
   );
 
-  const buildClipPath = useCallback(
-    (canvas: FabricCanvas, fabric: FabricNS) => {
-      if (!printArea) return;
-      const Rect = fabric.Rect;
-      const rect = new Rect({
-        left: printArea.x * width,
-        top: printArea.y * height,
+  /**
+   * TTW-283: the clip belongs to the layer, never to the canvas, which would hide the product.
+   * `excludeFromExport` keeps it out of the saved design (the server refuses `clipPath`): it is
+   * put back every time a layer is added, loaded or restored.
+   */
+  const clipToPrintArea = useCallback(
+    (fabric: FabricNS, layer: FabricCanvas) => {
+      if (!printBox) return;
+      const clipPath = new fabric.Rect({
+        ...printBox,
         // The print area is stored by its top-left corner, not its centre.
         originX: 'left',
         originY: 'top',
-        width: printArea.width * width,
-        height: printArea.height * height,
         absolutePositioned: true,
+        excludeFromExport: true,
       });
-      canvas.clipPath = rect;
+      layer.set({ clipPath });
     },
-    [printArea, width, height]
+    [printBox]
   );
 
   const notifyHistory = useCallback(() => {
@@ -326,13 +343,14 @@ export default function WorkshopCanvas({
   );
 
   const addUserObjects = useCallback(
-    (canvas: FabricCanvas, objects: FabricCanvas[]) => {
+    (canvas: FabricCanvas, fabric: FabricNS, objects: FabricCanvas[]) => {
       objects.forEach((o) => {
         o.set({ selectable: !readOnly, evented: !readOnly });
+        clipToPrintArea(fabric, o);
         canvas.add(o);
       });
     },
-    [readOnly]
+    [readOnly, clipToPrintArea]
   );
 
   const loadUserLayers = useCallback(
@@ -343,7 +361,7 @@ export default function WorkshopCanvas({
       if (fabricRef.current !== canvas) return; // the view changed while loading
       silentRef.current = true;
       try {
-        addUserObjects(canvas, objects);
+        addUserObjects(canvas, fabric, objects);
       } finally {
         silentRef.current = false;
       }
@@ -367,7 +385,7 @@ export default function WorkshopCanvas({
         () => {
           canvas.discardActiveObject?.();
           getUserObjects(canvas).forEach((o: FabricCanvas) => canvas.remove(o));
-          addUserObjects(canvas, objects);
+          addUserObjects(canvas, fabric, objects);
         },
         false
       );
@@ -431,6 +449,7 @@ export default function WorkshopCanvas({
             ...options,
             data: { ...(data as object | undefined), layerId: newLayerId() },
           });
+          clipToPrintArea(fabric, itext);
           canvas.add(itext);
           canvas.setActiveObject(itext);
           canvas.requestRenderAll?.();
@@ -452,6 +471,7 @@ export default function WorkshopCanvas({
             ...options,
             data: { ...(data as object | undefined), layerId: newLayerId() },
           });
+          clipToPrintArea(fabric, img);
           canvas.add(img);
           canvas.setActiveObject(img);
           canvas.requestRenderAll?.();
@@ -513,7 +533,7 @@ export default function WorkshopCanvas({
         },
       };
     },
-    [applyBatch, emitChange, notifyHistory, redrawAfterFonts, restoreSnapshot]
+    [applyBatch, clipToPrintArea, emitChange, notifyHistory, redrawAfterFonts, restoreSnapshot]
   );
 
   // Initialise and tear down Fabric canvas
@@ -539,8 +559,6 @@ export default function WorkshopCanvas({
       });
 
       fabricRef.current = canvas;
-
-      buildClipPath(canvas, fabric);
 
       if (!readOnly) {
         canvas.on('object:modified', () => emitChange(canvas));
@@ -613,6 +631,16 @@ export default function WorkshopCanvas({
   return (
     <div className="relative overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
       <canvas ref={canvasRef} key={viewKey} style={{ width, height, display: 'block' }} />
+      {/* Page markup, not a canvas object: it is in neither the saved design nor the thumbnail.
+          The dark dashes and the light halo show on light and on dark products. */}
+      {printBox && !readOnly && (
+        <div
+          aria-hidden="true"
+          data-testid="print-area-outline"
+          className="pointer-events-none absolute border border-dashed border-foreground outline outline-1 outline-background"
+          style={printBox}
+        />
+      )}
     </div>
   );
 }
