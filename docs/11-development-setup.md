@@ -61,6 +61,9 @@ Required:
   - `apps/app`
   - `apps/admin`
 
+The customer app needs `NEXT_PUBLIC_S3_PUBLIC_URL` (the API's `S3_PUBLIC_URL`) to show
+photos from the file storage: see `apps/app/README.md` (TTW-281).
+
 Minimum API env vars (example names):
 
 - `DATABASE_URL`

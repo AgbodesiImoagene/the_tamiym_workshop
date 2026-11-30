@@ -48,6 +48,10 @@ output` do not contain secret values.
   `S3_PRIVATE_BUCKET` is the private `<prefix>-originals` bucket (customer uploads, ACL
   private, created by `infra/modules/spaces*`). The API refuses to start in production
   when `S3_BUCKET` is set without a distinct `S3_PRIVATE_BUCKET`.
+- Customer app image (TTW-281): build it with
+  `--build-arg NEXT_PUBLIC_S3_PUBLIC_URL=<the value of S3_PUBLIC_URL>`. The allowed photo
+  host is fixed at build time: `secrets.env` at runtime cannot add it, and without the
+  argument the app refuses storage photos.
 - `PAYSTACK_SECRET_KEY` (TTW-248): the API, worker and scheduler refuse to start in
   production while it is missing or still a `PLACEHOLDER_*` value. Set the real key in
   `secrets.env` before deploying.
