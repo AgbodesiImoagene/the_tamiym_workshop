@@ -121,9 +121,13 @@ catalogue becomes unreadable. `.env` and `.env.local` point at a `_dev` database
 4. Restart the API so that it reads the new database.
 
 `seed:dev` writes six categories and 24 active products with colours, sizes, variants, stock,
-naira prices, bulk tiers, a front design view and a drawn picture, plus the account
-`customer@dev.tamiym.test` (password: `DEV_PASSWORD` in
+naira prices, bulk tiers, a front design view and a back one (none for a cap) with their drawn
+pictures, plus the account `customer@dev.tamiym.test` (password: `DEV_PASSWORD` in
 `apps/api/scripts/dev-seed/seed-catalogue.ts`).
+
+A product that exists is never changed: a database filled before TTW-288 keeps its front-only
+products and their smaller print areas. To get the new ones, point `seed:dev` at a new, empty
+development database.
 
 The admin account `admin@dev.tamiym.test` is created only when `DEV_SEED_ADMIN_PASSWORD` is
 set. It follows the registration rules (at least eight characters with an upper case letter, a

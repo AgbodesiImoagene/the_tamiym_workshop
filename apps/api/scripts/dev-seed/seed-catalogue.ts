@@ -27,7 +27,12 @@ import {
   variantsOf,
   type SeedProduct,
 } from './catalogue';
-import { printAreaOf, renderGarmentPicture } from './garment-picture';
+import {
+  hasBack,
+  printAreaOf,
+  renderGarmentPicture,
+  type Side,
+} from './garment-picture';
 import { assertDevDatabase } from './guard';
 
 /**
@@ -171,24 +176,39 @@ async function seedAccount(
   return { email, outcome: 'created', warnings: [] };
 }
 
-type Pictures = Awaited<ReturnType<typeof renderPictures>>;
-
 /** Rendering is slow: it happens before the product's transaction opens. */
-async function renderPictures(product: SeedProduct) {
+async function renderSide(product: SeedProduct, side: Side) {
+  const { garment } = product;
   const { hex } = product.colors[0];
-  // DISPLAY is the workshop's template layer, THUMB the product list card.
+  // DISPLAY is the workshop's template layer, THUMB the small picture of the product.
   return {
-    display: await renderGarmentPicture(product.garment, hex, 800, 'square'),
-    thumb: await renderGarmentPicture(product.garment, hex, 600),
+    side,
+    display: await renderGarmentPicture(garment, hex, 800, 'square', side),
+    thumb: await renderGarmentPicture(garment, hex, 600, 'card', side),
   };
 }
+
+type SidePictures = Awaited<ReturnType<typeof renderSide>>;
+
+/** The front, then the back of a garment that has one. */
+async function renderPictures(product: SeedProduct) {
+  const sides: Side[] = hasBack(product.garment)
+    ? ['front', 'back']
+    : ['front'];
+  const pictures: SidePictures[] = [];
+  for (const side of sides) pictures.push(await renderSide(product, side));
+  return pictures;
+}
+
+/** The front keeps the identifiers it had before the products had a back (TTW-288). */
+const suffixOf = (side: Side) => (side === 'front' ? '' : '-back');
 
 async function writePictures(
   db: Prisma.TransactionClient,
   product: SeedProduct,
-  { display, thumb }: Pictures,
+  { side, display, thumb }: SidePictures,
 ) {
-  const assetId = `seed-dev-media-${product.slug}`;
+  const assetId = `seed-dev-media-${product.slug}${suffixOf(side)}`;
   const asset = {
     sourceType: MediaSourceType.UPLOAD,
     status: MediaAssetStatus.READY,
@@ -214,7 +234,7 @@ async function writePictures(
   ] as const) {
     const derivative = {
       // No object is stored: the URL holds the picture itself.
-      key: `seed-dev/${product.slug}/${type.toLowerCase()}.png`,
+      key: `seed-dev/${product.slug}/${type.toLowerCase()}${suffixOf(side)}.png`,
       url: picture.dataUrl,
       mimeType: 'image/png',
       sizeBytes: picture.bytes,
@@ -231,12 +251,79 @@ async function writePictures(
   return assetId;
 }
 
+/** One side of a product: its picture, design view, print area and workshop layer. */
+async function createSide(
+  db: Prisma.TransactionClient,
+  product: SeedProduct,
+  pictures: SidePictures,
+) {
+  const { side } = pictures;
+  const productId = product.id;
+  const id = (kind: 'image' | 'print-area') =>
+    `seed-dev-${kind}-${product.slug}${suffixOf(side)}`;
+  const front = side === 'front';
+
+  const mediaAssetId = await writePictures(db, product, pictures);
+  const imageId = id('image');
+  await db.productImage.create({
+    data: {
+      id: imageId,
+      productId,
+      mediaAssetId,
+      // The front comes first in the gallery.
+      sortOrder: front ? 0 : 1,
+      altText: front ? product.name : `${product.name} (back)`,
+    },
+  });
+  if (front) {
+    await db.productImageRole.create({
+      data: {
+        id: `seed-dev-thumbnail-${product.slug}`,
+        productId,
+        imageId,
+        role: ImageRole.THUMBNAIL,
+      },
+    });
+  }
+
+  const productViewId = `seed-dev-view-${product.slug}-${side}`;
+  await db.productView.create({
+    data: {
+      id: productViewId,
+      productId,
+      key: side,
+      displayName: front ? 'Front' : 'Back',
+      sortOrder: front ? 0 : 1,
+      isDefault: front,
+    },
+  });
+  await db.printArea.create({
+    data: {
+      id: id('print-area'),
+      productId,
+      productViewId,
+      ...printAreaOf(product.garment, side),
+    },
+  });
+  await db.workshopTemplateLayer.create({
+    data: {
+      id: `seed-dev-layer-${product.slug}${suffixOf(side)}`,
+      productId,
+      productViewId,
+      key: 'base',
+      displayName: 'Product picture',
+      layerType: TemplateLayerType.BASE,
+      imageId,
+    },
+  });
+}
+
 /** Creates one product and everything that belongs to it. The product must not exist. */
 async function createProduct(
   db: Prisma.TransactionClient,
   product: SeedProduct,
   categoryId: string,
-  pictures: Pictures,
+  pictures: SidePictures[],
 ) {
   const productId = product.id;
   await db.product.create({
@@ -326,49 +413,7 @@ async function createProduct(
     })),
   });
 
-  const mediaAssetId = await writePictures(db, product, pictures);
-  const imageId = `seed-dev-image-${product.slug}`;
-  await db.productImage.create({
-    data: { id: imageId, productId, mediaAssetId, altText: product.name },
-  });
-  await db.productImageRole.create({
-    data: {
-      id: `seed-dev-thumbnail-${product.slug}`,
-      productId,
-      imageId,
-      role: ImageRole.THUMBNAIL,
-    },
-  });
-
-  const productViewId = `seed-dev-view-${product.slug}-front`;
-  await db.productView.create({
-    data: {
-      id: productViewId,
-      productId,
-      key: 'front',
-      displayName: 'Front',
-      isDefault: true,
-    },
-  });
-  await db.printArea.create({
-    data: {
-      id: `seed-dev-print-area-${product.slug}`,
-      productId,
-      productViewId,
-      ...printAreaOf(product.garment),
-    },
-  });
-  await db.workshopTemplateLayer.create({
-    data: {
-      id: `seed-dev-layer-${product.slug}`,
-      productId,
-      productViewId,
-      key: 'base',
-      displayName: 'Product picture',
-      layerType: TemplateLayerType.BASE,
-      imageId,
-    },
-  });
+  for (const side of pictures) await createSide(db, product, side);
 }
 
 export async function seedDevCatalogue(

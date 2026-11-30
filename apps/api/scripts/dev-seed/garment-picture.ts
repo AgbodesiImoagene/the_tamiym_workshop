@@ -18,11 +18,23 @@ export type Garment =
  */
 export type Frame = 'card' | 'square';
 
+export type Side = 'front' | 'back';
+
+/** TTW-288: a cap is drawn from the front only. */
+export const hasBack = (garment: Garment): garment is Exclude<Garment, 'cap'> =>
+  garment !== 'cap';
+
 /** The part of the square picture a design may cover, as fractions of the canvas. */
-export function printAreaOf(garment: Garment) {
+export function printAreaOf(garment: Garment, side: Side = 'front') {
+  // TTW-288: 80% of the height from the shoulders to the hem, between the collar and the hem
+  // seam, on a side with nothing else in the way.
+  if (side === 'back' || garment === 'tee' || garment === 'long-sleeve') {
+    return { x: 0.36, y: 0.32, width: 0.28, height: 0.412 };
+  }
   if (garment === 'cap') return { x: 0.37, y: 0.37, width: 0.26, height: 0.18 };
   // A polo prints below its button placket.
   if (garment === 'polo') return { x: 0.36, y: 0.5, width: 0.28, height: 0.2 };
+  // The collar of a sweatshirt, and the hood and pocket of a hoodie, limit the front.
   return { x: 0.36, y: 0.39, width: 0.28, height: 0.24 };
 }
 
@@ -50,6 +62,9 @@ const SHORT_SLEEVES =
 const LONG_SLEEVES =
   'M160 52 L126 64 L102 96 L66 232 L98 242 L132 136 L132 258 L268 258 L268 136 L302 242 L334 232 L298 96 L274 64 L240 52 Q200 84 160 52 Z';
 const CUFFS_AND_HEM = 'M69 220 L102 230 M298 230 L331 220 M132 244 L268 244';
+/** The same outlines seen from behind: the neck is cut higher. */
+const higherNeck = (path: string) => path.replace('Q200 84', 'Q200 64');
+const BACK_NECK = 'M154 55 Q200 74 246 55';
 
 const DRAWINGS: Record<Garment, (hex: string) => string> = {
   tee: (hex) =>
@@ -82,11 +97,39 @@ const DRAWINGS: Record<Garment, (hex: string) => string> = {
     seam('M200 80 Q158 118 154 178 M200 80 Q242 118 246 178'),
 };
 
+const BACKS: Record<Exclude<Garment, 'cap'>, (hex: string) => string> = {
+  tee: (hex) =>
+    shape(higherNeck(SHORT_SLEEVES), hex) +
+    seam(`${BACK_NECK} M132 122 L132 100 M268 122 L268 100`),
+  'long-sleeve': (hex) =>
+    shape(higherNeck(LONG_SLEEVES), hex) +
+    seam(`${BACK_NECK} ${CUFFS_AND_HEM}`),
+  polo: (hex) =>
+    shape(higherNeck(SHORT_SLEEVES), hex) +
+    shape('M160 52 Q200 64 240 52 L246 62 Q200 80 154 62 Z', hex) +
+    seam('M132 122 L132 100 M268 122 L268 100'),
+  // The hood stays up, clear of the print area.
+  hoodie: (hex) =>
+    shape(higherNeck(LONG_SLEEVES), hex) +
+    shape('M154 58 Q150 14 200 14 Q250 14 246 58 Q200 76 154 58 Z', hex) +
+    seam(`M200 14 L200 67 ${CUFFS_AND_HEM}`),
+  sweatshirt: (hex) =>
+    shape(higherNeck(LONG_SLEEVES), hex) +
+    seam(`${BACK_NECK} M150 59 Q200 84 250 59 ${CUFFS_AND_HEM}`),
+};
+
+function drawingOf(garment: Garment, side: Side) {
+  if (side === 'front') return DRAWINGS[garment];
+  if (!hasBack(garment)) throw new Error(`A ${garment} has no back drawing`);
+  return BACKS[garment];
+}
+
 export async function renderGarmentPicture(
   garment: Garment,
   hex: string,
   width: number,
   frame: Frame = 'card',
+  side: Side = 'front',
 ): Promise<GarmentPicture> {
   // The colour goes into the SVG markup: nothing but a hex may get there.
   if (!HEX.test(hex)) {
@@ -99,7 +142,7 @@ export async function renderGarmentPicture(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 ${top} 400 ${boxHeight}">` +
     `<rect y="${top}" width="400" height="${boxHeight}" fill="${BACKGROUND}"/>` +
     '<ellipse cx="200" cy="272" rx="96" ry="7" fill="#1f2937" fill-opacity="0.08"/>' +
-    DRAWINGS[garment](hex) +
+    drawingOf(garment, side)(hex) +
     '</svg>';
   const png = await sharp(Buffer.from(svg))
     .png({ palette: true, compressionLevel: 9 })

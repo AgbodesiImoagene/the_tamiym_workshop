@@ -1,6 +1,7 @@
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { CATEGORIES, PRODUCTS, variantsOf } from './catalogue';
+import { printAreaOf } from './garment-picture';
 import {
   DEV_PASSWORD,
   describeAccounts,
@@ -17,10 +18,11 @@ jest.mock('./garment-picture', () => ({
     hex: string,
     width: number,
     frame = 'card',
+    side = 'front',
   ) => {
     const height = frame === 'square' ? width : (width * 3) / 4;
     return Promise.resolve({
-      dataUrl: `data:image/png;base64,${garment}-${hex}-${width}x${height}`,
+      dataUrl: `data:image/png;base64,${garment}-${side}-${hex}-${width}x${height}`,
       width,
       height,
       bytes: 1,
@@ -163,6 +165,8 @@ type FakeDatabase = ReturnType<typeof fakeDatabase>;
 
 const DEV_URL = 'postgresql://postgres@localhost:5432/tamiym_workshop_dev';
 const VARIANTS = PRODUCTS.flatMap(variantsOf).length;
+/** Every garment but the cap has a back (TTW-288). */
+const WITH_BACK = PRODUCTS.filter((product) => product.garment !== 'cap');
 /** Made up at each run: no admin password is written in the repository. */
 const ADMIN = { adminPassword: `Aa1!${randomUUID()}` };
 const CUSTOMER_EMAIL = 'customer@dev.tamiym.test';
@@ -349,7 +353,10 @@ describe('seedDevCatalogue (TTW-276)', () => {
     const db = await seeded();
 
     for (const { id: productId } of PRODUCTS) {
-      const image = one(db, 'productImage', { productId });
+      const image = one(db, 'productImage', {
+        id: `seed-dev-image-${productId.replace('seed-dev-product-', '')}`,
+        productId,
+      });
       expect(one(db, 'productImageRole', { productId })).toMatchObject({
         role: 'THUMBNAIL',
         imageId: image.id,
@@ -364,13 +371,110 @@ describe('seedDevCatalogue (TTW-276)', () => {
         expect(derivative.height / derivative.width).toBe(ratio);
         expect(derivative.url).toMatch(/^data:image\/png;base64,/);
       }
-      const view = one(db, 'productView', { productId });
-      expect(view).toMatchObject({ key: 'front', isDefault: true });
-      expect(one(db, 'printArea', { productId }).productViewId).toBe(view.id);
-      expect(one(db, 'workshopTemplateLayer', { productId })).toMatchObject({
-        productViewId: view.id,
-        imageId: image.id,
+      const view = one(db, 'productView', { productId, key: 'front' });
+      expect(view).toMatchObject({ isDefault: true });
+      one(db, 'printArea', { productId, productViewId: view.id });
+      expect(
+        one(db, 'workshopTemplateLayer', { productViewId: view.id }),
+      ).toMatchObject({ productId, imageId: image.id });
+    }
+  });
+
+  it('gives every garment but the cap a back view that fits together (TTW-288)', async () => {
+    const db = await seeded();
+
+    expect(WITH_BACK.length).toBeLessThan(PRODUCTS.length);
+    for (const { id: productId, garment, name } of WITH_BACK) {
+      const view = one(db, 'productView', { productId, key: 'back' });
+      expect(view).toMatchObject({
+        displayName: 'Back',
+        sortOrder: 1,
+        isDefault: false,
       });
+      expect(
+        one(db, 'printArea', { productId, productViewId: view.id }),
+      ).toMatchObject(printAreaOf(garment, 'back'));
+      const layer = one(db, 'workshopTemplateLayer', {
+        productViewId: view.id,
+      });
+      expect(layer).toMatchObject({ productId, layerType: 'BASE' });
+      const image = one(db, 'productImage', { id: layer.imageId });
+      // After the front, which stays the first picture and the thumbnail.
+      expect(image).toMatchObject({
+        productId,
+        sortOrder: 1,
+        altText: `${name} (back)`,
+      });
+      for (const type of ['DISPLAY', 'THUMB']) {
+        const derivative = one(db, 'mediaDerivative', {
+          assetId: image.mediaAssetId,
+          type,
+        });
+        expect(derivative.url).toContain(`${garment}-back-`);
+      }
+      expect(
+        db.rows('productImageRole').filter((role) => role.imageId === image.id),
+      ).toEqual([]);
+    }
+  });
+
+  it('writes one of each row per side, and no other (TTW-288)', async () => {
+    const db = await seeded();
+
+    for (const model of [
+      'productImage',
+      'productView',
+      'printArea',
+      'workshopTemplateLayer',
+      'mediaAsset',
+    ]) {
+      expect([model, db.rows(model).length]).toEqual([
+        model,
+        PRODUCTS.length + WITH_BACK.length,
+      ]);
+    }
+  });
+
+  it('keeps the front as it was: identifiers, first place and print area (TTW-288)', async () => {
+    const db = await seeded();
+
+    for (const { id: productId, slug, garment } of PRODUCTS) {
+      const imageId = `seed-dev-image-${slug}`;
+      const viewId = `seed-dev-view-${slug}-front`;
+      const assetId = `seed-dev-media-${slug}`;
+      expect(one(db, 'productImage', { id: imageId })).toMatchObject({
+        productId,
+        mediaAssetId: assetId,
+        sortOrder: 0,
+      });
+      expect(one(db, 'productView', { id: viewId })).toMatchObject({
+        productId,
+        sortOrder: 0,
+      });
+      expect(
+        one(db, 'printArea', { id: `seed-dev-print-area-${slug}` }),
+      ).toMatchObject({
+        productViewId: viewId,
+        ...printAreaOf(garment, 'front'),
+      });
+      expect(
+        one(db, 'workshopTemplateLayer', { id: `seed-dev-layer-${slug}` }),
+      ).toMatchObject({ productViewId: viewId, imageId });
+      for (const type of ['DISPLAY', 'THUMB']) {
+        expect(one(db, 'mediaDerivative', { assetId, type }).key).toBe(
+          `seed-dev/${slug}/${type.toLowerCase()}.png`,
+        );
+      }
+    }
+  });
+
+  it('gives the cap its front view only (TTW-288)', async () => {
+    const db = await seeded();
+
+    for (const { id: productId, garment } of PRODUCTS) {
+      if (garment !== 'cap') continue;
+      expect(one(db, 'productView', { productId }).key).toBe('front');
+      one(db, 'productImage', { productId });
     }
   });
 
@@ -618,7 +722,9 @@ describe('seedDevCatalogue (TTW-276)', () => {
       variantsCreated: variantsOf(product).length,
     });
     expect(db.rows('productVariant')).toHaveLength(VARIANTS);
-    expect(db.rows('mediaAsset')).toHaveLength(PRODUCTS.length);
+    expect(db.rows('mediaAsset')).toHaveLength(
+      PRODUCTS.length + WITH_BACK.length,
+    );
   });
 
   it('reuses a category found by its name or its identifier', async () => {
