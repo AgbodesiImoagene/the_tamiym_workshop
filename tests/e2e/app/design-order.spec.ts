@@ -40,6 +40,20 @@ async function createDesign(context: BrowserContext, csrfToken: string, name: st
   return (await created.json()) as { id: string; name: string };
 }
 
+/** A 1 px picture: enough to see that the product page shows what the design stores. */
+const THUMBNAIL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+async function uploadThumbnail(context: BrowserContext, csrfToken: string, designId: string) {
+  const uploaded = await context.request.post(`${urls.api}/v1/designs/${designId}/thumbnail`, {
+    headers: { Origin: originForSurface('CUSTOMER'), 'x-csrf-token': csrfToken },
+    multipart: { thumbnail: { name: 'thumb.png', mimeType: 'image/png', buffer: THUMBNAIL } },
+  });
+  expect(uploaded.ok(), await uploaded.text()).toBeTruthy();
+}
+
 async function orderFromList(page: Page, designName: string) {
   await page.goto('/dashboard/design');
   const card = page.getByRole('article').filter({ hasText: designName });
@@ -68,6 +82,8 @@ test.describe('Order saved designs @comprehensive @app', () => {
       const csrfToken = ((await me.json()) as { csrf_token?: string }).csrf_token ?? '';
       const first = await createDesign(context, csrfToken, `Logo A ${stamp}`);
       const second = await createDesign(context, csrfToken, `Logo B ${stamp}`);
+      // Only the first design has a picture.
+      await uploadThumbnail(context, csrfToken, first.id);
 
       let orderId: string | undefined;
       page.on('response', async (response) => {
@@ -91,6 +107,12 @@ test.describe('Order saved designs @comprehensive @app', () => {
 
       // Design A in Navy Medium and White Large, priced by the server before it goes to the cart.
       await orderFromList(page, first.name);
+      // TTW-289: the picture of the design leads the gallery and really loads.
+      const picture = page.getByRole('img', { name: `Your design: ${first.name}` });
+      await expect(picture).toBeVisible();
+      await expect
+        .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
       await page.getByLabel('Quantity for Medium').fill('1');
       await page.getByRole('button', { name: 'White' }).click();
       await page.getByLabel('Quantity for Large').fill('1');
@@ -101,6 +123,7 @@ test.describe('Order saved designs @comprehensive @app', () => {
 
       // Design B on the same Medium variant.
       await orderFromList(page, second.name);
+      await expect(page.getByRole('img', { name: /^Your design:/ })).toHaveCount(0);
       await page.getByLabel('Quantity for Medium').fill('1');
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await expect(page.getByText(/1 item was added to your cart/i)).toBeVisible();

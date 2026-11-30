@@ -29,6 +29,8 @@ import { useCurrentUser } from '@/lib/current-user';
 
 const MAX_UNTRACKED_QUANTITY = 999;
 const MAX_RELATED_PRODUCTS = 4;
+/** The gallery entry of the ordered design (TTW-289). */
+const DESIGN_IMAGE_ID = 'ordered-design';
 
 function clampQuantity(raw: string, max: number | null) {
   const parsed = Number.parseInt(raw, 10);
@@ -55,7 +57,10 @@ function ProductDetailContent({ productId }: { productId: string }) {
 
   const { user } = useCurrentUser();
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState(0);
+  // Null: the first picture of the gallery.
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  // The design picture that did not load (see `designImageVersion`).
+  const [brokenDesignImage, setBrokenDesignImage] = useState<string | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [cartMessage, setCartMessage] = useState<string | null>(null);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
@@ -92,7 +97,6 @@ function ProductDetailContent({ productId }: { productId: string }) {
     () => (product && activeGroup ? imagesForColor(product, activeGroup) : []),
     [product, activeGroup]
   );
-  const mainImage = images[selectedImage] ?? images[0];
   const price = product ? headlinePrice(product, activeGroup) : null;
   const bulkTables = product ? bulkTierTables(product, activeGroup) : [];
   const inStock = activeGroup?.choices.some((choice) => choice.purchasable) ?? false;
@@ -127,6 +131,19 @@ function ProductDetailContent({ productId }: { productId: string }) {
           : null
     : null;
   const designPending = !!designId && !designError && !design;
+
+  // TTW-289: the picture of a design that can be ordered leads the gallery.
+  const designImage = designThumbnailSrc(design?.thumbnailUrl);
+  // The address never changes: a design saved again is another picture, worth another try.
+  const designImageVersion = `${designImage} ${design?.updatedAt}`;
+  const dropDesignImage = () => setBrokenDesignImage(designImageVersion);
+  const gallery = [
+    ...(design && !designError && designImage && designImageVersion !== brokenDesignImage
+      ? [{ id: DESIGN_IMAGE_ID, url: designImage, altText: `Your design: ${design.name}` }]
+      : []),
+    ...images,
+  ];
+  const mainImage = gallery.find((image) => image.id === selectedImageId) ?? gallery[0];
 
   const changeQuantities = () => {
     quoteRequestId.current += 1;
@@ -175,7 +192,6 @@ function ProductDetailContent({ productId }: { productId: string }) {
 
   const addToCart = () => {
     if (!product || totalQuantity === 0) return;
-    const designImage = designThumbnailSrc(design?.thumbnailUrl);
     for (const { group, choice, quantity } of chosen) {
       // The quote (when asked for) includes the design's view surcharge. Display only: checkout quotes again.
       const quoted = quote?.items.find((line) => line.variantId === choice.variantId);
@@ -244,9 +260,14 @@ function ProductDetailContent({ productId }: { productId: string }) {
                 <div className="relative h-[360px] w-full overflow-hidden rounded-[28px] border border-border bg-muted">
                   {mainImage ? (
                     <Image
+                      // One element per picture: none inherits the load or error of another.
+                      key={mainImage.id}
                       src={mainImage.url}
                       alt={mainImage.altText || product.name}
                       fill
+                      // A design picture is private: the browser loads it with the session cookie.
+                      unoptimized={mainImage.id === DESIGN_IMAGE_ID}
+                      onError={mainImage.id === DESIGN_IMAGE_ID ? dropDesignImage : undefined}
                       className="object-contain p-5"
                       sizes="(min-width: 1024px) 45vw, 100vw"
                     />
@@ -254,21 +275,27 @@ function ProductDetailContent({ productId }: { productId: string }) {
                     <ProductImagePlaceholder />
                   )}
                 </div>
-                {images.length > 1 ? (
+                {gallery.length > 1 ? (
                   <div className="flex flex-wrap gap-2">
-                    {images.map((image, index) => (
+                    {gallery.map((image) => (
                       <button
                         key={image.id}
                         type="button"
-                        aria-label={`Show image ${index + 1}`}
+                        aria-label={
+                          image.id === DESIGN_IMAGE_ID
+                            ? 'Show your design'
+                            : `Show image ${images.findIndex(({ id }) => id === image.id) + 1}`
+                        }
                         aria-pressed={image.id === mainImage?.id}
-                        onClick={() => setSelectedImage(index)}
+                        onClick={() => setSelectedImageId(image.id)}
                         className="relative h-16 w-16 overflow-hidden rounded-md border border-border bg-muted aria-pressed:border-primary"
                       >
                         <Image
                           src={image.url}
                           alt=""
                           fill
+                          unoptimized={image.id === DESIGN_IMAGE_ID}
+                          onError={image.id === DESIGN_IMAGE_ID ? dropDesignImage : undefined}
                           className="object-contain p-1"
                           sizes="64px"
                         />
@@ -389,7 +416,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                               aria-pressed={group.code === activeGroup?.code}
                               onClick={() => {
                                 setSelectedColor(group.code);
-                                setSelectedImage(0);
+                                setSelectedImageId(null);
                               }}
                               className={
                                 group.hex

@@ -25,8 +25,10 @@ jest.mock('next/navigation', () => ({
 
 jest.mock('next/image', () => ({
   __esModule: true,
-  // eslint-disable-next-line @next/next/no-img-element
-  default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+  default: ({ src, alt, onError }: { src: string; alt: string; onError?: () => void }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} onError={onError} />
+  ),
 }));
 
 jest.mock('@/components/customer-dashboard-shell', () => ({
@@ -303,5 +305,188 @@ describe('product page for a saved design (TTW-058)', () => {
     expect(getCart()?.lines[0].designId).toBeNull();
     expect(designMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Get price' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the design in the product gallery (TTW-289)', () => {
+  const photos = [
+    { id: 'front', url: '/front.png', altText: 'Tee front' },
+    { id: 'back', url: '/back.png', altText: 'Tee back' },
+  ];
+  const mainPicture = () => screen.queryByRole('img', { name: 'Your design: Summer logo' });
+  const designButton = () => screen.queryByRole('button', { name: 'Show your design' });
+
+  beforeEach(() => {
+    detailMock.mockResolvedValue({ ...detail, images: photos });
+  });
+
+  /** The page once the product and the design are both there. */
+  async function renderReady() {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Classic Tee', level: 1 });
+    await screen.findByText('Summer logo');
+  }
+
+  it('shows the design in the large box, with the photos beside it', async () => {
+    await renderReady();
+
+    expect(mainPicture()).toHaveAttribute('src', expect.stringContaining('/designs/d1/thumbnail'));
+    expect(screen.queryByRole('img', { name: 'Tee front' })).not.toBeInTheDocument();
+    expect(designButton()).toHaveAttribute('aria-pressed', 'true');
+    for (const name of ['Show image 1', 'Show image 2']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    }
+  });
+
+  it('switches to a photo and back to the design', async () => {
+    await renderReady();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }));
+    expect(screen.getByRole('img', { name: 'Tee back' })).toBeInTheDocument();
+    expect(mainPicture()).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show your design' }));
+    expect(mainPicture()).toBeInTheDocument();
+  });
+
+  it('comes back to the design when the colour changes', async () => {
+    const coloured = (id: string, code: string, name: string) => ({
+      ...variant(id, 'S'),
+      optionValues: [
+        {
+          option: { code: 'color', name: 'Color' },
+          optionValue: { valueCode: code, displayName: name },
+        },
+        ...variant(id, 'S').optionValues,
+      ],
+    });
+    detailMock.mockResolvedValue({
+      ...detail,
+      images: photos,
+      variants: [coloured('v-blue', 'blue', 'Blue'), coloured('v-red', 'red', 'Red')],
+    });
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Show image 1' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Red' }));
+
+    expect(mainPicture()).toBeInTheDocument();
+  });
+
+  it('shows the design alone when the product has no photo', async () => {
+    detailMock.mockResolvedValue(detail);
+    await renderReady();
+
+    expect(mainPicture()).toBeInTheDocument();
+    expect(screen.queryByText('Image not available')).not.toBeInTheDocument();
+    expect(designButton()).not.toBeInTheDocument();
+  });
+
+  it('falls back to the photos when the design picture does not load', async () => {
+    await renderReady();
+
+    fireEvent.error(mainPicture() as HTMLElement);
+
+    expect(mainPicture()).not.toBeInTheDocument();
+    expect(designButton()).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tee front' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['has no picture', { thumbnailUrl: null }],
+    ['has a protocol-relative address', { thumbnailUrl: '//elsewhere.example/x.png' }],
+    ['was rejected', { moderationStatus: 'REJECTED' as const }],
+    ['is for another product', { productId: 'p9' }],
+  ])('keeps the photos when the design %s', async (_case, overrides) => {
+    designMock.mockResolvedValue(makeDesign(overrides));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Classic Tee', level: 1 });
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    await waitFor(() => expect(designMock).toHaveBeenCalled());
+    await act(async () => {});
+
+    expect(screen.getByRole('img', { name: 'Tee front' })).toBeInTheDocument();
+    expect(mainPicture()).not.toBeInTheDocument();
+    expect(designButton()).not.toBeInTheDocument();
+  });
+
+  it('drops a design picture that fails in the strip', async () => {
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }));
+    const stripPicture = designButton()?.querySelector('img') as HTMLElement;
+
+    fireEvent.error(stripPicture);
+
+    expect(designButton()).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tee back' })).toBeInTheDocument();
+  });
+
+  it('tries the picture again once the design has changed', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProductDetailPage />
+      </QueryClientProvider>
+    );
+    await screen.findByRole('img', { name: 'Your design: Summer logo' });
+    fireEvent.error(mainPicture() as HTMLElement);
+    expect(mainPicture()).not.toBeInTheDocument();
+
+    // Saved again elsewhere: the same address, a newer design.
+    designMock.mockResolvedValue(makeDesign({ updatedAt: '2026-11-02T00:00:00Z' }));
+    await act(() => client.invalidateQueries({ queryKey: ['dashboard-design'] }));
+
+    await waitFor(() => expect(mainPicture()).toBeInTheDocument());
+  });
+
+  it('does not reuse the element of a photo for the design picture', async () => {
+    let arrive: (design: Design) => void = () => {};
+    designMock.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    renderPage();
+    const photo = await screen.findByRole('img', { name: 'Tee front' });
+
+    await act(async () => arrive(makeDesign()));
+
+    // A reused element would show the old photo, or keep its error, under the new name.
+    expect(await screen.findByRole('img', { name: 'Your design: Summer logo' })).not.toBe(photo);
+  });
+
+  it('keeps a photo chosen before the design arrived', async () => {
+    let arrive: (design: Design) => void = () => {};
+    designMock.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    renderPage();
+    await screen.findByRole('img', { name: 'Tee front' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }));
+
+    await act(async () => arrive(makeDesign()));
+
+    await screen.findByRole('button', { name: 'Show your design' });
+    expect(screen.getByRole('img', { name: 'Tee back' })).toBeInTheDocument();
+  });
+
+  it('shows the placeholder when the only picture does not load', async () => {
+    detailMock.mockResolvedValue(detail);
+    await renderReady();
+
+    fireEvent.error(mainPicture() as HTMLElement);
+
+    expect(screen.getByText('Image not available')).toBeInTheDocument();
+  });
+
+  it('keeps the photos when the design cannot be found', async () => {
+    designMock.mockRejectedValue({ statusCode: 404, message: 'Not found' });
+    renderPage();
+    await screen.findByText(/this design could not be found/i);
+
+    expect(screen.getByRole('img', { name: 'Tee front' })).toBeInTheDocument();
+    expect(designButton()).not.toBeInTheDocument();
+  });
+
+  it('keeps the photos when no design is ordered', async () => {
+    mockDesignId = null;
+    renderPage();
+
+    expect(await screen.findByRole('img', { name: 'Tee front' })).toBeInTheDocument();
+    expect(designButton()).not.toBeInTheDocument();
   });
 });
