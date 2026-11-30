@@ -107,12 +107,17 @@ test.describe('Order saved designs @comprehensive @app', () => {
 
       // Design A in Navy Medium and White Large, priced by the server before it goes to the cart.
       await orderFromList(page, first.name);
-      // TTW-289: the picture of the design leads the gallery and really loads.
-      const picture = page.getByRole('img', { name: `Your design: ${first.name}` });
-      await expect(picture).toBeVisible();
-      await expect
-        .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
-        .toBeGreaterThan(0);
+      // TTW-289 and TTW-292: the drawn side leads the gallery, and the stored picture, which is
+      // private, really loads in the card.
+      for (const picture of [
+        page.getByRole('img', { name: `Your design: ${first.name}, Front`, exact: true }),
+        page.getByRole('img', { name: first.name, exact: true }),
+      ]) {
+        await expect(picture).toBeVisible();
+        await expect
+          .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+      }
       await page.getByLabel('Quantity for Medium').fill('1');
       await page.getByRole('button', { name: 'White' }).click();
       await page.getByLabel('Quantity for Large').fill('1');
@@ -123,7 +128,10 @@ test.describe('Order saved designs @comprehensive @app', () => {
 
       // Design B on the same Medium variant.
       await orderFromList(page, second.name);
-      await expect(page.getByRole('img', { name: /^Your design:/ })).toHaveCount(0);
+      // TTW-292: it has no stored picture, so its sides are drawn from what is saved.
+      await expect(
+        page.getByRole('img', { name: `Your design: ${second.name}, Front` })
+      ).toBeVisible();
       await page.getByLabel('Quantity for Medium').fill('1');
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await expect(page.getByText(/1 item was added to your cart/i)).toBeVisible();

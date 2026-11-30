@@ -59,6 +59,11 @@ interface WorkshopCanvasProps {
   onReadyChange?: (ready: boolean) => void;
   /** A saved layer of the view could not be loaded: the controls will not come (TTW-290). */
   onLoadFailed?: () => void;
+  /**
+   * A picture of the product did not load. Said before the canvas is ready: it is usable, but
+   * what it shows is not the whole product (TTW-292).
+   */
+  onTemplateFailed?: () => void;
   /** Receives the canvas controls once the canvas is ready (editable canvases only). */
   controlRef?: { current: WorkshopCanvasControls | null };
   readOnly?: boolean;
@@ -122,6 +127,7 @@ export default function WorkshopCanvas({
   onHistoryChange,
   onReadyChange,
   onLoadFailed,
+  onTemplateFailed,
   controlRef,
   readOnly = false,
 }: WorkshopCanvasProps) {
@@ -147,12 +153,14 @@ export default function WorkshopCanvas({
   const onHistoryChangeRef = useRef(onHistoryChange);
   const onReadyChangeRef = useRef(onReadyChange);
   const onLoadFailedRef = useRef(onLoadFailed);
+  const onTemplateFailedRef = useRef(onTemplateFailed);
   useEffect(() => {
     onLayersChangeRef.current = onLayersChange;
     onSelectionChangeRef.current = onSelectionChange;
     onHistoryChangeRef.current = onHistoryChange;
     onReadyChangeRef.current = onReadyChange;
     onLoadFailedRef.current = onLoadFailed;
+    onTemplateFailedRef.current = onTemplateFailed;
   });
 
   const buildLayerKey = (layerId: string) => `__template_${layerId}`;
@@ -640,12 +648,14 @@ export default function WorkshopCanvas({
         historyRef.current = createLayerHistory(JSON.stringify(serialiseUserObjects(canvas)));
         emitChange(canvas);
         notifyHistory();
+        if (templateError) onTemplateFailedRef.current?.();
         if (!readOnly && controlRef) {
           controlRef.current = buildControls(canvas, fabric);
           readyReported = true;
           onReadyChangeRef.current?.(true);
         }
-        if (templateError) throw templateError;
+        // Left to whoever listens; otherwise it stays an error of the page.
+        if (templateError && !onTemplateFailedRef.current) throw templateError;
       })();
     });
 

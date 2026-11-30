@@ -353,6 +353,34 @@ describe('WorkshopCanvas when a saved layer cannot be loaded (TTW-284)', () => {
     await waitFor(() => expect(onLoadFailed).toHaveBeenCalledTimes(1));
   });
 
+  it('says that the product picture did not load before it says it is ready (TTW-292)', async () => {
+    const calls: string[] = [];
+    const fromURL = (jest.requireMock('fabric') as { FabricImage: { fromURL: jest.Mock } })
+      .FabricImage.fromURL;
+    fromURL.mockRejectedValueOnce(new Error('404'));
+    const rejections: unknown[] = [];
+    const keep = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', keep);
+
+    render(
+      <WorkshopCanvas
+        viewKey="front"
+        printArea={null}
+        templateLayers={PICTURES.front}
+        activeEffects={NO_EFFECTS}
+        fabricJson={saved}
+        controlRef={{ current: null }}
+        onTemplateFailed={() => calls.push('template failed')}
+        onReadyChange={(ready) => ready && calls.push('ready')}
+      />
+    );
+
+    await waitFor(() => expect(calls).toContain('ready'));
+    await settle();
+    process.off('unhandledRejection', keep);
+    expect(calls).toEqual(['template failed', 'ready']);
+  });
+
   it('tries again when the side is opened again, and drops the message', async () => {
     enliven().mockRejectedValueOnce(new Error('network'));
     const { open, onLayersChange, onReadyChange } = renderSaved();

@@ -4,6 +4,7 @@ import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { ProductCard } from '@/components/product-card';
 import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
 import { ProductLikeButton } from '@/components/product-like-button';
+import { useDesignFacePictures } from '@/components/workshop/design-face-pictures';
 import { ApiError } from '@/lib/auth';
 import { addCartItem } from '@/lib/cart-store';
 import { quoteOrder, type OrderQuote } from '@/lib/checkout';
@@ -29,8 +30,16 @@ import { useCurrentUser } from '@/lib/current-user';
 
 const MAX_UNTRACKED_QUANTITY = 999;
 const MAX_RELATED_PRODUCTS = 4;
-/** The gallery entry of the ordered design (TTW-289). */
+/** The gallery entry of the stored picture of the ordered design (TTW-289). */
 const DESIGN_IMAGE_ID = 'ordered-design';
+
+interface GalleryImage {
+  id: string;
+  url: string;
+  altText: string | null;
+  /** Name of the thumbnail button of a design picture; a product photo is numbered. */
+  designLabel?: string;
+}
 
 function clampQuantity(raw: string, max: number | null) {
   const parsed = Number.parseInt(raw, 10);
@@ -132,17 +141,35 @@ function ProductDetailContent({ productId }: { productId: string }) {
     : null;
   const designPending = !!designId && !designError && !design;
 
-  // TTW-289: the picture of a design that can be ordered leads the gallery.
+  // TTW-289: the pictures of a design that can be ordered lead the gallery.
+  const orderable = product && design && !designError ? design : undefined;
+  // TTW-292: one picture per side with artwork, drawn from the saved design.
+  const { faces, drawing } = useDesignFacePictures(orderable);
   const designImage = designThumbnailSrc(design?.thumbnailUrl);
   // The address never changes: a design saved again is another picture, worth another try.
   const designImageVersion = `${designImage} ${design?.updatedAt}`;
   const dropDesignImage = () => setBrokenDesignImage(designImageVersion);
-  const gallery = [
-    ...(design && !designError && designImage && designImageVersion !== brokenDesignImage
-      ? [{ id: DESIGN_IMAGE_ID, url: designImage, altText: `Your design: ${design.name}` }]
-      : []),
-    ...images,
-  ];
+  // Until every side is drawn, and when one cannot be, the stored picture stands for them.
+  const designPictures: GalleryImage[] = !orderable
+    ? []
+    : faces.length > 0
+      ? faces.map((face) => ({
+          id: `${DESIGN_IMAGE_ID}-${face.key}`,
+          url: face.url,
+          altText: `Your design: ${orderable.name}, ${face.label}`,
+          designLabel: `Show your design: ${face.label}`,
+        }))
+      : designImage && designImageVersion !== brokenDesignImage
+        ? [
+            {
+              id: DESIGN_IMAGE_ID,
+              url: designImage,
+              altText: `Your design: ${orderable.name}`,
+              designLabel: 'Show your design',
+            },
+          ]
+        : [];
+  const gallery: GalleryImage[] = [...designPictures, ...images];
   const mainImage = gallery.find((image) => image.id === selectedImageId) ?? gallery[0];
 
   const changeQuantities = () => {
@@ -228,6 +255,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
 
   return (
     <>
+      {drawing}
       <div className="mt-10 space-y-8 lg:mt-0">
         <Link
           href="/dashboard/products"
@@ -266,7 +294,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                       alt={mainImage.altText || product.name}
                       fill
                       // A design picture is private: the browser loads it with the session cookie.
-                      unoptimized={mainImage.id === DESIGN_IMAGE_ID}
+                      unoptimized={!!mainImage.designLabel}
                       onError={mainImage.id === DESIGN_IMAGE_ID ? dropDesignImage : undefined}
                       className="object-contain p-5"
                       sizes="(min-width: 1024px) 45vw, 100vw"
@@ -282,9 +310,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
                         key={image.id}
                         type="button"
                         aria-label={
-                          image.id === DESIGN_IMAGE_ID
-                            ? 'Show your design'
-                            : `Show image ${images.findIndex(({ id }) => id === image.id) + 1}`
+                          image.designLabel ??
+                          `Show image ${images.findIndex(({ id }) => id === image.id) + 1}`
                         }
                         aria-pressed={image.id === mainImage?.id}
                         onClick={() => setSelectedImageId(image.id)}
@@ -294,7 +321,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                           src={image.url}
                           alt=""
                           fill
-                          unoptimized={image.id === DESIGN_IMAGE_ID}
+                          unoptimized={!!image.designLabel}
                           onError={image.id === DESIGN_IMAGE_ID ? dropDesignImage : undefined}
                           className="object-contain p-1"
                           sizes="64px"
