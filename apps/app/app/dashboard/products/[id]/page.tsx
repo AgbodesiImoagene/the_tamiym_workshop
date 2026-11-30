@@ -1,6 +1,7 @@
 'use client';
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
+import { ProductCard } from '@/components/product-card';
 import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
 import { ProductLikeButton } from '@/components/product-like-button';
 import { ApiError } from '@/lib/auth';
@@ -583,12 +584,10 @@ function ProductDetailContent({ productId }: { productId: string }) {
                 <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {related.map((entry) => (
                     <li key={entry.id}>
-                      <Link
-                        href={`/dashboard/products/${entry.id}`}
-                        className="block rounded-2xl border border-border p-4 text-sm font-semibold text-foreground hover:border-primary"
-                      >
-                        {entry.name}
-                      </Link>
+                      <ProductCard
+                        product={entry}
+                        imageSizes="(min-width: 1280px) 240px, (min-width: 640px) 45vw, 100vw"
+                      />
                     </li>
                   ))}
                 </ul>

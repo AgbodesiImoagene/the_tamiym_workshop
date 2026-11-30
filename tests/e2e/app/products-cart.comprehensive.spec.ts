@@ -147,6 +147,29 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     await assertVisibleControlsEnabled(customerPage.locator('main'));
   });
 
+  test('related products show as product cards and open their page (TTW-280)', async ({
+    customerPage,
+  }) => {
+    await customerPage.goto('/dashboard/products/e2e-product-campus-hoodie');
+    const related = customerPage.getByRole('region', { name: 'Related products' });
+
+    // Seed: the only other apparel product is the tee, a best seller with two colours.
+    const card = related.getByRole('article');
+    await expect(card).toHaveCount(1);
+    await expect(card.getByTestId('product-colour')).toHaveCount(2);
+    await expect(card.getByText('Medium-Large')).toBeVisible();
+    await expect(card.getByText('Best Seller', { exact: true })).toBeVisible();
+    // It has no product photo, and no stand-in picture takes its place.
+    await expect(card.getByText('Image not available')).toBeVisible();
+
+    await card.getByRole('link', { name: 'View product: Classic Tee' }).click();
+    await expect(customerPage).toHaveURL(/\/dashboard\/products\/e2e-product-classic-tee$/);
+    await expect(
+      customerPage.getByRole('heading', { name: 'Classic Tee', level: 1 })
+    ).toBeVisible();
+    await expect(related.getByRole('link', { name: 'View product: Campus Hoodie' })).toBeVisible();
+  });
+
   test('product page shows a clear message for an unknown product (TTW-092)', async ({
     browser,
   }) => {
