@@ -593,9 +593,15 @@ export default function WorkshopCanvas({
       fabricRef.current = canvas;
 
       if (!readOnly) {
-        canvas.on('object:modified', () => emitChange(canvas));
-        canvas.on('object:added', () => emitChange(canvas));
-        canvas.on('object:removed', () => emitChange(canvas));
+        // TTW-291: the product picture is not the customer's artwork. Taking it off and putting it
+        // back (an option picked) is not a change.
+        const onObjectChange = (event?: { target?: FabricCanvas }) => {
+          if (event?.target?.data?.isTemplateLayer) return;
+          emitChange(canvas);
+        };
+        canvas.on('object:modified', onObjectChange);
+        canvas.on('object:added', onObjectChange);
+        canvas.on('object:removed', onObjectChange);
 
         const reportSelection = () => {
           // A drag-selection holds several objects: report the first customer layer so

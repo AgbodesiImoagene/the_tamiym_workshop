@@ -70,6 +70,8 @@ export default function SavePanel({
         {designId && productId && (isOrdering || !isSaving) ? (
           <Link
             href={`/dashboard/products/${productId}?designId=${designId}`}
+            // It saves before it leaves: no question on the way (TTW-291).
+            data-leave-guard={onOrder ? 'off' : undefined}
             aria-disabled={isOrdering || undefined}
             onClick={
               onOrder

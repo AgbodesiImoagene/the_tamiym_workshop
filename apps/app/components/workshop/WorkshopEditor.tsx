@@ -14,6 +14,7 @@ import SavePanel from './SavePanel';
 import SharePanel from './SharePanel';
 import { isLowResolutionImage, DEFAULT_CANVAS_SIZE } from '@/lib/image-resolution';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { useLeaveWarning } from '@/lib/use-leave-warning';
 import LayerList, { type LayerItem } from './LayerList';
 import type { WorkshopCanvasControls, WorkshopHistoryState } from './WorkshopCanvas';
 import {
@@ -71,6 +72,8 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
   const [activeViewKey, setActiveViewKey] = useState(defaultView?.key ?? '');
   const [designId, setDesignId] = useState<string | undefined>(existingDesign?.id);
   const [designName, setDesignName] = useState(existingDesign?.name ?? 'My Design');
+  // TTW-291: the name as last saved.
+  const savedNameRef = useRef(designName);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeEffects, setActiveEffects] = useState<TemplateEffect[]>([]);
@@ -263,6 +266,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
           // Navigate to the edit route after first save
           router.replace(`/dashboard/design/${savedDesign.id}/edit`);
         }
+        savedNameRef.current = designName;
 
         // Upload thumbnail from active canvas
         if (withThumbnail && savedDesign) {
@@ -325,6 +329,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
           name: designName.trim() ? designName : undefined,
           designData: sent,
         });
+        savedNameRef.current = designName;
         if (!wanted()) return;
         finishTyping();
         const blob = await captureThumbnail();
@@ -460,6 +465,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
         if (current.moderationStatus === 'APPROVED' && current.thumbnailUrl) {
           if (designName.trim() && designName !== current.name) {
             await updateDesign(designId, { name: designName });
+            savedNameRef.current = designName;
             if (!mountedRef.current || orderRunRef.current !== run) return;
           }
           // Still unchanged after those waits: otherwise it is saved like any other.
@@ -493,6 +499,23 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     if (orderStageRef.current) endOrder(false);
     handleViewChange(viewKey);
   };
+
+  // TTW-291: what "Save" has not kept: an artwork change since the last picture (the automatic
+  // save takes none), a text still being typed, or a new name.
+  useLeaveWarning(
+    () => {
+      controlRef.current?.finishTextEditing?.();
+      return (
+        changesRef.current !== picturedChangesRef.current || designName !== savedNameRef.current
+      );
+    },
+    // Neither the automatic save still waiting nor an order being prepared may send what the
+    // customer chose to leave, or take them to the product page afterwards.
+    () => {
+      if (orderStageRef.current) endOrder(false);
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    }
+  );
 
   const activeView = designableViews.find((v) => v.key === activeViewKey);
 

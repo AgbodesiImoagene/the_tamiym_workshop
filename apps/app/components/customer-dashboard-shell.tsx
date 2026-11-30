@@ -4,6 +4,7 @@ import { EmailVerificationBanner } from '@/components/email-verification-banner'
 import { authApi } from '@/lib/auth';
 import { customerAssets } from '@/lib/assets';
 import type { NavKey } from '@/lib/dashboard-nav';
+import { mayLeave } from '@/lib/leave-guard';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button, Skeleton, Tooltip, TooltipContent, TooltipTrigger, cn } from '@tamiym/ui';
 import Image from 'next/image';
@@ -43,6 +44,8 @@ export function CustomerDashboardShell({
   const router = useRouter();
 
   async function handleLogout() {
+    // TTW-291: the open page may hold work that signing out would lose.
+    if (!mayLeave()) return;
     try {
       await authApi.logout();
       router.push('/auth/login');
