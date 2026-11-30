@@ -179,6 +179,50 @@ test.describe('Design workshop layers @app @critical', () => {
     await expect(layer(retyped)).toBeVisible();
   });
 
+  test('save while a text is being typed on the canvas keeps what is shown', async ({
+    customerPage: page,
+  }) => {
+    const stamp = Date.now();
+    const layer = (label: string) => page.getByRole('button', { name: `Select ${label}` });
+    // The text sits at the centre of the print area: x 0.2 + 0.6 / 2, y 0.25 + 0.5 / 2 of 600 px.
+    const retype = async (label: string) => {
+      await page.locator('canvas.upper-canvas').dblclick({ position: { x: 300, y: 300 } });
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(label);
+    };
+    // Saves without leaving the text, and waits for the write that holds it.
+    const save = async (method: 'POST' | 'PATCH', label: string) => {
+      const written = page.waitForResponse(
+        (response) =>
+          response.url().includes('/v1/designs') &&
+          response.request().method() === method &&
+          (response.request().postData() ?? '').includes(label)
+      );
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      expect((await written).ok()).toBeTruthy();
+    };
+
+    await page.goto(`/dashboard/design/new/${HOODIE_PRODUCT_ID}`);
+    await page.getByPlaceholder('Enter text…').fill('Draft');
+    await page.getByRole('button', { name: 'Add to canvas' }).click();
+    await expect(layer('Draft')).toBeVisible();
+
+    // A new design.
+    const first = `Typed ${stamp}`;
+    await retype(first);
+    await save('POST', first);
+    await expect(page).toHaveURL(/\/dashboard\/design\/[^/]+\/edit/);
+    await page.reload();
+    await expect(layer(first)).toBeEnabled();
+
+    // An existing one.
+    const second = `Retyped ${stamp}`;
+    await retype(second);
+    await save('PATCH', second);
+    await page.reload();
+    await expect(layer(second)).toBeEnabled();
+  });
+
   // Plain `page`, signed in as the customer: the strict guard of `customerPage` would fail on the
   // download this test cuts on purpose. Nothing is saved: on the CI API an upload never becomes
   // ready, so a design holding it is refused (see the low-resolution spec).

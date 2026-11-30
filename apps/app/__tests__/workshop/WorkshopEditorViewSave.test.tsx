@@ -13,8 +13,11 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
 
-// A canvas that reports one text layer for whichever side it shows, and a text still being typed
-// only when the editor asks it to finish.
+// True until the typed text has been reported; set again before each test.
+let mockTyping = true;
+
+// A canvas that reports one text layer for whichever side it shows. A text is being typed on the
+// front: it is reported once, when the editor asks the canvas to finish.
 jest.mock('next/dynamic', () => () => {
   function FakeCanvas(props: {
     viewKey: string;
@@ -28,8 +31,11 @@ jest.mock('next/dynamic', () => () => {
     }, [viewKey]);
     useEffect(() => {
       controlRef.current = {
-        finishTextEditing: () =>
-          onLayersChange({ objects: [{ type: 'i-text', text: `${viewKey} typed` }] }),
+        finishTextEditing: () => {
+          if (!mockTyping || viewKey !== 'front') return;
+          mockTyping = false;
+          onLayersChange({ objects: [{ type: 'i-text', text: 'front typed' }] });
+        },
       };
     });
     return <div data-testid="canvas" />;
@@ -83,6 +89,10 @@ const savedDesign = {
 } as unknown as Design;
 
 describe('WorkshopEditor saving a side the design did not hold (TTW-284)', () => {
+  beforeEach(() => {
+    mockTyping = true;
+  });
+
   it('saves it against its product view, next to the side already there', async () => {
     render(
       <TooltipProvider>

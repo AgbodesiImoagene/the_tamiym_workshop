@@ -87,6 +87,10 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     return { version: 1, productId: product.id, views };
   });
 
+  // TTW-285: the same design, up to date as soon as a canvas reports a change: a Save that ends a
+  // text being typed must send it before the next render.
+  const designDataRef = useRef(designData);
+
   // Controls of the active canvas (add, delete, undo, ...), filled in by WorkshopCanvas
   const controlRef = useRef<WorkshopCanvasControls | null>(null);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -118,7 +122,8 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
     (viewKey: string, fabricJson: FabricJson) => {
       // TTW-284: a side added to the product after the design was saved has no id in it yet.
       const productViewId = views.find((v) => v.key === viewKey)?.id;
-      setDesignData((prev) => ({
+      const prev = designDataRef.current;
+      const next: DesignData = {
         ...prev,
         views: {
           ...prev.views,
@@ -130,7 +135,9 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
             layerCount: fabricJson.objects.length,
           },
         },
-      }));
+      };
+      designDataRef.current = next;
+      setDesignData(next);
       scheduleAutoSave();
     },
     [scheduleAutoSave, views]
@@ -173,6 +180,10 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
       if (isSaving) return;
       setIsSaving(true);
       setSaveError(null);
+      // TTW-285: a manual Save keeps what the canvas shows, a text still being typed included.
+      // The auto-save leaves the customer typing.
+      if (withThumbnail) controlRef.current?.finishTextEditing?.();
+      const latest = designDataRef.current;
 
       try {
         let savedDesign: Design;
@@ -180,13 +191,13 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
         if (designId) {
           savedDesign = await updateDesign(designId, {
             name: designName,
-            designData,
+            designData: latest,
           });
         } else {
           savedDesign = await createDesign({
             name: designName,
             productId: product.id,
-            designData,
+            designData: latest,
           });
           setDesignId(savedDesign.id);
           // Navigate to the edit route after first save
@@ -212,7 +223,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
         setIsSaving(false);
       }
     },
-    [isSaving, designId, designName, designData, product.id, router, captureThumbnail]
+    [isSaving, designId, designName, product.id, router, captureThumbnail]
   );
 
   useEffect(() => {
