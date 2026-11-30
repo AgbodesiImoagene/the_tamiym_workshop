@@ -214,7 +214,7 @@
     {
       "id": "APP-WORKSHOP-LAYERS",
       "surface": "app",
-      "feature": "Design workshop delete, undo/redo and layer list",
+      "feature": "Design workshop delete, undo/redo and layer list, switch between product sides",
       "prd_ref": "Design Workshop",
       "automation": "automated",
       "tests": ["tests/e2e/app/design-workshop.layers.spec.ts"],

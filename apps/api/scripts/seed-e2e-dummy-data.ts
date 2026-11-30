@@ -157,6 +157,7 @@ const IDS = {
   productViews: {
     teeFront: 'e2e-product-view-tee-front',
     hoodieFront: 'e2e-product-view-hoodie-front',
+    hoodieBack: 'e2e-product-view-hoodie-back',
   },
   options: {
     teeSize: 'e2e-option-tee-size',
@@ -832,6 +833,16 @@ async function main() {
           sortOrder: 0,
           isDesignable: true,
           isDefault: true,
+        },
+        // TTW-284: a second side, with no photo and no print area, to switch to.
+        {
+          id: IDS.productViews.hoodieBack,
+          productId: IDS.products.hoodie,
+          key: 'back',
+          displayName: 'Back',
+          sortOrder: 1,
+          isDesignable: true,
+          isDefault: false,
         },
       ],
     });

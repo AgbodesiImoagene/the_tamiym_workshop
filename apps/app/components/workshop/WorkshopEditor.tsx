@@ -116,12 +116,15 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
 
   const handleLayersChange = useCallback(
     (viewKey: string, fabricJson: FabricJson) => {
+      // TTW-284: a side added to the product after the design was saved has no id in it yet.
+      const productViewId = views.find((v) => v.key === viewKey)?.id;
       setDesignData((prev) => ({
         ...prev,
         views: {
           ...prev.views,
           [viewKey]: {
             ...prev.views[viewKey],
+            ...(productViewId ? { productViewId } : {}),
             fabricJson,
             isUsed: fabricJson.objects.length > 0,
             layerCount: fabricJson.objects.length,
@@ -130,7 +133,7 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
       }));
       scheduleAutoSave();
     },
-    [scheduleAutoSave]
+    [scheduleAutoSave, views]
   );
 
   const handleOptionChange = useCallback(
@@ -257,6 +260,8 @@ export default function WorkshopEditor({ workshopContext, existingDesign }: Work
 
   // The canvas is rebuilt on every view change: selection and history start again.
   const handleViewChange = useCallback((viewKey: string) => {
+    // TTW-284: a text still being typed is reported now, while its side is the open one.
+    controlRef.current?.finishTextEditing?.();
     setSelectedLayerId(null);
     setHistory({ canUndo: false, canRedo: false });
     setActiveViewKey(viewKey);

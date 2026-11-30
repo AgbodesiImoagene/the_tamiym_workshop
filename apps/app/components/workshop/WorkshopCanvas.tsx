@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import { imageCrossOrigin } from '@/lib/designs';
 import type { FabricJson, PrintArea, TemplateLayer, TemplateEffect } from '@/lib/designs';
 import { DEFAULT_CANVAS_SIZE } from '@/lib/image-resolution';
@@ -23,6 +23,8 @@ export interface WorkshopCanvasControls {
   /** Delete one customer layer by id. */
   deleteLayer: (layerId: string) => boolean;
   selectLayer: (layerId: string) => void;
+  /** End the text being typed on the canvas, if any, so that it is reported (TTW-284). */
+  finishTextEditing: () => void;
   /** Move a customer layer one step up or down. Returns false at the edge of the stack. */
   moveLayer: (layerId: string, direction: 'up' | 'down') => boolean;
   undo: () => Promise<void>;
@@ -61,6 +63,7 @@ interface WorkshopCanvasProps {
 }
 
 const DEFAULT_SIZE = DEFAULT_CANVAS_SIZE;
+const LOAD_FAILED_MESSAGE = 'Some artwork could not be loaded. Reload the page to try again.';
 const SERIALISED_PROPS = ['designAssetId', 'data'];
 
 let layerCounter = 0;
@@ -120,6 +123,8 @@ export default function WorkshopCanvas({
   readOnly = false,
 }: WorkshopCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // TTW-284: a saved layer of this view is missing from the canvas.
+  const [loadFailed, setLoadFailed] = useState(false);
   const fabricRef = useRef<FabricCanvas>(null);
   const fabricModuleRef = useRef<FabricNS>(null);
   const lastJsonRef = useRef<string>('');
@@ -188,6 +193,7 @@ export default function WorkshopCanvas({
         const img = await ImageCtor.fromURL(imageUrl, {
           crossOrigin: 'anonymous',
         });
+        if (fabricRef.current !== canvas) return; // the view changed while loading
         img.set({
           left: 0,
           top: 0,
@@ -260,12 +266,14 @@ export default function WorkshopCanvas({
 
   const emitChange = useCallback(
     (canvas: FabricCanvas) => {
-      if (silentRef.current) return;
+      // TTW-284: a canvas the customer has left says nothing, since the callbacks now belong to
+      // another side. Nor does one still loading (no history yet): its layers are not all there,
+      // and reporting them would erase the missing ones from the design.
+      if (silentRef.current || fabricRef.current !== canvas || !historyRef.current) return;
       assignLayerIds(canvas);
       const userJson = serialiseUserObjects(canvas);
 
-      // Not yet recording while the first load is still running (historyRef is null).
-      if (historyRef.current && !restoringRef.current) {
+      if (!restoringRef.current) {
         historyRef.current.push(JSON.stringify(userJson));
         notifyHistory();
       }
@@ -353,21 +361,34 @@ export default function WorkshopCanvas({
     [readOnly, clipToPrintArea]
   );
 
+  /**
+   * Resolves false when a saved layer could not be loaded: Fabric drops an object it cannot load
+   * (an image that does not download) without a word, and what is left must not be saved over it.
+   * The layers that did load are shown, locked.
+   */
   const loadUserLayers = useCallback(
-    async (canvas: FabricCanvas, fabric: FabricNS, json: FabricJson | null) => {
-      if (!json || json.objects.length === 0) return;
+    async (canvas: FabricCanvas, fabric: FabricNS, json: FabricJson | null): Promise<boolean> => {
+      if (!json || json.objects.length === 0) return true;
       // Enliven + add rather than loadFromJSON: loadFromJSON would clear the template layers.
-      const objects = await fabric.util.enlivenObjects(json.objects);
-      if (fabricRef.current !== canvas) return; // the view changed while loading
+      let objects: FabricCanvas[];
+      try {
+        objects = await fabric.util.enlivenObjects(json.objects);
+      } catch {
+        return false;
+      }
+      if (fabricRef.current !== canvas) return true; // the view changed while loading
+      const complete = objects.length === json.objects.length;
       silentRef.current = true;
       try {
         addUserObjects(canvas, fabric, objects);
+        if (!complete) objects.forEach((o) => o.set({ selectable: false, evented: false }));
       } finally {
         silentRef.current = false;
       }
       canvas.requestRenderAll?.();
       canvas.renderAll?.();
       void redrawAfterFonts(canvas, objects);
+      return complete;
     },
     [addUserObjects, redrawAfterFonts]
   );
@@ -500,6 +521,12 @@ export default function WorkshopCanvas({
           canvas.requestRenderAll?.();
         },
 
+        finishTextEditing() {
+          const active = canvas.getActiveObject?.();
+          // Fabric reports a typed change only when the editing ends.
+          if (active?.isEditing) active.exitEditing();
+        },
+
         moveLayer(layerId, direction) {
           if (busy()) return false;
           const layers = getUserObjects(canvas);
@@ -587,8 +614,14 @@ export default function WorkshopCanvas({
           templateError = err;
         }
         if (!mounted) return;
-        await loadUserLayers(canvas, fabric, fabricJson);
+        const complete = await loadUserLayers(canvas, fabric, fabricJson);
         if (!mounted) return;
+        if (!complete) {
+          // TTW-284: no history and no controls, so nothing is reported and the design keeps
+          // every layer. Opening the view again, or reloading the page, tries again.
+          setLoadFailed(true);
+          return;
+        }
 
         // The loaded layers are the first history entry: undo never goes before them.
         assignLayerIds(canvas);
@@ -606,6 +639,7 @@ export default function WorkshopCanvas({
 
     return () => {
       mounted = false;
+      setLoadFailed(false);
       historyRef.current = null;
       if (controlRef) controlRef.current = null;
       if (readyReported) onReadyChangeRef.current?.(false);
@@ -630,7 +664,11 @@ export default function WorkshopCanvas({
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
-      <canvas ref={canvasRef} key={viewKey} style={{ width, height, display: 'block' }} />
+      {/* TTW-284: Fabric moves the canvas into its own wrapper, so a view change replaces this
+          div, which React still holds, and never the canvas itself. */}
+      <div key={viewKey}>
+        <canvas ref={canvasRef} style={{ width, height, display: 'block' }} />
+      </div>
       {/* Page markup, not a canvas object: it is in neither the saved design nor the thumbnail.
           The dark dashes and the light halo show on light and on dark products. */}
       {printBox && !readOnly && (
@@ -640,6 +678,11 @@ export default function WorkshopCanvas({
           className="pointer-events-none absolute border border-dashed border-foreground outline outline-1 outline-background"
           style={printBox}
         />
+      )}
+      {loadFailed && (
+        <p role="alert" className="p-3 text-sm text-destructive" style={{ maxWidth: width }}>
+          {LOAD_FAILED_MESSAGE}
+        </p>
       )}
     </div>
   );
