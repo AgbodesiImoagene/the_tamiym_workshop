@@ -69,3 +69,7 @@ Pending implementation.
 ## Completion summary
 
 Pending implementation.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q7): remove the admin 'Sign in with Google' button (the repair option is dropped).

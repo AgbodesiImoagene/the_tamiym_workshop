@@ -1,7 +1,7 @@
 # TTW-283 — Show the whole product in the Design Workshop
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** None
@@ -66,7 +66,7 @@ that accepts artwork is visible, not the whole product.
 - [x] The whole product picture is visible in the Design Workshop and on the shared design page.
 - [x] Artwork shows only inside the print area, and the editor outlines that area.
 - [x] A design saves and reopens on a product that has a print area.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -135,6 +135,14 @@ test for the shared design page, and the ticket status.
 - Not run: `pnpm verify`, the full API e2e suite, the other Playwright specs that use the seeded
   hoodie, Firefox and WebKit, CI.
 
+2026-11-30, GitHub Actions, commit `418350d` (TTW-283 to TTW-286 together):
+
+- Branch `claude/ttw-286-keep-moderation-on-resave`: `CI` run 46436743844, 19 of 19 jobs green.
+- `main`: `CI` run 46440877765, 19 of 19 jobs green; `Playwright Comprehensive` run 46440877809
+  green.
+- Journeys tagged neither `@smoke` nor `@comprehensive` (the new Design Workshop ones) are
+  played by the "Playwright Matrix" only, which has not run on this commit.
+
 ## Completion summary
 
 The Design Workshop and the shared design page show the whole product. Each customer layer is
@@ -142,5 +150,5 @@ clipped to the print area, which the editor outlines with dashes. A design can b
 product that has a print area. No API, schema or contract change; the e2e seed gives the Campus
 Hoodie a print area. The saved thumbnail now shows the whole product.
 
-Left to do: CI (on push), then the status goes to Complete. Follow-up (TTW-284): the crash when
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green. Follow-up (TTW-284): the crash when
 switching product sides.

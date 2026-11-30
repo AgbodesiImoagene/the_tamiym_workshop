@@ -79,3 +79,7 @@ Pending implementation.
 ## Completion summary
 
 Pending implementation.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q12): the client is happy that discounts combine. Customer-entered promo codes stay out of launch.

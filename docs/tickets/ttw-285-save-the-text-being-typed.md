@@ -1,7 +1,7 @@
 # TTW-285 — Save the text being typed on the canvas
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** TTW-284\
 **Blocks:** None
@@ -50,7 +50,7 @@ product and presses Save without clicking elsewhere saves the old text.
 
 - [x] Save during typing keeps the text shown, for a new design and for an existing one.
 - [x] The auto-save leaves the typing alone.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -108,9 +108,17 @@ Remarks, not fixed:
 - Not run: `pnpm verify`, the API suites, the other Playwright specs, Firefox and WebKit, CI. The
   new journey carries no `@smoke` or `@comprehensive` tag: only the "Playwright Matrix" plays it.
 
+2026-11-30, GitHub Actions, commit `418350d` (TTW-283 to TTW-286 together):
+
+- Branch `claude/ttw-286-keep-moderation-on-resave`: `CI` run 46436743844, 19 of 19 jobs green.
+- `main`: `CI` run 46440877765, 19 of 19 jobs green; `Playwright Comprehensive` run 46440877809
+  green.
+- The new typing journey carries neither `@smoke` nor `@comprehensive`: the "Playwright
+  Matrix" has not played it on this commit.
+
 ## Completion summary
 
 A manual Save now keeps the text being typed on the canvas, for a new and for an existing design;
 the auto-save does not interrupt typing. Production code change limited to `WorkshopEditor.tsx`.
 
-Left to do: CI (on push), then the status goes to Complete.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.

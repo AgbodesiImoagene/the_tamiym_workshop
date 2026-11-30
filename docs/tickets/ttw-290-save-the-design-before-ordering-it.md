@@ -1,7 +1,7 @@
 # TTW-290 — Save the design and take its picture before ordering it
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** None
@@ -165,10 +165,17 @@ temporary config.
   stale browser copy of the same address).
 - Not run: `pnpm verify`, the other Playwright specs, Firefox, WebKit, CI.
 
+2026-11-30, GitHub Actions, commit `4af4d88` (TTW-288 to TTW-292 together):
+
+- Branch `claude/ttw-292-show-each-designed-side-on-the-product-page`: `CI` run 46499403080,
+  19 of 19 jobs green.
+- `main`: `CI` run 46501126120, 19 of 19 jobs green; `Playwright Comprehensive` run 46501126093
+  green (299 passed, 3 skipped).
+
 ## Completion summary
 
 "Order this design" saves the design and takes its picture before it opens the product page, and
 keeps the customer in the workshop with a message when it cannot. No API, schema or contract
 change.
 
-Remaining: commit, merge and CI when asked.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.

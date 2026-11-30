@@ -78,3 +78,7 @@ None yet.
 ## Completion summary
 
 Not started.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q5): Mastercard and Visa are fine, replace the footer logos with visible ones. PayPal is removed.

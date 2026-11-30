@@ -93,3 +93,7 @@ None yet.
 ## Completion summary
 
 Not started.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q6): a 5-minute margin after the 30 minutes is approved. Then ask Paystack before cancelling.

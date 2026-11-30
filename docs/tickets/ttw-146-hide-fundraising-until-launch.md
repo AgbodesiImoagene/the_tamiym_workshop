@@ -73,3 +73,7 @@ Pending implementation.
 ## Completion summary
 
 Pending implementation.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q1): fundraising moves after launch. This ticket is now required for launch. Questions 17 to 28 are suspended.

@@ -78,3 +78,7 @@ Not started.
 ## Completion summary
 
 Not started.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q14): manual refund is fine for now. The client would like automatic refunds as an admin toggle if it adds no scope. Kept in v2.

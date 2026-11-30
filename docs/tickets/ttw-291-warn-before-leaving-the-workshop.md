@@ -1,7 +1,7 @@
 # TTW-291 — Warn before leaving the workshop with work that is not saved
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** None
@@ -127,9 +127,16 @@ test` passed (76 suites), `typecheck` and ESLint clean; the "after Save" journey
   `dashboard-navigation*` specs 51 passed on a new throwaway database (dropped).
 - Not run: `pnpm verify`, the other Playwright specs, Firefox, WebKit, CI.
 
+2026-11-30, GitHub Actions, commit `4af4d88` (TTW-288 to TTW-292 together):
+
+- Branch `claude/ttw-292-show-each-designed-side-on-the-product-page`: `CI` run 46499403080,
+  19 of 19 jobs green.
+- `main`: `CI` run 46501126120, 19 of 19 jobs green; `Playwright Comprehensive` run 46501126093
+  green (299 passed, 3 skipped).
+
 ## Completion summary
 
 Leaving the Design Workshop with work that "Save" has not kept now asks first; nothing is asked
 once saved. No API, schema or contract change.
 
-Remaining: commit, merge and CI when asked.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.

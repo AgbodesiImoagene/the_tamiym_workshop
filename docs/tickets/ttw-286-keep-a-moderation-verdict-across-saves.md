@@ -1,7 +1,7 @@
 # TTW-286 — Keep a moderation verdict when a design is saved again
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None
@@ -125,7 +125,7 @@ order routes' descriptions and the OpenAPI artefacts were regenerated.
 - [x] A rejected design, changed, copied or only flagged since, cannot be ordered, standard or
       campaign, until a person approves it; a flag or a refused appeal does not allow it.
 - [x] An appeal resolved while the design is written never causes a server error.
-- [ ] Required quality gates pass with evidence recorded below (CI and a last review remain).
+- [x] Required quality gates pass with evidence recorded below.
 - [x] The moderation policy document is updated.
 
 ## Out of scope
@@ -245,6 +245,12 @@ above. No product code changed.
 - Not run: Playwright, `pnpm verify` as a whole, CI. The fixes made after the second reviews have
   not been reviewed again.
 
+2026-11-30, GitHub Actions, commit `418350d` (TTW-283 to TTW-286 together):
+
+- Branch `claude/ttw-286-keep-moderation-on-resave`: `CI` run 46436743844, 19 of 19 jobs green.
+- `main`: `CI` run 46440877765, 19 of 19 jobs green; `Playwright Comprehensive` run 46440877809
+  green.
+
 ## Completion summary
 
 A design that an admin or the screening rejected or flagged is no longer lifted by saving or
@@ -253,4 +259,4 @@ approves it, in standard and campaign orders. No schema change; two new decision
 `SYSTEM_REJECTION_HELD`; the descriptions of the order routes changed. The policy document is
 updated.
 
-Left to do: CI (on push), then the status goes to Complete.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.

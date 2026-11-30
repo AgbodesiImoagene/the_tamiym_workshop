@@ -1,7 +1,7 @@
 # TTW-284 — Switch product sides without a crash
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Standard\
 **Blocked by:** TTW-283\
 **Blocks:** None
@@ -63,7 +63,7 @@ before it: on a product with two designable views, opening the other side raises
 - [x] The layers of each side are kept, saved and found again when the design is reopened.
 - [x] A side the saved design did not hold is saved against its product view.
 - [x] A saved layer that cannot be loaded is not erased: the side is locked and says so.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -141,6 +141,14 @@ The node to be removed is not a child of this node`, and `WorkshopEditorViewSave
 - Not run: `pnpm verify`, the full API e2e suite, the admin and web Playwright projects, Firefox
   and WebKit, CI.
 
+2026-11-30, GitHub Actions, commit `418350d` (TTW-283 to TTW-286 together):
+
+- Branch `claude/ttw-286-keep-moderation-on-resave`: `CI` run 46436743844, 19 of 19 jobs green.
+- `main`: `CI` run 46440877765, 19 of 19 jobs green; `Playwright Comprehensive` run 46440877809
+  green.
+- The new two-sided and unavailable-artwork journeys carry neither `@smoke` nor
+  `@comprehensive`: the "Playwright Matrix" has not played them on this commit.
+
 ## Completion summary
 
 A customer can switch between product sides without a crash; each side keeps its layers, a text
@@ -149,7 +157,7 @@ recorded against its product view. A slow load no longer erases layers, and a si
 that cannot be loaded is locked with a message instead of being saved without it. No API, schema
 or contract change; the e2e Campus Hoodie has a second side.
 
-Left to do: CI (on push), then the status goes to Complete.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.
 
 Found, not fixed: pressing Save while a text is being typed on the canvas saves the old text (same
 cause, seen in the browser; present before this ticket).

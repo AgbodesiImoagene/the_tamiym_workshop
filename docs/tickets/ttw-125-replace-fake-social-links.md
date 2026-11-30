@@ -68,3 +68,7 @@ Pending implementation.
 ## Completion summary
 
 Pending implementation.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q8): hide the social icons for now. The client will send the official addresses, email and phone.

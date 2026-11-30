@@ -1,7 +1,7 @@
 # TTW-288 — Give the development garments a back and a taller print area
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Low\
 **Blocked by:** None\
 **Blocks:** None
@@ -121,10 +121,17 @@ The fixes, the move included, were made after the PASS and were not reviewed aga
 - Browser: on the long sleeve front and the sweatshirt back the area ends above the hem seam.
 - Not run: `pnpm verify`, the other API tests, Playwright, CI.
 
+2026-11-30, GitHub Actions, commit `4af4d88` (TTW-288 to TTW-292 together):
+
+- Branch `claude/ttw-292-show-each-designed-side-on-the-product-page`: `CI` run 46499403080,
+  19 of 19 jobs green.
+- `main`: `CI` run 46501126120, 19 of 19 jobs green; `Playwright Comprehensive` run 46501126093
+  green (299 passed, 3 skipped).
+
 ## Completion summary
 
 The development catalogue gives every garment but the cap a back view, and a print area of 80% of
 the garment height on the front of the two T-shirts and on every back. The existing development
 database was updated in place. No change of the apps, the API or the schema.
 
-Remaining: commit, merge and CI when asked.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.

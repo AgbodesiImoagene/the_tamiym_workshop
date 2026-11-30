@@ -150,3 +150,7 @@ Merged into `main` on 2026-11-22 as a fast-forward to `2c8cd78` (no pull request
 **To do by hand: `ROADMAP.md` is not in the repository any more.** The rows for the tickets opened here (TTW-246 and TTW-247) are not in any tracked roadmap; add them to the local `docs/tickets/ROADMAP.md`: TTW-246 (lot 9B, risk Faible, 4–8 h) and TTW-247 (phase 7A, risk Élevé, 3–6 h, waits for TTW-101, Q23, Q25).
 
 Open points, none blocking (see the three reviews above): campaign orders are not re-checked in the transaction (TTW-247); the small race between the recheck and the snapshot read; `designSnapshot` immutability is enforced by code only; an unknown snapshot version shows the "not recorded" text; per-character `styles` are not copied; the small preview gaps listed under the third review. The intermittent API end-to-end failure is TTW-246.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q3): forwarded to the owners. Print requirements (format, resolution, area sizes) should be as tunable as possible from the admin.

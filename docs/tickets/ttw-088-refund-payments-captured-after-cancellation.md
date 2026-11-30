@@ -138,3 +138,7 @@ Left for later:
 - Q16 is still open with the client; this implements the default. If the client prefers card-only payment, this ticket stays valid but is needed less.
 - Frontends: no admin UI lists refund reasons today, so nothing changed there.
 - Merged into local `main` on 2026-11-09 (`859783a`). Not pushed, no PR (by request); CI has not run on it yet.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q9): card payments only at launch (TTW-259), so late payments should be rare. The refund safety net stays.

@@ -78,3 +78,7 @@ None yet.
 ## Completion summary
 
 Not started.
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q4): the client asks the owners for the original font files and licences. Meanwhile use the closest freely available fonts, keeping a single place to swap them for the originals later.

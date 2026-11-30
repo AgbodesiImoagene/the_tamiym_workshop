@@ -101,3 +101,7 @@ Not verified: a manual run of the real customer checkout page (the quote was exe
 ## Completion summary
 
 Admins can edit a shipping rate in the zone screen to charge by number of items or by total weight, with brackets on top of the flat fee. Rates without brackets behave exactly as before. The bracket applied is frozen on each order. New: migration `20261120182351_ttw098_shipping_rate_brackets`, `ShippingRateBracketDto`, `SHIPPING_WEIGHT_UNKNOWN`, seed state Yobe, docs (`pricing-strategy.md`, shipping runbook). Merged into `main` with green CI. Remaining: a client decision and a separate ticket for "free shipping above an amount".
+
+## Client decision (2026-11-24)
+
+Client answer (2026-11-24, Q10): yes to free shipping above an amount, see TTW-257.

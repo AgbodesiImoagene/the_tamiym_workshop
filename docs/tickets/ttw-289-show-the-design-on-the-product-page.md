@@ -1,7 +1,7 @@
 # TTW-289 — Show the saved design in the main picture of the product page
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Low\
 **Blocked by:** None\
 **Blocks:** None
@@ -105,9 +105,16 @@ The fixes were made after the PASS and were not reviewed again.
   development data were not repeated.
 - Not run: `pnpm verify`, the other Playwright specs, Firefox, WebKit, CI.
 
+2026-11-30, GitHub Actions, commit `4af4d88` (TTW-288 to TTW-292 together):
+
+- Branch `claude/ttw-292-show-each-designed-side-on-the-product-page`: `CI` run 46499403080,
+  19 of 19 jobs green.
+- `main`: `CI` run 46501126120, 19 of 19 jobs green; `Playwright Comprehensive` run 46501126093
+  green (299 passed, 3 skipped).
+
 ## Completion summary
 
 Ordering a saved design shows its picture first and selected in the product gallery, beside the
 catalogue photos. No change of the API, the cart, the quote or the order.
 
-Remaining: commit, merge and CI when asked.
+Merged into the local `main` and pushed on 2026-11-30; the runs on `main` are green.
