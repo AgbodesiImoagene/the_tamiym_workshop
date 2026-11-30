@@ -137,8 +137,11 @@ Done: the related products of the product page are the cards of the product list
 
 Deviation from the plan: none.
 
-Committed and merged into the local `main` on the product owner's request (2026-11-30). Left to do: push
-(only on request; the CI has not run on this change).
+Committed and merged into the local `main` on the product owner's request, then pushed on request
+(2026-11-30). CI run 46385018772 on `main` at `b3ba7a3`: Playwright Comprehensive passed (run 46385018763), as did
+unit tests, lint, type check, format, the builds and Playwright Smoke. The CI run itself failed on
+Documentation (a TTW-281 ticket state, fixed) and API Integration (the 5-minute step limit, after all
+tests had passed; no API file changed). Left to do: a green CI run on `main`.
 
 Follow-ups, not ticketed yet: storage host for `next/image` in `apps/app`; three related cards per row as
 in Figma (an existing test fixes the read at five products).

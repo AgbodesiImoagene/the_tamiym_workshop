@@ -1,7 +1,7 @@
 # TTW-281 — Show storage product photos in the customer app
 
 **Epic:** Customer app — catalogue  
-**Status:** In review (`docker build` and CI not run)  
+**Status:** In progress (CI on `main` not green yet)  
 **Risk:** High  
 **Blocked by:** None  
 **Blocks:** None
@@ -212,5 +212,19 @@ Operations: set `NEXT_PUBLIC_S3_PUBLIC_URL` in `apps/app/.env.local` for local M
 pass it as a build argument for the production image.
 
 Committed on `claude/ttw-281-app-storage-photos` and merged into the local `main` at the
-user's request to commit (2026-11-30). Left: push and CI run, `docker build`, and the
-follow-ups listed under "Out of scope". No PR.
+user's request to commit (2026-11-30). `main` was pushed at the user's request the same day.
+
+CI (run 46385018772 on `main` at `b3ba7a3`): failed. The app container build, the production build, unit tests,
+lint, type check, format and Playwright Smoke passed, and so did Playwright Comprehensive
+(run 46385018763). The container build passes no storage build argument.
+
+- Documentation: failed on this ticket's row, whose state "In review" is not an allowed one. Fixed
+  by setting "In progress".
+- API Integration: pass 1 hit its 5-minute step limit after all 82 suites (624 tests) had passed
+  (tests alone 306 s; the same step took 230 to 275 s on the two previous runs on `main`). No API
+  file changed in this push. With the owner's approval (2026-11-30), the limit of
+  both passes in `.github/workflows/ci.yml` went from 5 to 8 minutes; the job limit stays 15 minutes.
+  No test changed.
+
+Left: a green CI run on `main`, a real Spaces or MinIO storage, and the follow-ups listed under
+"Out of scope". No PR.
