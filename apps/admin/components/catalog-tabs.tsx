@@ -9,7 +9,7 @@ const TABS = [
 /** Switches between the two catalogue pages, so Categories can be found from Products. */
 export function CatalogTabs({ active }: { active: (typeof TABS)[number]['key'] }) {
   return (
-    <nav aria-label="Catalogue" className="mb-6 flex gap-2 border-b border-border">
+    <nav aria-label="Catalog" className="mb-6 flex gap-2 border-b border-border">
       {TABS.map((tab) => (
         <Link
           key={tab.key}
@@ -19,7 +19,7 @@ export function CatalogTabs({ active }: { active: (typeof TABS)[number]['key'] }
             '-mb-px border-b-2 px-4 py-2 text-sm font-semibold',
             tab.key === active
               ? 'border-primary text-primary-700'
-              : 'border-transparent text-gray-600 hover:text-gray-950'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
           )}
         >
           {tab.label}

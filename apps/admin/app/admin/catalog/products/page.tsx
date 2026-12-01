@@ -48,7 +48,8 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
     >
       <Link
         href={`/admin/catalog/products/${product.id}`}
-        aria-label={`Open ${product.name}`}
+        aria-hidden="true"
+        tabIndex={-1}
         className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-gray-100"
       >
         <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
@@ -190,7 +191,7 @@ export default function AdminCatalogProductsPage() {
           </Select>
         </div>
         <div className="flex gap-3">
-          <Link href="/admin/catalog/categories?new=1">
+          <Link href="/admin/catalog/categories">
             <Button variant="secondary">New category</Button>
           </Link>
           <Link href="/admin/catalog/products/new">
@@ -215,12 +216,7 @@ export default function AdminCatalogProductsPage() {
         ) : products.length === 0 ? (
           <EmptyState
             title="No products yet"
-            description="Create your first product to start the catalogue."
-            action={
-              <Link href="/admin/catalog/products/new">
-                <Button>New product</Button>
-              </Link>
-            }
+            description="Use New product above to create the first one."
           />
         ) : filtered.length === 0 ? (
           <EmptyState
