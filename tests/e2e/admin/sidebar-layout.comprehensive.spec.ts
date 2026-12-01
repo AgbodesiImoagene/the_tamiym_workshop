@@ -1,14 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fixtures/test';
 
-/** TTW-294: the sidebar stays in view, and its text and current page can be read. */
+/**
+ * TTW-294: the sidebar stays in view, and its text and current page can be read.
+ * Small screens (the menu button) are covered by sidebar-mobile-menu.comprehensive.spec.ts (TTW-296).
+ */
 
 const DESKTOP = { width: 1440, height: 900 };
 const SHORT_DESKTOP = { width: 1440, height: 420 };
-const STACKED = [
-  { name: 'tablet-834', viewport: { width: 834, height: 1194 } },
-  { name: 'mobile-393', viewport: { width: 393, height: 851 } },
-];
 
 /** WCAG AA: 4.5:1 for text, 3:1 for what shows a state (a background, a focus outline). */
 const TEXT_CONTRAST = 4.5;
@@ -228,25 +227,6 @@ test.describe('Admin sidebar layout @comprehensive @admin', () => {
         .toBeGreaterThanOrEqual(STATE_CONTRAST);
     }
   });
-
-  for (const { name, viewport } of STACKED) {
-    test(`stays stacked above the content @viewport:${name}`, async ({ adminPage }) => {
-      await adminPage.setViewportSize(viewport);
-      const sidebar = await openSiteSettings(adminPage);
-
-      const sidebarBox = (await sidebar.boundingBox())!;
-      const contentBox = (await adminPage.locator('main').boundingBox())!;
-      expect(sidebarBox.width).toBe(viewport.width);
-      expect(contentBox.y).toBeGreaterThanOrEqual(sidebarBox.y + sidebarBox.height);
-      expect(await sidebar.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(
-        0
-      );
-      await expectReadable(sidebar);
-
-      await scrollPageToEnd(adminPage);
-      await expect(sidebar.getByRole('link', { name: /Overview/ })).not.toBeInViewport();
-    });
-  }
 });
 
 /** The colour classes of the other links apply since TTW-294: none may become hard to read. */

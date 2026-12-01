@@ -187,7 +187,9 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const breadcrumb = useMemo(() => {
     const parts = pathname.split('/').filter(Boolean);
     return parts.length ? parts.join(' / ') : 'admin';
@@ -231,7 +233,19 @@ export function AdminShell({ activeNav, title, description, actions, children }:
 
   useEffect(() => {
     if (sidebarRef.current) revealCurrentEntry(sidebarRef.current);
-  }, [isLoading, activeNav]);
+  }, [isLoading, activeNav, menuOpen]);
+
+  // Below `lg` the menu is a drawer: Escape closes it and hands the focus back to its button.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   async function handleLogout() {
     try {
@@ -297,10 +311,43 @@ export function AdminShell({ activeNav, title, description, actions, children }:
 
   return (
     <div className="min-h-screen bg-[#f3f6fb] text-black">
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-gray-950 px-4 py-3 text-white lg:hidden">
+        <Link href="/admin" className={cn('rounded-lg text-sm font-semibold', SIDEBAR_FOCUS)}>
+          Tamiym Admin
+        </Link>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="admin-sidebar"
+          onClick={() => setMenuOpen((open) => !open)}
+          className={cn(
+            'rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold',
+            SIDEBAR_FOCUS
+          )}
+        >
+          Menu
+        </button>
+      </div>
+      {menuOpen ? (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+        />
+      ) : null}
       <div className="grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside
+          id="admin-sidebar"
           ref={sidebarRef}
-          className="no-scrollbar border-r border-white/10 bg-gray-950 px-5 py-6 text-white lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:overscroll-contain"
+          className={cn(
+            'no-scrollbar border-r border-white/10 bg-gray-950 px-5 py-6 text-white',
+            menuOpen
+              ? 'fixed inset-y-0 left-0 z-40 block w-80 max-w-[85vw] overflow-y-auto overscroll-contain'
+              : 'hidden',
+            'lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:block lg:h-dvh lg:w-auto lg:max-w-none lg:overflow-y-auto lg:overscroll-contain'
+          )}
         >
           <div className="space-y-6">
             <Link

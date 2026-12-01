@@ -95,6 +95,11 @@ export async function navigateCustomerSidebarLink(
 
 /** Admin sidebar links include hint badges in the accessible name — match by href. */
 export async function clickAdminSidebarLink(page: Page, href: string): Promise<void> {
+  // Below 1024px the sidebar sits behind a "Menu" button (TTW-296).
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') {
+    await menu.click();
+  }
   const link = page.locator('aside').locator(`a[href="${href}"]`).last();
   await expect(link).toBeVisible();
   await link.click();
