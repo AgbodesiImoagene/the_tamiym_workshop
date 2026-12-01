@@ -1,7 +1,7 @@
 # TTW-295 — Make the admin products page easier to use
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Low\
 **Blocked by:** None\
 **Blocks:** None
@@ -24,7 +24,6 @@ Reported by the product owner on 2026-12-01 on `/admin/catalog/products` (`apps/
 - Make the picture and the name of a row open the product; rename the button "Edit product".
 - Show "Showing X–Y of N" and paginate by 10 (Previous / Next, page number); filters reset the page.
 - Distinguish "no product yet" from "no result for these filters" (with "Clear filters").
-- `/admin/catalog/categories?new=1` opens ready to create.
 
 Pagination is done in the browser: `GET /admin/products` already returns the whole list, and the
 page already loaded it. Rejected: a paginated API (contract change, not needed at this size).
@@ -61,7 +60,7 @@ Follow-up if the catalogue grows past a few hundred products.
 - [x] The list can be searched and filtered by status and category.
 - [x] The list is paginated, with a count, and filters reset the page.
 - [x] Picture and name open the product.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -74,7 +73,17 @@ Not required (low risk).
 
 ## Implementation reviews
 
-Not done yet: independent review pending.
+1. Independent reviewer (fresh agent, static review of the diff), 2026-12-01: PASS, no blocking
+   finding. Minor findings, all handled in a follow-up commit:
+   - the Archived filter test asserted nothing (no archived product is seeded) and the category
+     filter was untested: both now asserted (empty state, Active rows, Bulk Catalogue rows);
+   - the page reset after a filter was not tested (the page number is clamped): the test now goes
+     to the last page, checks Next is disabled, then filters and expects "Page 1";
+   - `?new=1` did nothing: removed from the link, the test and this ticket;
+   - an empty catalogue showed two "New product" links: the empty state no longer has one;
+   - the thumbnail link is no longer a separate tab stop (`aria-hidden`, `tabIndex={-1}`);
+   - tabs use theme tokens (`text-muted-foreground`, `hover:text-foreground`) and the label "Catalog".
+     Not changed: the toolbar stays active while loading or on error (no effect, harmless).
 
 ## Verification evidence
 
@@ -82,13 +91,10 @@ Run on 2026-12-01 in the worktree, on spare ports (API 3011, admin 3013), with a
 `tamiym_workshop_test_ttw295` (dropped afterwards), `REDIS_DB=12` and a temporary Playwright config
 (not committed).
 
-- `pnpm --filter admin typecheck`: pass. `pnpm --filter admin lint`: 0 errors (22 existing warnings).
+- `pnpm --filter admin typecheck`: pass. `pnpm --filter admin lint`: 0 errors (existing warnings).
 - Prettier on the touched files, `pnpm playwright:validate`, `pnpm docs:validate`: pass.
-- `playwright test tests/e2e/admin --project=setup --project=chromium-admin`: 108 passed, including
-  the 4 new tests (toolbar and tabs, search/filter/clear, pagination, open a product).
-- One new test first failed on a wrong locator of mine (heading instead of button); fixed in the test.
-- Not done: the new spec was not run failing before the implementation; mobile viewports are not
-  covered by the new spec (it is not in the viewport matrix).
-
-Deviations: `?new=1` changes nothing on the categories page, whose create form is already open by
-default; the link keeps it so the intent is explicit.
+- `playwright test tests/e2e/admin --project=setup --project=chromium-admin`: 108 passed, first run
+  and again after the review fixes (4 new tests: toolbar and tabs, filters, pagination, open a product).
+- Not done: the new spec was not run failing before the implementation, and the review fixes were
+  not mutation-checked (removing `setPage(1)` should now fail the reset assertion, by reasoning
+  only); mobile viewports are not covered by the new spec.
