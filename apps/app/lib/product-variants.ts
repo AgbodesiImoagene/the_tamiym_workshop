@@ -10,6 +10,10 @@ type Variant = DashboardProductDetail['variants'][number];
 export interface VariantChoice {
   variantId: string;
   variantName: string;
+  /**
+   * Name of the row on the product page: the size, then the variant's other options except the
+   * colour (`M · Slim`). The variant name when it has none. The field keeps its first name.
+   */
   sizeLabel: string;
   optionSummary: string;
   /** Available and in stock: the only variants a customer can add to the cart. */
@@ -68,12 +72,31 @@ function optionValue(variant: Variant, code: string) {
     ?.optionValue;
 }
 
+const LABEL_SEPARATOR = ' · ';
+
+function rowLabel(variant: Variant): string {
+  const others = variant.optionValues.filter(
+    (entry) => entry.option.code.toLowerCase() !== COLOR_CODE
+  );
+  // Size first, whatever the order in which the API lists the options; the others keep it.
+  const sizeFirst = [
+    ...others.filter((entry) => entry.option.code.toLowerCase() === SIZE_CODE),
+    ...others.filter((entry) => entry.option.code.toLowerCase() !== SIZE_CODE),
+  ];
+  return (
+    sizeFirst
+      .map((entry) => entry.optionValue.displayName)
+      .filter(Boolean)
+      .join(LABEL_SEPARATOR) || variant.name
+  );
+}
+
 function toChoice(variant: Variant, detail: DashboardProductDetail): VariantChoice {
   const inStock = variant.inStock && (variant.availableQuantity ?? 1) > 0;
   return {
     variantId: variant.id,
     variantName: variant.name,
-    sizeLabel: optionValue(variant, SIZE_CODE)?.displayName ?? variant.name,
+    sizeLabel: rowLabel(variant),
     optionSummary:
       variant.optionValues
         .map((entry) => `${entry.option.name}: ${entry.optionValue.displayName}`)

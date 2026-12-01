@@ -467,3 +467,117 @@ describe('bulkTierTables (TTW-277)', () => {
     expect(bulkTierTables(product([]), undefined)).toEqual([]);
   });
 });
+
+describe('options other than colour and size (TTW-297)', () => {
+  const BLACK: [string, string] = ['BLACK', 'Black'];
+  const ownTiers = [{ minQuantity: 5, maxQuantity: null, pricePerUnit: 4200, currency: 'NGN' }];
+
+  /** A variant with one more option, put first or last among the options the API lists. */
+  function withOption(
+    base: DashboardProductDetail['variants'][number],
+    option: { code: string; name: string },
+    value: [string, string],
+    position: 'first' | 'last' = 'last'
+  ): DashboardProductDetail['variants'][number] {
+    const extra = {
+      option,
+      optionValue: { valueCode: value[0], displayName: value[1] },
+    };
+    return {
+      ...base,
+      name: `${base.name} / ${value[1]}`,
+      optionValues:
+        position === 'first' ? [extra, ...base.optionValues] : [...base.optionValues, extra],
+    };
+  }
+  const fit = { code: 'fit', name: 'Fit' };
+  const material = { code: 'material', name: 'Material' };
+
+  it('tells apart two sizes of a colour that differ only by another option', () => {
+    const [group] = groupVariantsByColor(
+      product([
+        withOption(variant('v1', BLACK, ['M', 'M']), fit, ['SLIM', 'Slim']),
+        withOption(variant('v2', BLACK, ['M', 'M']), fit, ['REGULAR', 'Regular']),
+        withOption(variant('v3', BLACK, ['L', 'L']), fit, ['SLIM', 'Slim']),
+      ])
+    );
+
+    expect(group.choices.map((choice) => [choice.variantId, choice.sizeLabel])).toEqual([
+      ['v1', 'M · Slim'],
+      ['v2', 'M · Regular'],
+      ['v3', 'L · Slim'],
+    ]);
+  });
+
+  it('puts the size first, whatever the order in which the options are listed', () => {
+    const [group] = groupVariantsByColor(
+      product([withOption(variant('v1', BLACK, ['M', 'M']), fit, ['SLIM', 'Slim'], 'first')])
+    );
+
+    expect(group.choices[0].sizeLabel).toBe('M · Slim');
+  });
+
+  it('lists every other option, in the order the API gives them, up to five options', () => {
+    const base = variant('v1', BLACK, ['M', 'M']);
+    const rich = withOption(
+      withOption(withOption(base, fit, ['SLIM', 'Slim']), material, ['COTTON', 'Cotton']),
+      { code: 'sleeve', name: 'Sleeve' },
+      ['LONG', 'Long']
+    );
+    const [group] = groupVariantsByColor(product([rich]));
+
+    expect(group.choices[0].sizeLabel).toBe('M · Slim · Cotton · Long');
+    expect(group.choices[0].optionSummary).toBe(
+      'Colour: Black • Size: M • Fit: Slim • Material: Cotton • Sleeve: Long'
+    );
+  });
+
+  it('names a row by the other options when the product has no size option', () => {
+    const [group] = groupVariantsByColor(
+      product([
+        withOption(variant('v1', BLACK, null), fit, ['SLIM', 'Slim']),
+        withOption(variant('v2', BLACK, null), fit, ['REGULAR', 'Regular']),
+      ])
+    );
+
+    expect(group.choices.map((choice) => choice.sizeLabel)).toEqual(['Slim', 'Regular']);
+  });
+
+  it('leaves out an option value that has no display name instead of leaving a dangling dot', () => {
+    const [group] = groupVariantsByColor(
+      product([withOption(variant('v1', BLACK, ['M', 'M']), fit, ['SLIM', ''])])
+    );
+
+    expect(group.choices[0].sizeLabel).toBe('M');
+  });
+
+  it('keeps the variant name for a variant with neither a size nor another option', () => {
+    const [group] = groupVariantsByColor(product([variant('v1', BLACK, null)]));
+
+    expect(group.choices[0].sizeLabel).toBe('Black');
+  });
+
+  it('keeps the same quantity, price and cart summary as before for size and colour', () => {
+    const [group] = groupVariantsByColor(product([variant('v1', BLACK, ['M', 'M'])]));
+
+    expect(group.choices[0]).toMatchObject({
+      sizeLabel: 'M',
+      optionSummary: 'Colour: Black • Size: M',
+      unitPrice: 5000,
+    });
+  });
+
+  it('names the sizes of a bulk-price table with the same labels as the rows', () => {
+    const detail = product([
+      withOption(variant('v1', BLACK, ['M', 'M']), fit, ['SLIM', 'Slim']),
+      {
+        ...withOption(variant('v2', BLACK, ['M', 'M']), fit, ['REGULAR', 'Regular']),
+        bulkPricingTiers: ownTiers,
+      },
+    ]);
+
+    expect(
+      bulkTierTables(detail, groupVariantsByColor(detail)[0]).map((table) => table.sizes)
+    ).toEqual([['M · Regular']]);
+  });
+});

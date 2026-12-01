@@ -135,6 +135,7 @@
         "tests/e2e/app/clickable-affordance.comprehensive.spec.ts",
         "tests/e2e/app/customer.smoke.spec.ts",
         "tests/e2e/app/dashboard-navigation.comprehensive.spec.ts",
+        "tests/e2e/app/product-third-option.spec.ts",
         "tests/e2e/app/products-cart.comprehensive.spec.ts",
         "tests/e2e/app/profile-details.comprehensive.spec.ts",
         "tests/e2e/app/profile-picture.comprehensive.spec.ts",

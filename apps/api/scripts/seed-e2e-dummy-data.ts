@@ -149,10 +149,12 @@ const IDS = {
     apparel: 'e2e-category-apparel',
     accessories: 'e2e-category-accessories',
     bulk: 'e2e-category-bulk',
+    fit: 'e2e-category-fit',
   },
   products: {
     tee: 'e2e-product-classic-tee',
     hoodie: 'e2e-product-campus-hoodie',
+    fitTee: 'e2e-product-fit-tee',
   },
   productViews: {
     teeFront: 'e2e-product-view-tee-front',
@@ -163,6 +165,9 @@ const IDS = {
     teeSize: 'e2e-option-tee-size',
     teeColor: 'e2e-option-tee-color',
     hoodieSize: 'e2e-option-hoodie-size',
+    fitSize: 'e2e-option-fit-size',
+    fitColor: 'e2e-option-fit-color',
+    fitFit: 'e2e-option-fit-fit',
   },
   optionValues: {
     teeSizeM: 'e2e-option-value-tee-size-m',
@@ -171,12 +176,18 @@ const IDS = {
     teeColorWhite: 'e2e-option-value-tee-color-white',
     hoodieSizeS: 'e2e-option-value-hoodie-size-s',
     hoodieSizeM: 'e2e-option-value-hoodie-size-m',
+    fitSizeM: 'e2e-option-value-fit-size-m',
+    fitColorBlack: 'e2e-option-value-fit-color-black',
+    fitSlim: 'e2e-option-value-fit-slim',
+    fitRegular: 'e2e-option-value-fit-regular',
   },
   variants: {
     teeNavyM: 'e2e-variant-tee-navy-m',
     teeWhiteL: 'e2e-variant-tee-white-l',
     hoodieBlackS: 'e2e-variant-hoodie-black-s',
     hoodieBlackM: 'e2e-variant-hoodie-black-m',
+    fitSlim: 'e2e-variant-fit-slim',
+    fitRegular: 'e2e-variant-fit-regular',
   },
   shipping: {
     lagosZone: 'e2e-shipping-zone-lagos',
@@ -1132,6 +1143,182 @@ async function main() {
           variantId: IDS.variants.hoodieBlackM,
           currency: CurrencyCode.NGN,
           amount: toAmount(13000),
+        },
+      ],
+    });
+
+    // TTW-297: a product with a third option (Fit) besides size and colour, in a category of its
+    // own so that no other fixture's category, related products or counts change. Dated before
+    // every other product so that it comes last in the list ("Bulk Item 01" stays on page 2).
+    await prisma.category.create({
+      data: {
+        id: IDS.categories.fit,
+        name: 'Fit Fixtures',
+        slug: 'fit-fixtures-e2e',
+        description: 'TTW-297: a product with a third option',
+      },
+    });
+    await prisma.product.create({
+      data: {
+        id: IDS.products.fitTee,
+        categoryId: IDS.categories.fit,
+        name: 'Fit Tee',
+        slug: 'fit-tee-e2e',
+        description: 'A tee sold in two fits, for the third-option journey.',
+        status: ProductStatus.ACTIVE,
+        weightGrams: 200,
+        createdAt: new Date(Date.UTC(2019, 11, 31)),
+      },
+    });
+    await prisma.productOption.createMany({
+      data: [
+        {
+          id: IDS.options.fitSize,
+          productId: IDS.products.fitTee,
+          code: 'size',
+          name: 'Size',
+          sortOrder: 0,
+        },
+        {
+          id: IDS.options.fitColor,
+          productId: IDS.products.fitTee,
+          code: 'color',
+          name: 'Color',
+          sortOrder: 1,
+        },
+        {
+          id: IDS.options.fitFit,
+          productId: IDS.products.fitTee,
+          code: 'fit',
+          name: 'Fit',
+          sortOrder: 2,
+        },
+      ],
+    });
+    await prisma.productOptionValue.createMany({
+      data: [
+        {
+          id: IDS.optionValues.fitSizeM,
+          optionId: IDS.options.fitSize,
+          valueCode: 'M',
+          displayName: 'Medium',
+          sortOrder: 0,
+        },
+        {
+          id: IDS.optionValues.fitColorBlack,
+          optionId: IDS.options.fitColor,
+          valueCode: 'BLACK',
+          displayName: 'Black',
+          metadata: { hex: '#111111' },
+          sortOrder: 0,
+        },
+        {
+          id: IDS.optionValues.fitSlim,
+          optionId: IDS.options.fitFit,
+          valueCode: 'SLIM',
+          displayName: 'Slim',
+          sortOrder: 0,
+        },
+        {
+          id: IDS.optionValues.fitRegular,
+          optionId: IDS.options.fitFit,
+          valueCode: 'REGULAR',
+          displayName: 'Regular',
+          sortOrder: 1,
+        },
+      ],
+    });
+    await prisma.productVariant.createMany({
+      data: [
+        {
+          id: IDS.variants.fitSlim,
+          productId: IDS.products.fitTee,
+          name: 'Medium / Black / Slim',
+          sku: 'E2E-FIT-M-BLACK-SLIM',
+          isAvailable: true,
+        },
+        {
+          id: IDS.variants.fitRegular,
+          productId: IDS.products.fitTee,
+          name: 'Medium / Black / Regular',
+          sku: 'E2E-FIT-M-BLACK-REGULAR',
+          isAvailable: true,
+        },
+      ],
+    });
+    await prisma.variantOptionValue.createMany({
+      data: [
+        {
+          variantId: IDS.variants.fitSlim,
+          optionId: IDS.options.fitSize,
+          optionValueId: IDS.optionValues.fitSizeM,
+        },
+        {
+          variantId: IDS.variants.fitSlim,
+          optionId: IDS.options.fitColor,
+          optionValueId: IDS.optionValues.fitColorBlack,
+        },
+        {
+          variantId: IDS.variants.fitSlim,
+          optionId: IDS.options.fitFit,
+          optionValueId: IDS.optionValues.fitSlim,
+        },
+        {
+          variantId: IDS.variants.fitRegular,
+          optionId: IDS.options.fitSize,
+          optionValueId: IDS.optionValues.fitSizeM,
+        },
+        {
+          variantId: IDS.variants.fitRegular,
+          optionId: IDS.options.fitColor,
+          optionValueId: IDS.optionValues.fitColorBlack,
+        },
+        {
+          variantId: IDS.variants.fitRegular,
+          optionId: IDS.options.fitFit,
+          optionValueId: IDS.optionValues.fitRegular,
+        },
+      ],
+    });
+    await prisma.inventoryItem.createMany({
+      data: [
+        {
+          variantId: IDS.variants.fitSlim,
+          stockOnHand: 20,
+          reserved: 0,
+          trackInventory: true,
+          lowStockThreshold: 3,
+        },
+        {
+          variantId: IDS.variants.fitRegular,
+          stockOnHand: 20,
+          reserved: 0,
+          trackInventory: true,
+          lowStockThreshold: 3,
+        },
+      ],
+    });
+    await prisma.productPrice.create({
+      data: {
+        id: 'e2e-product-price-fit-tee',
+        productId: IDS.products.fitTee,
+        currency: CurrencyCode.NGN,
+        amount: toAmount(6000),
+      },
+    });
+    await prisma.variantPrice.createMany({
+      data: [
+        {
+          id: 'e2e-variant-price-fit-slim',
+          variantId: IDS.variants.fitSlim,
+          currency: CurrencyCode.NGN,
+          amount: toAmount(6000),
+        },
+        {
+          id: 'e2e-variant-price-fit-regular',
+          variantId: IDS.variants.fitRegular,
+          currency: CurrencyCode.NGN,
+          amount: toAmount(6500),
         },
       ],
     });
