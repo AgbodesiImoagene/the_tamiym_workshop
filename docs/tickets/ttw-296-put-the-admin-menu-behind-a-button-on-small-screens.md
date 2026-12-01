@@ -70,7 +70,16 @@ Not required (low risk).
 
 ## Implementation reviews
 
-Pending: independent review not done yet.
+Independent reviewer (fresh agent, static review of the diff), 2026-12-01: PASS, no blocking
+finding. Minor findings:
+
+- Following the link of the page already open left the drawer open (no remount): fixed, the drawer
+  closes on any click on one of its links; test added. The ticket line "closes by following a link"
+  is now true for every link.
+- Focus was lost after closing from the backdrop: fixed, it returns to "Menu"; asserted in the test.
+- Not changed, accepted: the loading skeleton still shows the stacked sidebar on a phone before the
+  session check ends (a layout jump); no focus trap and no scroll lock behind the drawer; no
+  contrast or short-landscape test of the drawer; `clickAdminSidebarLink` assumes the shell is loaded.
 
 ## Verification evidence
 
@@ -85,5 +94,6 @@ Playwright config (not committed).
   after `flushdb` that spec alone: 12 passed.
 - `pnpm --filter admin typecheck`: pass.
 - Screenshots at 393 x 851: page first with a closed menu; open drawer over a dimmed page.
+- After the review fixes: the 3 specs (menu, layout, navigation) 36 passed (2 more tests than before: current-page link and focus).
 - Not done: no focus trap in the open drawer (Tab can reach the page behind it); no test on a real
   touch device.

@@ -333,7 +333,10 @@ export function AdminShell({ activeNav, title, description, actions, children }:
         <button
           type="button"
           aria-label="Close menu"
-          onClick={() => setMenuOpen(false)}
+          onClick={() => {
+            setMenuOpen(false);
+            menuButtonRef.current?.focus();
+          }}
           className="fixed inset-0 z-30 bg-black/60 lg:hidden"
         />
       ) : null}
@@ -341,6 +344,10 @@ export function AdminShell({ activeNav, title, description, actions, children }:
         <aside
           id="admin-sidebar"
           ref={sidebarRef}
+          // A link to the page we are already on does not remount the shell: close the drawer.
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest('a')) setMenuOpen(false);
+          }}
           className={cn(
             'no-scrollbar border-r border-white/10 bg-gray-950 px-5 py-6 text-white',
             menuOpen

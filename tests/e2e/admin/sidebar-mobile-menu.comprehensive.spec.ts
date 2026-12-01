@@ -55,6 +55,15 @@ test.describe('Admin mobile menu @comprehensive @admin', () => {
         // The drawer covers the left edge: click the backdrop on the right.
         await backdrop.click({ position: { x: box.width - 10, y: 200 } });
         await expect(sidebar(adminPage)).toBeHidden();
+        await expect(menuButton(adminPage)).toBeFocused();
+      });
+
+      test('closes when the link of the current page is followed', async ({ adminPage }) => {
+        await openProducts(adminPage);
+        await menuButton(adminPage).click();
+        await sidebar(adminPage).locator('[aria-current="page"]').click();
+        await expect(sidebar(adminPage)).toBeHidden();
+        await expect(adminPage.getByRole('heading', { name: /^Products$/ })).toBeInViewport();
       });
 
       test('reaches another workspace and shows it first', async ({ adminPage }) => {
