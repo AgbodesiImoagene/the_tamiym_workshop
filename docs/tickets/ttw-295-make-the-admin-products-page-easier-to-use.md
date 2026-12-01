@@ -95,6 +95,10 @@ Run on 2026-12-01 in the worktree, on spare ports (API 3011, admin 3013), with a
 - Prettier on the touched files, `pnpm playwright:validate`, `pnpm docs:validate`: pass.
 - `playwright test tests/e2e/admin --project=setup --project=chromium-admin`: 108 passed, first run
   and again after the review fixes (4 new tests: toolbar and tabs, filters, pagination, open a product).
-- Not done: the new spec was not run failing before the implementation, and the review fixes were
-  not mutation-checked (removing `setPage(1)` should now fail the reset assertion, by reasoning
-  only); mobile viewports are not covered by the new spec.
+- Checks added on 2026-12-01 (same stack, admin in `next dev`, throwaway database dropped afterwards):
+  - Old code (`products/page.tsx` and `categories/page.tsx` from 5e3eaf6, no `catalog-tabs.tsx`):
+    the 4 new tests failed (4 failed, setup passed); current code: 4 passed.
+  - Mutation: removing `setPage(1)` from the search handler fails only the pagination test
+    (1 failed, 13 passed); restored, 14 passed.
+  - Mobile: the spec at a 393 x 851 viewport: 4 passed; no horizontal overflow on the page. The
+    spec itself is still not part of the viewport matrix.
