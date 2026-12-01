@@ -268,11 +268,21 @@ export class SafeRemoteMediaFetcher {
     }
 
     const pinned = addresses[0];
-    const hostnameForHeader = stripBrackets(parsed.hostname);
+    // `host` keeps a non-default port and the brackets of an IPv6 literal, as a Host header must.
+    const hostHeader = parsed.host;
 
     const agent = new Agent({
       connect: {
-        lookup: (_hostname, _options, callback) => {
+        // Node 20+ connects with `all: true` (autoSelectFamily) and then expects a list; a bare
+        // address makes it fail with "Invalid IP address: undefined" (TTW-298). Same address
+        // either way: the one that was checked, never another lookup.
+        lookup: (_hostname, options, callback) => {
+          if (options?.all) {
+            callback(null, [
+              { address: pinned.address, family: pinned.family },
+            ]);
+            return;
+          }
           callback(null, pinned.address, pinned.family);
         },
         timeout: timeoutMs,
@@ -291,7 +301,7 @@ export class SafeRemoteMediaFetcher {
         headersTimeout: timeoutMs,
         bodyTimeout: timeoutMs,
         headers: {
-          host: hostnameForHeader,
+          host: hostHeader,
           accept: 'image/jpeg,image/png,image/webp,*/*;q=0.8',
         },
       });

@@ -32,6 +32,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { CurrencyCode, UserRole } from '../generated/prisma/enums';
+import { MEDIA_MAX_BYTES } from '../media/media.constants';
 import { SetSurchargeDto } from '../products/dto/set-surcharge.dto';
 import {
   OptionValueUpchargeResponseDto,
@@ -336,13 +337,17 @@ export class AdminProductsController {
       },
     },
   })
-  @UseInterceptors(FileInterceptor('file'))
+  // The limit stops the upload while it is received; the validator below would only refuse it
+  // after the whole file sat in memory (TTW-298).
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MEDIA_MAX_BYTES } }),
+  )
   async uploadImage(
     @Param('productId') productId: string,
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
+          new MaxFileSizeValidator({ maxSize: MEDIA_MAX_BYTES }),
           new FileTypeValidator({ fileType: /image\/(jpeg|png|webp)/ }),
         ],
       }),

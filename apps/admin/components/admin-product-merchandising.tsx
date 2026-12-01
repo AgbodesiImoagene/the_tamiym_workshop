@@ -37,7 +37,7 @@ import {
   upsertAdminVariantPrice,
   uploadAdminProductImage,
 } from '@/lib/products';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
@@ -684,6 +684,10 @@ function CatalogMediaSection({
   const images = product.images ?? [];
 
   const [urlImport, setUrlImport] = useState('');
+  const [importQueued, setImportQueued] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [roleImageId, setRoleImageId] = useState('');
   const [roleKind, setRoleKind] = useState<CatalogImageRole>('GALLERY');
   const [roleSort, setRoleSort] = useState('0');
@@ -694,9 +698,27 @@ function CatalogMediaSection({
     onSuccess: () => {
       void refresh();
       setUrlImport('');
+      setImportQueued(true);
     },
     onError: (e: Error & { message?: string }) => alert(e.message || 'Import failed'),
   });
+
+  const uploadFile = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      await uploadAdminProductImage(productId, file);
+      await refresh();
+    } catch (err: unknown) {
+      setUploadError(
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: string }).message)
+          : 'Upload failed'
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const roleMut = useMutation({
     mutationFn: () => {
@@ -734,7 +756,10 @@ function CatalogMediaSection({
               className="h-9"
               placeholder="https://…"
               value={urlImport}
-              onChange={(e) => setUrlImport(e.target.value)}
+              onChange={(e) => {
+                setUrlImport(e.target.value);
+                setImportQueued(false);
+              }}
             />
           </div>
           <Button
@@ -746,6 +771,12 @@ function CatalogMediaSection({
             Queue import
           </Button>
         </div>
+        {importQueued ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Import queued. The picture is downloaded and checked in the background: the image row is
+            below and its thumbnail appears once the file has been processed.
+          </p>
+        ) : null}
 
         <div className="space-y-3">
           <p className="text-sm font-medium">Images</p>
@@ -766,26 +797,36 @@ function CatalogMediaSection({
 
         <div className="space-y-2">
           <Label className="text-sm">Upload file</Label>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploading}
+              className="transition-shadow hover:border-primary/25 hover:shadow-sm"
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading ? 'Uploading…' : 'Upload file'}
+            </Button>
+            <span className="text-xs text-muted-foreground">JPEG, PNG or WebP</span>
+          </div>
           <input
+            ref={fileInput}
             type="file"
+            hidden
+            aria-label="Product image file"
             accept="image/jpeg,image/png,image/webp"
-            className="text-sm"
-            onChange={async (e) => {
+            onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              if (!f) return;
-              try {
-                await uploadAdminProductImage(productId, f);
-                await refresh();
-              } catch (err: unknown) {
-                const m =
-                  err && typeof err === 'object' && 'message' in err
-                    ? String((err as { message: string }).message)
-                    : 'Upload failed';
-                alert(m);
-              }
+              if (f) void uploadFile(f);
             }}
           />
+          {uploadError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {uploadError}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-3 border-t border-border pt-4">
@@ -1028,8 +1069,8 @@ function ImageRow({
         {thumb ? (
           <img src={thumb} alt="" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-            …
+          <div className="flex h-full items-center justify-center px-1 text-center text-[10px] leading-tight text-muted-foreground">
+            No picture yet
           </div>
         )}
       </div>
