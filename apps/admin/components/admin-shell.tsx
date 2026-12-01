@@ -300,7 +300,7 @@ export function AdminShell({ activeNav, title, description, actions, children }:
       <div className="grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside
           ref={sidebarRef}
-          className="border-r border-white/10 bg-gray-950 px-5 py-6 text-white lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:overscroll-contain"
+          className="no-scrollbar border-r border-white/10 bg-gray-950 px-5 py-6 text-white lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:overscroll-contain"
         >
           <div className="space-y-6">
             <Link

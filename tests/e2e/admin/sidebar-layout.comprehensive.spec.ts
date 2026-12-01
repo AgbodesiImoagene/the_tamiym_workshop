@@ -162,6 +162,16 @@ test.describe('Admin sidebar layout @comprehensive @admin', () => {
     expect((await sidebar.boundingBox())?.height).toBe(SHORT_DESKTOP.height);
   });
 
+  test('shows no scrollbar while it can scroll', async ({ adminPage }) => {
+    await adminPage.setViewportSize(SHORT_DESKTOP);
+    const sidebar = await openSiteSettings(adminPage);
+
+    expect(await sidebar.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      true
+    );
+    await expect(sidebar).toHaveCSS('scrollbar-width', 'none');
+  });
+
   test('opens with the entry of the current page in view', async ({ adminPage }) => {
     await adminPage.setViewportSize(SHORT_DESKTOP);
     const sidebar = await openSiteSettings(adminPage);

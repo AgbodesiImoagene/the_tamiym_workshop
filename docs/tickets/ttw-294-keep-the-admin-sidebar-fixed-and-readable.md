@@ -30,6 +30,10 @@ Reported by the product owner on 2026-11-30, on the admin console (`apps/admin`)
 Rejected: a Tamiym blue sidebar (the product owner chose to keep it dark); a new mobile menu (not
 asked for).
 
+Follow-up (product owner, 2026-12-01, after seeing it): the sidebar's scrollbar is ugly. Hide it;
+the sidebar still scrolls with the wheel, the trackpad, touch and the keyboard. Accepted trade-off:
+nothing shows that more entries exist below, apart from a cut-off entry.
+
 ## Invariants
 
 - Every sidebar entry stays reachable at any window height.
@@ -74,6 +78,7 @@ Deviations:
 - [x] Every text in the sidebar reaches a 4.5:1 contrast.
 - [x] The current page stands out, also on hover and keyboard focus.
 - [x] Small screens keep the stacked sidebar.
+- [x] The sidebar shows no scrollbar, and still scrolls.
 - [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
@@ -96,6 +101,10 @@ Independent reviewer (fresh agent, static review of the diff), 2026-12-01.
 2. FAIL: the two notification button links fell to 4.01:1 on hover. Fixed with `text-gray-950`.
 3. PASS. Minor, accepted: that hover is at 4.50:1, just above the limit; the test guards it.
 
+Scrollbar follow-up: independent reviewer (fresh agent, static): PASS, no blocking finding. Minor,
+accepted: the test checks `scrollbar-width`, not the WebKit fallback or the rendering (the forced
+scrollbar check below covers it); keyboard and touch scrolling are not tested on a short window.
+
 ## Verification evidence
 
 Run on 2026-12-01 in the worktree, on spare ports (API 3011, admin 3013), with a throwaway database
@@ -116,10 +125,24 @@ Run on 2026-12-01 in the worktree, on spare ports (API 3011, admin 3013), with a
 - Not run: `pnpm verify`, other Playwright projects and browsers, CI. Not tried with the local
   `admin@mail.com` account.
 
+Scrollbar follow-up, same day and same setup:
+
+- Before the fix: "shows no scrollbar while it can scroll" failed (`scrollbar-width` was `auto`).
+- After: `playwright test tests/e2e/setup tests/e2e/admin --project=setup --project=chromium-admin`:
+  104 passed. The sidebar uses the theme's existing `no-scrollbar` utility
+  (`packages/config/shadcn.css`) instead of two arbitrary classes (reviewer's suggestion); after that
+  swap, typecheck, lint, an admin build and the setup, `sidebar-layout` and `sidebar-navigation`
+  specs were run again: 28 passed.
+- With a permanent scrollbar forced on every element (temporary spec, not committed), the sidebar
+  reserves 0px; without the two new classes it reserves 15px. Both screenshots read.
+- `pnpm --filter admin typecheck`: pass. `pnpm --filter admin lint`: 0 errors, 22 warnings (none
+  added). `prettier --check` on the changed files: pass.
+
 ## Completion summary
 
 The admin sidebar stays in view from the `lg` breakpoint, scrolls by itself, and shows the current
 page in Tamiym green on a dark grey background. No migration or API change.
 
 Committed on `claude/ttw-294-admin-sidebar` and merged into the local `main` on 2026-12-01, at the
-product owner's request. Remaining: push and CI (not run), then close this ticket and its index row.
+product owner's request. The scrollbar follow-up is not committed yet. Remaining: commit it, push and
+CI (not run), then close this ticket and its index row.
