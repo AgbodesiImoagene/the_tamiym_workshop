@@ -3,9 +3,21 @@
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { customerAssets } from '@/lib/assets';
 
-import { cartLineKey, removeCartItem, updateCartItemQuantity, useCart } from '@/lib/cart-store';
+import {
+  cartLineKey,
+  removeCartItem,
+  updateCartItemQuantity,
+  useCart,
+  type CartItem,
+} from '@/lib/cart-store';
 import Image from 'next/image';
 import Link from 'next/link';
+
+/** The product page of a line; with `designId` it opens on that design (TTW-293). */
+function productHref({ productId, designId }: CartItem) {
+  const path = `/dashboard/products/${encodeURIComponent(productId)}`;
+  return designId ? `${path}?designId=${encodeURIComponent(designId)}` : path;
+}
 
 export default function DashboardCartPage() {
   const { items, subtotal, currency, itemCount } = useCart();
@@ -61,7 +73,13 @@ export default function DashboardCartPage() {
                   key={cartLineKey(item)}
                   className="grid gap-5 rounded-[28px] border border-black/10 bg-white p-5 shadow-[0_4px_12px_rgba(0,0,0,0.08)] sm:grid-cols-[120px_minmax(0,1fr)]"
                 >
-                  <div className="relative h-[140px] overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#f8fbff_0%,#eef3fb_100%)]">
+                  {/* Same target as the name below, so keyboard and screen readers get one link. */}
+                  <Link
+                    href={productHref(item)}
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="relative block h-[140px] overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#f8fbff_0%,#eef3fb_100%)]"
+                  >
                     {item.imageUrl ? (
                       <Image
                         src={item.imageUrl}
@@ -74,12 +92,16 @@ export default function DashboardCartPage() {
                         sizes="120px"
                       />
                     ) : null}
-                  </div>
+                  </Link>
 
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <h2 className="text-lg font-bold text-black">{item.productName}</h2>
+                        <h2 className="text-lg font-bold text-black">
+                          <Link href={productHref(item)} className="hover:underline">
+                            {item.productName}
+                          </Link>
+                        </h2>
                         <p className="text-sm text-black/70">{item.variantName}</p>
                         <p className="text-sm text-black/60">{item.optionSummary}</p>
                         {item.designId ? (

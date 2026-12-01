@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { authDir, expect, test, urls, attachStrictPageGuards } from '../fixtures/test';
+import { addClassicTeeToCart } from '../fixtures/cart';
 import { assertVisibleControlsEnabled } from '../fixtures/interactions';
 import { describeViewportMatrix } from '../fixtures/viewport-suite';
 
@@ -195,6 +196,31 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     } finally {
       await context.close();
     }
+  });
+
+  test('cart line opens its product and the blue buttons read in white (TTW-293)', async ({
+    customerPage,
+  }) => {
+    // The theme's brand white, `--color-white: #fefefe`, not pure white.
+    const white = 'rgb(254, 254, 254)';
+    await customerPage.goto('/dashboard/cart');
+    await expect(customerPage.getByRole('link', { name: 'Browse products' })).toHaveCSS(
+      'color',
+      white
+    );
+
+    await addClassicTeeToCart(customerPage);
+    await customerPage.goto('/dashboard/cart');
+    await expect(customerPage.getByRole('link', { name: 'Proceed to checkout' })).toHaveCSS(
+      'color',
+      white
+    );
+
+    await customerPage.getByRole('link', { name: 'Classic Tee', exact: true }).click();
+    await expect(customerPage).toHaveURL(/\/dashboard\/products\/e2e-product-classic-tee$/);
+    await expect(
+      customerPage.getByRole('heading', { name: 'Classic Tee', level: 1 })
+    ).toBeVisible();
   });
 
   test('cart page controls and checkout entry', async ({ customerPage }) => {
