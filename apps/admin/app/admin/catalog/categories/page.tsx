@@ -1,6 +1,7 @@
 'use client';
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { CatalogTabs } from '@/components/catalog-tabs';
 import {
   createAdminCategory,
   deleteAdminCategory,
@@ -124,6 +125,7 @@ export default function AdminCatalogCategoriesPage() {
       title="Categories"
       description="Manage the catalog groupings that products roll up under in admin and storefront filtering."
     >
+      <CatalogTabs active="categories" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>

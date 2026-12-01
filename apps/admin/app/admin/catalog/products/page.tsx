@@ -1,10 +1,27 @@
 'use client';
 
 import { AdminShell } from '@/components/admin-shell';
+import { CatalogTabs } from '@/components/catalog-tabs';
 import { getAdminProductList, type AdminProductSummary } from '@/lib/products';
-import { Badge, Button, Card, CardContent, EmptyState } from '@tamiym/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  EmptyState,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@tamiym/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
+
+const PAGE_SIZE = 10;
+const ALL = 'all';
 
 const STATUS_BADGE: Record<
   string,
@@ -25,14 +42,26 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
     `https://placehold.co/56x56/f3f4f6/9ca3af?text=${encodeURIComponent(product.name[0] ?? '?')}`;
 
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border bg-white px-5 py-4 shadow-xs transition-shadow hover:shadow-sm">
-      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-gray-100">
-        <img src={thumbUrl} alt={product.name} className="h-full w-full object-cover" />
-      </div>
+    <div
+      data-testid="product-row"
+      className="flex items-center gap-4 rounded-2xl border border-border bg-white px-5 py-4 shadow-xs transition-shadow hover:shadow-sm"
+    >
+      <Link
+        href={`/admin/catalog/products/${product.id}`}
+        aria-label={`Open ${product.name}`}
+        className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-gray-100"
+      >
+        <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+      </Link>
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate text-sm font-semibold text-foreground">{product.name}</p>
+          <Link
+            href={`/admin/catalog/products/${product.id}`}
+            className="truncate text-sm font-semibold text-foreground hover:underline"
+          >
+            {product.name}
+          </Link>
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -47,7 +76,7 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
 
       <Link href={`/admin/catalog/products/${product.id}`}>
         <Button variant="secondary" size="sm">
-          Workshop setup
+          Edit product
         </Button>
       </Link>
     </div>
@@ -59,18 +88,117 @@ export default function AdminCatalogProductsPage() {
     queryKey: ['admin-products-full'],
     queryFn: getAdminProductList,
   });
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState(ALL);
+  const [categoryId, setCategoryId] = useState(ALL);
+  const [page, setPage] = useState(1);
+
+  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+
+  const categories = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const product of products) {
+      if (product.category) byId.set(product.category.id, product.category.name);
+    }
+    return [...byId].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [products]);
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return products.filter(
+      (product) =>
+        (status === ALL || product.status === status) &&
+        (categoryId === ALL || product.category?.id === categoryId) &&
+        (!needle ||
+          product.name.toLowerCase().includes(needle) ||
+          product.slug.toLowerCase().includes(needle))
+    );
+  }, [products, search, status, categoryId]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const visible = filtered.slice(start, start + PAGE_SIZE);
+  const filtering = search.trim() !== '' || status !== ALL || categoryId !== ALL;
+
+  function clearFilters() {
+    setSearch('');
+    setStatus(ALL);
+    setCategoryId(ALL);
+    setPage(1);
+  }
 
   return (
     <AdminShell
       activeNav="catalog"
       title="Products"
-      description="Create products, manage catalog fields, workshop layers, print areas, and variant inventory."
-      actions={
-        <Link href="/admin/catalog/products/new">
-          <Button size="sm">New product</Button>
-        </Link>
-      }
+      description="Manage the products customers can design and order."
     >
+      <CatalogTabs active="products" />
+      <div
+        role="toolbar"
+        aria-label="Product list tools"
+        className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <div className="flex flex-1 flex-col gap-3 sm:flex-row">
+          <Input
+            type="search"
+            aria-label="Search products"
+            placeholder="Search by name or slug"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            className="sm:max-w-xs"
+          />
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Status" className="sm:w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All statuses</SelectItem>
+              <SelectItem value="ACTIVE">Active</SelectItem>
+              <SelectItem value="DRAFT">Draft</SelectItem>
+              <SelectItem value="ARCHIVED">Archived</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
+            value={categoryId}
+            onValueChange={(value) => {
+              setCategoryId(value);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Category" className="sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All categories</SelectItem>
+              {categories.map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex gap-3">
+          <Link href="/admin/catalog/categories?new=1">
+            <Button variant="secondary">New category</Button>
+          </Link>
+          <Link href="/admin/catalog/products/new">
+            <Button>New product</Button>
+          </Link>
+        </div>
+      </div>
+
       <div className="space-y-3">
         {productsQuery.isLoading ? (
           <Card>
@@ -84,10 +212,63 @@ export default function AdminCatalogProductsPage() {
               Failed to load products. Check your connection and try again.
             </CardContent>
           </Card>
-        ) : productsQuery.data && productsQuery.data.length > 0 ? (
-          productsQuery.data.map((product) => <ProductRow key={product.id} product={product} />)
+        ) : products.length === 0 ? (
+          <EmptyState
+            title="No products yet"
+            description="Create your first product to start the catalogue."
+            action={
+              <Link href="/admin/catalog/products/new">
+                <Button>New product</Button>
+              </Link>
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No product matches these filters"
+            description="Try another search or remove a filter."
+            action={
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
         ) : (
-          <EmptyState title="No products yet" description="Products you create will appear here." />
+          <>
+            {visible.map((product) => (
+              <ProductRow key={product.id} product={product} />
+            ))}
+            <div className="flex items-center justify-between pt-2">
+              <p data-testid="product-count" className="text-sm text-muted-foreground">
+                Showing {start + 1}–{start + visible.length} of {filtered.length}
+                {filtering ? ` (${products.length} in total)` : ''}
+              </p>
+              {pageCount > 1 ? (
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label="Previous page"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    Page {currentPage} of {pageCount}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label="Next page"
+                    disabled={currentPage >= pageCount}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          </>
         )}
       </div>
     </AdminShell>
