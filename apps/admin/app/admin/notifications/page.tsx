@@ -279,7 +279,7 @@ export default function AdminNotificationsPage() {
       title="Notifications"
       description="Configure admin event routes and queue broadcast emails to verified user segments."
       actions={
-        <Button asChild variant="secondary">
+        <Button asChild variant="secondary" className="text-gray-950">
           <Link href="/admin/notifications/failed">Failed notifications</Link>
         </Button>
       }

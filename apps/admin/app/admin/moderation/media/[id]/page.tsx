@@ -241,7 +241,7 @@ export default function AdminMediaDetailPage({ params }: { params: Promise<{ id:
                               href={derivativeHref(d) ?? undefined}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-primary hover:underline"
+                              className="text-primary-700 hover:underline"
                             >
                               Open ↗
                             </a>
@@ -286,7 +286,7 @@ export default function AdminMediaDetailPage({ params }: { params: Promise<{ id:
                       <span className="text-muted-foreground">Product image</span>
                       <Link
                         href={`/admin/catalog/products/${pi.product.id}`}
-                        className="font-medium text-primary hover:underline"
+                        className="font-medium text-primary-700 hover:underline"
                       >
                         {pi.product.name}
                       </Link>

@@ -22,7 +22,7 @@ export function ModerationQueueNav() {
             'rounded-lg px-4 py-1.5 text-sm font-medium transition-colors',
             pathname?.startsWith(tab.href)
               ? 'bg-white text-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground',
+              : 'text-gray-600 hover:text-foreground',
           ].join(' ')}
         >
           {tab.label}

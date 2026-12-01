@@ -102,7 +102,7 @@ export function CampaignReviewDesignsPanel({
                 {entry.design ? (
                   <Link
                     href={`${designLinkBase}/${entry.design.id}`}
-                    className="shrink-0 text-xs text-primary hover:underline"
+                    className="shrink-0 text-xs text-primary-700 hover:underline"
                   >
                     Review →
                   </Link>

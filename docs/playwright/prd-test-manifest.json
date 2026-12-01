@@ -315,7 +315,8 @@
       "automation": "automated",
       "tests": [
         "tests/e2e/admin/admin.smoke.spec.ts",
-        "tests/e2e/admin/sidebar-navigation.comprehensive.spec.ts"
+        "tests/e2e/admin/sidebar-navigation.comprehensive.spec.ts",
+        "tests/e2e/admin/sidebar-layout.comprehensive.spec.ts"
       ],
       "browser_tiers": ["smoke", "matrix", "comprehensive"],
       "tags": ["@smoke", "@admin"]

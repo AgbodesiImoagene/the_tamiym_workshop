@@ -153,7 +153,7 @@ export default function AdminFailedNotificationsPage() {
       title="Failed notifications"
       description="Notifications that could not be delivered. Acknowledge a failure, then resend it."
       actions={
-        <Button asChild variant="secondary">
+        <Button asChild variant="secondary" className="text-gray-950">
           <Link href="/admin/notifications">Back to notification routes</Link>
         </Button>
       }

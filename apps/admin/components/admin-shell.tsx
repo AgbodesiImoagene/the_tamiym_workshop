@@ -16,7 +16,7 @@ import {
 } from '@tamiym/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type AdminNavKey =
   | 'overview'
@@ -83,6 +83,10 @@ const secondaryNavItems: AdminNavItem[] = [
   { key: 'settings', label: 'Settings', href: '/admin/settings/site', hint: 'Site policies' },
 ];
 
+/** On the dark sidebar the theme ring colour is too faint: keyboard focus gets a white outline. */
+const SIDEBAR_FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
 function formatName(user: User | null) {
   if (!user) return 'Admin user';
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
@@ -112,6 +116,21 @@ export function formatAdminDate(value?: string | null) {
   }).format(new Date(value));
 }
 
+/**
+ * Every page mounts the shell again, so the sidebar starts at its top. In a short window, bring the
+ * current page's entry into view. Only the sidebar moves: `scrollIntoView` would also move the page
+ * on small screens, where the sidebar does not scroll.
+ */
+function revealCurrentEntry(sidebar: HTMLElement) {
+  const current = sidebar.querySelector('[aria-current="page"]');
+  if (!current || sidebar.scrollHeight <= sidebar.clientHeight) return;
+
+  const hidden = current.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
+  if (hidden > 0) {
+    sidebar.scrollTop += hidden + parseFloat(getComputedStyle(sidebar).paddingBottom);
+  }
+}
+
 function SidebarSection({
   label,
   items,
@@ -123,7 +142,7 @@ function SidebarSection({
 }) {
   return (
     <div className="space-y-2">
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/45">
+      <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/70">
         {label}
       </p>
       <div className="space-y-1">
@@ -134,11 +153,13 @@ function SidebarSection({
             <Link
               key={item.key}
               href={item.href}
+              aria-current={active ? 'page' : undefined}
               className={cn(
                 'block rounded-2xl border px-4 py-3 transition',
+                SIDEBAR_FOCUS,
                 active
-                  ? 'border-accent bg-white text-tamiym-blue shadow-sm'
-                  : 'border-white/10 bg-white/5 text-white/78 hover:border-white/20 hover:bg-white/8'
+                  ? 'border-accent bg-accent text-accent-foreground shadow-sm'
+                  : 'border-white/10 bg-white/5 text-white/90 hover:border-white/30 hover:bg-white/10 hover:text-white'
               )}
             >
               <div className="flex items-center justify-between gap-3">
@@ -146,7 +167,7 @@ function SidebarSection({
                 <span
                   className={cn(
                     'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]',
-                    active ? 'bg-accent text-tamiym-blue' : 'bg-white/10 text-white/65'
+                    active ? 'bg-accent-foreground text-white' : 'bg-white/10 text-white/80'
                   )}
                 >
                   {item.hint}
@@ -166,6 +187,7 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const sidebarRef = useRef<HTMLElement>(null);
   const breadcrumb = useMemo(() => {
     const parts = pathname.split('/').filter(Boolean);
     return parts.length ? parts.join(' / ') : 'admin';
@@ -207,6 +229,10 @@ export function AdminShell({ activeNav, title, description, actions, children }:
     };
   }, [router]);
 
+  useEffect(() => {
+    if (sidebarRef.current) revealCurrentEntry(sidebarRef.current);
+  }, [isLoading, activeNav]);
+
   async function handleLogout() {
     try {
       await authApi.logout();
@@ -219,7 +245,7 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   if (isLoading) {
     return (
       <div className="grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="bg-slate-950 px-5 py-6">
+        <aside className="bg-gray-950 px-5 py-6">
           <Skeleton className="mb-6 h-28 w-full rounded-2xl bg-white/10" />
           <div className="space-y-2">
             {Array.from({ length: 7 }).map((_, i) => (
@@ -272,9 +298,18 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   return (
     <div className="min-h-screen bg-[#f3f6fb] text-black">
       <div className="grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="border-r border-white/10 bg-slate-950 px-5 py-6 text-white">
+        <aside
+          ref={sidebarRef}
+          className="border-r border-white/10 bg-gray-950 px-5 py-6 text-white lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:overscroll-contain"
+        >
           <div className="space-y-6">
-            <Link href="/admin" className="block rounded-2xl border border-white/10 bg-white/5 p-4">
+            <Link
+              href="/admin"
+              className={cn(
+                'block rounded-2xl border border-white/10 bg-white/5 p-4',
+                SIDEBAR_FOCUS
+              )}
+            >
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">
                 Tamiym Admin
               </p>

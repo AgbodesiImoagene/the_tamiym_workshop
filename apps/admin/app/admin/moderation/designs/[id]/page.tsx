@@ -306,7 +306,7 @@ export default function AdminModerationDesignDetailPage({
                     <span className="text-muted-foreground">Product</span>
                     <Link
                       href={`/admin/catalog/products/${design.product.id}`}
-                      className="text-right text-primary hover:underline"
+                      className="text-right text-primary-700 hover:underline"
                     >
                       {design.product.name}
                     </Link>

@@ -50,7 +50,7 @@ function ZoneCard({ zone }: { zone: AdminShippingZone }) {
       <div className="mt-4">
         <Link
           href={`/admin/shipping/zones/${zone.id}`}
-          className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-white transition hover:bg-primary-600"
+          className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-foreground transition hover:bg-primary-600"
         >
           Open zone
         </Link>
