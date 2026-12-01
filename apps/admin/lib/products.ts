@@ -1,4 +1,4 @@
-import { apiClient } from './api';
+import { apiClient, csrfHeaders } from './api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1';
 
@@ -532,6 +532,9 @@ export async function uploadAdminProductImage(
   const url = `${API_BASE_URL}/admin/products/${productId}/images/upload`;
   const res = await fetch(url, {
     method: 'POST',
+    // No Content-Type: the browser sets the multipart boundary. The CSRF header is not added by
+    // `apiClient` here, so it is echoed by hand (TTW-298).
+    headers: csrfHeaders(),
     body: form,
     credentials: 'include',
   });

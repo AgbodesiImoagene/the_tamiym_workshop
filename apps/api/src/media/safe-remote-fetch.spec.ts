@@ -16,7 +16,7 @@ jest.mock('node:dns/promises', () => ({
   lookup: jest.fn(),
 }));
 
-import { request } from 'undici';
+import { Agent, request } from 'undici';
 import * as dns from 'node:dns/promises';
 
 describe('safe-remote-fetch host classification', () => {
@@ -205,5 +205,117 @@ describe('SafeRemoteMediaFetcher', () => {
     const result = await fetcher.fetch('https://example.com/ok.png');
     expect(result.buffer.toString()).toBe('png-bytes');
     expect(result.contentType).toBe('image/png');
+  });
+
+  describe('Host header (TTW-298)', () => {
+    async function hostSentFor(url: string): Promise<string> {
+      dnsLookup.mockResolvedValue([
+        { address: '93.184.216.34', family: 4 },
+      ] as never);
+      function* body() {
+        yield Buffer.from('png-bytes');
+      }
+      undiciRequest.mockResolvedValue({
+        statusCode: 200,
+        headers: { 'content-type': 'image/png' },
+        body: body(),
+      } as never);
+      await new SafeRemoteMediaFetcher({ maxBytes: 1024 }).fetch(url);
+      const options = undiciRequest.mock.calls[0][1] as {
+        headers: { host: string };
+      };
+      return options.headers.host;
+    }
+
+    it('keeps a non-default port, so a virtual host answers for the right site', async () => {
+      await expect(
+        hostSentFor('https://example.com:8443/ok.png'),
+      ).resolves.toBe('example.com:8443');
+    });
+
+    it('sends the bare host name for the default port', async () => {
+      await expect(hostSentFor('https://example.com/ok.png')).resolves.toBe(
+        'example.com',
+      );
+      jest.clearAllMocks();
+      await expect(hostSentFor('https://example.com:443/ok.png')).resolves.toBe(
+        'example.com',
+      );
+    });
+  });
+
+  describe('pinned lookup handed to undici (TTW-298)', () => {
+    type Lookup = (
+      hostname: string,
+      options: { all?: boolean },
+      callback: (...args: unknown[]) => void,
+    ) => void;
+
+    async function pinnedLookup(
+      record: { address: string; family: number } = {
+        address: '93.184.216.34',
+        family: 4,
+      },
+    ): Promise<Lookup> {
+      dnsLookup.mockResolvedValue([record] as never);
+      function* body() {
+        yield Buffer.from('png-bytes');
+      }
+      undiciRequest.mockResolvedValue({
+        statusCode: 200,
+        headers: { 'content-type': 'image/png' },
+        body: body(),
+      } as never);
+      await new SafeRemoteMediaFetcher({ maxBytes: 1024 }).fetch(
+        'https://example.com/ok.png',
+      );
+      const agentOptions = (Agent as unknown as jest.Mock).mock.calls[0][0] as {
+        connect: { lookup: Lookup };
+      };
+      return agentOptions.connect.lookup;
+    }
+
+    it('answers a list when Node asks for every address (Node 20+, all: true)', async () => {
+      const lookup = await pinnedLookup();
+      const callback = jest.fn();
+
+      lookup('example.com', { all: true }, callback);
+
+      expect(callback).toHaveBeenCalledWith(null, [
+        { address: '93.184.216.34', family: 4 },
+      ]);
+    });
+
+    it('answers one address when Node asks for a single one', async () => {
+      const lookup = await pinnedLookup();
+      const callback = jest.fn();
+
+      lookup('example.com', {}, callback);
+
+      expect(callback).toHaveBeenCalledWith(null, '93.184.216.34', 4);
+    });
+
+    it('answers one address when Node passes no options at all', async () => {
+      const lookup = await pinnedLookup();
+      const callback = jest.fn();
+
+      lookup('example.com', undefined as never, callback);
+
+      expect(callback).toHaveBeenCalledWith(null, '93.184.216.34', 4);
+    });
+
+    it('keeps the checked IPv6 address and its family in the list', async () => {
+      const lookup = await pinnedLookup({
+        address: '2606:2800:220:1:248:1893:25c8:1946',
+        family: 6,
+      });
+      const callback = jest.fn();
+
+      lookup('example.com', { all: true }, callback);
+
+      expect(callback).toHaveBeenCalledWith(null, [
+        { address: '2606:2800:220:1:248:1893:25c8:1946', family: 6 },
+      ]);
+    });
   });
 });
