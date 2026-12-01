@@ -1,7 +1,7 @@
 # TTW-293 — Make cart lines open their product and links keep their own colours
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review\
+**Status:** In progress\
 **Risk:** Low\
 **Blocked by:** None\
 **Blocks:** None
