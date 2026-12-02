@@ -80,6 +80,20 @@ export interface PublicFundraiser {
   products: PublicFundraiserProduct[];
 }
 
+/**
+ * Name of the product of a cart line, found by its variant (TTW-300). The cart holds ids
+ * only, so the name comes from the fundraiser the checkout loaded; null when unknown.
+ */
+export function productNameForVariant(
+  lines: Array<{ variantId: string; productId: string }>,
+  products: Array<{ productId: string; product: { name: string } }> | undefined,
+  variantId: string
+): string | null {
+  const line = lines.find((item) => item.variantId === variantId);
+  if (!line) return null;
+  return products?.find((item) => item.productId === line.productId)?.product.name ?? null;
+}
+
 export interface PublicFundraiserSitemapEntry {
   slug: string;
   updatedAt: Date;

@@ -8,6 +8,7 @@ import { getUserAddresses, upsertPrimaryAddress, type ShippingAddress } from '@/
 import {
   clearCampaignCart,
   loadCampaignCart,
+  removeVariantFromCart,
   saveCampaignCart,
   setPendingOrderId,
   withNewIdempotencyKey,
@@ -29,13 +30,18 @@ import {
   type GeoLga,
   type GeoState,
 } from '@/lib/geo';
-import { getPublicFundraiser } from '@/lib/fundraisers';
+import {
+  getPublicFundraiser,
+  productNameForVariant,
+  type PublicFundraiserProduct,
+} from '@/lib/fundraisers';
 import {
   ADDRESS_LGA_REQUIRED_MESSAGE,
   ADDRESS_STATE_NOT_DELIVERABLE_MESSAGE,
   isAddressStateNotDeliverable,
   isAddressLgaRequired,
   isShippingNotCovered,
+  unavailableLineVariantId,
   SHIPPING_NOT_COVERED_MESSAGE,
 } from '@/lib/checkout-errors';
 import { webLoginWithNext, webRegisterWithNext } from '@/lib/site';
@@ -85,6 +91,9 @@ export default function FundraiserCheckoutPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [cart, setCart] = useState<CampaignCart | null>(null);
   const [campaignTitle, setCampaignTitle] = useState<string | null>(null);
+  const [fundraiserProducts, setFundraiserProducts] = useState<PublicFundraiserProduct[]>();
+  // TTW-300: the API refused a line whose variant is gone; '' when it did not say which.
+  const [goneVariantId, setGoneVariantId] = useState<string | null>(null);
   const [campaignMismatch, setCampaignMismatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quote, setQuote] = useState<CampaignOrderQuote | null>(null);
@@ -146,6 +155,7 @@ export default function FundraiserCheckoutPage() {
           return;
         }
         setCampaignTitle(fundraiser.title);
+        setFundraiserProducts(fundraiser.products);
         if (fundraiser.id !== cartCampaignId) {
           setCampaignMismatch(true);
           setError('This checkout page does not match the campaign in your cart.');
@@ -264,6 +274,7 @@ export default function FundraiserCheckoutPage() {
   async function handleReviewQuote() {
     if (!cart) return;
     setError(null);
+    setGoneVariantId(null);
     setQuoteAccepted(false);
     setIsQuoting(true);
     try {
@@ -290,6 +301,12 @@ export default function FundraiserCheckoutPage() {
         setError(ADDRESS_LGA_REQUIRED_MESSAGE);
         return;
       }
+      const goneId = unavailableLineVariantId(err);
+      if (goneId !== null) {
+        setQuote(null);
+        setGoneVariantId(goneId);
+        return;
+      }
       const apiError = err as ApiError;
       if (apiError.code === 'EMAIL_NOT_VERIFIED') {
         router.replace(`/auth/verify?next=${encodeURIComponent(checkoutPath)}`);
@@ -304,6 +321,7 @@ export default function FundraiserCheckoutPage() {
   async function handlePlaceOrder() {
     if (!cart || !quote || !quoteAccepted) return;
     setError(null);
+    setGoneVariantId(null);
     setIsSubmitting(true);
     try {
       const shippingAddressId = await ensureAddress();
@@ -338,6 +356,13 @@ export default function FundraiserCheckoutPage() {
         setError(ADDRESS_LGA_REQUIRED_MESSAGE);
         return;
       }
+      const goneId = unavailableLineVariantId(err);
+      if (goneId !== null) {
+        setQuote(null);
+        setQuoteAccepted(false);
+        setGoneVariantId(goneId);
+        return;
+      }
       const apiError = err as ApiError;
       if (apiError.code === 'EMAIL_NOT_VERIFIED') {
         router.replace(`/auth/verify?next=${encodeURIComponent(checkoutPath)}`);
@@ -358,6 +383,22 @@ export default function FundraiserCheckoutPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function handleRemoveGoneLine() {
+    if (cart && goneVariantId) {
+      const next = removeVariantFromCart(cart, goneVariantId);
+      if (next) {
+        saveCampaignCart(next);
+        setCart(next);
+      } else {
+        clearCampaignCart();
+        setCart(null);
+      }
+    }
+    setGoneVariantId(null);
+    setQuote(null);
+    setQuoteAccepted(false);
   }
 
   function handleDiscardCart() {
@@ -389,6 +430,40 @@ export default function FundraiserCheckoutPage() {
           browser cart are never trusted for settlement.
         </p>
       </div>
+
+      {goneVariantId !== null ? (
+        <div
+          role="alert"
+          className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <p>
+            {cart ? (
+              <>
+                <span className="font-semibold">
+                  {productNameForVariant(cart.lines, fundraiserProducts, goneVariantId) ??
+                    'An item in your cart'}
+                </span>{' '}
+                is no longer available for ordering. Remove it from your cart, or go back to the
+                fundraiser to choose another option.
+              </>
+            ) : null}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {goneVariantId ? (
+              <button
+                type="button"
+                onClick={handleRemoveGoneLine}
+                className="inline-flex rounded-lg border border-red-700 px-4 py-2 font-semibold"
+              >
+                Remove from cart
+              </button>
+            ) : null}
+            <Link href={`/fundraiser/${slug}`} className="font-semibold underline">
+              Back to the fundraiser
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <div

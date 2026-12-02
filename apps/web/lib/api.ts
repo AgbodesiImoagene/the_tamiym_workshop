@@ -68,6 +68,8 @@ export interface ApiError {
   message: string;
   statusCode?: number;
   code?: string;
+  /** Set when the API refuses an order line because its variant is gone or unavailable (TTW-299). */
+  variantId?: string;
 }
 
 export class ApiClient {
@@ -114,6 +116,7 @@ export class ApiClient {
           message?: string | string[];
           error?: string;
           code?: string;
+          variantId?: string;
         };
         const message = data.message;
         error.message = Array.isArray(message)
@@ -121,6 +124,9 @@ export class ApiClient {
           : message || data.error || response.statusText;
         if (typeof data.code === 'string') {
           error.code = data.code;
+        }
+        if (typeof data.variantId === 'string') {
+          error.variantId = data.variantId;
         }
       } catch {
         // keep statusText

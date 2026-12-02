@@ -257,6 +257,22 @@ export function withNewIdempotencyKey(cart: CampaignCart): CampaignCart {
   };
 }
 
+/**
+ * Drop the lines of a variant the API refused (TTW-300). A new revision of what is left, so
+ * the next order does not reuse the key of the refused one; null when no line is left.
+ */
+export function removeVariantFromCart(cart: CampaignCart, variantId: string): CampaignCart | null {
+  const lines = cart.lines.filter((line) => line.variantId !== variantId);
+  if (lines.length === 0) return null;
+  return {
+    ...cart,
+    lines,
+    idempotencyKey: newIdempotencyKey(),
+    pendingOrderId: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function checkoutPathForSlug(slug: string): string {
   return `/fundraiser/${encodeURIComponent(slug)}/checkout`;
 }
