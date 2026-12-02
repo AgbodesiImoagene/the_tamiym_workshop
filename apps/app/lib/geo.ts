@@ -4,11 +4,20 @@ import { apiClient } from './api';
 export interface GeoState {
   code: string;
   name: string;
+  /** False when no shipping zone delivers here (TTW-301). Missing is read as delivered. */
+  deliverable?: boolean;
 }
 
 export interface GeoLga {
   id: string;
   name: string;
+  /** False when no shipping zone delivers here (TTW-301). Missing is read as delivered. */
+  deliverable?: boolean;
+}
+
+/** TTW-301: a state or LGA is offered unless the API says it is not delivered to. */
+export function isDeliverable(item: { deliverable?: boolean }): boolean {
+  return item.deliverable !== false;
 }
 
 export async function getGeoStates() {

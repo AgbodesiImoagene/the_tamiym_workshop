@@ -6,6 +6,13 @@ export class GeoStateResponseDto {
 
   @ApiProperty({ example: 'Lagos' })
   name!: string;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'True when an active shipping zone with an active rate delivers to this state, or to one of its LGAs (TTW-301). Zones that depend on the city or the postal code are not counted: the quote stays the authority.',
+  })
+  deliverable!: boolean;
 }
 
 export class GeoLgaResponseDto {
@@ -14,4 +21,11 @@ export class GeoLgaResponseDto {
 
   @ApiProperty({ example: 'Ikeja' })
   name!: string;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'True when an active shipping zone with an active rate delivers to this LGA, or to its whole state (TTW-301).',
+  })
+  deliverable!: boolean;
 }

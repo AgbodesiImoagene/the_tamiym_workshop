@@ -26,7 +26,7 @@ import {
   unavailableLineVariantId,
 } from '@/lib/checkout-errors';
 import { DELIVERY_INSTRUCTIONS_MAX_LENGTH, instructionsPayload } from '@/lib/delivery-instructions';
-import { getGeoLgas, getGeoStates, lgaIdPayload } from '@/lib/geo';
+import { getGeoLgas, getGeoStates, isDeliverable, lgaIdPayload } from '@/lib/geo';
 import { getUserAddresses, type ShippingAddress, upsertPrimaryAddress } from '@/lib/profile';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -47,6 +47,10 @@ interface CheckoutFormState {
   country: string;
   instructions: string;
 }
+
+const NOT_DELIVERED_LABEL = 'Not delivered yet';
+const NOT_DELIVERED_AREA_MESSAGE =
+  "We don't deliver to this area yet. Choose a state and LGA that are not greyed out, or use another delivery address.";
 
 function addressToForm(address?: ShippingAddress | null): CheckoutFormState {
   return {
@@ -214,6 +218,11 @@ export default function DashboardCheckoutPage() {
     enabled: !!selectedState,
   });
   const lgas = lgasQuery.data ?? [];
+  const selectedLga = lgas.find((item) => item.id === form.lgaId);
+  // TTW-301: told before the quote, from the lists; the quote stays the authority.
+  const notDeliveredArea =
+    (!!selectedState && !isDeliverable(selectedState)) ||
+    (!!selectedLga && !isDeliverable(selectedLga));
   const savedStateNotListed = !!states && !selectedState && form.state.trim() !== '';
 
   // Counts the address edits, to know whether one happened while a quote was on its way.
@@ -238,6 +247,18 @@ export default function DashboardCheckoutPage() {
     setQuote(null);
   }
 
+  // TTW-301: an empty city, or one this form filled from the previous LGA, follows the LGA.
+  function selectLga(lgaId: string) {
+    addressEdits.current += 1;
+    const next = lgas.find((item) => item.id === lgaId);
+    setForm((current) => {
+      const previous = lgas.find((item) => item.id === current.lgaId);
+      const followsLga = current.city.trim() === '' || current.city === previous?.name;
+      return { ...current, lgaId, city: next && followsLga ? next.name : current.city };
+    });
+    setQuote(null);
+  }
+
   async function ensureAddress() {
     const address = await upsertPrimaryAddress({
       recipientName: form.recipientName || undefined,
@@ -249,7 +270,8 @@ export default function DashboardCheckoutPage() {
       ...(selectedState ? { stateCode: selectedState.code } : {}),
       ...lgaIdPayload(form.lgaId, savedLgaId),
       postalCode: form.postalCode || undefined,
-      country: form.country || 'Nigeria',
+      // TTW-301: the form shows Nigeria only, so that is what is saved.
+      country: 'Nigeria',
       ...instructionsPayload(form.instructions, savedInstructions),
     });
     setSavedAddressId(address.id);
@@ -462,36 +484,6 @@ export default function DashboardCheckoutPage() {
                   />
                 </label>
 
-                <label className="space-y-2 text-sm font-medium text-black md:col-span-2">
-                  <span>Street Address</span>
-                  <input
-                    value={form.addressLine1}
-                    onChange={(event) => updateField('addressLine1', event.target.value)}
-                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
-                    placeholder="Enter address"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm font-medium text-black md:col-span-2">
-                  <span>Address Line 2</span>
-                  <input
-                    value={form.addressLine2}
-                    onChange={(event) => updateField('addressLine2', event.target.value)}
-                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
-                    placeholder="Apartment, landmark, or suite"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm font-medium text-black">
-                  <span>City</span>
-                  <input
-                    value={form.city}
-                    onChange={(event) => updateField('city', event.target.value)}
-                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
-                    placeholder="Enter city"
-                  />
-                </label>
-
                 <div className="space-y-2 text-sm font-medium text-black">
                   <label htmlFor="checkout-state" className="block">
                     State
@@ -505,8 +497,12 @@ export default function DashboardCheckoutPage() {
                   >
                     <option value="">{states ? 'Select a state' : 'Loading states...'}</option>
                     {(states ?? []).map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.name}
+                      <option
+                        key={item.code}
+                        value={item.code}
+                        disabled={!isDeliverable(item) && item.code !== selectedState?.code}
+                      >
+                        {isDeliverable(item) ? item.name : `${item.name} - ${NOT_DELIVERED_LABEL}`}
                       </option>
                     ))}
                   </select>
@@ -539,7 +535,7 @@ export default function DashboardCheckoutPage() {
                   <select
                     id="checkout-lga"
                     value={form.lgaId}
-                    onChange={(event) => updateField('lgaId', event.target.value)}
+                    onChange={(event) => selectLga(event.target.value)}
                     disabled={!selectedState || lgasQuery.isLoading}
                     className="h-12 w-full rounded-xl border border-black/15 bg-white px-4 outline-none"
                   >
@@ -551,8 +547,12 @@ export default function DashboardCheckoutPage() {
                           : 'Select an LGA'}
                     </option>
                     {lgas.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
+                      <option
+                        key={item.id}
+                        value={item.id}
+                        disabled={!isDeliverable(item) && item.id !== form.lgaId}
+                      >
+                        {isDeliverable(item) ? item.name : `${item.name} - ${NOT_DELIVERED_LABEL}`}
                       </option>
                     ))}
                   </select>
@@ -568,7 +568,47 @@ export default function DashboardCheckoutPage() {
                       </button>
                     </p>
                   ) : null}
+                  {notDeliveredArea ? (
+                    <p className="text-xs font-normal text-red-700">{NOT_DELIVERED_AREA_MESSAGE}</p>
+                  ) : null}
                 </div>
+
+                <div className="space-y-2 text-sm font-medium text-black">
+                  <label htmlFor="checkout-city" className="block">
+                    City
+                  </label>
+                  <input
+                    id="checkout-city"
+                    aria-describedby="checkout-city-help"
+                    value={form.city}
+                    onChange={(event) => updateField('city', event.target.value)}
+                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
+                    placeholder="City or area"
+                  />
+                  <p id="checkout-city-help" className="text-xs font-normal text-black/60">
+                    Town or area. We fill it from your LGA; change it if needed.
+                  </p>
+                </div>
+
+                <label className="space-y-2 text-sm font-medium text-black md:col-span-2">
+                  <span>Street Address</span>
+                  <input
+                    value={form.addressLine1}
+                    onChange={(event) => updateField('addressLine1', event.target.value)}
+                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
+                    placeholder="House number and street"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm font-medium text-black md:col-span-2">
+                  <span>Address Line 2</span>
+                  <input
+                    value={form.addressLine2}
+                    onChange={(event) => updateField('addressLine2', event.target.value)}
+                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
+                    placeholder="Apartment, landmark, or suite"
+                  />
+                </label>
 
                 <label className="space-y-2 text-sm font-medium text-black">
                   <span>Postal Code</span>
@@ -580,15 +620,21 @@ export default function DashboardCheckoutPage() {
                   />
                 </label>
 
-                <label className="space-y-2 text-sm font-medium text-black">
-                  <span>Country</span>
+                <div className="space-y-2 text-sm font-medium text-black">
+                  <label htmlFor="checkout-country" className="block">
+                    Country
+                  </label>
                   <input
-                    value={form.country}
-                    onChange={(event) => updateField('country', event.target.value)}
-                    className="h-12 w-full rounded-xl border border-black/15 px-4 outline-none"
-                    placeholder="Nigeria"
+                    id="checkout-country"
+                    aria-describedby="checkout-country-help"
+                    value="Nigeria"
+                    readOnly
+                    className="h-12 w-full cursor-not-allowed rounded-xl border border-black/15 bg-black/5 px-4 text-black/70 outline-none"
                   />
-                </label>
+                  <p id="checkout-country-help" className="text-xs font-normal text-black/60">
+                    We deliver within Nigeria only.
+                  </p>
+                </div>
 
                 <label className="space-y-2 text-sm font-medium text-foreground md:col-span-2">
                   <span>Delivery instructions</span>
@@ -607,7 +653,7 @@ export default function DashboardCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => void handleReviewQuote()}
-                  disabled={isQuoting || isSubmitting || !selectedState}
+                  disabled={isQuoting || isSubmitting || !selectedState || notDeliveredArea}
                   className="inline-flex h-12 items-center justify-center rounded-lg border border-[#004385] px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
                 >
                   {isQuoting ? 'Reviewing...' : 'Review quote'}

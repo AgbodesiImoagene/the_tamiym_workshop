@@ -85,7 +85,7 @@ describe('Geo reference and address state (e2e)', () => {
       .expect(401);
   });
 
-  it('lists active states as code and name only, sorted by name', async () => {
+  it('lists active states as code, name and deliverable, sorted by name', async () => {
     const { agent } = await loginCustomer();
     const res = await agent
       .get('/v1/geo/states')
@@ -93,9 +93,15 @@ describe('Geo reference and address state (e2e)', () => {
       .expect(200);
     const states = res.body as Array<Record<string, unknown>>;
     expect(states).toEqual(
-      expect.arrayContaining([{ code: 'LA', name: 'Lagos' }]),
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'LA', name: 'Lagos' }),
+      ]),
     );
-    expect(Object.keys(states[0]).sort()).toEqual(['code', 'name']);
+    expect(Object.keys(states[0]).sort()).toEqual([
+      'code',
+      'deliverable',
+      'name',
+    ]);
     const names = states.map((s) => s.name as string);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
@@ -108,7 +114,7 @@ describe('Geo reference and address state (e2e)', () => {
       .expect(200);
     const lgas = res.body as Array<Record<string, unknown>>;
     expect(lgas.map((l) => l.name)).toContain('Ikeja');
-    expect(Object.keys(lgas[0]).sort()).toEqual(['id', 'name']);
+    expect(Object.keys(lgas[0]).sort()).toEqual(['deliverable', 'id', 'name']);
   });
 
   it('answers 404 GEO_STATE_NOT_FOUND for an unknown state code', async () => {
