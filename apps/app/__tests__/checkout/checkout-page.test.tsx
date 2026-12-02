@@ -808,6 +808,133 @@ describe('DashboardCheckoutPage', () => {
   });
 
   // TTW-087: the state is chosen from our list, never typed.
+  describe('guided address form (TTW-301)', () => {
+    const NOT_DELIVERED = 'Not delivered yet';
+    const zonedStates = [
+      { code: 'LA', name: 'Lagos', deliverable: true },
+      { code: 'OG', name: 'Ogun', deliverable: false },
+    ];
+    const zonedLgas: Record<string, Array<{ id: string; name: string; deliverable: boolean }>> = {
+      LA: [
+        { id: 'lga-ikeja', name: 'Ikeja', deliverable: true },
+        { id: 'lga-eti-osa', name: 'Eti-Osa', deliverable: false },
+      ],
+      OG: [{ id: 'lga-abeokuta', name: 'Abeokuta North', deliverable: false }],
+    };
+
+    beforeEach(() => {
+      addCartItem(cartLine());
+      (getGeoStates as jest.Mock).mockResolvedValue(zonedStates);
+      (getGeoLgas as jest.Mock).mockImplementation(async (code: string) => zonedLgas[code] ?? []);
+    });
+
+    it('asks for the state, then the LGA, then the city, then the street', async () => {
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+      const order = ['State', 'LGA', 'City', 'Street Address'].map((label) =>
+        screen.getByLabelText(label)
+      );
+      for (let index = 1; index < order.length; index += 1) {
+        expect(
+          order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      }
+    });
+
+    it('shows a state we do not deliver to as disabled, with the reason', async () => {
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+
+      const lagos = await screen.findByRole('option', { name: 'Lagos' });
+      const ogun = await screen.findByRole('option', { name: `Ogun - ${NOT_DELIVERED}` });
+      expect(lagos).toBeEnabled();
+      expect(ogun).toBeDisabled();
+    });
+
+    it('shows an LGA we do not deliver to as disabled, with the reason', async () => {
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+
+      expect(await screen.findByRole('option', { name: 'Ikeja' })).toBeEnabled();
+      expect(screen.getByRole('option', { name: `Eti-Osa - ${NOT_DELIVERED}` })).toBeDisabled();
+    });
+
+    it('fixes the country to Nigeria and says so', async () => {
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('Country')).toHaveValue('Nigeria'));
+
+      expect(screen.getByLabelText('Country')).toHaveAttribute('readonly');
+      expect(screen.getByText(/We deliver within Nigeria only/)).toBeInTheDocument();
+    });
+
+    it('saves Nigeria even when the saved address had another country', async () => {
+      (getUserAddresses as jest.Mock).mockResolvedValue([{ ...savedAddress, country: 'Ghana' }]);
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+      await screen.findByRole('option', { name: 'Ikeja' });
+      expect(screen.getByLabelText('Country')).toHaveValue('Nigeria');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
+
+      await waitFor(() => expect(upsertPrimaryAddress).toHaveBeenCalled());
+      expect((upsertPrimaryAddress as jest.Mock).mock.calls[0][0].country).toBe('Nigeria');
+    });
+
+    it('prefills an empty city with the LGA and keeps a city the customer typed', async () => {
+      (getUserAddresses as jest.Mock).mockResolvedValue([
+        { ...savedAddress, city: '', stateCode: 'LA', lgaId: null },
+      ]);
+      renderCheckout();
+      await waitFor(() =>
+        expect(screen.getByLabelText('Street Address')).toHaveValue('1 Allen Avenue')
+      );
+      await screen.findByRole('option', { name: 'Ikeja' });
+
+      fireEvent.change(screen.getByLabelText('LGA'), { target: { value: 'lga-ikeja' } });
+      expect(screen.getByLabelText('City')).toHaveValue('Ikeja');
+
+      fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Maryland' } });
+      fireEvent.change(screen.getByLabelText('LGA'), { target: { value: 'lga-ikeja' } });
+      expect(screen.getByLabelText('City')).toHaveValue('Maryland');
+    });
+
+    it('warns about a saved address in a state we do not deliver to, before any quote', async () => {
+      (getUserAddresses as jest.Mock).mockResolvedValue([
+        { ...savedAddress, state: 'Ogun', stateCode: 'OG', lgaId: 'lga-abeokuta' },
+      ]);
+      renderCheckout();
+
+      expect(await screen.findByText(/We don't deliver to this area yet/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Review quote' })).toBeDisabled();
+      expect(quoteOrder).not.toHaveBeenCalled();
+    });
+
+    it('lets the customer review the quote once the address is in a delivered area', async () => {
+      (getUserAddresses as jest.Mock).mockResolvedValue([
+        { ...savedAddress, state: 'Ogun', stateCode: 'OG', lgaId: 'lga-abeokuta' },
+      ]);
+      renderCheckout();
+      await screen.findByText(/We don't deliver to this area yet/);
+
+      fireEvent.change(screen.getByLabelText('State'), { target: { value: 'LA' } });
+      await screen.findByRole('option', { name: 'Ikeja' });
+      fireEvent.change(screen.getByLabelText('LGA'), { target: { value: 'lga-ikeja' } });
+
+      expect(screen.queryByText(/We don't deliver to this area yet/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Review quote' })).toBeEnabled();
+    });
+
+    it('treats a list without the flag as delivered', async () => {
+      (getGeoStates as jest.Mock).mockResolvedValue(geoStates);
+      (getGeoLgas as jest.Mock).mockImplementation(async (code: string) => lgasByState[code] ?? []);
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+
+      expect(await screen.findByRole('option', { name: 'Ogun' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Review quote' })).toBeEnabled();
+    });
+  });
+
   describe('state and LGA lists (TTW-087)', () => {
     it('offers the states as a list instead of a text field', async () => {
       addCartItem(cartLine());
