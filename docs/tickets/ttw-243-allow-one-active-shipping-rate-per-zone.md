@@ -43,7 +43,7 @@ removes the priority, it must:
 - remove `PRIORITY_HELP` and its two uses in `apps/admin/app/admin/shipping/zones/[id]/page.tsx`;
 - keep `quotable-rate.ts` as the one rule shared by the quote and the admin read, and drop the priority part of
   its `orderBy` once the unique index guarantees one active rate (the `createdAt` part then no longer matters);
-- keep `usedForQuotes` and `offeredToCustomers` (they stay true and useful: the first marks the rate quotes
+- keep `usedForQuotes` and `serviceLevelQuoted` (they stay true and useful: the first marks the rate quotes
   charge, the second flags a service level quotes never ask for, until TTW-153 offers it);
 - keep the e2e `shipping-rate-quoted-mark.e2e-spec.ts` and the Playwright test of TTW-303, and update them for
   the removed priority (the tie and priority cases go away).

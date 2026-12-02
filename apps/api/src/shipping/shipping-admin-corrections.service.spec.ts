@@ -27,7 +27,7 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       delete: jest.Mock;
     };
     shippingRate: {
-      findFirst: jest.Mock;
+      findMany: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
       delete: jest.Mock;
@@ -94,7 +94,7 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       },
       shippingRate: {
         // TTW-303: updateZone reads the rate a quote would use, to mark it.
-        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue({
           id: 'rate-1',
           zoneId: 'z1',

@@ -79,17 +79,33 @@ The review found 7 points. Each is handled as follows.
    priority wins among active, in-date STANDARD rates; inactive, future, expired and EXPRESS rates are never
    marked; a tie goes to the newest rate; the quote provider returns the very rate that is marked; no rate is
    marked when none can be quoted; the zone list and the zone update carry the mark.
-4. **Swagger.** The descriptions of the zone read and list now name `usedForQuotes` and `offeredToCustomers`.
+4. **Swagger.** The descriptions of the zone read and list now name `usedForQuotes` and `serviceLevelQuoted`.
 5. **Playwright.** A third test in `shipping-rate-brackets.comprehensive.spec.ts` creates a rate with brackets from
    the screen, checks the badge and the quote, and checks the EXPRESS warning. The manifest entry is updated.
-6. **Hard-coded STANDARD in the admin.** The API now returns `offeredToCustomers` per rate; the page reads it
+6. **Hard-coded STANDARD in the admin.** The API now returns `serviceLevelQuoted` per rate; the page reads it
    instead of comparing with `'STANDARD'`.
-7. **Mark only on the zone read.** `usedForQuotes` and `offeredToCustomers` are now on the zone read, the zone
+7. **Mark only on the zone read.** `usedForQuotes` and `serviceLevelQuoted` are now on the zone read, the zone
    list and the zone update (one private helper, `markQuotedRates`).
 
 Test plumbing changed, not weakened: in `shipping-admin-corrections.service.spec.ts` the Prisma mock gained
 `shippingRate.findFirst` and the updated zone gained `rates: []`, because `updateZone` now reads the quoted rate.
 No assertion was removed or relaxed.
+
+## Second review fixes (independent review of d0561cd, 2026-12-02)
+
+1. **Deactivated zone (important).** No rate is marked "Used for quotes" on a deactivated zone, since the quote
+   resolver only reaches active zones (`zone: { isActive: true }`). Unit and real-Postgres tests added.
+2. **Field name.** `offeredToCustomers` was true for any STANDARD rate, even a switched-off one. It is renamed
+   `serviceLevelQuoted`: true when quotes ask for that rate's service level, nothing more.
+3. **One query, best effort.** `markQuotedRates` takes a list of zones and reads the quoted rates in one query
+   (the zone list no longer does one query per zone). On a zone update, a failed read marks nothing and logs a
+   warning instead of reporting an error for a change that is already saved.
+4. **Playwright.** The new test no longer needs the shared state Yobe (it creates no area and reads the marks from
+   the admin API), so the file's tests run in parallel again; the `serial` mode is removed.
+5. **Existing tests.** The only edit to the two TTW-098 tests is the scope of one locator (the menu of the rate
+   being edited); it is recorded here for the owner to confirm.
+6. **Docs.** The index keeps "In progress" (its validator has no "In review" state; the ticket file says "In review"), `docs/runbooks/shipping-zone-coverage.md` (badge and warning) and the roadmap risk of
+   TTW-153.
 
 ## Design review
 
@@ -124,6 +140,13 @@ query is rebuilt from the same parts (same where, same order).
   their locator changed (the menu of the rate being edited), no assertion was touched; (2) the new test and the
   TTW-098 test both put a zone on Yobe, so run in parallel a quote could land on either zone; the tests of this
   file now run one by one.
+- After the second review fixes: `jest src/shipping src/admin src/pricing` → 36 suites, 451 tests passed; real
+  Postgres `test:e2e` (`shipping-rate-quoted-mark`, `shipping-zone-admin`, `shipping-rate-brackets`) → 3 suites,
+  23 tests passed (includes the deactivated-zone case); api and admin typecheck clean; lint 0 errors;
+  `openapi:generate` then `openapi:check`, `docs:validate`, `playwright:validate` passed. Playwright on production
+  builds with a throwaway database (dropped afterwards): the three admin shipping specs
+  (`shipping-rate-brackets`, `shipping-zone-corrections`, `shipping-zone-area-picker`, with setup) → 18 passed,
+  twice in a row, tests running in parallel again.
 - `pnpm format:check` → only the local `docs/tickets/ROADMAP.md` (untracked, not touched here).
 
 ## Completion summary

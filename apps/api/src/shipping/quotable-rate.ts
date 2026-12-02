@@ -8,14 +8,14 @@ import { CurrencyCode, ShippingRateProvider } from '../generated/prisma/enums';
  * `priority` wins; the newest rate breaks a tie.
  */
 export function quotableRateQuery(
-  zoneId: string,
+  zoneId: string | string[],
   serviceLevel: string,
   now: Date,
   currency: CurrencyCode = CurrencyCode.NGN,
 ) {
   return {
     where: {
-      zoneId,
+      zoneId: Array.isArray(zoneId) ? { in: zoneId } : zoneId,
       provider: ShippingRateProvider.INTERNAL,
       currency,
       serviceLevel,
