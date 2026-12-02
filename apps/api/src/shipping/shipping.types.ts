@@ -105,3 +105,19 @@ export interface ShippingRateProviderContract {
   supports(request: ShippingQuoteRequest): boolean | Promise<boolean>;
   quote(request: ShippingQuoteRequest): Promise<ShippingQuoteBreakdown | null>;
 }
+
+/** TTW-153: one delivery option shown to the customer (one per service level of the zone). */
+export interface ShippingOption {
+  serviceLevel: string;
+  fee: number;
+  currency: string;
+  minDeliveryDays: number | null;
+  maxDeliveryDays: number | null;
+  /** The option the quote's totals are computed with. */
+  isSelected: boolean;
+}
+
+export interface ShippingQuoteWithOptions {
+  selected: ShippingQuoteBreakdown;
+  options: ShippingOption[];
+}

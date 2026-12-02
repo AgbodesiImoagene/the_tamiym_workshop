@@ -401,3 +401,97 @@ describe('ShippingAdminService geo lists', () => {
     expect(prisma.geoLga.findMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * TTW-153: a service level name is saved in capitals, whatever the admin typed,
+ * so the customer's choice and the rate always match.
+ */
+describe('ShippingAdminService - service level names (TTW-153)', () => {
+  let service: ShippingAdminService;
+  let prisma: {
+    shippingZone: { findUnique: jest.Mock };
+    shippingRate: {
+      create: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
+    $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
+    geoState: { findMany: jest.Mock };
+  };
+
+  beforeEach(async () => {
+    prisma = {
+      shippingZone: { findUnique: jest.fn().mockResolvedValue({ id: 'z1' }) },
+      shippingRate: {
+        create: jest
+          .fn()
+          .mockImplementation(({ data }) => ({ id: 'r1', ...data })),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'r1',
+          zoneId: 'z1',
+          provider: 'INTERNAL',
+          serviceLevel: 'STANDARD',
+          currency: 'NGN',
+          flatFee: 1500,
+          priority: 100,
+          isActive: true,
+          effectiveFrom: null,
+          effectiveTo: null,
+          minDeliveryDays: null,
+          maxDeliveryDays: null,
+          bracketBasis: null,
+          brackets: [],
+        }),
+        update: jest
+          .fn()
+          .mockImplementation(({ data }) => ({ id: 'r1', ...data })),
+      },
+      $transaction: jest.fn(),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      geoState: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
+      cb(prisma),
+    );
+    const module = await Test.createTestingModule({
+      providers: [
+        ShippingAdminService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { log: jest.fn() } },
+      ],
+    }).compile();
+    service = module.get(ShippingAdminService);
+  });
+
+  it('saves a new rate with its service level in capitals', async () => {
+    await service.createRate('z1', {
+      serviceLevel: ' express ',
+      flatFee: 4000,
+    });
+    expect(prisma.shippingRate.create.mock.calls[0][0].data.serviceLevel).toBe(
+      'EXPRESS',
+    );
+  });
+
+  it('keeps STANDARD for a rate created without a name, or with a blank one', async () => {
+    await service.createRate('z1', { flatFee: 1500 });
+    await service.createRate('z1', { serviceLevel: '   ', flatFee: 1500 });
+    expect(
+      prisma.shippingRate.create.mock.calls.map((c) => c[0].data.serviceLevel),
+    ).toEqual(['STANDARD', 'STANDARD']);
+  });
+
+  it('writes a renamed rate in capitals too', async () => {
+    await service.updateRate(
+      'r1',
+      { serviceLevel: 'standard' },
+      {
+        acknowledgeCoverageLoss: true,
+      },
+    );
+    expect(prisma.shippingRate.update.mock.calls[0][0].data.serviceLevel).toBe(
+      'STANDARD',
+    );
+  });
+});

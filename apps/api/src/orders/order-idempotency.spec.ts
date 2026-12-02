@@ -100,4 +100,37 @@ describe('computeOrderRequestFingerprint', () => {
       ).toBe(a);
     });
   });
+
+  describe('delivery option (TTW-153)', () => {
+    it('keeps the digest of a request without a delivery option unchanged', () => {
+      expect(
+        computeOrderRequestFingerprint({ ...base, serviceLevel: undefined }),
+      ).toBe(computeOrderRequestFingerprint(base));
+      expect(
+        computeOrderRequestFingerprint({ ...base, serviceLevel: null }),
+      ).toBe(computeOrderRequestFingerprint(base));
+    });
+
+    it('changes when a delivery option is chosen, or when another one is chosen', () => {
+      const none = computeOrderRequestFingerprint(base);
+      const express = computeOrderRequestFingerprint({
+        ...base,
+        serviceLevel: 'EXPRESS',
+      });
+      const economy = computeOrderRequestFingerprint({
+        ...base,
+        serviceLevel: 'ECONOMY',
+      });
+      expect(express).not.toBe(none);
+      expect(economy).not.toBe(express);
+    });
+
+    it('does not mix up a note with a delivery option of the same text', () => {
+      expect(
+        computeOrderRequestFingerprint({ ...base, customerNote: 'EXPRESS' }),
+      ).not.toBe(
+        computeOrderRequestFingerprint({ ...base, serviceLevel: 'EXPRESS' }),
+      );
+    });
+  });
 });

@@ -51,7 +51,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 const PRIORITY_HELP =
-  'The lowest number is used first, among active rates with the same service level.';
+  'Only decides between two active rates of the same service level: the lowest number is offered.';
+const SERVICE_LEVEL_HELP =
+  'Customers choose between the active service levels of their zone. Names are saved in capitals. Switch a rate off to stop offering it.';
+
+/** Service levels are written in capitals, as the API saves them (TTW-153). */
+const toServiceLevel = (value: string) => value.toUpperCase();
 
 type ZoneFormState = {
   name: string;
@@ -475,15 +480,9 @@ export default function AdminShippingZoneDetailPage() {
                             <p className="mt-1 text-xs text-black/55">
                               Priority {rate.priority} · {rate.provider}
                             </p>
-                            {rate.usedForQuotes ? (
+                            {rate.offeredAtCheckout ? (
                               <p className="mt-1 text-xs font-semibold text-tamiym-blue">
-                                Used for quotes
-                              </p>
-                            ) : null}
-                            {rate.serviceLevelQuoted === false ? (
-                              <p className="mt-1 text-xs text-black/55">
-                                Not offered to customers yet. Quotes only use the STANDARD service
-                                level.
+                                Offered at checkout
                               </p>
                             ) : null}
                           </div>
@@ -519,9 +518,13 @@ export default function AdminShippingZoneDetailPage() {
                                 id={`edit-service-${rate.id}`}
                                 value={rateEdit.serviceLevel}
                                 onChange={(event) =>
-                                  setRateEdit({ ...rateEdit, serviceLevel: event.target.value })
+                                  setRateEdit({
+                                    ...rateEdit,
+                                    serviceLevel: toServiceLevel(event.target.value),
+                                  })
                                 }
                               />
+                              <p className="text-xs text-black/55">{SERVICE_LEVEL_HELP}</p>
                             </div>
                             <div className="grid gap-4 md:grid-cols-2">
                               <div className="space-y-2">
@@ -802,9 +805,10 @@ export default function AdminShippingZoneDetailPage() {
                     <Input
                       id="serviceLevel"
                       value={serviceLevel}
-                      onChange={(event) => setServiceLevel(event.target.value)}
+                      onChange={(event) => setServiceLevel(toServiceLevel(event.target.value))}
                       placeholder="STANDARD"
                     />
+                    <p className="text-xs text-black/55">{SERVICE_LEVEL_HELP}</p>
                   </div>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">

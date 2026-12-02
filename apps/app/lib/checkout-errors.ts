@@ -66,3 +66,21 @@ export function unavailableLineVariantId(error: unknown): string | null {
   if (typeof code !== 'string' || !UNAVAILABLE_LINE_CODES.includes(code)) return null;
   return typeof variantId === 'string' ? variantId : '';
 }
+
+/**
+ * TTW-153: the delivery option the customer chose is not offered (an admin
+ * switched it off, or it does not reach this address). Nothing is created: the
+ * checkout forgets the choice and the customer reviews the quote again.
+ */
+export const SHIPPING_SERVICE_LEVEL_NOT_OFFERED = 'SHIPPING_SERVICE_LEVEL_NOT_OFFERED';
+
+export const SERVICE_LEVEL_NOT_OFFERED_MESSAGE =
+  'This delivery option is not available for your address. Review your quote and choose another one.';
+
+export function isServiceLevelNotOffered(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === SHIPPING_SERVICE_LEVEL_NOT_OFFERED
+  );
+}

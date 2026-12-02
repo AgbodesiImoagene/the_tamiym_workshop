@@ -41,6 +41,7 @@ import type {
   CanonicalShippingAddress,
   ShipmentSummary,
   ShipmentSummaryLine,
+  ShippingOption,
 } from '../shipping/shipping.types';
 import { formatVariantDisplaySnapshot } from '../orders/order-item-snapshot';
 import {
@@ -196,7 +197,7 @@ export class PricingService {
       campaignId: null,
       quantity: i.quantity,
     }));
-    return this.runPipeline(items, address, 'standard', null);
+    return this.runPipeline(items, address, 'standard', null, dto.serviceLevel);
   }
 
   /**
@@ -235,6 +236,7 @@ export class PricingService {
       address,
       'campaign',
       campaignId,
+      dto.serviceLevel,
     );
     // TTW-286: after the pipeline, which refuses a design the campaign does not sell.
     await assertDesignsNotRejected(
@@ -290,6 +292,7 @@ export class PricingService {
     address: CanonicalShippingAddress,
     mode: QuoteMode,
     campaignId: string | null,
+    serviceLevel?: string,
   ): Promise<QuoteResult> {
     if (!items.length) {
       throw new BadRequestException('At least one item is required');
@@ -327,12 +330,14 @@ export class PricingService {
       currency,
     );
     const shipmentSummary = this.buildShipmentSummary(shipmentLines);
-    const shippingBreakdown = await this.computeShipping(
-      address,
-      currency,
-      siteSettings.vatAppliesToShipping,
-      shipmentSummary,
-    );
+    const { breakdown: shippingBreakdown, options: shippingOptions } =
+      await this.computeShipping(
+        address,
+        currency,
+        siteSettings.vatAppliesToShipping,
+        shipmentSummary,
+        serviceLevel,
+      );
     const shippingFee = shippingBreakdown.appliedFee;
     // subtotal is pre-discount; net merchandise = subtotal - discount (= sum of lineTotals).
     const merchandiseNet = roundToMinor(
@@ -386,6 +391,7 @@ export class PricingService {
       vatAppliesToShipping: siteSettings.vatAppliesToShipping,
       pricingPolicyVersion: PRICING_POLICY_VERSION,
       shippingBreakdown,
+      shippingOptions,
     };
   }
 
@@ -1104,7 +1110,8 @@ export class PricingService {
     currency: string,
     vatAppliedToShipping: boolean,
     shipment: ShipmentSummary,
-  ): Promise<ShippingBreakdown> {
+    serviceLevel?: string,
+  ): Promise<{ breakdown: ShippingBreakdown; options: ShippingOption[] }> {
     const destination =
       await this.shippingDestinationResolver.resolveAddress(address);
     if (!destination) {
@@ -1112,17 +1119,20 @@ export class PricingService {
       throw shippingAddressNotCovered();
     }
 
-    const breakdown = await this.shippingRateEngine.quote({
+    // TTW-153: the delivery option the customer chose (STANDARD, or the
+    // cheapest offer, when none), and every option of the zone.
+    const quote = await this.shippingRateEngine.quoteWithOptions({
       destination,
       currency,
       shipment,
       vatAppliedToShipping,
+      ...(serviceLevel ? { serviceLevel } : {}),
     });
-    if (!breakdown) {
+    if (!quote) {
       this.logShippingNotCovered('NO_RATE', address, destination.zoneId);
       throw shippingAddressNotCovered();
     }
-    return breakdown;
+    return { breakdown: quote.selected, options: quote.options };
   }
 
   /** Coarse location only (country, state code, zone): no street, city or user. */

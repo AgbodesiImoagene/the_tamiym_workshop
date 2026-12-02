@@ -159,6 +159,8 @@ export class OrdersService {
             designId: i.designId,
             quantity: i.quantity,
           })),
+          // TTW-153: the delivery option the customer chose; priced again here.
+          serviceLevel: dto.serviceLevel,
         };
         const quote = await this.pricingService.quoteStandard(userId, quoteDto);
         this.assertShippingResolved(
@@ -351,6 +353,8 @@ export class OrdersService {
             designId: i.designId,
             quantity: i.quantity,
           })),
+          // TTW-153: the delivery option the customer chose; priced again here.
+          serviceLevel: dto.serviceLevel,
         };
         const quote = await this.pricingService.quoteCampaign(
           userId,
@@ -536,6 +540,7 @@ export class OrdersService {
       address: address && address.userId === userId ? address : null,
       items: dto.items,
       customerNote: dto.customerNote,
+      serviceLevel: dto.serviceLevel,
     });
   }
 

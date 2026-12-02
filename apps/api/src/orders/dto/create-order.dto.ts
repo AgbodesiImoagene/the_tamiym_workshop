@@ -9,6 +9,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { ServiceLevelField } from '../../shipping/service-level-field';
 import { CreateOrderItemDto } from './create-order-item.dto';
 
 /** Longest order note, in UTF-16 code units (what `MaxLength` and the browser count). */
@@ -26,6 +27,9 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items!: CreateOrderItemDto[];
+
+  @ServiceLevelField()
+  serviceLevel?: string;
 
   /** Idempotency key to avoid duplicate orders on retries. If provided and an order already exists with this key, that order is returned. */
   @ApiProperty({ required: false })

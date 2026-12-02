@@ -89,7 +89,7 @@ export class AdminShippingController {
   @ApiResponse({
     status: 200,
     description:
-      'List of zones with legacy areas, generic rules, and rates (each rate carries `usedForQuotes` and `serviceLevelQuoted`, TTW-303)',
+      'List of zones with legacy areas, generic rules, and rates (each rate carries `offeredAtCheckout`, TTW-153)',
   })
   async listZones() {
     return this.shippingAdmin.listZones();
@@ -113,7 +113,7 @@ export class AdminShippingController {
   @ApiResponse({
     status: 200,
     description:
-      'Zone with legacy areas, generic rules, and rates. Each rate carries `usedForQuotes` (the one rate a delivery quote charges today, TTW-303; never set on a deactivated zone) and `serviceLevelQuoted` (false for a service level that quotes never ask for; true for the one they ask for, even when that rate is switched off). The zone list and the zone update carry the same two fields.',
+      'Zone with legacy areas, generic rules, and rates. Each rate carries `offeredAtCheckout` (TTW-153): true for the rate customers are offered for its service level, which is the active rate with the lowest priority of that level; never set on a deactivated zone). The zone list and the zone update carry the same field.',
   })
   @ApiResponse({ status: 404, description: 'Zone not found' })
   async getZone(@Param('id') id: string) {

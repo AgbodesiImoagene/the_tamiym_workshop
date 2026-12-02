@@ -35,6 +35,8 @@ export interface FingerprintInput {
   }>;
   /** Order note (TTW-197), already trimmed; null, undefined or blank means none. */
   customerNote?: string | null;
+  /** Delivery option the customer chose (TTW-153); null, undefined or blank means none. */
+  serviceLevel?: string | null;
 }
 
 export function computeOrderRequestFingerprint(
@@ -67,6 +69,11 @@ export function computeOrderRequestFingerprint(
   const base: unknown[] = [input.campaignId, address, lines];
   if (input.customerNote) {
     base.push(input.customerNote);
+  }
+  // Appended, tagged, only when the customer chose one (TTW-153), so a request
+  // without one keeps its digest and cannot be confused with a note.
+  if (input.serviceLevel) {
+    base.push(['serviceLevel', input.serviceLevel]);
   }
   const canonical = JSON.stringify(base);
   const digest = createHash('sha256').update(canonical).digest('hex');

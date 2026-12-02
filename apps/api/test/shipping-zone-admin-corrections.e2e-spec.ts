@@ -261,25 +261,48 @@ describe('Admin shipping corrections (e2e)', () => {
       ).expect(204);
     });
 
-    it('warns (409) when renaming the only STANDARD rate would stop quotes', async () => {
+    it('keeps the state covered when the only STANDARD rate is renamed: any service level is offered (TTW-153)', async () => {
       const state = await seedState();
       const { rate } = await seedCoveredZone(state);
 
-      const refused = await asAdmin(
+      await asAdmin(
         request(app.getHttpServer()).patch(
           `/v1/admin/shipping-rates/${rate.id}`,
         ),
       )
-        .send({ serviceLevel: 'EXPRESS' })
-        .expect(409);
-      expect(refused.body.code).toBe(LOST);
+        .send({ serviceLevel: 'express' })
+        .expect(200);
+      // Saved in capitals.
       expect(
         (
           await prisma.shippingRate.findUniqueOrThrow({
             where: { id: rate.id },
           })
         ).serviceLevel,
-      ).toBe('STANDARD');
+      ).toBe('EXPRESS');
+
+      // The state is still covered: switching that rate off is what warns now.
+      const refused = await asAdmin(
+        request(app.getHttpServer()).patch(
+          `/v1/admin/shipping-rates/${rate.id}`,
+        ),
+      )
+        .send({ isActive: false })
+        .expect(409);
+      expect(refused.body.code).toBe(LOST);
+    });
+
+    it('refuses a service level that is not a plausible name (TTW-153)', async () => {
+      const state = await seedState();
+      const { rate } = await seedCoveredZone(state);
+
+      await asAdmin(
+        request(app.getHttpServer()).patch(
+          `/v1/admin/shipping-rates/${rate.id}`,
+        ),
+      )
+        .send({ serviceLevel: 'EXPRESS!' })
+        .expect(400);
     });
 
     it('waits for the coverage lock, so two guarded changes cannot both pass', async () => {

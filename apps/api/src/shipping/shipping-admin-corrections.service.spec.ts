@@ -435,24 +435,20 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       expect(prisma.shippingZone.findMany).toHaveBeenCalledTimes(2);
     });
 
-    it('only counts the rate the quote engine asks for', async () => {
+    it('counts a rate of any service level the quote engine offers (TTW-153)', async () => {
       prisma.shippingZone.findMany.mockResolvedValue(COVERED(['ZP']));
 
       await service.deleteRate('rate-1');
 
-      expect(prisma.shippingZone.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            rates: {
-              some: expect.objectContaining({
-                provider: 'INTERNAL',
-                currency: 'NGN',
-                serviceLevel: 'STANDARD',
-              }),
-            },
-          }),
-        }),
-      );
+      const call = prisma.shippingZone.findMany.mock.calls[0][0] as {
+        where: { rates: { some: Record<string, unknown> } };
+      };
+      expect(call.where.rates.some).toMatchObject({
+        provider: 'INTERNAL',
+        currency: 'NGN',
+      });
+      // Customers choose among the service levels of a zone, so any one covers a state.
+      expect(call.where.rates.some).not.toHaveProperty('serviceLevel');
     });
 
     it('takes the coverage lock before reading', async () => {

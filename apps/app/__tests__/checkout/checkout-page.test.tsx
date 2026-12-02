@@ -1156,3 +1156,178 @@ describe('delivery instructions (TTW-198)', () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 });
+
+describe('delivery options (TTW-153)', () => {
+  const option = (
+    serviceLevel: string,
+    fee: number,
+    days: [number, number] | null,
+    isSelected: boolean
+  ) => ({
+    serviceLevel,
+    fee,
+    currency: 'NGN',
+    minDeliveryDays: days ? days[0] : null,
+    maxDeliveryDays: days ? days[1] : null,
+    isSelected,
+  });
+  const standardQuote = {
+    ...quote,
+    shippingOptions: [
+      option('STANDARD', 2000, [3, 5], true),
+      option('EXPRESS', 5000, [1, 2], false),
+    ],
+  };
+  const expressQuote = {
+    ...quote,
+    shippingFee: 5000,
+    totalAmount: 10000,
+    shippingOptions: [
+      option('STANDARD', 2000, [3, 5], false),
+      option('EXPRESS', 5000, [1, 2], true),
+    ],
+  };
+  const radio = (name: RegExp) => screen.getByRole('radio', { name });
+  // The quote is priced again with the new option; the order can be placed once it is back.
+  const quotedAgain = async (calls: number) => {
+    await waitFor(() => expect(quoteOrder).toHaveBeenCalledTimes(calls));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeEnabled()
+    );
+  };
+
+  it('offers every option with its price and delivery days, the selected one checked', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock).mockResolvedValue(standardQuote);
+    renderCheckout();
+    await reviewQuote();
+
+    expect(radio(/Standard/)).toBeChecked();
+    expect(radio(/Standard/)).toHaveAccessibleName(/NGN 2000/);
+    expect(radio(/Standard/)).toHaveAccessibleName(/3-5 days/);
+    expect(radio(/Express/)).not.toBeChecked();
+    expect(radio(/Express/)).toHaveAccessibleName(/NGN 5000/);
+    expect(radio(/Express/)).toHaveAccessibleName(/1-2 days/);
+  });
+
+  it('prices the quote again with the option the customer chooses', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock)
+      .mockResolvedValueOnce(standardQuote)
+      .mockResolvedValueOnce(expressQuote);
+    renderCheckout();
+    await reviewQuote();
+
+    fireEvent.click(radio(/Express/));
+
+    await waitFor(() => expect(quoteOrder).toHaveBeenCalledTimes(2));
+    expect((quoteOrder as jest.Mock).mock.calls[1][0].serviceLevel).toBe('EXPRESS');
+    await waitFor(() => expect(radio(/Express/)).toBeChecked());
+    expect(screen.getByText('NGN 10000')).toBeInTheDocument();
+  });
+
+  it('sends the chosen option with the order', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock)
+      .mockResolvedValueOnce(standardQuote)
+      .mockResolvedValueOnce(expressQuote);
+    (createOrder as jest.Mock).mockResolvedValue(pendingOrder());
+    (initiateOrderPayment as jest.Mock).mockResolvedValue({
+      authorizationUrl: 'https://checkout.paystack.test/abc',
+    });
+    renderCheckout();
+    await reviewQuote();
+    fireEvent.click(radio(/Express/));
+    await quotedAgain(2);
+
+    await placeOrder();
+
+    expect((createOrder as jest.Mock).mock.calls[0][0].serviceLevel).toBe('EXPRESS');
+  });
+
+  it('sends the option the server selected when the customer chose nothing', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock).mockResolvedValue(standardQuote);
+    (createOrder as jest.Mock).mockResolvedValue(pendingOrder());
+    (initiateOrderPayment as jest.Mock).mockResolvedValue({
+      authorizationUrl: 'https://checkout.paystack.test/abc',
+    });
+    renderCheckout();
+    await reviewQuote();
+
+    await placeOrder();
+
+    expect((createOrder as jest.Mock).mock.calls[0][0].serviceLevel).toBe('STANDARD');
+    // The first quote asked for no option: the server picked one.
+    expect((quoteOrder as jest.Mock).mock.calls[0][0].serviceLevel).toBeUndefined();
+  });
+
+  it('shows only the delivery estimate when the zone offers a single option', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock).mockResolvedValue({
+      ...quote,
+      shippingOptions: [option('STANDARD', 2000, [3, 5], true)],
+    });
+    renderCheckout();
+    await reviewQuote();
+
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByText(/Estimated delivery: 3-5 days/)).toBeInTheDocument();
+  });
+
+  it('shows nothing about options when the quote carries none', async () => {
+    addCartItem(cartLine());
+    renderCheckout();
+    await reviewQuote();
+
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Estimated delivery/)).not.toBeInTheDocument();
+  });
+
+  it('uses a new key, after a warning, when another option is chosen once an order exists', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock)
+      .mockResolvedValueOnce(standardQuote)
+      .mockResolvedValueOnce(expressQuote);
+    (createOrder as jest.Mock).mockResolvedValue(pendingOrder());
+    (initiateOrderPayment as jest.Mock)
+      .mockRejectedValueOnce({ message: 'Paystack is unavailable' })
+      .mockResolvedValueOnce({ authorizationUrl: 'https://checkout.paystack.test/abc' });
+    renderCheckout();
+    await reviewQuote();
+    await placeOrder();
+    await screen.findByText('Paystack is unavailable');
+
+    fireEvent.click(radio(/Express/));
+    await quotedAgain(2);
+    expect(
+      screen.getByText(/Changing the delivery option will create a new order/)
+    ).toBeInTheDocument();
+    await placeOrder();
+
+    const keys = sentKeys();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect((createOrder as jest.Mock).mock.calls[1][0].serviceLevel).toBe('EXPRESS');
+  });
+
+  it('says so and forgets the choice when the option is no longer offered', async () => {
+    addCartItem(cartLine());
+    (quoteOrder as jest.Mock)
+      .mockResolvedValueOnce(standardQuote)
+      .mockRejectedValueOnce({
+        code: 'SHIPPING_SERVICE_LEVEL_NOT_OFFERED',
+        message: 'This delivery option is not available for your address.',
+      })
+      .mockResolvedValueOnce(standardQuote);
+    renderCheckout();
+    await reviewQuote();
+
+    fireEvent.click(radio(/Express/));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/delivery option is not available/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
+    await waitFor(() => expect(quoteOrder).toHaveBeenCalledTimes(3));
+    expect((quoteOrder as jest.Mock).mock.calls[2][0].serviceLevel).toBeUndefined();
+  });
+});

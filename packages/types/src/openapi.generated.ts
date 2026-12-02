@@ -3929,6 +3929,11 @@ export interface components {
                 /** @example var-1 */
                 variantId: string;
             }[];
+            /**
+             * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+             * @example EXPRESS
+             */
+            serviceLevel?: string;
             /** @example addr-1 */
             shippingAddressId: string;
         };
@@ -4150,8 +4155,9 @@ export interface components {
             /** @enum {string} */
             provider?: "INTERNAL";
             /**
+             * @description Name of the delivery option customers choose (TTW-153). Saved in capitals; 1 to 30 letters, digits, spaces, "_" or "-".
              * @default STANDARD
-             * @example STANDARD
+             * @example EXPRESS
              */
             serviceLevel: string;
         };
@@ -5053,6 +5059,11 @@ export interface components {
                 variantId: string;
             }[];
             /**
+             * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+             * @example EXPRESS
+             */
+            serviceLevel?: string;
+            /**
              * @description Address ID for shipping zone lookup
              * @example addr-1
              */
@@ -5593,7 +5604,10 @@ export interface components {
             priority: number;
             /** @enum {string} */
             provider?: "INTERNAL";
-            /** @example STANDARD */
+            /**
+             * @description Name of the delivery option customers choose (TTW-153). Saved in capitals.
+             * @example EXPRESS
+             */
             serviceLevel?: string;
         };
         UpdateShippingRuleDto: {
@@ -10746,7 +10760,10 @@ export interface operations {
                     priority?: number;
                     /** @enum {string} */
                     provider?: "INTERNAL";
-                    /** @example STANDARD */
+                    /**
+                     * @description Name of the delivery option customers choose (TTW-153). Saved in capitals.
+                     * @example EXPRESS
+                     */
                     serviceLevel?: string;
                 };
             };
@@ -10879,7 +10896,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of zones with legacy areas, generic rules, and rates (each rate carries `usedForQuotes` and `serviceLevelQuoted`, TTW-303) */
+            /** @description List of zones with legacy areas, generic rules, and rates (each rate carries `offeredAtCheckout`, TTW-153) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10927,7 +10944,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Zone with legacy areas, generic rules, and rates. Each rate carries `usedForQuotes` (the one rate a delivery quote charges today, TTW-303; never set on a deactivated zone) and `serviceLevelQuoted` (false for a service level that quotes never ask for; true for the one they ask for, even when that rate is switched off). The zone list and the zone update carry the same two fields. */
+            /** @description Zone with legacy areas, generic rules, and rates. Each rate carries `offeredAtCheckout` (TTW-153): true for the rate customers are offered for its service level, which is the active rate with the lowest priority of that level; never set on a deactivated zone). The zone list and the zone update carry the same field. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11207,8 +11224,9 @@ export interface operations {
                     /** @enum {string} */
                     provider?: "INTERNAL";
                     /**
+                     * @description Name of the delivery option customers choose (TTW-153). Saved in capitals; 1 to 30 letters, digits, spaces, "_" or "-".
                      * @default STANDARD
-                     * @example STANDARD
+                     * @example EXPRESS
                      */
                     serviceLevel?: string;
                 };
@@ -13153,6 +13171,11 @@ export interface operations {
                         /** @example var-1 */
                         variantId: string;
                     }[];
+                    /**
+                     * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+                     * @example EXPRESS
+                     */
+                    serviceLevel?: string;
                     /** @example addr-1 */
                     shippingAddressId: string;
                 };
@@ -13194,7 +13217,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a standard order or another campaign. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note); use a new key. A key already used for the same request on this campaign returns that order (201). */
+            /** @description IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a standard order or another campaign. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note, delivery option); use a new key. A key already used for the same request on this campaign returns that order (201). SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13234,6 +13257,11 @@ export interface operations {
                         variantId: string;
                     }[];
                     /**
+                     * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+                     * @example EXPRESS
+                     */
+                    serviceLevel?: string;
+                    /**
                      * @description Address ID for shipping zone lookup
                      * @example addr-1
                      */
@@ -13242,7 +13270,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Quote with line items, shipping, VAT, and total */
+            /** @description Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13272,6 +13300,13 @@ export interface operations {
             };
             /** @description Campaign not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14531,6 +14566,11 @@ export interface operations {
                         /** @example var-1 */
                         variantId: string;
                     }[];
+                    /**
+                     * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+                     * @example EXPRESS
+                     */
+                    serviceLevel?: string;
                     /** @example addr-1 */
                     shippingAddressId: string;
                 };
@@ -14565,7 +14605,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests. */
+            /** @description IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note, delivery option); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests. SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14602,6 +14642,11 @@ export interface operations {
                         variantId: string;
                     }[];
                     /**
+                     * @description Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.
+                     * @example EXPRESS
+                     */
+                    serviceLevel?: string;
+                    /**
                      * @description Address ID for shipping zone lookup
                      * @example addr-1
                      */
@@ -14610,7 +14655,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Quote with line items, shipping, VAT, and total */
+            /** @description Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14633,6 +14678,13 @@ export interface operations {
             };
             /** @description The address, or a design named on a line, belongs to another customer (TTW-239) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

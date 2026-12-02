@@ -1,4 +1,12 @@
 import path from 'node:path';
+import {
+  addZoneArea,
+  addZoneRate,
+  createAdminApi,
+  createShippingZone,
+  deleteShippingZone,
+  stateCodeByName,
+} from '../fixtures/admin-api';
 import { addClassicTeeToCart } from '../fixtures/cart';
 import { authDir, expect, test, urls, attachStrictPageGuards } from '../fixtures/test';
 
@@ -21,6 +29,103 @@ const REFUSAL =
   "We don't deliver to this address yet. Check the state and LGA, or use another delivery address. Your cart is saved.";
 
 test.describe('Checkout shipping coverage @app @journey', () => {
+  // Both journeys save the organiser's primary address, so they run one after the other.
+  // The TTW-153 journey comes first: a failure of the older one cannot skip it.
+  test.describe.configure({ mode: 'serial' });
+
+  /**
+   * TTW-153 — the customer chooses a delivery option. The zone (Gombe, used by this
+   * journey alone) offers STANDARD ₦1,500 and EXPRESS ₦4,000; choosing Express prices
+   * the quote again, and the order is created, and charged, with Express.
+   */
+  test('offers the delivery options of the zone, prices the chosen one, and orders with it (TTW-153)', async ({
+    browser,
+  }) => {
+    const admin = await createAdminApi();
+    const zone = await createShippingZone(admin, `TTW-153 zone ${Date.now()}`);
+    const context = await browser.newContext({
+      baseURL: urls.app,
+      storageState: path.join(authDir, 'organiser.json'),
+    });
+    try {
+      await addZoneArea(admin, zone.id, await stateCodeByName(admin, 'Gombe'));
+      await addZoneRate(admin, zone.id, 1500);
+      const express = await admin.post(`admin/shipping-zones/${zone.id}/rates`, {
+        data: {
+          serviceLevel: 'express',
+          currency: 'NGN',
+          flatFee: 4000,
+          priority: 100,
+          minDeliveryDays: 1,
+          maxDeliveryDays: 2,
+        },
+      });
+      expect(express.ok(), await express.text()).toBe(true);
+
+      const page = await context.newPage();
+      const quotes: Array<{ serviceLevel?: string }> = [];
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && /\/v1\/orders\/quote$/.test(request.url())) {
+          quotes.push(request.postDataJSON() as { serviceLevel?: string });
+        }
+      });
+
+      await addClassicTeeToCart(page);
+      const addressesLoaded = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' && /\/v1\/users\/addresses$/.test(response.url())
+      );
+      await page.goto('/dashboard/checkout');
+      await addressesLoaded;
+      await page.getByLabel('Recipient Name').fill('Options Tester');
+      await page.getByLabel('Phone').fill('+2348012345678');
+      await page.getByLabel('Street Address').fill('1 Options Street');
+      await page.getByLabel('City').fill('Gombe');
+      await page.getByLabel('State').selectOption({ label: 'Gombe' });
+      // Gombe has no LGA in the e2e database; a full database lists them, so choose the first.
+      const lgaChoices = page.getByLabel('LGA').locator('option:not([value=""])');
+      if ((await lgaChoices.count()) > 0) {
+        await page.getByLabel('LGA').selectOption({ index: 1 });
+      }
+      await page.getByRole('button', { name: 'Review quote' }).click();
+
+      // Both options, with their delivery days; the default is Standard.
+      const standard = page.getByRole('radio', { name: /Standard/ });
+      const expressOption = page.getByRole('radio', { name: /Express/ });
+      await expect(standard).toBeChecked();
+      await expect(standard).toHaveAccessibleName(/1,500/);
+      await expect(expressOption).toHaveAccessibleName(/4,000/);
+      await expect(expressOption).toHaveAccessibleName(/1-2 days/);
+      expect(quotes[0].serviceLevel).toBeUndefined();
+
+      // Choosing Express prices the quote again with it.
+      await expressOption.check();
+      await expect(expressOption).toBeChecked();
+      await expect.poll(() => quotes.at(-1)?.serviceLevel).toBe('EXPRESS');
+      await expect(page.getByRole('button', { name: 'Place order and pay' })).toBeEnabled();
+
+      // The order is created with Express and charged its price.
+      const orderRequest = page.waitForRequest(
+        (request) => request.method() === 'POST' && /\/v1\/orders$/.test(request.url())
+      );
+      const orderResponse = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && /\/v1\/orders$/.test(response.url())
+      );
+      await page.getByRole('button', { name: 'Place order and pay' }).click();
+      expect((await orderRequest).postDataJSON()).toMatchObject({ serviceLevel: 'EXPRESS' });
+      const order = (await (await orderResponse).json()) as {
+        shippingFee: string | number;
+        shippingBreakdown?: { serviceLevel?: string };
+      };
+      expect(Number(order.shippingFee)).toBe(4000);
+      expect(order.shippingBreakdown?.serviceLevel).toBe('EXPRESS');
+    } finally {
+      await context.close();
+      await deleteShippingZone(admin, zone.id);
+      await admin.dispose();
+    }
+  });
+
   test('refuses an uncovered state, keeps the cart, then quotes a covered state', async ({
     browser,
   }) => {

@@ -89,6 +89,34 @@ describe('PricingService', () => {
     confidence: 'medium',
   };
 
+  /** TTW-153: what the rate engine answers: the selected breakdown and the options. */
+  function withOptions(
+    selected: ReturnType<typeof shippingBreakdownWithFee>,
+    options: Array<{ serviceLevel: string; fee: number }> = [],
+  ) {
+    return {
+      selected,
+      options: [
+        {
+          serviceLevel: selected.serviceLevel,
+          fee: selected.appliedFee,
+          currency: 'NGN',
+          minDeliveryDays: selected.estimatedDeliveryMinDays,
+          maxDeliveryDays: selected.estimatedDeliveryMaxDays,
+          isSelected: true,
+        },
+        ...options.map((o) => ({
+          serviceLevel: o.serviceLevel,
+          fee: o.fee,
+          currency: 'NGN',
+          minDeliveryDays: null,
+          maxDeliveryDays: null,
+          isSelected: false,
+        })),
+      ],
+    };
+  }
+
   function shippingBreakdownWithFee(appliedFee: number) {
     return {
       version: 2,
@@ -161,7 +189,9 @@ describe('PricingService', () => {
       resolveAddress: jest.fn().mockResolvedValue(mockDestination),
     };
     const mockRateEngine = {
-      quote: jest.fn().mockResolvedValue(shippingBreakdownWithFee(0)),
+      quoteWithOptions: jest
+        .fn()
+        .mockResolvedValue(withOptions(shippingBreakdownWithFee(0))),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -706,7 +736,7 @@ describe('PricingService', () => {
       (resolver.resolveAddress as jest.Mock).mockResolvedValue(null);
 
       await expectNotCovered(service.quoteStandard('user-1', dto));
-      expect(rateEngine.quote).not.toHaveBeenCalled();
+      expect(rateEngine.quoteWithOptions).not.toHaveBeenCalled();
     });
 
     it('refuses a campaign quote when no zone matches the address', async () => {
@@ -720,7 +750,7 @@ describe('PricingService', () => {
     });
 
     it('refuses a quote when the zone has no active rate', async () => {
-      (rateEngine.quote as jest.Mock).mockResolvedValue(null);
+      (rateEngine.quoteWithOptions as jest.Mock).mockResolvedValue(null);
 
       await expectNotCovered(service.quoteStandard('user-1', dto));
     });
@@ -732,7 +762,7 @@ describe('PricingService', () => {
       try {
         (resolver.resolveAddress as jest.Mock).mockResolvedValueOnce(null);
         await expectNotCovered(service.quoteStandard('user-1', dto));
-        (rateEngine.quote as jest.Mock).mockResolvedValueOnce(null);
+        (rateEngine.quoteWithOptions as jest.Mock).mockResolvedValueOnce(null);
         await expectNotCovered(service.quoteStandard('user-1', dto));
 
         const lines = warn.mock.calls.map(([line]) => String(line));
@@ -752,8 +782,8 @@ describe('PricingService', () => {
     });
 
     it('keeps an explicit ₦0 rate set by an admin', async () => {
-      (rateEngine.quote as jest.Mock).mockResolvedValue(
-        shippingBreakdownWithFee(0),
+      (rateEngine.quoteWithOptions as jest.Mock).mockResolvedValue(
+        withOptions(shippingBreakdownWithFee(0)),
       );
 
       const result = await service.quoteStandard('user-1', dto);
@@ -763,8 +793,8 @@ describe('PricingService', () => {
     });
 
     it('applies the matching zone rate to the total', async () => {
-      (rateEngine.quote as jest.Mock).mockResolvedValue(
-        shippingBreakdownWithFee(2000),
+      (rateEngine.quoteWithOptions as jest.Mock).mockResolvedValue(
+        withOptions(shippingBreakdownWithFee(2000)),
       );
 
       const result = await service.quoteStandard('user-1', dto);
@@ -772,6 +802,66 @@ describe('PricingService', () => {
       expect(result.shippingFee).toBe(2000);
       // Inclusive VAT: merchandise 5000 + shipping 2000.
       expect(result.totalAmount).toBe(7000);
+    });
+
+    describe('TTW-153: the customer chooses a service level', () => {
+      it('asks the engine for the level the customer chose', async () => {
+        await service.quoteStandard('user-1', {
+          ...dto,
+          serviceLevel: 'EXPRESS',
+        });
+
+        expect(rateEngine.quoteWithOptions).toHaveBeenCalledWith(
+          expect.objectContaining({ serviceLevel: 'EXPRESS' }),
+        );
+      });
+
+      it('asks for no level when the customer chose none', async () => {
+        await service.quoteStandard('user-1', dto);
+
+        const request = (rateEngine.quoteWithOptions as jest.Mock).mock
+          .calls[0][0] as { serviceLevel?: string };
+        expect(request.serviceLevel).toBeUndefined();
+      });
+
+      it('charges the selected option and returns every option', async () => {
+        (rateEngine.quoteWithOptions as jest.Mock).mockResolvedValue(
+          withOptions(shippingBreakdownWithFee(2000), [
+            { serviceLevel: 'EXPRESS', fee: 5000 },
+          ]),
+        );
+
+        const result = await service.quoteStandard('user-1', dto);
+
+        expect(result.shippingFee).toBe(2000);
+        expect(result.totalAmount).toBe(7000);
+        expect(
+          result.shippingOptions.map((o) => [
+            o.serviceLevel,
+            o.fee,
+            o.isSelected,
+          ]),
+        ).toEqual([
+          ['STANDARD', 2000, true],
+          ['EXPRESS', 5000, false],
+        ]);
+      });
+
+      it('passes the level to a campaign quote too', async () => {
+        (prisma.campaignProduct.findFirst as jest.Mock).mockResolvedValue({
+          id: 'cp-1',
+          prices: [{ amount: 10000 }],
+        });
+
+        await service.quoteCampaign('user-1', 'camp-1', {
+          ...dto,
+          serviceLevel: 'EXPRESS',
+        });
+
+        expect(rateEngine.quoteWithOptions).toHaveBeenCalledWith(
+          expect.objectContaining({ serviceLevel: 'EXPRESS' }),
+        );
+      });
     });
   });
 

@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import type { OrderStatus, PaymentStatus } from '@tamiym/types';
+import type { ShippingOption } from './delivery-options';
 
 export interface QuoteLineItem {
   variantId: string;
@@ -19,6 +20,8 @@ export interface OrderQuote {
   pricesIncludeVat?: boolean;
   /** What rounding the total added (above 0) or removed (below 0). */
   roundingAdjustment?: number;
+  /** TTW-153: every delivery option of the zone; `shippingFee` is that of the selected one. */
+  shippingOptions?: ShippingOption[];
   /** One entry per quoted line: the server unit price, view surcharge included (TTW-058). */
   items: Array<{
     variantId: string;
@@ -137,7 +140,12 @@ export interface CustomerShipmentSummary {
   events: CustomerShipmentEvent[];
 }
 
-export async function quoteOrder(input: { shippingAddressId: string; items: QuoteLineItem[] }) {
+export async function quoteOrder(input: {
+  shippingAddressId: string;
+  items: QuoteLineItem[];
+  /** The delivery option chosen among the quote's options; left out, the server picks one. */
+  serviceLevel?: string;
+}) {
   return apiClient.post<OrderQuote>('/orders/quote', input);
 }
 
@@ -146,6 +154,7 @@ export async function createOrder(input: {
   items: QuoteLineItem[];
   idempotencyKey?: string;
   customerNote?: string;
+  serviceLevel?: string;
 }) {
   // A known idempotency key returns the existing order, whatever its state (TTW-037).
   return apiClient.post<{
