@@ -88,7 +88,8 @@ export class AdminShippingController {
   @ApiCookieAuth('access_token')
   @ApiResponse({
     status: 200,
-    description: 'List of zones with legacy areas, generic rules, and rates',
+    description:
+      'List of zones with legacy areas, generic rules, and rates (each rate carries `usedForQuotes` and `offeredToCustomers`, TTW-303)',
   })
   async listZones() {
     return this.shippingAdmin.listZones();
@@ -111,7 +112,8 @@ export class AdminShippingController {
   @ApiParam({ name: 'id', description: 'Zone ID' })
   @ApiResponse({
     status: 200,
-    description: 'Zone with legacy areas, generic rules, and rates',
+    description:
+      'Zone with legacy areas, generic rules, and rates. Each rate carries `usedForQuotes` (the one rate a delivery quote charges today, TTW-303) and `offeredToCustomers` (false for a service level that quotes never ask for). The zone list and the zone update carry the same two fields.',
   })
   @ApiResponse({ status: 404, description: 'Zone not found' })
   async getZone(@Param('id') id: string) {

@@ -3,7 +3,7 @@
 **Epic:** 8 — Client review delivery\
 **Status:** In review\
 **Risk:** Standard\
-**Blocked by:** None\
+**Blocked by:** None (TTW-243 and TTW-153 build on it; see "Review fixes")\
 **Blocks:** TTW-304 (customer chooses a service level, not yet ticketed: waits for the client)
 
 ## Background
@@ -65,6 +65,32 @@ No change to how a quote is computed.
 
 - Customers choosing a service level → TTW-304, waits for the client's answers.
 
+## Review fixes (independent review of ac29320, 2026-12-02)
+
+The review found 7 points. Each is handled as follows.
+
+1. **Overlap with TTW-243 (important).** TTW-243 (scoped, blocked by TTW-242) removes the priority from the
+   admin. Decision: keep what TTW-303 added, because it is true and useful today, and record in TTW-243 what it
+   must remove or keep afterwards ("Already landed by TTW-303"). Only the priority help text is thrown away
+   later. TTW-243 stays the root fix for the original confusion, and is the foundation of TTW-153.
+2. **Silent disabled button.** The create form now shows the reason (`role="alert"`) when the brackets are not
+   valid.
+3. **Mocked-only tests.** Added `apps/api/test/shipping-rate-quoted-mark.e2e-spec.ts` (real Postgres): lowest
+   priority wins among active, in-date STANDARD rates; inactive, future, expired and EXPRESS rates are never
+   marked; a tie goes to the newest rate; the quote provider returns the very rate that is marked; no rate is
+   marked when none can be quoted; the zone list and the zone update carry the mark.
+4. **Swagger.** The descriptions of the zone read and list now name `usedForQuotes` and `offeredToCustomers`.
+5. **Playwright.** A third test in `shipping-rate-brackets.comprehensive.spec.ts` creates a rate with brackets from
+   the screen, checks the badge and the quote, and checks the EXPRESS warning. The manifest entry is updated.
+6. **Hard-coded STANDARD in the admin.** The API now returns `offeredToCustomers` per rate; the page reads it
+   instead of comparing with `'STANDARD'`.
+7. **Mark only on the zone read.** `usedForQuotes` and `offeredToCustomers` are now on the zone read, the zone
+   list and the zone update (one private helper, `markQuotedRates`).
+
+Test plumbing changed, not weakened: in `shipping-admin-corrections.service.spec.ts` the Prisma mock gained
+`shippingRate.findFirst` and the updated zone gained `rates: []`, because `updateZone` now reads the quoted rate.
+No assertion was removed or relaxed.
+
 ## Design review
 
 Standard risk, no schema or money change. Blast radius: one admin read and one admin page. The quote
@@ -80,6 +106,24 @@ query is rebuilt from the same parts (same where, same order).
   carried "Used for quotes"; created a STANDARD rate (flat ₦300, priority 5, "By number of items", from 3 items
   ₦250): "Shipping rate added.", the card showed "From 3 items: ₦250", the badge moved to it, the form reset;
   the button stayed disabled while the bracket was empty; deleted that test rate, the badge went back to priority 10.
+- After the review fixes: `jest src/shipping src/admin src/pricing` → 36 suites, 448 tests passed; `test:e2e`
+  (`shipping-rate-quoted-mark`, `shipping-rate-brackets`, `shipping-zone-*`) → 4 suites, 27 tests passed (real
+  Postgres); api and admin typecheck clean; lint 0 errors; `pnpm openapi:generate` then `pnpm openapi:check` passed;
+  `docs:validate` and `playwright:validate` passed; `playwright test --list` compiles the new test.
+- On screen after the review fixes (dev admin, zone "Lagos Mainland"): choosing "By number of items" and adding an
+  empty bracket shows "Fill in every bracket." and keeps "Add shipping rate" disabled; going back to "Flat fee
+  only" removes the message. A new EXPRESS rate (₦9,000, priority 1) showed "Not offered to customers yet. Quotes
+  only use the STANDARD service level." and took no "Used for quotes" mark, which stayed on the STANDARD rate of
+  priority 10; the test rate was deleted afterwards.
+- Playwright (production builds, throwaway database `tamiym_workshop_test_ttw303` with its own Redis, dropped
+  afterwards): `playwright test tests/e2e/admin/shipping-rate-brackets.comprehensive.spec.ts --project=setup
+--project=chromium-admin` → 13 passed, twice in a row, including the new TTW-303 test; the two other admin
+  shipping specs (`shipping-zone-area-picker`, `shipping-zone-corrections`) → 15 passed (with setup). Playwright
+  found two real consequences of the change, fixed here: (1) the create form now has its own "Fee depends on"
+  menu, so the two TTW-098 tests, which looked for that menu on the whole page, matched two menus; only the scope of
+  their locator changed (the menu of the rate being edited), no assertion was touched; (2) the new test and the
+  TTW-098 test both put a zone on Yobe, so run in parallel a quote could land on either zone; the tests of this
+  file now run one by one.
 - `pnpm format:check` → only the local `docs/tickets/ROADMAP.md` (untracked, not touched here).
 
 ## Completion summary

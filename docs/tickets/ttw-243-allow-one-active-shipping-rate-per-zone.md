@@ -35,6 +35,19 @@ Rejected alternatives:
 - Keep the priority and warn on ties: it still lets two admins contradict each other.
 - Allow dated rates that must not overlap: more flexible, but the user does not need scheduled changes and it adds an overlap rule to test and explain.
 
+## Already landed by TTW-303 (2026-12-02)
+
+TTW-303 made the rate list readable before this ticket, with the priority still in place. When this ticket
+removes the priority, it must:
+
+- remove `PRIORITY_HELP` and its two uses in `apps/admin/app/admin/shipping/zones/[id]/page.tsx`;
+- keep `quotable-rate.ts` as the one rule shared by the quote and the admin read, and drop the priority part of
+  its `orderBy` once the unique index guarantees one active rate (the `createdAt` part then no longer matters);
+- keep `usedForQuotes` and `offeredToCustomers` (they stay true and useful: the first marks the rate quotes
+  charge, the second flags a service level quotes never ask for, until TTW-153 offers it);
+- keep the e2e `shipping-rate-quoted-mark.e2e-spec.ts` and the Playwright test of TTW-303, and update them for
+  the removed priority (the tie and priority cases go away).
+
 ## Invariants
 
 - A zone has at most one active rate for a given service level and currency, so the same address always gets the same fee.
@@ -84,7 +97,8 @@ Rejected alternatives:
 ## Out of scope
 
 - The places of a zone (states, LGAs) → TTW-242.
-- Express production and its delivery times → TTW-153.
+- Express production and its delivery times, and letting the customer choose a service level → TTW-153. This
+  ticket is its foundation: one active rate per service level is what makes each service level a clear offer.
 - Scheduled price changes: not needed, per the user.
 
 ## Design review

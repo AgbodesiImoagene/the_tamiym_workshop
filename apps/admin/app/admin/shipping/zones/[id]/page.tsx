@@ -253,6 +253,8 @@ export default function AdminShippingZoneDetailPage() {
     },
   });
 
+  const newBracketProblem = readBrackets(newFeeFields).problem;
+
   const addRateMutation = useMutation({
     mutationFn: () => {
       const { brackets } = readBrackets(newFeeFields);
@@ -478,7 +480,7 @@ export default function AdminShippingZoneDetailPage() {
                                 Used for quotes
                               </p>
                             ) : null}
-                            {rate.serviceLevel !== 'STANDARD' ? (
+                            {rate.offeredToCustomers === false ? (
                               <p className="mt-1 text-xs text-black/55">
                                 Not offered to customers yet. Quotes only use the STANDARD service
                                 level.
@@ -856,6 +858,11 @@ export default function AdminShippingZoneDetailPage() {
                     busy={addRateMutation.isPending}
                     onChange={setNewFeeFields}
                   />
+                  {newBracketProblem ? (
+                    <p role="alert" className="text-xs text-red-700">
+                      {newBracketProblem}
+                    </p>
+                  ) : null}
                   <Button
                     className="w-full"
                     onClick={() => {
@@ -864,9 +871,7 @@ export default function AdminShippingZoneDetailPage() {
                       addRateMutation.mutate();
                     }}
                     disabled={
-                      addRateMutation.isPending ||
-                      !flatFee.trim() ||
-                      readBrackets(newFeeFields).problem !== null
+                      addRateMutation.isPending || !flatFee.trim() || newBracketProblem !== null
                     }
                   >
                     {addRateMutation.isPending ? 'Adding...' : 'Add shipping rate'}

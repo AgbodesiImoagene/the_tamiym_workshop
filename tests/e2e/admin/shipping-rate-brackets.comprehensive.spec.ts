@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { apiLogin, createApiContext } from '../fixtures/api';
 import {
   addZoneArea,
@@ -40,6 +40,13 @@ const test = base.extend<{ admin: APIRequestContext; zone: TestShippingZone }>({
   },
 });
 
+/**
+ * "Fee depends on" of the rate being edited. Since TTW-303 the create form has
+ * one too, so the role and name alone match two menus; the edit form's id starts
+ * with `edit-`.
+ */
+const editedRateBasis = (page: Page) => page.locator('[id^="edit-"][id$="-basis"]');
+
 async function shippingFeeFor(
   customerApi: APIRequestContext,
   csrfToken: string,
@@ -58,6 +65,10 @@ async function shippingFeeFor(
 }
 
 test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
+  // Every test here puts its zone on Yobe (seeded for this file alone). Two zones on
+  // the same state at once would make a quote land on either, so the tests run one by one.
+  test.describe.configure({ mode: 'serial' });
+
   test('an admin sets a bracket by items and a larger order pays more (TTW-098)', async ({
     adminPage,
     admin,
@@ -97,7 +108,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
 
       await adminPage.goto(`/admin/shipping/zones/${zone.id}`);
       await adminPage.getByRole('button', { name: /Edit STANDARD rate/i }).click();
-      await adminPage.getByRole('combobox', { name: 'Fee depends on' }).click();
+      await editedRateBasis(adminPage).click();
       await adminPage.getByRole('option', { name: 'By number of items' }).click();
       await adminPage.getByRole('button', { name: 'Add bracket' }).click();
       await adminPage.getByLabel('From (items)').fill('5');
@@ -116,7 +127,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
 
       // Back to a flat fee: the larger order pays the flat fee again.
       await adminPage.getByRole('button', { name: /Edit STANDARD rate/i }).click();
-      await adminPage.getByRole('combobox', { name: 'Fee depends on' }).click();
+      await editedRateBasis(adminPage).click();
       await adminPage.getByRole('option', { name: 'Flat fee only' }).click();
       await adminPage.getByRole('button', { name: 'Save rate' }).click();
       await expect(adminPage.getByRole('list', { name: 'STANDARD brackets' })).toHaveCount(0);
@@ -140,7 +151,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
     await adminPage.goto(`/admin/shipping/zones/${zone.id}`);
 
     await adminPage.getByRole('button', { name: /Edit STANDARD rate/i }).click();
-    await adminPage.getByRole('combobox', { name: 'Fee depends on' }).click();
+    await editedRateBasis(adminPage).click();
     await adminPage.getByRole('option', { name: 'By total weight' }).click();
     await adminPage.getByRole('button', { name: 'Add bracket' }).click();
     await adminPage.getByLabel('From (g)').fill('5000');
@@ -151,5 +162,87 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
     ).toBeVisible();
     const [rate] = await listZoneRates(admin, zone.id);
     expect(rate).not.toMatchObject({ bracketBasis: 'WEIGHT_GRAMS' });
+  });
+  test('an admin creates a rate with brackets from the screen and sees which rate quotes use (TTW-303)', async ({
+    adminPage,
+    admin,
+    zone,
+  }) => {
+    await addZoneArea(admin, zone.id, await stateCodeByName(admin, 'Yobe'));
+    await addZoneRate(admin, zone.id, 1500); // priority 100
+
+    const customerApi = await createApiContext('CUSTOMER');
+    let addressId: string | null = null;
+    let csrf = '';
+    try {
+      const { csrfToken } = await apiLogin(
+        customerApi,
+        e2eUsers.customer.email,
+        e2eUsers.customer.password,
+        'CUSTOMER'
+      );
+      csrf = csrfToken;
+      const created = await customerApi.post('users/addresses', {
+        headers: { 'x-csrf-token': csrfToken },
+        data: {
+          addressLine1: '2 Bracket Road',
+          city: 'Damaturu',
+          state: 'Yobe',
+          stateCode: 'YO',
+          country: 'Nigeria',
+          isDefault: false,
+        },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+      addressId = ((await created.json()) as { id: string }).id;
+
+      await adminPage.goto(`/admin/shipping/zones/${zone.id}`);
+      await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+
+      // A bracket that is not complete: the button says why it stays off.
+      await adminPage.getByLabel('Flat fee', { exact: true }).fill('2000');
+      await adminPage.getByLabel('Priority', { exact: true }).fill('5');
+      await adminPage.getByRole('combobox', { name: 'Fee depends on' }).click();
+      await adminPage.getByRole('option', { name: 'By number of items' }).click();
+      await adminPage.getByRole('button', { name: 'Add bracket' }).click();
+      await adminPage.getByLabel('From (items)').fill('3');
+      await expect(
+        adminPage.getByRole('alert').filter({ hasText: 'Fill in every bracket.' })
+      ).toBeVisible();
+      await expect(adminPage.getByRole('button', { name: 'Add shipping rate' })).toBeDisabled();
+
+      await adminPage.getByLabel('Fee from here').fill('2500');
+      await adminPage.getByRole('button', { name: 'Add shipping rate' }).click();
+      await expect(adminPage.getByRole('status')).toContainText('Shipping rate added');
+
+      // The new rate has its bracket, and it is the one marked for quotes.
+      await expect(adminPage.getByRole('list', { name: 'STANDARD brackets' })).toContainText(
+        'From 3 items'
+      );
+      await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+      const [first] = await adminPage.getByText(/^Priority \d+ · INTERNAL$/).allTextContents();
+      expect(first).toBe('Priority 5 · INTERNAL');
+      await expect(adminPage.getByText('Used for quotes')).toBeVisible();
+
+      // The quote charges that rate: its flat fee below 3 items, its bracket from 3.
+      expect(await shippingFeeFor(customerApi, csrfToken, addressId, 1)).toBe(2000);
+      expect(await shippingFeeFor(customerApi, csrfToken, addressId, 3)).toBe(2500);
+
+      // A service level quotes never ask for is flagged, and takes no mark.
+      await adminPage.getByLabel('Service level').fill('EXPRESS');
+      await adminPage.getByLabel('Flat fee', { exact: true }).fill('9000');
+      await adminPage.getByLabel('Priority', { exact: true }).fill('1');
+      await adminPage.getByRole('button', { name: 'Add shipping rate' }).click();
+      await expect(adminPage.getByText('Not offered to customers yet')).toHaveCount(1);
+      await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+      expect(await shippingFeeFor(customerApi, csrfToken, addressId, 1)).toBe(2000);
+    } finally {
+      if (addressId) {
+        await customerApi.delete(`users/addresses/${addressId}`, {
+          headers: { 'x-csrf-token': csrf },
+        });
+      }
+      await customerApi.dispose();
+    }
   });
 });
