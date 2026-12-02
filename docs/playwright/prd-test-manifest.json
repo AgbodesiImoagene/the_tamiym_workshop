@@ -373,6 +373,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-SHIPPING-ONE-PLACE",
+      "surface": "admin",
+      "feature": "Admin sees which zone already holds a state or LGA, cannot put one place in two active zones, and confirms an LGA price exception before it is created",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/shipping-zone-one-place.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-BRACKETS",
       "surface": "admin",
       "feature": "Admin makes a shipping rate depend on the number of items or the weight (also when creating it), sees which rate quotes use, and a larger order is quoted a higher fee",

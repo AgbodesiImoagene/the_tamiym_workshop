@@ -105,7 +105,6 @@ describe('Shipping rule with a deactivated state (e2e)', () => {
       countryCode: 'NG',
       matchType: ShippingRuleMatchType.ADMIN1,
       matchValue: STATE_CODE,
-      priority: 200,
     }).expect(201);
     const ruleId = existing.body.id as string;
 
@@ -150,12 +149,11 @@ describe('Shipping rule with a deactivated state (e2e)', () => {
     const edited = await request(app.getHttpServer())
       .patch(`/v1/admin/shipping-rules/${ruleId}`)
       .set('Authorization', adminAuth)
-      .send({ priority: 50, isActive: false })
+      .send({ isActive: false })
       .expect(200);
     expect(edited.body).toMatchObject({
       id: ruleId,
       matchValue: STATE_CODE,
-      priority: 50,
       isActive: false,
     });
 

@@ -4,6 +4,7 @@ import { AddressNormalizationService } from './address-normalization.service';
 import { ShippingAdminService } from './shipping-admin.service';
 import { ShippingDestinationResolver } from './shipping-destination-resolver.service';
 import { InternalZoneRateProvider } from './internal-zone-rate-provider.service';
+import { ShippingPlaceKeysCheck } from './shipping-place-keys-check.service';
 import { ShippingRateEngine } from './shipping-rate-engine.service';
 
 @Module({
@@ -14,6 +15,7 @@ import { ShippingRateEngine } from './shipping-rate-engine.service';
     ShippingDestinationResolver,
     InternalZoneRateProvider,
     ShippingRateEngine,
+    ShippingPlaceKeysCheck,
   ],
   exports: [
     AddressNormalizationService,

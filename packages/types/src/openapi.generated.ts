@@ -4181,11 +4181,6 @@ export interface components {
              * @example LA
              */
             matchValue: string;
-            /**
-             * @default 100
-             * @example 100
-             */
-            priority: number;
         };
         CreateShippingZoneAreaDto: {
             /** @description LGA ID for LGA-specific area; omit for state-wide */
@@ -5689,8 +5684,6 @@ export interface components {
             matchType?: "ADMIN1" | "ADMIN2" | "CITY" | "POSTAL_CODE" | "POSTAL_PREFIX";
             /** @example LA */
             matchValue?: string;
-            /** @example 100 */
-            priority?: number;
         };
         UpdateShippingZoneDto: {
             isActive?: boolean;
@@ -10863,6 +10856,8 @@ export interface operations {
             query?: {
                 /** @description Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing. */
                 acknowledgeCoverageLoss?: boolean;
+                /** @description Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing. */
+                acknowledgePriceChange?: boolean;
             };
             header?: never;
             path: {
@@ -10887,7 +10882,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery */
+            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10901,6 +10896,8 @@ export interface operations {
             query?: {
                 /** @description Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing. */
                 acknowledgeCoverageLoss?: boolean;
+                /** @description Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing. */
+                acknowledgePriceChange?: boolean;
             };
             header?: never;
             path: {
@@ -10924,8 +10921,6 @@ export interface operations {
                     matchType?: "ADMIN1" | "ADMIN2" | "CITY" | "POSTAL_CODE" | "POSTAL_PREFIX";
                     /** @example LA */
                     matchValue?: string;
-                    /** @example 100 */
-                    priority?: number;
                 };
             };
         };
@@ -10944,7 +10939,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery */
+            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10996,6 +10991,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description SHIPPING_ZONE_NAME_TAKEN: a zone has this name (capitals ignored) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminShippingController_getZone: {
@@ -11031,6 +11033,8 @@ export interface operations {
             query?: {
                 /** @description Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing. */
                 acknowledgeCoverageLoss?: boolean;
+                /** @description Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing. */
+                acknowledgePriceChange?: boolean;
             };
             header?: never;
             path: {
@@ -11055,7 +11059,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery */
+            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11069,6 +11073,8 @@ export interface operations {
             query?: {
                 /** @description Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing. */
                 acknowledgeCoverageLoss?: boolean;
+                /** @description Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing. */
+                acknowledgePriceChange?: boolean;
             };
             header?: never;
             path: {
@@ -11100,7 +11106,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery */
+            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11132,7 +11138,9 @@ export interface operations {
     };
     AdminShippingController_createArea: {
         parameters: {
-            query?: never;
+            query?: {
+                acknowledgePriceChange?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Zone ID */
@@ -11168,6 +11176,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (an LGA in another zone than its state: send acknowledgePriceChange=true to confirm) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminShippingController_deleteArea: {
@@ -11175,6 +11190,8 @@ export interface operations {
             query?: {
                 /** @description Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing. */
                 acknowledgeCoverageLoss?: boolean;
+                /** @description Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing. */
+                acknowledgePriceChange?: boolean;
             };
             header?: never;
             path: {
@@ -11201,7 +11218,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery */
+            /** @description SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11331,7 +11348,9 @@ export interface operations {
     };
     AdminShippingController_createRule: {
         parameters: {
-            query?: never;
+            query?: {
+                acknowledgePriceChange?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Zone ID */
@@ -11361,11 +11380,6 @@ export interface operations {
                      * @example LA
                      */
                     matchValue: string;
-                    /**
-                     * @default 100
-                     * @example 100
-                     */
-                    priority?: number;
                 };
             };
         };
@@ -11379,6 +11393,13 @@ export interface operations {
             };
             /** @description Invalid rule input */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (send acknowledgePriceChange=true to confirm) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

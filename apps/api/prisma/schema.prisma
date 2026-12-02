@@ -863,6 +863,8 @@ model GeoLga {
 model ShippingZone {
   id       String  @id @default(cuid())
   name     String
+  /// TTW-242: lower-cased, trimmed name. Unique, so two zones cannot share a name. Null only on a row created before TTW-242 and not yet backfilled (`pnpm shipping:backfill-place-keys`).
+  nameKey  String? @unique
   isActive Boolean @default(true)
 
   areas ShippingZoneArea[]
@@ -904,9 +906,12 @@ model ShippingZoneRule {
   matchValue   String
   /// Optional context that disambiguates the match value. Example: parent ADMIN1 code for ADMIN2.
   matchContext String?
+  /// Legacy: zone rules no longer use it (TTW-242, the order is fixed by the kind of place). The column stays, the API no longer reads or writes it.
   priority     Int                   @default(100)
   isActive     Boolean               @default(true)
   metadata     Json?
+  /// TTW-242: the place this rule covers (country, kind, value, context), set only while the rule AND its zone are active, null otherwise. Unique, so the database refuses a second active zone for the same place, even under concurrent writes.
+  activePlaceKey String? @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

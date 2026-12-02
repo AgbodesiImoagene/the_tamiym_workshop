@@ -19,7 +19,9 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
       create: jest.Mock;
       update: jest.Mock;
       findUnique: jest.Mock;
+      findMany: jest.Mock;
     };
+    $queryRaw: jest.Mock;
     geoState: { findFirst: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
     $executeRaw: jest.Mock;
@@ -39,6 +41,7 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
           .fn()
           .mockImplementation(({ data }) => ({ id: 'r1', ...data })),
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       geoState: {
         findFirst: jest
@@ -48,6 +51,9 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
       },
       $transaction: jest.fn(),
       $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'z1', name: 'Zone', isActive: true }]),
     };
     // updateRule runs in a transaction (TTW-097): hand it the same mock client.
     prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
@@ -83,6 +89,7 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
           countryCode: stored,
           matchValue: 'LA',
         }),
+        omit: expect.anything(),
       });
     },
   );
@@ -91,6 +98,7 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
     await service.createRule('z1', rule('gh', 'Accra'));
     expect(prisma.shippingZoneRule.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ countryCode: 'GH' }),
+      omit: expect.anything(),
     });
   });
 
@@ -114,7 +122,6 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
       matchType: ShippingRuleMatchType.ADMIN1,
       matchValue: 'Accra',
       matchContext: null,
-      priority: 100,
       isActive: true,
     });
 
@@ -128,10 +135,11 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
 
     it('lets a rule saved with a bad code be edited on other fields', async () => {
       prisma.shippingZoneRule.findUnique.mockResolvedValue(saved('XX'));
-      await service.updateRule('r1', { priority: 5 });
+      await service.updateRule('r1', { isActive: true });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
-        data: expect.objectContaining({ countryCode: 'XX', priority: 5 }),
+        data: expect.objectContaining({ countryCode: 'XX' }),
+        omit: expect.anything(),
       });
     });
 
@@ -145,10 +153,11 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
         ...saved('\uFF2E\uFF27'),
         matchValue: 'ZT',
       });
-      await service.updateRule('r1', { priority: 5 });
+      await service.updateRule('r1', { isActive: true });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
-        data: expect.objectContaining({ countryCode: 'NG', priority: 5 }),
+        data: expect.objectContaining({ countryCode: 'NG' }),
+        omit: expect.anything(),
       });
     });
 
@@ -157,10 +166,11 @@ describe('ShippingAdminService - country code (TTW-226)', () => {
         ...saved('ＮＧ'),
         matchValue: 'LA',
       });
-      await service.updateRule('r1', { priority: 5 });
+      await service.updateRule('r1', { isActive: true });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
         data: expect.objectContaining({ countryCode: 'NG' }),
+        omit: expect.anything(),
       });
     });
   });

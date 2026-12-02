@@ -36,7 +36,6 @@ export interface AdminShippingZoneRule {
   matchType: string;
   matchValue: string;
   matchContext: string | null;
-  priority: number;
   isActive: boolean;
 }
 
@@ -93,7 +92,7 @@ export async function createAdminShippingZone(input: { name: string; isActive?: 
 export async function updateAdminShippingZone(
   id: string,
   input: { name?: string; isActive?: boolean },
-  confirmed = false
+  confirmed: Confirmation | boolean = false
 ) {
   return apiClient.patch<AdminShippingZone>(
     `/admin/shipping-zones/${id}${acknowledge(confirmed)}`,
@@ -111,9 +110,13 @@ export async function getAdminGeoLgas(stateCode: string) {
 
 export async function createAdminShippingZoneArea(
   zoneId: string,
-  input: { stateCode: string; lgaId?: string | null }
+  input: { stateCode: string; lgaId?: string | null },
+  confirmed: Confirmation | boolean = false
 ) {
-  return apiClient.post<AdminShippingZoneArea>(`/admin/shipping-zones/${zoneId}/areas`, input);
+  return apiClient.post<AdminShippingZoneArea>(
+    `/admin/shipping-zones/${zoneId}/areas${acknowledge(confirmed)}`,
+    input
+  );
 }
 
 export async function createAdminShippingRate(
@@ -153,23 +156,69 @@ export function getUncoveredStates(error: unknown): UncoveredState[] | null {
   return Array.isArray(body.uncoveredStates) ? body.uncoveredStates : [];
 }
 
-const acknowledge = (confirmed: boolean) => (confirmed ? '?acknowledgeCoverageLoss=true' : '');
+/**
+ * What the admin has confirmed so far: a coverage loss (TTW-097) and/or a
+ * change of price for some LGAs (TTW-242). A plain `true` means the coverage
+ * loss only, as before.
+ */
+export interface Confirmation {
+  coverage: boolean;
+  price: boolean;
+}
 
-export async function deleteAdminShippingZone(id: string, confirmed = false) {
+export const NOT_CONFIRMED: Confirmation = { coverage: false, price: false };
+
+const acknowledge = (confirmed: Confirmation | boolean) => {
+  const c = typeof confirmed === 'boolean' ? { coverage: confirmed, price: false } : confirmed;
+  const flags = [
+    c.coverage ? 'acknowledgeCoverageLoss=true' : '',
+    c.price ? 'acknowledgePriceChange=true' : '',
+  ].filter(Boolean);
+  return flags.length ? `?${flags.join('&')}` : '';
+};
+
+/** TTW-242: codes of the 409s that ask the admin to confirm a change of price. */
+export const SHIPPING_EXCEPTION_NEEDS_CONFIRMATION = 'SHIPPING_EXCEPTION_NEEDS_CONFIRMATION';
+export const SHIPPING_PLACES_WOULD_CHANGE_ZONE = 'SHIPPING_PLACES_WOULD_CHANGE_ZONE';
+
+export interface PriceChangeWarning {
+  code: string;
+  message: string;
+}
+
+/** The warning a price-change 409 carries, or null when the error is something else. */
+export function getPriceChangeWarning(error: unknown): PriceChangeWarning | null {
+  const body = (error as { body?: { code?: string; message?: string } } | null)?.body;
+  if (
+    body?.code !== SHIPPING_EXCEPTION_NEEDS_CONFIRMATION &&
+    body?.code !== SHIPPING_PLACES_WOULD_CHANGE_ZONE
+  ) {
+    return null;
+  }
+  return { code: body.code, message: body.message ?? '' };
+}
+
+export async function deleteAdminShippingZone(
+  id: string,
+  confirmed: Confirmation | boolean = false
+) {
   return apiClient.delete<void>(`/admin/shipping-zones/${id}${acknowledge(confirmed)}`);
 }
 
 export async function deleteAdminShippingZoneArea(
   zoneId: string,
   areaId: string,
-  confirmed = false
+  confirmed: Confirmation | boolean = false
 ) {
   return apiClient.delete<void>(
     `/admin/shipping-zones/${zoneId}/areas/${areaId}${acknowledge(confirmed)}`
   );
 }
 
-export async function deleteAdminShippingRule(id: string, confirmed = false) {
+export async function deleteAdminShippingRule(
+  id: string,
+  confirmed: Confirmation | boolean = false
+) {
   return apiClient.delete<void>(`/admin/shipping-rules/${id}${acknowledge(confirmed)}`);
 }
 
@@ -187,7 +236,7 @@ export async function updateAdminShippingRate(
     /** TTW-098: the full new list; left out keeps the current brackets. */
     brackets?: Array<{ minValue: number; fee: number }>;
   },
-  confirmed = false
+  confirmed: Confirmation | boolean = false
 ) {
   return apiClient.patch<AdminShippingRate>(
     `/admin/shipping-rates/${id}${acknowledge(confirmed)}`,
@@ -195,6 +244,9 @@ export async function updateAdminShippingRate(
   );
 }
 
-export async function deleteAdminShippingRate(id: string, confirmed = false) {
+export async function deleteAdminShippingRate(
+  id: string,
+  confirmed: Confirmation | boolean = false
+) {
   return apiClient.delete<void>(`/admin/shipping-rates/${id}${acknowledge(confirmed)}`);
 }

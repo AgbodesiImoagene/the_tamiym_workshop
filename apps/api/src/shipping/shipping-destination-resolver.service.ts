@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ShippingRuleMatchType } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { quotableZoneRateFilter } from './quotable-rate';
+import { compareRuleSpecificity } from './shipping-place-key';
 import type {
   CanonicalShippingAddress,
   ResolvedShippingDestination,
@@ -14,17 +16,26 @@ export class ShippingDestinationResolver {
   async resolveAddress(
     address: CanonicalShippingAddress,
   ): Promise<ResolvedShippingDestination | null> {
-    const rules = await this.prisma.shippingZoneRule.findMany({
+    const now = new Date();
+    const found = await this.prisma.shippingZoneRule.findMany({
       where: {
         countryCode: address.countryCode,
         isActive: true,
-        zone: { isActive: true },
+        zone: {
+          isActive: true,
+          // TTW-242: a zone that cannot quote (no active rate inside its
+          // dates) must not hide the zone that can.
+          rates: { some: quotableZoneRateFilter(now) },
+        },
       },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }],
       include: {
         zone: { select: { id: true, name: true } },
       },
     });
+    // The order is fixed by the kind of place (the LGA before its state), not
+    // by an editable priority. `sort` is stable, so equal kinds keep their age.
+    const rules = [...found].sort(compareRuleSpecificity);
 
     // For ADMIN2 rules, pre-fetch GeoLga records so that matchValues stored as
     // LGA IDs (cuid) still resolve against addresses that only carry a human
@@ -57,14 +68,8 @@ export class ShippingDestinationResolver {
         matchContext: rule.matchContext,
         resolutionMethod: `RULE_${rule.matchType}`,
         confidence: this.confidenceForMatchType(rule.matchType),
-        metadata: {
-          priority: rule.priority,
-        },
+        metadata: {},
       };
-    }
-
-    if (address.countryCode === 'NG') {
-      return this.resolveLegacyNigeriaArea(address);
     }
 
     return null;
@@ -127,56 +132,28 @@ export class ShippingDestinationResolver {
             this.normalizeKey(rule.matchContext) === admin1)
         );
       case ShippingRuleMatchType.POSTAL_CODE:
-        return this.normalizePostalCode(rule.matchValue) === postalCode;
+        return (
+          this.normalizePostalCode(rule.matchValue) === postalCode &&
+          this.contextMatches(rule.matchContext, stateCode, admin1)
+        );
       case ShippingRuleMatchType.POSTAL_PREFIX:
-        return postalCode.startsWith(this.normalizePostalCode(rule.matchValue));
+        return (
+          postalCode.startsWith(this.normalizePostalCode(rule.matchValue)) &&
+          this.contextMatches(rule.matchContext, stateCode, admin1)
+        );
       default:
         return false;
     }
   }
 
-  private async resolveLegacyNigeriaArea(
-    address: CanonicalShippingAddress,
-  ): Promise<ResolvedShippingDestination | null> {
-    if (!address.stateCode) {
-      return null;
-    }
-
-    const area = await this.prisma.shippingZoneArea.findFirst({
-      where: {
-        stateCode: address.stateCode,
-        OR: [
-          ...(address.lgaId ? [{ lgaId: address.lgaId }] : []),
-          { lgaId: null },
-        ],
-        zone: { isActive: true },
-      },
-      orderBy: [{ lgaId: 'desc' }],
-      include: {
-        zone: { select: { id: true, name: true } },
-      },
-    });
-
-    if (!area) {
-      return null;
-    }
-
-    return {
-      countryCode: 'NG',
-      zoneId: area.zone.id,
-      zoneName: area.zone.name,
-      ruleId: `legacy-area:${area.id}`,
-      matchType: area.lgaId
-        ? ShippingRuleMatchType.ADMIN2
-        : ShippingRuleMatchType.ADMIN1,
-      matchValue: area.lgaId ?? area.stateCode,
-      matchContext: area.lgaId ? area.stateCode : null,
-      resolutionMethod: 'LEGACY_NIGERIA_AREA',
-      confidence: area.lgaId ? 'high' : 'medium',
-      metadata: {
-        legacyAreaId: area.id,
-      },
-    };
+  private contextMatches(
+    context: string | null,
+    stateCode: string | null,
+    admin1: string,
+  ) {
+    return (
+      !context || context === stateCode || this.normalizeKey(context) === admin1
+    );
   }
 
   private confidenceForMatchType(

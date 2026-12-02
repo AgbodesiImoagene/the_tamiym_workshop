@@ -51,8 +51,30 @@ const CoverageGuarded = () =>
     }),
   );
 
-const acknowledged = (value?: string) => ({
-  acknowledgeCoverageLoss: value === 'true',
+/**
+ * TTW-242: a change to zones, areas or rules that alters the price of some
+ * LGAs needs this flag. Not used on the rate routes, which never change it.
+ */
+const PriceChangeGuarded = () =>
+  applyDecorators(
+    CoverageGuarded(),
+    ApiQuery({
+      name: 'acknowledgePriceChange',
+      required: false,
+      type: Boolean,
+      description:
+        'Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.',
+    }),
+    ApiResponse({
+      status: 409,
+      description:
+        'SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used.',
+    }),
+  );
+
+const acknowledged = (coverage?: string, price?: string) => ({
+  acknowledgeCoverageLoss: coverage === 'true',
+  acknowledgePriceChange: price === 'true',
 });
 
 @ApiTags('Admin')
@@ -101,6 +123,11 @@ export class AdminShippingController {
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiResponse({ status: 201, description: 'Zone created' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPPING_ZONE_NAME_TAKEN: a zone has this name (capitals ignored)',
+  })
   async createZone(@Body() dto: CreateShippingZoneDto) {
     return this.shippingAdmin.createZone(dto);
   }
@@ -121,7 +148,7 @@ export class AdminShippingController {
   }
 
   @Patch('shipping-zones/:id')
-  @CoverageGuarded()
+  @PriceChangeGuarded()
   @ApiOperation({ summary: 'Update shipping zone' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -132,13 +159,18 @@ export class AdminShippingController {
     @Param('id') id: string,
     @Body() dto: UpdateShippingZoneDto,
     @Query('acknowledgeCoverageLoss') acknowledge?: string,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    return this.shippingAdmin.updateZone(id, dto, acknowledged(acknowledge));
+    return this.shippingAdmin.updateZone(
+      id,
+      dto,
+      acknowledged(acknowledge, acknowledgePrice),
+    );
   }
 
   @Delete('shipping-zones/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @CoverageGuarded()
+  @PriceChangeGuarded()
   @ApiOperation({ summary: 'Delete shipping zone' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -148,13 +180,17 @@ export class AdminShippingController {
   async deleteZone(
     @Param('id') id: string,
     @Query('acknowledgeCoverageLoss') acknowledge?: string,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    await this.shippingAdmin.deleteZone(id, acknowledged(acknowledge));
+    await this.shippingAdmin.deleteZone(
+      id,
+      acknowledged(acknowledge, acknowledgePrice),
+    );
   }
 
   @Delete('shipping-zones/:zoneId/areas/:areaId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @CoverageGuarded()
+  @PriceChangeGuarded()
   @ApiOperation({ summary: 'Remove an area (state or LGA) from a zone' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -166,11 +202,12 @@ export class AdminShippingController {
     @Param('zoneId') zoneId: string,
     @Param('areaId') areaId: string,
     @Query('acknowledgeCoverageLoss') acknowledge?: string,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
     await this.shippingAdmin.deleteArea(
       zoneId,
       areaId,
-      acknowledged(acknowledge),
+      acknowledged(acknowledge, acknowledgePrice),
     );
   }
 
@@ -192,11 +229,20 @@ export class AdminShippingController {
   @ApiParam({ name: 'zoneId', description: 'Zone ID' })
   @ApiResponse({ status: 201, description: 'Area created' })
   @ApiResponse({ status: 400, description: 'Invalid state/LGA' })
+  @ApiQuery({ name: 'acknowledgePriceChange', required: false, type: Boolean })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (an LGA in another zone than its state: send acknowledgePriceChange=true to confirm)',
+  })
   async createArea(
     @Param('zoneId') zoneId: string,
     @Body() dto: CreateShippingZoneAreaDto,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    return this.shippingAdmin.createArea(zoneId, dto);
+    return this.shippingAdmin.createArea(zoneId, dto, {
+      acknowledgePriceChange: acknowledgePrice === 'true',
+    });
   }
 
   @Get('shipping-zones/:zoneId/rules')
@@ -217,15 +263,24 @@ export class AdminShippingController {
   @ApiParam({ name: 'zoneId', description: 'Zone ID' })
   @ApiResponse({ status: 201, description: 'Rule created' })
   @ApiResponse({ status: 400, description: 'Invalid rule input' })
+  @ApiQuery({ name: 'acknowledgePriceChange', required: false, type: Boolean })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (send acknowledgePriceChange=true to confirm)',
+  })
   async createRule(
     @Param('zoneId') zoneId: string,
     @Body() dto: CreateShippingRuleDto,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    return this.shippingAdmin.createRule(zoneId, dto);
+    return this.shippingAdmin.createRule(zoneId, dto, {
+      acknowledgePriceChange: acknowledgePrice === 'true',
+    });
   }
 
   @Patch('shipping-rules/:id')
-  @CoverageGuarded()
+  @PriceChangeGuarded()
   @ApiOperation({ summary: 'Update generic shipping rule' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -236,13 +291,18 @@ export class AdminShippingController {
     @Param('id') id: string,
     @Body() dto: UpdateShippingRuleDto,
     @Query('acknowledgeCoverageLoss') acknowledge?: string,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    return this.shippingAdmin.updateRule(id, dto, acknowledged(acknowledge));
+    return this.shippingAdmin.updateRule(
+      id,
+      dto,
+      acknowledged(acknowledge, acknowledgePrice),
+    );
   }
 
   @Delete('shipping-rules/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @CoverageGuarded()
+  @PriceChangeGuarded()
   @ApiOperation({ summary: 'Delete generic shipping rule' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -252,8 +312,12 @@ export class AdminShippingController {
   async deleteRule(
     @Param('id') id: string,
     @Query('acknowledgeCoverageLoss') acknowledge?: string,
+    @Query('acknowledgePriceChange') acknowledgePrice?: string,
   ) {
-    await this.shippingAdmin.deleteRule(id, acknowledged(acknowledge));
+    await this.shippingAdmin.deleteRule(
+      id,
+      acknowledged(acknowledge, acknowledgePrice),
+    );
   }
 
   @Get('shipping-zones/:zoneId/rates')

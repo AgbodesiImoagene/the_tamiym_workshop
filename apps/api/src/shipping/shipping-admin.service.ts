@@ -18,9 +18,23 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { canonicalCountryCode } from './country-code';
 import {
+  assertPlacesFree,
+  exceptionNeedsConfirmation,
+  exceptionsCreatedBy,
+  placeChangesCausedByRemoving,
+  placesWouldChange,
+  type PlaceRuleInput,
+} from './shipping-place-guard';
+import {
+  placeKeyOf,
+  SHIPPING_ZONE_NAME_TAKEN,
+  zoneNameKey,
+} from './shipping-place-key';
+import {
   DEFAULT_SERVICE_LEVEL,
   normalizeServiceLevel,
   quotableRateQuery,
+  quotableZoneRateFilter,
 } from './quotable-rate';
 
 type ShippingZoneInput = {
@@ -33,7 +47,6 @@ type ShippingRuleInput = {
   matchType?: ShippingRuleMatchType;
   matchValue?: string;
   matchContext?: string | null;
-  priority?: number;
   isActive?: boolean;
 };
 
@@ -54,6 +67,9 @@ type ShippingRateInput = {
   brackets?: Array<{ minValue: number; fee: number }>;
 };
 
+/** TTW-242: zone rules have no priority and no internal place key in the API. */
+const RULE_OMIT = { priority: true, activePlaceKey: true } as const;
+
 const RATE_BRACKETS_INCLUDE = {
   brackets: { orderBy: { minValue: 'asc' as const } },
 };
@@ -70,7 +86,14 @@ type BracketWrite = {
  * TTW-097: a correction that would leave a state with no delivery is refused
  * (409 `SHIPPING_COVERAGE_WOULD_BE_LOST`) unless the admin acknowledged it.
  */
-export type CoverageOptions = { acknowledgeCoverageLoss?: boolean };
+export type CoverageOptions = {
+  acknowledgeCoverageLoss?: boolean;
+  /**
+   * TTW-242: confirms a change that alters the price of some LGAs (a new
+   * exception, or an LGA falling back to its state's zone).
+   */
+  acknowledgePriceChange?: boolean;
+};
 
 /** Internal: `unaffected` marks a change that cannot alter coverage (no lock, no scan). */
 type GuardOptions = CoverageOptions & { unaffected?: boolean };
@@ -117,7 +140,7 @@ export class ShippingAdminService {
       orderBy: { name: 'asc' },
       include: {
         areas: { include: { state: true, lga: true } },
-        rules: { orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] },
+        rules: { omit: RULE_OMIT, orderBy: [{ createdAt: 'asc' }] },
         rates: {
           orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
           include: RATE_BRACKETS_INCLUDE,
@@ -130,12 +153,22 @@ export class ShippingAdminService {
   async createZone(
     dto: Required<Pick<ShippingZoneInput, 'name'>> & ShippingZoneInput,
   ) {
-    return this.prisma.shippingZone.create({
-      data: {
-        name: dto.name,
-        isActive: dto.isActive ?? true,
-      },
-    });
+    const nameKey = zoneNameKey(dto.name);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.assertNameFree(tx, nameKey);
+        return tx.shippingZone.create({
+          data: {
+            name: dto.name.trim(),
+            nameKey,
+            isActive: dto.isActive ?? true,
+          },
+        });
+      });
+    } catch (error) {
+      await this.rethrowRace(error, { nameKey });
+      throw error;
+    }
   }
 
   async getZone(id: string) {
@@ -143,7 +176,7 @@ export class ShippingAdminService {
       where: { id },
       include: {
         areas: { include: { state: true, lga: true } },
-        rules: { orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] },
+        rules: { omit: RULE_OMIT, orderBy: [{ createdAt: 'asc' }] },
         rates: {
           orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
           include: RATE_BRACKETS_INCLUDE,
@@ -168,37 +201,92 @@ export class ShippingAdminService {
     if (!existing) {
       throw new NotFoundException('Shipping zone not found');
     }
-    const result = await this.withCoverageGuard(
-      this.guardFor(opts, dto.isActive !== undefined),
-      async (tx) => {
-        const updated = await tx.shippingZone.update({
-          where: { id },
-          data: {
-            ...(dto.name !== undefined ? { name: dto.name } : {}),
-            ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-          },
-          include: {
-            areas: { include: { state: true, lga: true } },
-            rules: { orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] },
-            rates: {
-              orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
-              include: RATE_BRACKETS_INCLUDE,
+    let result;
+    try {
+      result = await this.withCoverageGuard(
+        this.guardFor(opts, dto.isActive !== undefined),
+        async (tx) => {
+          const zone = await this.lockZone(tx, id);
+          const nameKey =
+            dto.name !== undefined ? zoneNameKey(dto.name) : undefined;
+          if (nameKey !== undefined) await this.assertNameFree(tx, nameKey, id);
+          const turningOff = dto.isActive === false && zone.isActive;
+          const turningOn = dto.isActive === true && !zone.isActive;
+          if (turningOff) {
+            const held = await tx.shippingZoneRule.findMany({
+              where: { zoneId: id, activePlaceKey: { not: null } },
+            });
+            const changes = await placeChangesCausedByRemoving(tx, held);
+            if (changes.length > 0 && !opts.acknowledgePriceChange) {
+              throw placesWouldChange(changes);
+            }
+          }
+          const wanted = turningOn
+            ? await tx.shippingZoneRule.findMany({
+                where: { zoneId: id, isActive: true },
+              })
+            : [];
+          if (turningOn && wanted.length > 0) {
+            await assertPlacesFree(tx, wanted, id);
+            const exceptions = await exceptionsCreatedBy(
+              tx,
+              { id, name: dto.name ?? zone.name },
+              wanted,
+            );
+            if (exceptions.length > 0 && !opts.acknowledgePriceChange) {
+              throw exceptionNeedsConfirmation(exceptions);
+            }
+          }
+          const updated = await tx.shippingZone.update({
+            where: { id },
+            data: {
+              ...(dto.name !== undefined
+                ? { name: dto.name.trim(), nameKey }
+                : {}),
+              ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
             },
-          },
-        });
-        return {
-          result: updated,
-          audit: {
-            eventName: 'shipping.zone.updated',
-            action: AuditAction.UPDATE,
-            entityType: 'ShippingZone',
-            entityId: id,
-            before: { name: existing.name, isActive: existing.isActive },
-            after: { name: updated.name, isActive: updated.isActive },
-          },
-        };
-      },
-    );
+            include: {
+              areas: { include: { state: true, lga: true } },
+              rules: { omit: RULE_OMIT, orderBy: [{ createdAt: 'asc' }] },
+              rates: {
+                orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
+                include: RATE_BRACKETS_INCLUDE,
+              },
+            },
+          });
+          if (turningOff) {
+            await tx.shippingZoneRule.updateMany({
+              where: { zoneId: id },
+              data: { activePlaceKey: null },
+            });
+          }
+          for (const rule of wanted) {
+            await tx.shippingZoneRule.update({
+              where: { id: rule.id },
+              data: { activePlaceKey: placeKeyOf(rule) },
+            });
+          }
+          return {
+            result: updated,
+            audit: {
+              eventName: 'shipping.zone.updated',
+              action: AuditAction.UPDATE,
+              entityType: 'ShippingZone',
+              entityId: id,
+              before: { name: existing.name, isActive: existing.isActive },
+              after: { name: updated.name, isActive: updated.isActive },
+            },
+          };
+        },
+      );
+    } catch (error) {
+      await this.rethrowRace(error, {
+        zoneId: id,
+        nameKey: dto.name !== undefined ? zoneNameKey(dto.name) : undefined,
+        wantsRules: dto.isActive === true,
+      });
+      throw error;
+    }
     const [marked] = await this.markOfferedRates([result], {
       bestEffort: true,
     });
@@ -213,6 +301,13 @@ export class ShippingAdminService {
       throw new NotFoundException('Shipping zone not found');
     }
     await this.withCoverageGuard(opts, async (tx) => {
+      const held = await tx.shippingZoneRule.findMany({
+        where: { zoneId: id, activePlaceKey: { not: null } },
+      });
+      const changes = await placeChangesCausedByRemoving(tx, held);
+      if (changes.length > 0 && !opts.acknowledgePriceChange) {
+        throw placesWouldChange(changes);
+      }
       await tx.shippingZone.delete({ where: { id } });
       return {
         result: undefined,
@@ -238,7 +333,7 @@ export class ShippingAdminService {
       await tx.shippingZoneArea.delete({ where: { id: areaId } });
       // `createArea` mirrors every area as a rule: remove that rule too, or the
       // state would keep matching this zone.
-      await tx.shippingZoneRule.deleteMany({
+      const mirrored = {
         where: area.lgaId
           ? {
               zoneId,
@@ -253,7 +348,15 @@ export class ShippingAdminService {
               matchType: ShippingRuleMatchType.ADMIN1,
               matchValue: area.stateCode,
             },
+      };
+      const held = await tx.shippingZoneRule.findMany({
+        where: { ...mirrored.where, activePlaceKey: { not: null } },
       });
+      const changes = await placeChangesCausedByRemoving(tx, held);
+      if (changes.length > 0 && !opts.acknowledgePriceChange) {
+        throw placesWouldChange(changes);
+      }
+      await tx.shippingZoneRule.deleteMany(mirrored);
       return {
         result: undefined,
         audit: {
@@ -281,6 +384,7 @@ export class ShippingAdminService {
   async createArea(
     zoneId: string,
     dto: { stateCode: string; lgaId?: string | null },
+    opts: CoverageOptions = {},
   ) {
     await this.assertZoneExists(zoneId);
     const state = await this.prisma.geoState.findUnique({
@@ -305,72 +409,109 @@ export class ShippingAdminService {
       lgaId = lga.id;
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const area = await tx.shippingZoneArea.create({
-        data: {
-          zoneId,
-          stateCode: state.code,
-          lgaId,
-        },
-        include: { state: true, lga: true },
-      });
-
-      const matchType = lgaId
+    const place: PlaceRuleInput = {
+      countryCode: 'NG',
+      matchType: lgaId
         ? ShippingRuleMatchType.ADMIN2
-        : ShippingRuleMatchType.ADMIN1;
-      const matchValue = lgaId ?? state.code;
-      const matchContext = lgaId ? state.code : null;
-      const existingRule = await tx.shippingZoneRule.findFirst({
-        where: {
-          zoneId,
-          countryCode: 'NG',
-          matchType,
-          matchValue,
-          ...(matchContext ? { matchContext } : {}),
-        },
-      });
+        : ShippingRuleMatchType.ADMIN1,
+      matchValue: lgaId ?? state.code,
+      matchContext: lgaId ? state.code : null,
+    };
 
-      if (existingRule) {
-        await tx.shippingZoneRule.update({
-          where: { id: existingRule.id },
-          data: { isActive: true },
-        });
-      } else {
-        await tx.shippingZoneRule.create({
-          data: {
+    let keyed = false;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const zone = await this.lockZone(tx, zoneId);
+        keyed = zone.isActive;
+        const existingRule = await tx.shippingZoneRule.findFirst({
+          where: {
             zoneId,
             countryCode: 'NG',
-            matchType,
-            matchValue,
-            ...(matchContext ? { matchContext } : {}),
-            priority: lgaId ? 100 : 200,
-            isActive: true,
-            metadata: { source: 'legacy-area-endpoint' },
+            matchType: place.matchType,
+            matchValue: place.matchValue,
+            ...(place.matchContext ? { matchContext: place.matchContext } : {}),
           },
         });
-      }
+        const key = zone.isActive ? placeKeyOf(place) : null;
+        if (key && existingRule?.activePlaceKey !== key) {
+          await this.checkPlaceActivation(
+            tx,
+            zone,
+            [{ ...place, id: existingRule?.id }],
+            opts,
+          );
+        }
+        const existingArea = await tx.shippingZoneArea.findFirst({
+          where: { zoneId, stateCode: state.code, lgaId },
+          include: { state: true, lga: true },
+        });
+        const area =
+          existingArea ??
+          (await tx.shippingZoneArea.create({
+            data: { zoneId, stateCode: state.code, lgaId },
+            include: { state: true, lga: true },
+          }));
 
-      return area;
-    });
+        if (existingRule) {
+          await tx.shippingZoneRule.update({
+            where: { id: existingRule.id },
+            data: { isActive: true, activePlaceKey: key },
+          });
+        } else {
+          await tx.shippingZoneRule.create({
+            data: {
+              zoneId,
+              ...place,
+              isActive: true,
+              activePlaceKey: key,
+              metadata: { source: 'legacy-area-endpoint' },
+            },
+          });
+        }
+        return area;
+      });
+    } catch (error) {
+      await this.rethrowRace(error, { zoneId, places: keyed ? [place] : [] });
+      throw error;
+    }
   }
 
   async listRules(zoneId: string) {
     await this.assertZoneExists(zoneId);
     return this.prisma.shippingZoneRule.findMany({
       where: { zoneId },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+      omit: RULE_OMIT,
+      orderBy: [{ createdAt: 'asc' }],
     });
   }
 
-  async createRule(zoneId: string, dto: ShippingRuleInput) {
+  async createRule(
+    zoneId: string,
+    dto: ShippingRuleInput,
+    opts: CoverageOptions = {},
+  ) {
     await this.assertZoneExists(zoneId);
     const normalized = await this.normalizeRuleInput(dto);
-    return this.prisma.shippingZoneRule.create({
-      data: {
+    let keyed = false;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const zone = await this.lockZone(tx, zoneId);
+        const key =
+          normalized.isActive && zone.isActive ? placeKeyOf(normalized) : null;
+        keyed = key !== null;
+        if (key) await this.checkPlaceActivation(tx, zone, [normalized], opts);
+        return tx.shippingZoneRule.create({
+          data: { zoneId, ...normalized, activePlaceKey: key },
+          omit: RULE_OMIT,
+        });
+      });
+    } catch (error) {
+      await this.rethrowRace(error, {
         zoneId,
-        ...normalized,
-      },
-    });
+        places: keyed ? [normalized] : [],
+      });
+      throw error;
+    }
   }
 
   async updateRule(
@@ -378,45 +519,73 @@ export class ShippingAdminService {
     dto: ShippingRuleInput,
     opts: CoverageOptions = {},
   ) {
-    return this.withCoverageGuard(opts, async (tx) => {
-      // Read after the lock: another admin may have changed the row while this
-      // request waited, and we must not write that stale copy back.
-      const existing = await tx.shippingZoneRule.findUnique({ where: { id } });
-      if (!existing) {
-        throw new NotFoundException('Shipping rule not found');
-      }
-      const normalized = await this.normalizeRuleInput(
-        {
-          countryCode: dto.countryCode ?? existing.countryCode,
-          matchType: dto.matchType ?? existing.matchType,
-          matchValue: dto.matchValue ?? existing.matchValue,
-          matchContext:
-            dto.matchContext !== undefined
-              ? dto.matchContext
-              : existing.matchContext,
-          priority: dto.priority ?? existing.priority,
-          isActive: dto.isActive ?? existing.isActive,
-        },
-        existing,
-      );
-      const updated = await tx.shippingZoneRule.update({
-        where: { id },
-        data: normalized,
+    let places: PlaceRuleInput[] = [];
+    let zoneIdForRace: string | undefined;
+    try {
+      return await this.withCoverageGuard(opts, async (tx) => {
+        // Read after the lock: another admin may have changed the row while this
+        // request waited, and we must not write that stale copy back.
+        const existing = await tx.shippingZoneRule.findUnique({
+          where: { id },
+        });
+        if (!existing) {
+          throw new NotFoundException('Shipping rule not found');
+        }
+        const zone = await this.lockZone(tx, existing.zoneId);
+        zoneIdForRace = zone.id;
+        const normalized = await this.normalizeRuleInput(
+          {
+            countryCode: dto.countryCode ?? existing.countryCode,
+            matchType: dto.matchType ?? existing.matchType,
+            matchValue: dto.matchValue ?? existing.matchValue,
+            matchContext:
+              dto.matchContext !== undefined
+                ? dto.matchContext
+                : existing.matchContext,
+            isActive: dto.isActive ?? existing.isActive,
+          },
+          existing,
+        );
+        const key =
+          normalized.isActive && zone.isActive ? placeKeyOf(normalized) : null;
+        places = key ? [{ ...normalized, id }] : [];
+        if (key && key !== existing.activePlaceKey) {
+          await this.checkPlaceActivation(
+            tx,
+            zone,
+            [{ ...normalized, id }],
+            opts,
+          );
+        }
+        if (existing.activePlaceKey && key !== existing.activePlaceKey) {
+          const changes = await placeChangesCausedByRemoving(tx, [existing]);
+          if (changes.length > 0 && !opts.acknowledgePriceChange) {
+            throw placesWouldChange(changes);
+          }
+        }
+        const updated = await tx.shippingZoneRule.update({
+          where: { id },
+          data: { ...normalized, activePlaceKey: key },
+          omit: RULE_OMIT,
+        });
+        return {
+          result: updated,
+          audit: {
+            eventName: 'shipping.rule.updated',
+            action: AuditAction.UPDATE,
+            entityType: 'ShippingZoneRule',
+            entityId: id,
+            targetType: 'ShippingZone',
+            targetId: existing.zoneId,
+            before: this.ruleSnapshot(existing),
+            after: this.ruleSnapshot(updated),
+          },
+        };
       });
-      return {
-        result: updated,
-        audit: {
-          eventName: 'shipping.rule.updated',
-          action: AuditAction.UPDATE,
-          entityType: 'ShippingZoneRule',
-          entityId: id,
-          targetType: 'ShippingZone',
-          targetId: existing.zoneId,
-          before: this.ruleSnapshot(existing),
-          after: this.ruleSnapshot(updated),
-        },
-      };
-    });
+    } catch (error) {
+      await this.rethrowRace(error, { zoneId: zoneIdForRace, places });
+      throw error;
+    }
   }
 
   async deleteRule(id: string, opts: CoverageOptions = {}) {
@@ -427,7 +596,30 @@ export class ShippingAdminService {
       throw new NotFoundException('Shipping rule not found');
     }
     await this.withCoverageGuard(opts, async (tx) => {
+      if (existing.activePlaceKey) {
+        const changes = await placeChangesCausedByRemoving(tx, [existing]);
+        if (changes.length > 0 && !opts.acknowledgePriceChange) {
+          throw placesWouldChange(changes);
+        }
+      }
       await tx.shippingZoneRule.delete({ where: { id } });
+      // The area that mirrors a state or LGA rule goes with it: an area left
+      // behind would be a second, hidden record of the place (TTW-242).
+      if (existing.countryCode === 'NG') {
+        if (existing.matchType === ShippingRuleMatchType.ADMIN1) {
+          await tx.shippingZoneArea.deleteMany({
+            where: {
+              zoneId: existing.zoneId,
+              stateCode: existing.matchValue,
+              lgaId: null,
+            },
+          });
+        } else if (existing.matchType === ShippingRuleMatchType.ADMIN2) {
+          await tx.shippingZoneArea.deleteMany({
+            where: { zoneId: existing.zoneId, lgaId: existing.matchValue },
+          });
+        }
+      }
       return {
         result: undefined,
         audit: {
@@ -569,7 +761,6 @@ export class ShippingAdminService {
     matchType: ShippingRuleMatchType;
     matchValue: string;
     matchContext: string | null;
-    priority: number;
     isActive: boolean;
   }) {
     return {
@@ -577,9 +768,94 @@ export class ShippingAdminService {
       matchType: rule.matchType,
       matchValue: rule.matchValue,
       matchContext: rule.matchContext,
-      priority: rule.priority,
       isActive: rule.isActive,
     };
+  }
+
+  /** The zone row, locked so a rule written now sees its real `isActive`. */
+  private async lockZone(tx: Prisma.TransactionClient, id: string) {
+    const rows = await tx.$queryRaw<
+      Array<{ id: string; name: string; isActive: boolean }>
+    >`SELECT id, name, "isActive" FROM shipping_zones WHERE id = ${id} FOR UPDATE`;
+    const zone = rows[0];
+    if (!zone) {
+      throw new NotFoundException('Shipping zone not found');
+    }
+    return zone;
+  }
+
+  private async assertNameFree(
+    tx: Prisma.TransactionClient,
+    nameKey: string,
+    exceptZoneId?: string,
+  ) {
+    const holder = await tx.shippingZone.findFirst({
+      where: {
+        nameKey,
+        ...(exceptZoneId ? { NOT: { id: exceptZoneId } } : {}),
+      },
+      select: { name: true },
+    });
+    if (holder) {
+      throw this.nameTaken(holder.name);
+    }
+  }
+
+  private nameTaken(name: string) {
+    return new ConflictException({
+      code: SHIPPING_ZONE_NAME_TAKEN,
+      message: `A zone named "${name}" already exists. Zone names must be different, whatever the capitals.`,
+    });
+  }
+
+  /** A new active rule: its place must be free, and an exception is confirmed. */
+  private async checkPlaceActivation(
+    tx: Prisma.TransactionClient,
+    zone: { id: string; name: string },
+    rules: PlaceRuleInput[],
+    opts: CoverageOptions,
+  ) {
+    await assertPlacesFree(tx, rules, zone.id);
+    const exceptions = await exceptionsCreatedBy(tx, zone, rules);
+    if (exceptions.length > 0 && !opts.acknowledgePriceChange) {
+      throw exceptionNeedsConfirmation(exceptions);
+    }
+  }
+
+  /**
+   * Two requests at the same time can both pass the checks; the unique
+   * indexes stop the second one (Prisma P2002, the transaction rolled back).
+   * Read what the winner holds now and answer with the same 409 as a
+   * sequential duplicate. Anything else is left to the caller to rethrow.
+   */
+  private async rethrowRace(
+    error: unknown,
+    ctx: {
+      zoneId?: string;
+      places?: PlaceRuleInput[];
+      wantsRules?: boolean;
+      nameKey?: string;
+    },
+  ) {
+    if ((error as { code?: string } | null)?.code !== 'P2002') return;
+    if (ctx.nameKey) {
+      const holder = await this.prisma.shippingZone.findFirst({
+        where: {
+          nameKey: ctx.nameKey,
+          ...(ctx.zoneId ? { NOT: { id: ctx.zoneId } } : {}),
+        },
+        select: { name: true },
+      });
+      if (holder) throw this.nameTaken(holder.name);
+    }
+    let places = ctx.places ?? [];
+    if (ctx.wantsRules && ctx.zoneId) {
+      places = await this.prisma.shippingZoneRule.findMany({
+        where: { zoneId: ctx.zoneId, isActive: true },
+      });
+    }
+    // Throws the 409 when another active zone holds one of the places.
+    await assertPlacesFree(this.prisma, places, ctx.zoneId ?? '');
   }
 
   /**
@@ -716,7 +992,7 @@ export class ShippingAdminService {
           const outcome = await change(tx);
           if (before) {
             const after = await this.coveredStateCodes(tx, now);
-            const lost = [...before].filter((code) => !after.has(code)).sort();
+            const lost = this.lostStateCodes(before, after);
             if (lost.length > 0) {
               const states = await tx.geoState.findMany({
                 where: { code: { in: lost } },
@@ -763,19 +1039,10 @@ export class ShippingAdminService {
     const zones = await tx.shippingZone.findMany({
       where: {
         isActive: true,
-        rates: {
-          some: {
-            isActive: true,
-            // A quote offers every service level of the zone (TTW-153), so a
-            // rate of any service level covers a state (NGN, internal).
-            provider: ShippingRateProvider.INTERNAL,
-            currency: CurrencyCode.NGN,
-            OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
-            AND: [
-              { OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }] },
-            ],
-          },
-        },
+        // A quote offers every service level of the zone (TTW-153), so a rate
+        // of any service level covers a state (NGN, internal). The resolver
+        // reads the same filter (TTW-242).
+        rates: { some: quotableZoneRateFilter(now) },
       },
       select: {
         rules: {
@@ -790,17 +1057,34 @@ export class ShippingAdminService {
         },
       },
     });
+    // A whole state is `LA`; a state that only has LGAs is `LA#lga`. Keeping
+    // them apart (TTW-242) means the rest of a state is reported lost when the
+    // zone holding the state goes, even if an LGA exception still delivers.
     const codes = new Set<string>();
     for (const zone of zones) {
       for (const rule of zone.rules) {
-        const code =
-          rule.matchType === ShippingRuleMatchType.ADMIN2
-            ? rule.matchContext
-            : rule.matchValue;
-        if (code) codes.add(code);
+        if (rule.matchType === ShippingRuleMatchType.ADMIN2) {
+          if (rule.matchContext) codes.add(`${rule.matchContext}#lga`);
+        } else if (rule.matchValue) {
+          codes.add(rule.matchValue);
+        }
       }
     }
     return codes;
+  }
+
+  /** The state codes that had delivery in `before` and no longer have it in `after`. */
+  private lostStateCodes(before: Set<string>, after: Set<string>): string[] {
+    const codes = new Set<string>();
+    for (const key of before) {
+      const code = key.replace(/#lga$/, '');
+      const wholeBefore = before.has(code);
+      const lost = wholeBefore
+        ? key === code && !after.has(code)
+        : !after.has(key) && !after.has(code);
+      if (lost) codes.add(code);
+    }
+    return [...codes].sort();
   }
 
   /**
@@ -849,17 +1133,12 @@ export class ShippingAdminService {
     const countryCode = this.resolveRuleCountryCode(dto, existing);
     const matchType = dto.matchType;
     const matchValue = dto.matchValue?.trim();
-    const priority = dto.priority ?? 100;
     const isActive = dto.isActive ?? true;
 
     if (!countryCode || !matchType || !matchValue) {
       throw new BadRequestException(
         'countryCode, matchType, and matchValue are required',
       );
-    }
-
-    if (priority < 0) {
-      throw new BadRequestException('priority must be zero or greater');
     }
 
     let normalizedMatchValue = matchValue;
@@ -934,12 +1213,51 @@ export class ShippingAdminService {
       normalizedMatchContext = state.code;
     }
 
+    // TTW-242: a city or postal rule without a state would match that city or
+    // code in every state, and could not be unique per place.
+    if (
+      matchType === ShippingRuleMatchType.CITY ||
+      matchType === ShippingRuleMatchType.POSTAL_CODE ||
+      matchType === ShippingRuleMatchType.POSTAL_PREFIX
+    ) {
+      if (!normalizedMatchContext) {
+        throw new BadRequestException(
+          'A city or postal rule needs a state: choose the state it belongs to',
+        );
+      }
+      if (countryCode === 'NG') {
+        const state = await this.prisma.geoState.findFirst({
+          where: {
+            OR: [
+              { code: normalizedMatchContext.toUpperCase() },
+              { name: { equals: normalizedMatchContext, mode: 'insensitive' } },
+            ],
+          },
+        });
+        if (!state) {
+          throw new BadRequestException(
+            `State ${normalizedMatchContext} not found`,
+          );
+        }
+        if (
+          !(
+            existing &&
+            this.sameCountry(existing.countryCode, countryCode) &&
+            existing.matchType === matchType &&
+            existing.matchContext === state.code
+          )
+        ) {
+          this.assertStateActive(state);
+        }
+        normalizedMatchContext = state.code;
+      }
+    }
+
     return {
       countryCode,
       matchType,
       matchValue: normalizedMatchValue,
       matchContext: normalizedMatchContext,
-      priority,
       isActive,
     };
   }

@@ -19,3 +19,8 @@ export const E2E_DORMANT_STATE_NAME = 'E2E Dormant State';
 export const E2E_DORMANT_LGA_NAME = 'E2E Dormant LGA';
 export const E2E_ACTIVE_STATE_NAME = 'Lagos';
 export const E2E_ACTIVE_LGA_NAME = 'Ikeja';
+
+/** TTW-242: a state of its own with two active LGAs, for the one-place-one-zone journey. */
+export const E2E_EXCEPTION_STATE_NAME = 'Ebonyi';
+export const E2E_EXCEPTION_LGA_ONE = 'E2E Exception LGA One';
+export const E2E_EXCEPTION_LGA_TWO = 'E2E Exception LGA Two';

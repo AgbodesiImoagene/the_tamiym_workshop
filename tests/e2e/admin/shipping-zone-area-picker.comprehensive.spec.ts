@@ -73,8 +73,12 @@ test.describe('Admin zone area picker @comprehensive @admin', () => {
     await expect(deactivated).toBeVisible();
     await expect(deactivated).toHaveAttribute('aria-disabled', 'true');
     // Active states keep their plain name and stay selectable.
+    // TTW-242: the seeded zone already holds Lagos, so its label ends with "In zone ...".
+    // The state stays selectable: an LGA exception starts from it.
     await expect(
-      adminPage.getByRole('option', { name: E2E_ACTIVE_STATE_NAME, exact: true })
+      adminPage.getByRole('option', {
+        name: new RegExp(`^${E2E_ACTIVE_STATE_NAME}( — In zone .+)?$`),
+      })
     ).not.toHaveAttribute('aria-disabled', 'true');
 
     await deactivated.click({ force: true });
@@ -95,7 +99,9 @@ test.describe('Admin zone area picker @comprehensive @admin', () => {
     await expect(adminPage.getByText(zone.name, { exact: true })).toBeVisible();
 
     await adminPage.locator('#stateCode').click();
-    await adminPage.getByRole('option', { name: E2E_ACTIVE_STATE_NAME, exact: true }).click();
+    await adminPage
+      .getByRole('option', { name: new RegExp(`^${E2E_ACTIVE_STATE_NAME}( — In zone .+)?$`) })
+      .click();
 
     const lgaTrigger = adminPage.locator('#lgaId');
     await expect(lgaTrigger).toBeEnabled();

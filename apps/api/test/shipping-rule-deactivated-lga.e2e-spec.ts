@@ -148,11 +148,10 @@ describe('Shipping rule with a deactivated LGA (e2e)', () => {
         .patch(`/v1/admin/shipping-rules/${ruleId}`)
         .set('Authorization', adminAuth)
         .send(body);
-    const edited = await patch({ priority: 50, isActive: false }).expect(200);
+    const edited = await patch({ isActive: false }).expect(200);
     expect(edited.body).toMatchObject({
       id: ruleId,
       matchValue: lgaId,
-      priority: 50,
       isActive: false,
     });
 

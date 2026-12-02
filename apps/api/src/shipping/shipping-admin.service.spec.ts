@@ -24,12 +24,14 @@ describe('ShippingAdminService - deactivated state', () => {
       update: jest.Mock;
       findUnique: jest.Mock;
       findFirst: jest.Mock;
+      findMany: jest.Mock;
     };
+    $queryRaw: jest.Mock;
     geoState: { findFirst: jest.Mock; findUnique: jest.Mock };
     geoLga: { findFirst: jest.Mock };
     $transaction: jest.Mock;
     $executeRaw: jest.Mock;
-    shippingZoneArea: { create: jest.Mock };
+    shippingZoneArea: { create: jest.Mock; findFirst: jest.Mock };
   };
 
   beforeEach(async () => {
@@ -47,12 +49,19 @@ describe('ShippingAdminService - deactivated state', () => {
           .mockImplementation(({ data }) => ({ id: 'r1', ...data })),
         findUnique: jest.fn(),
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       geoState: { findFirst: jest.fn(), findUnique: jest.fn() },
       geoLga: { findFirst: jest.fn().mockResolvedValue(LGA) },
       $transaction: jest.fn(),
       $executeRaw: jest.fn().mockResolvedValue(1),
-      shippingZoneArea: { create: jest.fn().mockResolvedValue({ id: 'a1' }) },
+      shippingZoneArea: {
+        create: jest.fn().mockResolvedValue({ id: 'a1' }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'z1', name: 'Zone', isActive: true }]),
     };
     // updateRule runs in a transaction (TTW-097): hand it the same mock client.
     prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
@@ -110,6 +119,7 @@ describe('ShippingAdminService - deactivated state', () => {
       await service.createRule('z1', adminOne('LA'));
       expect(prisma.shippingZoneRule.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ zoneId: 'z1', matchValue: 'LA' }),
+        omit: expect.anything(),
       });
     });
 
@@ -121,6 +131,7 @@ describe('ShippingAdminService - deactivated state', () => {
           matchValue: LGA.id,
           matchContext: 'LA',
         }),
+        omit: expect.anything(),
       });
     });
   });
@@ -157,17 +168,17 @@ describe('ShippingAdminService - deactivated state', () => {
       isActive: true,
     };
 
-    it('lets an existing rule of a deactivated state change priority and be switched off', async () => {
+    it('lets an existing rule of a deactivated state be switched off', async () => {
       prisma.shippingZoneRule.findUnique.mockResolvedValue(existingAdminOne);
       prisma.geoState.findFirst.mockResolvedValue(OFF_STATE);
-      await service.updateRule('r1', { priority: 50, isActive: false });
+      await service.updateRule('r1', { isActive: false });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
         data: expect.objectContaining({
           matchValue: 'ZT',
-          priority: 50,
           isActive: false,
         }),
+        omit: expect.anything(),
       });
     });
 
@@ -179,7 +190,7 @@ describe('ShippingAdminService - deactivated state', () => {
         matchContext: 'ZT',
       });
       prisma.geoState.findUnique.mockResolvedValue(OFF_STATE);
-      await service.updateRule('r1', { priority: 50 });
+      await service.updateRule('r1', { isActive: true });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalled();
     });
 
@@ -273,6 +284,7 @@ describe('ShippingAdminService - deactivated state', () => {
       await service.createRule('z1', adminTwo('LA'));
       expect(prisma.shippingZoneRule.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ matchValue: ON_LGA.id }),
+        omit: expect.anything(),
       });
     });
 
@@ -301,17 +313,17 @@ describe('ShippingAdminService - deactivated state', () => {
       expect(prisma.$transaction).toHaveBeenCalled();
     });
 
-    it('lets an existing rule of a deactivated LGA change priority and be switched off', async () => {
+    it('lets an existing rule of a deactivated LGA be switched off', async () => {
       prisma.shippingZoneRule.findUnique.mockResolvedValue(existingAdminTwo);
       prisma.geoLga.findFirst.mockResolvedValue(OFF_LGA);
-      await service.updateRule('r1', { priority: 50, isActive: false });
+      await service.updateRule('r1', { isActive: false });
       expect(prisma.shippingZoneRule.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
         data: expect.objectContaining({
           matchValue: OFF_LGA.id,
-          priority: 50,
           isActive: false,
         }),
+        omit: expect.anything(),
       });
     });
 
