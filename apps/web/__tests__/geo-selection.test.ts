@@ -2,7 +2,15 @@
  * TTW-087: the fundraiser checkout offers states and LGAs as lists. These pure
  * helpers decide which state is selected and what a state change resets.
  */
-import { findSelectedState, lgaIdPayload, stateFormPatch, type GeoState } from '@/lib/geo';
+import {
+  cityAfterStateChange,
+  findSelectedState,
+  isDeliverable,
+  lgaFormPatch,
+  lgaIdPayload,
+  stateFormPatch,
+  type GeoState,
+} from '@/lib/geo';
 
 const states: GeoState[] = [
   { code: 'LA', name: 'Lagos' },
@@ -59,5 +67,62 @@ describe('lgaIdPayload', () => {
   it('sends nothing when the select is empty and the saved address had no LGA', () => {
     expect(lgaIdPayload('', null)).toEqual({});
     expect(lgaIdPayload('', undefined)).toEqual({});
+  });
+});
+
+describe('isDeliverable (TTW-302)', () => {
+  it('is false only when the API says so', () => {
+    expect(isDeliverable({ deliverable: false })).toBe(false);
+    expect(isDeliverable({ deliverable: true })).toBe(true);
+    expect(isDeliverable({})).toBe(true);
+  });
+});
+
+describe('lgaFormPatch (TTW-302)', () => {
+  const lgas = [
+    { id: 'lga-ikeja', name: 'Ikeja' },
+    { id: 'lga-eti-osa', name: 'Eti-Osa' },
+  ];
+
+  it('fills an empty city with the LGA', () => {
+    expect(lgaFormPatch(lgas, { city: '', lgaId: '' }, 'lga-ikeja')).toEqual({
+      lgaId: 'lga-ikeja',
+      city: 'Ikeja',
+    });
+  });
+
+  it('moves a city that came from the previous LGA to the new one', () => {
+    expect(lgaFormPatch(lgas, { city: 'Ikeja', lgaId: 'lga-ikeja' }, 'lga-eti-osa')).toEqual({
+      lgaId: 'lga-eti-osa',
+      city: 'Eti-Osa',
+    });
+  });
+
+  it('keeps a city the customer typed', () => {
+    expect(lgaFormPatch(lgas, { city: 'Maryland', lgaId: 'lga-ikeja' }, 'lga-eti-osa')).toEqual({
+      lgaId: 'lga-eti-osa',
+      city: 'Maryland',
+    });
+  });
+
+  it('keeps the city when the LGA is emptied', () => {
+    expect(lgaFormPatch(lgas, { city: 'Ikeja', lgaId: 'lga-ikeja' }, '')).toEqual({
+      lgaId: '',
+      city: 'Ikeja',
+    });
+  });
+});
+
+describe('cityAfterStateChange (TTW-302)', () => {
+  const lgas = [{ id: 'lga-ikeja', name: 'Ikeja' }];
+
+  it('clears a city that came from the LGA of the previous state', () => {
+    expect(cityAfterStateChange(lgas, { city: 'Ikeja', lgaId: 'lga-ikeja' })).toBe('');
+  });
+
+  it('keeps a city the customer typed or one with no LGA behind it', () => {
+    expect(cityAfterStateChange(lgas, { city: 'Maryland', lgaId: 'lga-ikeja' })).toBe('Maryland');
+    expect(cityAfterStateChange(lgas, { city: 'Ikeja', lgaId: '' })).toBe('Ikeja');
+    expect(cityAfterStateChange(undefined, { city: 'Ikeja', lgaId: 'lga-ikeja' })).toBe('Ikeja');
   });
 });
