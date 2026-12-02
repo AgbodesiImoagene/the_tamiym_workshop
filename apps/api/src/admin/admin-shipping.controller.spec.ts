@@ -24,8 +24,11 @@ describe('AdminShippingController corrections (TTW-097)', () => {
     );
   });
 
-  const ACK = { acknowledgeCoverageLoss: true };
-  const NO_ACK = { acknowledgeCoverageLoss: false };
+  const ACK = { acknowledgeCoverageLoss: true, acknowledgePriceChange: false };
+  const NO_ACK = {
+    acknowledgeCoverageLoss: false,
+    acknowledgePriceChange: false,
+  };
 
   it('passes the acknowledgement on every correction route', async () => {
     await controller.updateZone('z', {}, 'true');
@@ -53,5 +56,29 @@ describe('AdminShippingController corrections (TTW-097)', () => {
     expect(service.deleteRate).toHaveBeenNthCalledWith(1, 't', NO_ACK);
     expect(service.deleteRate).toHaveBeenNthCalledWith(2, 't', NO_ACK);
     expect(service.deleteArea).toHaveBeenCalledWith('z', 'a', NO_ACK);
+  });
+
+  // TTW-242: a separate, explicit flag confirms a change of price.
+  it('passes the price-change acknowledgement on the rule and area routes', async () => {
+    service.createRule = jest.fn().mockResolvedValue({});
+    service.createArea = jest.fn().mockResolvedValue({});
+    const dto = {} as never;
+    await controller.createRule('z', dto, 'true');
+    await controller.createArea('z', dto, 'true');
+    await controller.createRule('z', dto, 'yes');
+    expect(service.createRule).toHaveBeenNthCalledWith(1, 'z', dto, {
+      acknowledgePriceChange: true,
+    });
+    expect(service.createArea).toHaveBeenCalledWith('z', dto, {
+      acknowledgePriceChange: true,
+    });
+    expect(service.createRule).toHaveBeenNthCalledWith(2, 'z', dto, {
+      acknowledgePriceChange: false,
+    });
+    await controller.deleteZone('z', undefined, 'true');
+    expect(service.deleteZone).toHaveBeenCalledWith('z', {
+      acknowledgeCoverageLoss: false,
+      acknowledgePriceChange: true,
+    });
   });
 });

@@ -370,6 +370,22 @@ async function main() {
       update: { name: 'Gombe', isActive: true },
       create: { code: 'GO', name: 'Gombe', isActive: true },
     });
+    // TTW-242: a state of its own with two active LGAs, so the "one place, one
+    // zone" journey can hold the state in one zone and make an LGA exception in
+    // another. Same code and name as prisma/seed.ts; the LGA names are matched by
+    // that spec.
+    await prisma.geoState.upsert({
+      where: { code: 'EB' },
+      update: { name: 'Ebonyi', isActive: true },
+      create: { code: 'EB', name: 'Ebonyi', isActive: true },
+    });
+    for (const name of ['E2E Exception LGA One', 'E2E Exception LGA Two']) {
+      await prisma.geoLga.upsert({
+        where: { stateCode_name: { stateCode: 'EB', name } },
+        update: { isActive: true },
+        create: { stateCode: 'EB', name, isActive: true },
+      });
+    }
     await prisma.geoLga.upsert({
       where: {
         stateCode_name: {

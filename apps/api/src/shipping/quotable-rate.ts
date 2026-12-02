@@ -28,6 +28,21 @@ export function quotableRateQuery(
   };
 }
 
+/**
+ * TTW-242: a zone can quote when it has an active internal NGN rate inside its
+ * dates. The resolver (which zones take part in matching) and the coverage
+ * guard (which states have delivery) both read this, so they cannot disagree.
+ */
+export function quotableZoneRateFilter(now: Date) {
+  return {
+    isActive: true,
+    provider: ShippingRateProvider.INTERNAL,
+    currency: CurrencyCode.NGN,
+    OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
+    AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }] }],
+  };
+}
+
 /** The service level a quote uses when the customer does not choose one (TTW-153). */
 export const DEFAULT_SERVICE_LEVEL = 'STANDARD';
 

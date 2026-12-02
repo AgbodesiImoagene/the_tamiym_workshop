@@ -16,12 +16,19 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
     shippingZone: {
       findUnique: jest.Mock;
       findMany: jest.Mock;
+      findFirst: jest.Mock;
       update: jest.Mock;
       delete: jest.Mock;
     };
-    shippingZoneArea: { findFirst: jest.Mock; delete: jest.Mock };
+    shippingZoneArea: {
+      findFirst: jest.Mock;
+      delete: jest.Mock;
+      deleteMany: jest.Mock;
+    };
     shippingZoneRule: {
       deleteMany: jest.Mock;
+      updateMany: jest.Mock;
+      findMany: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
       delete: jest.Mock;
@@ -33,6 +40,7 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       delete: jest.Mock;
     };
     geoState: { findMany: jest.Mock; findFirst?: jest.Mock };
+    $queryRaw: jest.Mock;
     $transaction: jest.Mock;
     $executeRaw: jest.Mock;
   };
@@ -74,6 +82,7 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
           .fn()
           .mockResolvedValue({ id: 'z1', name: 'Lagos zone', isActive: true }),
         findMany: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn().mockResolvedValue({
           id: 'z1',
           name: 'Lagos zone',
@@ -85,11 +94,14 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       shippingZoneArea: {
         findFirst: jest.fn().mockResolvedValue(AREA),
         delete: jest.fn().mockResolvedValue(AREA),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       shippingZoneRule: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue(RULE),
-        update: jest.fn().mockResolvedValue({ ...RULE, priority: 50 }),
+        update: jest.fn().mockResolvedValue({ ...RULE, isActive: false }),
         delete: jest.fn().mockResolvedValue(RULE),
       },
       shippingRate: {
@@ -117,6 +129,9 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       },
       $transaction: jest.fn(),
       $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'z1', name: 'Zone', isActive: true }]),
     };
     prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
       cb(prisma),
@@ -266,14 +281,14 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
         .fn()
         .mockResolvedValue({ code: 'ZP', name: 'Zed P', isActive: true });
 
-      await service.updateRule('rule-1', { priority: 50 });
+      await service.updateRule('rule-1', { isActive: false });
 
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({
           eventName: 'shipping.rule.updated',
           entityType: 'ShippingZoneRule',
-          before: expect.objectContaining({ priority: 200 }),
-          after: expect.objectContaining({ priority: 50 }),
+          before: expect.objectContaining({ isActive: true }),
+          after: expect.objectContaining({ isActive: false }),
         }),
       );
     });

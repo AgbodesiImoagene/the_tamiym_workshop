@@ -1225,11 +1225,6 @@
             "description": "Canonical match value. For Nigeria ADMIN1 use state code; for ADMIN2 use LGA id or name.",
             "example": "LA",
             "type": "string"
-          },
-          "priority": {
-            "default": 100,
-            "example": 100,
-            "type": "number"
           }
         },
         "required": [
@@ -4971,10 +4966,6 @@
           "matchValue": {
             "example": "LA",
             "type": "string"
-          },
-          "priority": {
-            "example": 100,
-            "type": "number"
           }
         },
         "type": "object"
@@ -13576,6 +13567,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.",
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -13586,7 +13586,7 @@
             "description": "Rule not found"
           },
           "409": {
-            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery"
+            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used."
           }
         },
         "security": [
@@ -13618,6 +13618,15 @@
             "description": "Set to true to confirm a change that leaves states without delivery. Without it the API answers 409 SHIPPING_COVERAGE_WOULD_BE_LOST and changes nothing.",
             "in": "query",
             "name": "acknowledgeCoverageLoss",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.",
+            "in": "query",
+            "name": "acknowledgePriceChange",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -13654,10 +13663,6 @@
                   "matchValue": {
                     "example": "LA",
                     "type": "string"
-                  },
-                  "priority": {
-                    "example": 100,
-                    "type": "number"
                   }
                 },
                 "type": "object"
@@ -13674,7 +13679,7 @@
             "description": "Rule not found"
           },
           "409": {
-            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery"
+            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used."
           }
         },
         "security": [
@@ -13742,6 +13747,9 @@
         "responses": {
           "201": {
             "description": "Zone created"
+          },
+          "409": {
+            "description": "SHIPPING_ZONE_NAME_TAKEN: a zone has this name (capitals ignored)"
           }
         },
         "security": [
@@ -13779,6 +13787,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.",
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -13789,7 +13806,7 @@
             "description": "Zone not found"
           },
           "409": {
-            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery"
+            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used."
           }
         },
         "security": [
@@ -13859,6 +13876,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.",
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -13887,7 +13913,7 @@
             "description": "Zone not found"
           },
           "409": {
-            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery"
+            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used."
           }
         },
         "security": [
@@ -13947,6 +13973,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -13979,6 +14013,9 @@
           },
           "400": {
             "description": "Invalid state/LGA"
+          },
+          "409": {
+            "description": "SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (an LGA in another zone than its state: send acknowledgePriceChange=true to confirm)"
           }
         },
         "security": [
@@ -14025,6 +14062,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Set to true to confirm a change that alters the price of some LGAs (a new LGA exception, or an LGA falling back to its state zone). Without it the API answers 409 SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE with the list, and changes nothing.",
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -14035,7 +14081,7 @@
             "description": "Area not found in this zone"
           },
           "409": {
-            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery"
+            "description": "SHIPPING_COVERAGE_WOULD_BE_LOST: the change would leave the listed states without delivery. SHIPPING_PLACE_ALREADY_IN_ZONE: another active zone already holds the place (names the zone). SHIPPING_EXCEPTION_NEEDS_CONFIRMATION or SHIPPING_PLACES_WOULD_CHANGE_ZONE: the price of some LGAs changes, send acknowledgePriceChange=true to confirm. SHIPPING_ZONE_NAME_TAKEN: the zone name is already used."
           }
         },
         "security": [
@@ -14255,6 +14301,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "acknowledgePriceChange",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -14290,11 +14344,6 @@
                     "description": "Canonical match value. For Nigeria ADMIN1 use state code; for ADMIN2 use LGA id or name.",
                     "example": "LA",
                     "type": "string"
-                  },
-                  "priority": {
-                    "default": 100,
-                    "example": 100,
-                    "type": "number"
                   }
                 },
                 "required": [
@@ -14314,6 +14363,9 @@
           },
           "400": {
             "description": "Invalid rule input"
+          },
+          "409": {
+            "description": "SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (send acknowledgePriceChange=true to confirm)"
           }
         },
         "security": [

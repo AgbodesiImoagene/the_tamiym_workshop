@@ -1,12 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Length,
-  Min,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsString, Length } from 'class-validator';
 import { AddressText } from '../../addresses/dto/address-text.decorator';
 import { ShippingRuleMatchType } from '../../generated/prisma/enums';
 import { IsOptionalStrictBoolean } from '../../common/boolean-fields.decorator';
@@ -41,12 +34,6 @@ export class CreateShippingRuleDto {
   @IsOptional()
   @AddressText(200)
   matchContext?: string | null;
-
-  @ApiPropertyOptional({ example: 100, default: 100 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  priority?: number;
 
   @ApiPropertyOptional({ default: true })
   @IsOptionalStrictBoolean()

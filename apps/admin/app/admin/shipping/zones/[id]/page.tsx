@@ -5,7 +5,10 @@
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import {
   type AdminShippingRate,
+  type AdminShippingZone,
+  type Confirmation,
   type UncoveredState,
+  NOT_CONFIRMED,
   createAdminShippingRate,
   createAdminShippingZoneArea,
   deleteAdminShippingRate,
@@ -15,6 +18,8 @@ import {
   getAdminGeoLgas,
   getAdminGeoStates,
   getAdminShippingZone,
+  getAdminShippingZones,
+  getPriceChangeWarning,
   getUncoveredStates,
   updateAdminShippingRate,
   updateAdminShippingZone,
@@ -82,12 +87,31 @@ type PendingAction = {
   description: string;
   confirmLabel: string;
   successMessage: string;
-  run: (confirmed: boolean) => Promise<unknown>;
+  run: (confirmed: Confirmation) => Promise<unknown>;
   onDone?: () => void;
   /** True when the action deletes the zone shown on this page. */
   removesZone?: boolean;
   warning?: UncoveredState[];
+  /** TTW-242: the API says the price of some LGAs changes; the admin must confirm. */
+  priceWarning?: string;
+  /** What the admin has confirmed so far, sent again with the next try. */
+  confirmed?: Confirmation;
 };
+
+/** TTW-242: where a state or an LGA already is, among the other active zones. */
+function placeHolders(zones: AdminShippingZone[] | undefined, thisZoneId: string) {
+  const states = new Map<string, { id: string; name: string }>();
+  const lgas = new Map<string, { id: string; name: string }>();
+  for (const zone of zones ?? []) {
+    if (!zone.isActive || zone.id === thisZoneId) continue;
+    for (const rule of zone.rules) {
+      if (!rule.isActive || rule.countryCode !== 'NG') continue;
+      if (rule.matchType === 'ADMIN1') states.set(rule.matchValue, zone);
+      if (rule.matchType === 'ADMIN2') lgas.set(rule.matchValue, zone);
+    }
+  }
+  return { states, lgas };
+}
 
 export default function AdminShippingZoneDetailPage() {
   const params = useParams<{ id: string }>();
@@ -139,7 +163,7 @@ export default function AdminShippingZoneDetailPage() {
     }
   }, [zoneQuery.data]);
 
-  async function execute(action: PendingAction, confirmed: boolean) {
+  async function execute(action: PendingAction, confirmed: Confirmation) {
     setBusy(true);
     setMessage(null);
     setError(null);
@@ -156,9 +180,19 @@ export default function AdminShippingZoneDetailPage() {
       setMessage(action.successMessage);
       action.onDone?.();
     } catch (actionError) {
-      const uncovered = confirmed ? null : getUncoveredStates(actionError);
-      if (uncovered) {
-        setPending({ ...action, warning: uncovered });
+      const uncovered = confirmed.coverage ? null : getUncoveredStates(actionError);
+      const priceChange = confirmed.price ? null : getPriceChangeWarning(actionError);
+      if (uncovered || priceChange) {
+        setPending({
+          ...action,
+          warning: uncovered ?? undefined,
+          // Each dialog shows only the warning that has just been raised.
+          priceWarning: priceChange?.message,
+          confirmed: {
+            coverage: confirmed.coverage || Boolean(uncovered),
+            price: confirmed.price || Boolean(priceChange),
+          },
+        });
         setDialogOpen(true);
       } else {
         setPending(null);
@@ -230,33 +264,62 @@ export default function AdminShippingZoneDetailPage() {
           setRateEdit(null);
         },
       },
-      false
+      NOT_CONFIRMED
     );
   }
 
   const dialogDescription = pending
-    ? pending.warning
-      ? `${pending.warning.map((state) => state.name).join(', ')} would no longer have any delivery rate, so delivery quotes for customers there would stop working. ${pending.description}`
-      : pending.description
+    ? pending.priceWarning
+      ? pending.priceWarning
+      : pending.warning
+        ? `${pending.warning.map((state) => state.name).join(', ')} would no longer have any delivery rate, so delivery quotes for customers there would stop working. ${pending.description}`
+        : pending.description
     : undefined;
 
-  const addAreaMutation = useMutation({
-    mutationFn: () =>
-      createAdminShippingZoneArea(zoneId, {
-        stateCode,
-        lgaId: lgaId || null,
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['admin-shipping-zone', zoneId] });
-      setMessage('Zone area added.');
-      setError(null);
-      setLgaId('');
-    },
-    onError: (mutationError: { message?: string }) => {
-      setError(mutationError.message || 'We could not add the zone area.');
-      setMessage(null);
-    },
+  const zonesQuery = useQuery({
+    queryKey: ['admin-shipping-zones'],
+    queryFn: getAdminShippingZones,
   });
+  const holders = placeHolders(zonesQuery.data, zoneId);
+  const stateHolder = stateCode ? holders.states.get(stateCode) : undefined;
+  const lgaHolder = lgaId ? holders.lgas.get(lgaId) : undefined;
+  const chosenState = (statesQuery.data ?? []).find((state) => state.code === stateCode);
+  const chosenLga = (lgasQuery.data ?? []).find((lga) => lga.id === lgaId);
+  // The whole state is in another active zone: only an LGA exception can be added.
+  const stateTaken = Boolean(stateHolder) && !lgaId;
+
+  // TTW-242: exceptions are read from the data, never typed, so they cannot go stale.
+  const thisZone = zoneQuery.data;
+  const heldStates = new Set(
+    (thisZone?.rules ?? [])
+      .filter((rule) => rule.isActive && rule.matchType === 'ADMIN1')
+      .map((rule) => rule.matchValue)
+  );
+  const lgasInOtherZones = (zonesQuery.data ?? [])
+    .filter((zone) => zone.isActive && zone.id !== zoneId)
+    .flatMap((zone) =>
+      zone.areas
+        .filter((area) => area.lgaId && heldStates.has(area.stateCode))
+        .map((area) => ({ lgaName: area.lga?.name ?? area.lgaId ?? '', zoneName: zone.name }))
+    );
+
+  function addArea() {
+    const label = chosenLga
+      ? `${chosenState?.name ?? stateCode} · ${chosenLga.name}`
+      : (chosenState?.name ?? stateCode);
+    void execute(
+      {
+        title: `Add ${label}?`,
+        description: '',
+        confirmLabel: 'Add',
+        successMessage: 'Zone area added.',
+        run: (confirmed) =>
+          createAdminShippingZoneArea(zoneId, { stateCode, lgaId: lgaId || null }, confirmed),
+        onDone: () => setLgaId(''),
+      },
+      NOT_CONFIRMED
+    );
+  }
 
   const newBracketProblem = readBrackets(newFeeFields).problem;
 
@@ -364,6 +427,19 @@ export default function AdminShippingZoneDetailPage() {
                   <CardTitle>Coverage areas</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  {lgasInOtherZones.length ? (
+                    <p
+                      role="note"
+                      className="rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-900"
+                    >
+                      {lgasInOtherZones.length} LGA
+                      {lgasInOtherZones.length === 1 ? ' has' : 's have'} a different price (
+                      {lgasInOtherZones
+                        .map((item) => `${item.lgaName}, zone ${item.zoneName}`)
+                        .join('; ')}
+                      )
+                    </p>
+                  ) : null}
                   {zoneQuery.data.areas.length ? (
                     zoneQuery.data.areas.map((area) => (
                       <div
@@ -376,6 +452,12 @@ export default function AdminShippingZoneDetailPage() {
                             {area.lga ? ` · ${area.lga.name}` : ' · All LGAs'}
                           </p>
                           <p className="mt-1 text-xs text-black/55">State code: {area.stateCode}</p>
+                          {area.lga && holders.states.get(area.stateCode) ? (
+                            <p className="mt-1 text-xs font-medium text-amber-800">
+                              Exception: the state of {area.state.name} is in zone{' '}
+                              {holders.states.get(area.stateCode)?.name}
+                            </p>
+                          ) : null}
                         </div>
                         <Button
                           variant="outline"
@@ -432,8 +514,7 @@ export default function AdminShippingZoneDetailPage() {
                             {rule.matchContext ? ` (${rule.matchContext})` : ''}
                           </p>
                           <p className="mt-1 text-xs text-black/55">
-                            {rule.countryCode} · Priority {rule.priority} ·{' '}
-                            {rule.isActive ? 'Active' : 'Inactive'}
+                            {rule.countryCode} · {rule.isActive ? 'Active' : 'Inactive'}
                           </p>
                         </div>
                         <Button
@@ -707,7 +788,7 @@ export default function AdminShippingZoneDetailPage() {
                               confirmed
                             ),
                         },
-                        false
+                        NOT_CONFIRMED
                       )
                     }
                     disabled={busy || !zoneForm.name.trim()}
@@ -761,6 +842,9 @@ export default function AdminShippingZoneDetailPage() {
                             disabled={!state.isActive}
                           >
                             {state.isActive ? state.name : `${state.name} (deactivated)`}
+                            {holders.states.get(state.code)
+                              ? ` — In zone ${holders.states.get(state.code)?.name}`
+                              : ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -774,8 +858,15 @@ export default function AdminShippingZoneDetailPage() {
                       </SelectTrigger>
                       <SelectContent>
                         {(lgasQuery.data ?? []).map((lga) => (
-                          <SelectItem key={lga.id} value={lga.id} disabled={!lga.isActive}>
+                          <SelectItem
+                            key={lga.id}
+                            value={lga.id}
+                            disabled={!lga.isActive || holders.lgas.has(lga.id)}
+                          >
                             {lga.isActive ? lga.name : `${lga.name} (deactivated)`}
+                            {holders.lgas.get(lga.id)
+                              ? ` — In zone ${holders.lgas.get(lga.id)?.name}`
+                              : ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -783,15 +874,25 @@ export default function AdminShippingZoneDetailPage() {
                   </div>
                   <Button
                     className="w-full"
-                    onClick={() => {
-                      setMessage(null);
-                      setError(null);
-                      addAreaMutation.mutate();
-                    }}
-                    disabled={addAreaMutation.isPending || !stateCode}
+                    onClick={addArea}
+                    disabled={busy || !stateCode || stateTaken || Boolean(lgaHolder)}
                   >
-                    {addAreaMutation.isPending ? 'Adding...' : 'Add coverage area'}
+                    {busy ? 'Adding...' : 'Add coverage area'}
                   </Button>
+                  {stateTaken ? (
+                    <p role="note" className="text-xs text-amber-800">
+                      {chosenState?.name ?? stateCode} is already in zone {stateHolder?.name}.
+                      Choose an LGA to give it a different price, or remove the state from that zone
+                      first.
+                    </p>
+                  ) : null}
+                  {stateHolder && lgaId && !lgaHolder ? (
+                    <p role="note" className="text-xs text-amber-800">
+                      Exception: {chosenLga?.name ?? 'this LGA'} will have a different price from
+                      the rest of {chosenState?.name ?? stateCode} (zone {stateHolder.name}). You
+                      will be asked to confirm.
+                    </p>
+                  ) : null}
                 </CardContent>
               </Card>
 
@@ -890,13 +991,21 @@ export default function AdminShippingZoneDetailPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title={
-          pending?.warning ? `${pending.title.replace(/\?$/, '')} anyway?` : (pending?.title ?? '')
+          pending?.priceWarning
+            ? 'Confirm the price change'
+            : pending?.warning
+              ? `${pending.title.replace(/\?$/, '')} anyway?`
+              : (pending?.title ?? '')
         }
         description={dialogDescription}
-        confirmLabel={pending?.warning ? 'Yes, continue' : (pending?.confirmLabel ?? 'Confirm')}
+        confirmLabel={
+          pending?.warning || pending?.priceWarning
+            ? 'Yes, continue'
+            : (pending?.confirmLabel ?? 'Confirm')
+        }
         destructive
         onConfirm={() => {
-          if (pending) void execute(pending, Boolean(pending.warning));
+          if (pending) void execute(pending, pending.confirmed ?? NOT_CONFIRMED);
         }}
       />
     </AdminShell>

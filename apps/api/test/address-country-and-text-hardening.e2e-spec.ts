@@ -193,7 +193,6 @@ describe('Country code and text hardening (e2e)', () => {
           countryCode: 'XX',
           matchType: ShippingRuleMatchType.ADMIN1,
           matchValue: 'Somewhere',
-          priority: 100,
         },
       });
       await request(app.getHttpServer())
@@ -204,9 +203,9 @@ describe('Country code and text hardening (e2e)', () => {
       const edited = await request(app.getHttpServer())
         .patch(`/v1/admin/shipping-rules/${legacy.id}`)
         .set('Authorization', adminAuth)
-        .send({ priority: 7 })
+        .send({ isActive: false })
         .expect(200);
-      expect(edited.body).toMatchObject({ countryCode: 'XX', priority: 7 });
+      expect(edited.body).toMatchObject({ countryCode: 'XX', isActive: false });
     });
   });
 

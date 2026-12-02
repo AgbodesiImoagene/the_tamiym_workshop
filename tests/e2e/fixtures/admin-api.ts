@@ -64,8 +64,11 @@ export async function createShippingZone(
 
 /** Removes a zone (and, by cascade, its areas) through `DELETE /admin/shipping-zones/:id`. */
 export async function deleteShippingZone(admin: APIRequestContext, id: string): Promise<void> {
-  // Cleanup is deliberate: acknowledge the coverage warning (TTW-097).
-  const res = await admin.delete(`admin/shipping-zones/${id}?acknowledgeCoverageLoss=true`);
+  // Cleanup is deliberate: acknowledge the coverage warning (TTW-097) and the
+  // change of price of an LGA that falls back to its state's zone (TTW-242).
+  const res = await admin.delete(
+    `admin/shipping-zones/${id}?acknowledgeCoverageLoss=true&acknowledgePriceChange=true`
+  );
   // 404: already gone (the test removed it). Anything else is a real cleanup failure.
   if (!res.ok() && res.status() !== 404) {
     throw new Error(`Deleting shipping zone ${id} failed: ${res.status()} ${await res.text()}`);
