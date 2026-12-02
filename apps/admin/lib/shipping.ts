@@ -56,6 +56,8 @@ export interface AdminShippingRate {
   /** TTW-098: what the brackets measure; null = flat fee only. */
   bracketBasis?: ShippingRateBracketBasis | null;
   brackets?: AdminShippingRateBracket[];
+  /** TTW-303: the rate a delivery quote uses today (set on a zone read only). */
+  usedForQuotes?: boolean;
 }
 
 /** TTW-098: from `minValue` (grams or items, inclusive) the rate charges `fee`. */
@@ -127,6 +129,9 @@ export async function createAdminShippingRate(
     effectiveTo?: string | null;
     minDeliveryDays?: number | null;
     maxDeliveryDays?: number | null;
+    /** TTW-303: brackets can be set when the rate is created, as when it is edited. */
+    bracketBasis?: ShippingRateBracketBasis | null;
+    brackets?: Array<{ minValue: number; fee: number }>;
   }
 ) {
   return apiClient.post<AdminShippingRate>(`/admin/shipping-zones/${zoneId}/rates`, input);
