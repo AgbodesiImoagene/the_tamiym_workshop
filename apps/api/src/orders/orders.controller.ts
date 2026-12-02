@@ -28,6 +28,7 @@ import { QuoteRequestDto } from '../pricing/dto/quote-request.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
+import { QuoteResponseDto } from '../pricing/dto/quote-response.dto';
 
 @ApiTags('Orders')
 @Controller('orders')
@@ -50,6 +51,7 @@ export class OrdersController {
   @ApiBody({ type: QuoteRequestDto })
   @ApiResponse({
     status: 200,
+    type: QuoteResponseDto,
     description:
       'Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153).',
   })

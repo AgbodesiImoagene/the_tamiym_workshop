@@ -1,16 +1,10 @@
+import type { components } from '@tamiym/types';
+
 /**
  * TTW-153: the delivery options of a quote (one per service level the zone
  * offers) and how they are written for the customer.
  */
-export interface ShippingOption {
-  serviceLevel: string;
-  fee: number;
-  currency: string;
-  minDeliveryDays: number | null;
-  maxDeliveryDays: number | null;
-  /** The option the totals of the quote are computed with. */
-  isSelected: boolean;
-}
+export type ShippingOption = components['schemas']['ShippingOptionDto'];
 
 /** "EXPRESS" -> "Express", "NEXT DAY-2" -> "Next day-2": names are stored in capitals. */
 export function serviceLevelLabel(serviceLevel: string): string {
@@ -32,4 +26,13 @@ export function selectedServiceLevel(
   options: ShippingOption[] | undefined | null
 ): string | undefined {
   return options?.find((option) => option.isSelected)?.serviceLevel;
+}
+
+/**
+ * The API refuses a known idempotency key with another delivery option, so
+ * once an order exists for the cart revision, choosing another option starts a
+ * new revision (a new key).
+ */
+export function optionChangeNeedsNewOrderKey(cart: { pendingOrderId?: string | null }): boolean {
+  return Boolean(cart.pendingOrderId);
 }

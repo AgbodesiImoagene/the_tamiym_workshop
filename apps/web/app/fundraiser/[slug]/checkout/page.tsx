@@ -49,7 +49,12 @@ import {
   SERVICE_LEVEL_NOT_OFFERED_MESSAGE,
   SHIPPING_NOT_COVERED_MESSAGE,
 } from '@/lib/checkout-errors';
-import { deliveryDaysText, selectedServiceLevel, serviceLevelLabel } from '@/lib/delivery-options';
+import {
+  deliveryDaysText,
+  optionChangeNeedsNewOrderKey,
+  selectedServiceLevel,
+  serviceLevelLabel,
+} from '@/lib/delivery-options';
 import { webLoginWithNext, webRegisterWithNext } from '@/lib/site';
 
 interface CheckoutFormState {
@@ -423,7 +428,7 @@ export default function FundraiserCheckoutPage() {
   // a new revision starts first.
   function handleChooseOption(level: string) {
     if (!cart || level === currentLevel || isQuoting) return;
-    if (cart.pendingOrderId) {
+    if (optionChangeNeedsNewOrderKey(cart)) {
       const rotated = withNewIdempotencyKey(cart);
       saveCampaignCart(rotated);
       setCart(rotated);

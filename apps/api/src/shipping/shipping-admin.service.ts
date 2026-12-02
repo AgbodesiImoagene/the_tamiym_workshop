@@ -618,7 +618,7 @@ export class ShippingAdminService {
         // level is the one customers are offered.
         const seen = new Set<string>();
         for (const rate of candidates) {
-          const key = `${rate.zoneId}\u0000${rate.serviceLevel}`;
+          const key = `${rate.zoneId}\u0000${normalizeServiceLevel(rate.serviceLevel) ?? rate.serviceLevel}`;
           if (!seen.has(key)) {
             seen.add(key);
             offeredIds.add(rate.id);

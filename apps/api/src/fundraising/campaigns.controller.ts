@@ -40,6 +40,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
+import { QuoteResponseDto } from '../pricing/dto/quote-response.dto';
 
 @ApiTags('Fundraising')
 @Controller('campaigns')
@@ -332,6 +333,7 @@ export class CampaignsController {
   @ApiBody({ type: QuoteRequestDto })
   @ApiResponse({
     status: 200,
+    type: QuoteResponseDto,
     description:
       'Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153).',
   })

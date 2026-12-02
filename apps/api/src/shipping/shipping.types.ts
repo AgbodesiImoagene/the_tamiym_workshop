@@ -1,3 +1,4 @@
+import type { HttpException } from '@nestjs/common';
 import type {
   ShippingRuleMatchType,
   ShippingRateProvider,
@@ -103,7 +104,11 @@ export interface ShippingQuoteBreakdown {
 
 export interface ShippingRateProviderContract {
   supports(request: ShippingQuoteRequest): boolean | Promise<boolean>;
-  quote(request: ShippingQuoteRequest): Promise<ShippingQuoteBreakdown | null>;
+  /** TTW-153: every service level the provider offers for the request, and the levels it cannot price. */
+  listOffers(request: ShippingQuoteRequest): Promise<{
+    offers: ShippingQuoteBreakdown[];
+    failures: Map<string, HttpException>;
+  }>;
 }
 
 /** TTW-153: one delivery option shown to the customer (one per service level of the zone). */

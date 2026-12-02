@@ -7,6 +7,22 @@ import { PrismaService } from '../prisma/prisma.service';
 import { InternalZoneRateProvider } from './internal-zone-rate-provider.service';
 import type { ShippingQuoteRequest } from './shipping.types';
 
+/**
+ * The quote of the one rate a zone offers (the first of its offers): what the
+ * provider's `quote` answered before customers could choose (TTW-153). A level
+ * that cannot be priced throws, as it did.
+ */
+async function quoteOne(
+  service: InternalZoneRateProvider,
+  request: ShippingQuoteRequest,
+) {
+  const { offers, failures } = await service.listOffers(request);
+  if (offers.length === 0 && failures.size > 0) {
+    throw failures.values().next().value as Error;
+  }
+  return offers[0] ?? null;
+}
+
 describe('InternalZoneRateProvider', () => {
   let service: InternalZoneRateProvider;
   let prisma: jest.Mocked<PrismaService>;
@@ -14,7 +30,7 @@ describe('InternalZoneRateProvider', () => {
   beforeEach(async () => {
     const mockPrisma = {
       shippingRate: {
-        findFirst: jest.fn(),
+        findMany: jest.fn(),
       },
     };
 
@@ -30,17 +46,19 @@ describe('InternalZoneRateProvider', () => {
   });
 
   it('returns a normalized breakdown for the active internal zone rate', async () => {
-    (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue({
-      id: 'rate-1',
-      flatFee: 2500,
-      currency: 'NGN',
-      serviceLevel: 'STANDARD',
-      priority: 100,
-      minDeliveryDays: 2,
-      maxDeliveryDays: 4,
-    });
+    (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'rate-1',
+        flatFee: 2500,
+        currency: 'NGN',
+        serviceLevel: 'STANDARD',
+        priority: 100,
+        minDeliveryDays: 2,
+        maxDeliveryDays: 4,
+      },
+    ]);
 
-    const quote = await service.quote({
+    const quote = await quoteOne(service, {
       destination: {
         countryCode: 'NG',
         zoneId: 'zone-1',
@@ -120,56 +138,70 @@ describe('InternalZoneRateProvider', () => {
     });
 
     it('keeps the flat fee when the rate has no bracket basis (existing rates)', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate(null, []),
-      );
-      const small = await service.quote(request(1, 300));
-      const large = await service.quote(request(100, 30000));
+      ]);
+      const small = await quoteOne(service, request(1, 300));
+      const large = await quoteOne(service, request(100, 30000));
       expect(small?.appliedFee).toBe(2500);
       expect(large?.appliedFee).toBe(2500);
       expect(small?.rateSource).toBe('ZONE_FLAT_RATE');
     });
 
     it('charges more for 100 items than for 1 item on a quantity rate', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('QUANTITY', [
           { minValue: 10, fee: 4000 },
           { minValue: 50, fee: 9000 },
         ]),
+      ]);
+      expect((await quoteOne(service, request(1, null)))?.appliedFee).toBe(
+        2500,
       );
-      expect((await service.quote(request(1, null)))?.appliedFee).toBe(2500);
-      expect((await service.quote(request(100, null)))?.appliedFee).toBe(9000);
+      expect((await quoteOne(service, request(100, null)))?.appliedFee).toBe(
+        9000,
+      );
     });
 
     it('applies a bracket from its minimum value (inclusive) and not before', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('QUANTITY', [
           { minValue: 10, fee: 4000 },
           { minValue: 50, fee: 9000 },
         ]),
+      ]);
+      expect((await quoteOne(service, request(9, null)))?.appliedFee).toBe(
+        2500,
       );
-      expect((await service.quote(request(9, null)))?.appliedFee).toBe(2500);
-      expect((await service.quote(request(10, null)))?.appliedFee).toBe(4000);
-      expect((await service.quote(request(49, null)))?.appliedFee).toBe(4000);
-      expect((await service.quote(request(50, null)))?.appliedFee).toBe(9000);
+      expect((await quoteOne(service, request(10, null)))?.appliedFee).toBe(
+        4000,
+      );
+      expect((await quoteOne(service, request(49, null)))?.appliedFee).toBe(
+        4000,
+      );
+      expect((await quoteOne(service, request(50, null)))?.appliedFee).toBe(
+        9000,
+      );
     });
 
     it('picks the right bracket even when brackets come unsorted', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('QUANTITY', [
           { minValue: 50, fee: 9000 },
           { minValue: 10, fee: 4000 },
         ]),
+      ]);
+      expect((await quoteOne(service, request(20, null)))?.appliedFee).toBe(
+        4000,
       );
-      expect((await service.quote(request(20, null)))?.appliedFee).toBe(4000);
     });
 
     it('uses the total weight on a weight rate and records the bracket applied', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('WEIGHT_GRAMS', [{ minValue: 5000, fee: 6000 }]),
-      );
-      const light = await service.quote(request(2, 4999));
-      const heavy = await service.quote(request(20, 5000));
+      ]);
+      const light = await quoteOne(service, request(2, 4999));
+      const heavy = await quoteOne(service, request(20, 5000));
       expect(light?.appliedFee).toBe(2500);
       expect(light?.rateSource).toBe('ZONE_FLAT_RATE');
       expect(heavy).toMatchObject({
@@ -184,19 +216,21 @@ describe('InternalZoneRateProvider', () => {
     });
 
     it('refuses to quote a weight rate when a product has no weight', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('WEIGHT_GRAMS', [{ minValue: 5000, fee: 6000 }]),
-      );
-      await expect(service.quote(request(2, null))).rejects.toMatchObject({
+      ]);
+      await expect(quoteOne(service, request(2, null))).rejects.toMatchObject({
         response: { code: 'SHIPPING_WEIGHT_UNKNOWN' },
       });
     });
 
     it('does not need weights on a quantity rate', async () => {
-      (prisma.shippingRate.findFirst as jest.Mock).mockResolvedValue(
+      (prisma.shippingRate.findMany as jest.Mock).mockResolvedValue([
         rate('QUANTITY', [{ minValue: 5, fee: 3000 }]),
+      ]);
+      expect((await quoteOne(service, request(5, null)))?.appliedFee).toBe(
+        3000,
       );
-      expect((await service.quote(request(5, null)))?.appliedFee).toBe(3000);
     });
   });
 });
