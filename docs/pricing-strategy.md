@@ -46,6 +46,10 @@ Only an `ACTIVE` product (TTW-275). A `DRAFT` or `ARCHIVED` one is refused with
 - An order created before the product left `ACTIVE` is unchanged: it stays
   payable until it expires, and a retry with the same idempotency key returns it
 
+A variant that no longer exists is refused with 400 `VARIANT_NOT_FOUND`, and one that is
+switched off with 400 `VARIANT_NOT_AVAILABLE` (TTW-299). Both, like `PRODUCT_NOT_AVAILABLE`,
+carry the `variantId` so the checkout can name the cart line. The message stays generic.
+
 ## Current Pricing Pipeline
 
 At a high level, the current pipeline is:

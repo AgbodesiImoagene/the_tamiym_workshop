@@ -621,6 +621,95 @@ describe('DashboardCheckoutPage', () => {
     });
   });
 
+  describe('cart line the API no longer knows (TTW-299)', () => {
+    const gone = (code: string, variantId = 'var-1') => ({
+      statusCode: 400,
+      code,
+      variantId,
+      message: `Variant ${variantId} not found`,
+    });
+
+    it.each(['VARIANT_NOT_FOUND', 'VARIANT_NOT_AVAILABLE', 'PRODUCT_NOT_AVAILABLE'])(
+      'names the product when placing the order is refused with %s',
+      async (code) => {
+        addCartItem(cartLine());
+        addCartItem(
+          cartLine({
+            productId: 'prod-2',
+            productName: 'Hoodie',
+            variantId: 'var-2',
+            variantName: 'Large',
+          })
+        );
+        (createOrder as jest.Mock).mockRejectedValueOnce(gone(code));
+
+        renderCheckout();
+        await reviewQuote();
+        await placeOrder();
+
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Classic Tee');
+        expect(alert).toHaveTextContent('Small / Red');
+        expect(alert).toHaveTextContent(/no longer available/i);
+        expect(alert).not.toHaveTextContent('var-1');
+        expect(screen.getByRole('link', { name: 'View product' })).toHaveAttribute(
+          'href',
+          '/dashboard/products/prod-1'
+        );
+        expect(initiateOrderPayment).not.toHaveBeenCalled();
+        expect(getCart()?.lines).toHaveLength(2);
+      }
+    );
+
+    it('names the product when the quote is refused', async () => {
+      addCartItem(cartLine());
+      (quoteOrder as jest.Mock).mockRejectedValueOnce(gone('VARIANT_NOT_FOUND'));
+
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+      fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Classic Tee');
+      expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeDisabled();
+    });
+
+    it('removes only that line with the button and clears the message', async () => {
+      addCartItem(cartLine());
+      addCartItem(
+        cartLine({
+          productId: 'prod-2',
+          productName: 'Hoodie',
+          variantId: 'var-2',
+          variantName: 'Large',
+        })
+      );
+      (createOrder as jest.Mock).mockRejectedValueOnce(gone('VARIANT_NOT_FOUND'));
+
+      renderCheckout();
+      await reviewQuote();
+      await placeOrder();
+      await screen.findByRole('alert');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove from cart' }));
+
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+      expect(getCart()?.lines.map((line) => line.variantId)).toEqual(['var-2']);
+    });
+
+    it('falls back to a generic sentence when the line is not in the cart', async () => {
+      addCartItem(cartLine());
+      (createOrder as jest.Mock).mockRejectedValueOnce(gone('VARIANT_NOT_FOUND', 'var-other'));
+
+      renderCheckout();
+      await reviewQuote();
+      await placeOrder();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/no longer available/i);
+      expect(alert).not.toHaveTextContent('var-other');
+    });
+  });
+
   describe('saved address with no LGA (TTW-221)', () => {
     it('shows the choose-an-LGA message, no shipping price, and keeps the cart', async () => {
       addCartItem(cartLine());

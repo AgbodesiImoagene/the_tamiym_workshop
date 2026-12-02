@@ -50,6 +50,8 @@ import {
 import {
   isProductOrderable,
   productNotAvailable,
+  variantNotAvailable,
+  variantNotFound,
 } from './product-orderability';
 
 /** Sellable public campaign product offer (TTW-031). */
@@ -459,7 +461,7 @@ export class PricingService {
     });
 
     if (!variant) {
-      throw new BadRequestException(`Variant ${item.variantId} not found`);
+      throw variantNotFound(item.variantId);
     }
     const productId = variant.productId;
     // TTW-275: first, so a non-active product gets the same answer in every state.
@@ -467,9 +469,7 @@ export class PricingService {
       throw productNotAvailable(item.variantId);
     }
     if (!variant.isAvailable) {
-      throw new BadRequestException(
-        `Variant ${item.variantId} is not available`,
-      );
+      throw variantNotAvailable(item.variantId);
     }
 
     const variantSnapshot = variant.optionValues.map((vov) => ({

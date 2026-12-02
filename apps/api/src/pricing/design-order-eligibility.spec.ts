@@ -58,7 +58,14 @@ describe('assertDesignsOrderableBy', () => {
   it('refuses a missing variant with 400', async () => {
     await expect(
       assertDesignsOrderableBy(make(design(), null), 'user-1', [line]),
-    ).rejects.toThrow(new BadRequestException('Variant var-1 not found'));
+    ).rejects.toMatchObject({
+      status: 400,
+      response: {
+        code: 'VARIANT_NOT_FOUND',
+        message: 'Variant var-1 not found',
+        variantId: 'var-1',
+      },
+    });
   });
 
   it('refuses a design of another product with 400', async () => {

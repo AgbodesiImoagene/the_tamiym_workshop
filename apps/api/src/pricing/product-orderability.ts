@@ -13,11 +13,31 @@ export function isProductOrderable(status: ProductStatus): boolean {
 /**
  * The refusal of a line. The message is the one of an unavailable variant, so the
  * answer reveals neither the product's name nor whether it is a draft or archived.
+ * TTW-299: `variantId` lets the checkout name the cart line it came from.
  */
 export function productNotAvailable(variantId: string): BadRequestException {
   return new BadRequestException({
     code: 'PRODUCT_NOT_AVAILABLE',
     message: `Variant ${variantId} is not available`,
+    variantId,
+  });
+}
+
+/** TTW-299: the variant is gone (an admin changed or removed it). */
+export function variantNotFound(variantId: string): BadRequestException {
+  return new BadRequestException({
+    code: 'VARIANT_NOT_FOUND',
+    message: `Variant ${variantId} not found`,
+    variantId,
+  });
+}
+
+/** TTW-299: the variant exists but is switched off. */
+export function variantNotAvailable(variantId: string): BadRequestException {
+  return new BadRequestException({
+    code: 'VARIANT_NOT_AVAILABLE',
+    message: `Variant ${variantId} is not available`,
+    variantId,
   });
 }
 

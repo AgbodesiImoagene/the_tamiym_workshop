@@ -333,6 +333,7 @@ describe('PricingService', () => {
       response: {
         code: 'PRODUCT_NOT_AVAILABLE',
         message: 'Variant var-1 is not available',
+        variantId: 'var-1',
       },
       status: 400,
     };
@@ -363,6 +364,38 @@ describe('PricingService', () => {
         ).rejects.toMatchObject(refusal);
       },
     );
+
+    // TTW-299: the checkout names the cart line from these two fields.
+    it('refuses a variant that no longer exists with a code and its id', async () => {
+      (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(service.quoteStandard('user-1', line)).rejects.toMatchObject(
+        {
+          status: 400,
+          response: {
+            code: 'VARIANT_NOT_FOUND',
+            message: 'Variant var-1 not found',
+            variantId: 'var-1',
+          },
+        },
+      );
+    });
+
+    it('refuses an unavailable variant with a code and its id', async () => {
+      (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue({
+        ...mockVariant,
+        isAvailable: false,
+      });
+      await expect(service.quoteStandard('user-1', line)).rejects.toMatchObject(
+        {
+          status: 400,
+          response: {
+            code: 'VARIANT_NOT_AVAILABLE',
+            message: 'Variant var-1 is not available',
+            variantId: 'var-1',
+          },
+        },
+      );
+    });
 
     it('quotes an ACTIVE product in both modes', async () => {
       productIs('ACTIVE');
