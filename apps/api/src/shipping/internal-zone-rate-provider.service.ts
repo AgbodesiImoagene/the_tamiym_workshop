@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ShippingRateProvider } from '../generated/prisma/enums';
+import { DEFAULT_SERVICE_LEVEL, quotableRateQuery } from './quotable-rate';
 import { PrismaService } from '../prisma/prisma.service';
 import { shippingWeightUnknown } from './shipping.errors';
 import type {
@@ -35,18 +36,15 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
     request: ShippingQuoteRequest,
   ): Promise<ShippingQuoteBreakdown | null> {
     const now = request.now ?? new Date();
-    const serviceLevel = request.serviceLevel ?? 'STANDARD';
+    const serviceLevel = request.serviceLevel ?? DEFAULT_SERVICE_LEVEL;
+    const query = quotableRateQuery(
+      request.destination.zoneId,
+      serviceLevel,
+      now,
+      assertSupportedCurrency(request.currency),
+    );
     const rate = await this.prisma.shippingRate.findFirst({
-      where: {
-        zoneId: request.destination.zoneId,
-        provider: ShippingRateProvider.INTERNAL,
-        currency: assertSupportedCurrency(request.currency),
-        serviceLevel,
-        isActive: true,
-        OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
-        AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }] }],
-      },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
+      ...query,
       include: { brackets: { orderBy: { minValue: 'asc' } } },
     });
 

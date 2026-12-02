@@ -16,6 +16,7 @@ import {
 } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { canonicalCountryCode } from './country-code';
+import { DEFAULT_SERVICE_LEVEL, quotableRateQuery } from './quotable-rate';
 
 type ShippingZoneInput = {
   name?: string;
@@ -144,7 +145,18 @@ export class ShippingAdminService {
     if (!zone) {
       throw new NotFoundException('Shipping zone not found');
     }
-    return zone;
+    // TTW-303: mark the rate a quote would use, with the quote's own rule.
+    const quoted = await this.prisma.shippingRate.findFirst({
+      ...quotableRateQuery(id, DEFAULT_SERVICE_LEVEL, new Date()),
+      select: { id: true },
+    });
+    return {
+      ...zone,
+      rates: zone.rates.map((rate) => ({
+        ...rate,
+        usedForQuotes: rate.id === quoted?.id,
+      })),
+    };
   }
 
   async updateZone(
