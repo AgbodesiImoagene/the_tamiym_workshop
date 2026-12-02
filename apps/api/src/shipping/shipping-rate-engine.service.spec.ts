@@ -1,47 +1,67 @@
 import { ShippingRateEngine } from './shipping-rate-engine.service';
 import type { InternalZoneRateProvider } from './internal-zone-rate-provider.service';
-import type { ShippingQuoteRequest } from './shipping.types';
+import type {
+  ShippingQuoteBreakdown,
+  ShippingQuoteRequest,
+} from './shipping.types';
 
+/**
+ * The offers themselves are covered in `shipping-offers.spec.ts`; this spec
+ * covers what the engine does with a provider that does not support a request
+ * or has nothing to offer.
+ */
 describe('ShippingRateEngine', () => {
   const request = {
     destination: { countryCode: 'NG' },
   } as ShippingQuoteRequest;
 
+  const breakdown = (serviceLevel: string, appliedFee: number) =>
+    ({
+      serviceLevel,
+      appliedFee,
+      currency: 'NGN',
+      estimatedDeliveryMinDays: null,
+      estimatedDeliveryMaxDays: null,
+    }) as ShippingQuoteBreakdown;
+
   it('returns null when no provider supports the request', async () => {
     const provider = {
       supports: jest.fn().mockReturnValue(false),
-      quote: jest.fn(),
+      listOffers: jest.fn(),
     } as unknown as InternalZoneRateProvider;
 
     const engine = new ShippingRateEngine(provider);
-    await expect(engine.quote(request)).resolves.toBeNull();
-    expect(provider.quote).not.toHaveBeenCalled();
+    await expect(engine.quoteWithOptions(request)).resolves.toBeNull();
+    expect(provider.listOffers).not.toHaveBeenCalled();
   });
 
-  it('returns the first successful quote from a supporting provider', async () => {
-    const quote = {
-      provider: 'INTERNAL_ZONE',
-      amount: 1500,
-      currency: 'NGN',
-      estimatedDaysMin: 2,
-      estimatedDaysMax: 5,
-    };
+  it('returns the selected offer and every option from a supporting provider', async () => {
     const provider = {
       supports: jest.fn().mockResolvedValue(true),
-      quote: jest.fn().mockResolvedValue(quote),
+      listOffers: jest.fn().mockResolvedValue({
+        offers: [breakdown('STANDARD', 1500), breakdown('EXPRESS', 4000)],
+        failures: new Map(),
+      }),
     } as unknown as InternalZoneRateProvider;
 
     const engine = new ShippingRateEngine(provider);
-    await expect(engine.quote(request)).resolves.toEqual(quote);
+    const result = await engine.quoteWithOptions(request);
+    expect(result?.selected.serviceLevel).toBe('STANDARD');
+    expect(result?.options.map((o) => o.serviceLevel)).toEqual([
+      'STANDARD',
+      'EXPRESS',
+    ]);
   });
 
-  it('continues when a supporting provider returns a null quote', async () => {
+  it('returns null when the provider has nothing to offer', async () => {
     const provider = {
       supports: jest.fn().mockReturnValue(true),
-      quote: jest.fn().mockResolvedValue(null),
+      listOffers: jest
+        .fn()
+        .mockResolvedValue({ offers: [], failures: new Map() }),
     } as unknown as InternalZoneRateProvider;
 
     const engine = new ShippingRateEngine(provider);
-    await expect(engine.quote(request)).resolves.toBeNull();
+    await expect(engine.quoteWithOptions(request)).resolves.toBeNull();
   });
 });

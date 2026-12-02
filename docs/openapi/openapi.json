@@ -3615,6 +3615,106 @@
         ],
         "type": "object"
       },
+      "QuoteResponseDto": {
+        "properties": {
+          "currency": {
+            "example": "NGN",
+            "type": "string"
+          },
+          "discountAmount": {
+            "example": 0,
+            "type": "number"
+          },
+          "items": {
+            "description": "One entry per quoted line, with the server unit price and the line total.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shippingBreakdown": {
+            "additionalProperties": true,
+            "description": "How the selected delivery option was priced (rate, bracket, destination); frozen on the order.",
+            "nullable": true,
+            "type": "object"
+          },
+          "shippingFee": {
+            "description": "Delivery fee of the selected delivery option.",
+            "example": 1500,
+            "type": "number"
+          },
+          "shippingOptions": {
+            "description": "Every delivery option of the zone, one per service level (TTW-153).",
+            "items": {
+              "properties": {
+                "currency": {
+                  "example": "NGN",
+                  "type": "string"
+                },
+                "fee": {
+                  "description": "Delivery fee of this option, in the quote currency.",
+                  "example": 4000,
+                  "type": "number"
+                },
+                "isSelected": {
+                  "description": "True for the option the totals of this quote are computed with.",
+                  "type": "boolean"
+                },
+                "maxDeliveryDays": {
+                  "example": 2,
+                  "nullable": true,
+                  "type": "number"
+                },
+                "minDeliveryDays": {
+                  "example": 1,
+                  "nullable": true,
+                  "type": "number"
+                },
+                "serviceLevel": {
+                  "description": "Service level name, in capitals. Send it as `serviceLevel` to choose this option.",
+                  "example": "EXPRESS",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "fee",
+                "isSelected",
+                "maxDeliveryDays",
+                "minDeliveryDays",
+                "serviceLevel"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "subtotalAmount": {
+            "example": 5000,
+            "type": "number"
+          },
+          "totalAmount": {
+            "example": 6500,
+            "type": "number"
+          },
+          "vatAmount": {
+            "example": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "discountAmount",
+          "items",
+          "shippingBreakdown",
+          "shippingFee",
+          "shippingOptions",
+          "subtotalAmount",
+          "totalAmount",
+          "vatAmount"
+        ],
+        "type": "object"
+      },
       "RegisterDto": {
         "properties": {
           "email": {
@@ -3833,6 +3933,47 @@
         },
         "required": [
           "amount"
+        ],
+        "type": "object"
+      },
+      "ShippingOptionDto": {
+        "properties": {
+          "currency": {
+            "example": "NGN",
+            "type": "string"
+          },
+          "fee": {
+            "description": "Delivery fee of this option, in the quote currency.",
+            "example": 4000,
+            "type": "number"
+          },
+          "isSelected": {
+            "description": "True for the option the totals of this quote are computed with.",
+            "type": "boolean"
+          },
+          "maxDeliveryDays": {
+            "example": 2,
+            "nullable": true,
+            "type": "number"
+          },
+          "minDeliveryDays": {
+            "example": 1,
+            "nullable": true,
+            "type": "number"
+          },
+          "serviceLevel": {
+            "description": "Service level name, in capitals. Send it as `serviceLevel` to choose this option.",
+            "example": "EXPRESS",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "fee",
+          "isSelected",
+          "maxDeliveryDays",
+          "minDeliveryDays",
+          "serviceLevel"
         ],
         "type": "object"
       },
@@ -16798,6 +16939,110 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "currency": {
+                      "example": "NGN",
+                      "type": "string"
+                    },
+                    "discountAmount": {
+                      "example": 0,
+                      "type": "number"
+                    },
+                    "items": {
+                      "description": "One entry per quoted line, with the server unit price and the line total.",
+                      "items": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "shippingBreakdown": {
+                      "additionalProperties": true,
+                      "description": "How the selected delivery option was priced (rate, bracket, destination); frozen on the order.",
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "shippingFee": {
+                      "description": "Delivery fee of the selected delivery option.",
+                      "example": 1500,
+                      "type": "number"
+                    },
+                    "shippingOptions": {
+                      "description": "Every delivery option of the zone, one per service level (TTW-153).",
+                      "items": {
+                        "properties": {
+                          "currency": {
+                            "example": "NGN",
+                            "type": "string"
+                          },
+                          "fee": {
+                            "description": "Delivery fee of this option, in the quote currency.",
+                            "example": 4000,
+                            "type": "number"
+                          },
+                          "isSelected": {
+                            "description": "True for the option the totals of this quote are computed with.",
+                            "type": "boolean"
+                          },
+                          "maxDeliveryDays": {
+                            "example": 2,
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "minDeliveryDays": {
+                            "example": 1,
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "serviceLevel": {
+                            "description": "Service level name, in capitals. Send it as `serviceLevel` to choose this option.",
+                            "example": "EXPRESS",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "fee",
+                          "isSelected",
+                          "maxDeliveryDays",
+                          "minDeliveryDays",
+                          "serviceLevel"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "subtotalAmount": {
+                      "example": 5000,
+                      "type": "number"
+                    },
+                    "totalAmount": {
+                      "example": 6500,
+                      "type": "number"
+                    },
+                    "vatAmount": {
+                      "example": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "discountAmount",
+                    "items",
+                    "shippingBreakdown",
+                    "shippingFee",
+                    "shippingOptions",
+                    "subtotalAmount",
+                    "totalAmount",
+                    "vatAmount"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153)."
           },
           "400": {
@@ -18535,6 +18780,110 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "currency": {
+                      "example": "NGN",
+                      "type": "string"
+                    },
+                    "discountAmount": {
+                      "example": 0,
+                      "type": "number"
+                    },
+                    "items": {
+                      "description": "One entry per quoted line, with the server unit price and the line total.",
+                      "items": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "shippingBreakdown": {
+                      "additionalProperties": true,
+                      "description": "How the selected delivery option was priced (rate, bracket, destination); frozen on the order.",
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "shippingFee": {
+                      "description": "Delivery fee of the selected delivery option.",
+                      "example": 1500,
+                      "type": "number"
+                    },
+                    "shippingOptions": {
+                      "description": "Every delivery option of the zone, one per service level (TTW-153).",
+                      "items": {
+                        "properties": {
+                          "currency": {
+                            "example": "NGN",
+                            "type": "string"
+                          },
+                          "fee": {
+                            "description": "Delivery fee of this option, in the quote currency.",
+                            "example": 4000,
+                            "type": "number"
+                          },
+                          "isSelected": {
+                            "description": "True for the option the totals of this quote are computed with.",
+                            "type": "boolean"
+                          },
+                          "maxDeliveryDays": {
+                            "example": 2,
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "minDeliveryDays": {
+                            "example": 1,
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "serviceLevel": {
+                            "description": "Service level name, in capitals. Send it as `serviceLevel` to choose this option.",
+                            "example": "EXPRESS",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "fee",
+                          "isSelected",
+                          "maxDeliveryDays",
+                          "minDeliveryDays",
+                          "serviceLevel"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "subtotalAmount": {
+                      "example": 5000,
+                      "type": "number"
+                    },
+                    "totalAmount": {
+                      "example": 6500,
+                      "type": "number"
+                    },
+                    "vatAmount": {
+                      "example": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "discountAmount",
+                    "items",
+                    "shippingBreakdown",
+                    "shippingFee",
+                    "shippingOptions",
+                    "subtotalAmount",
+                    "totalAmount",
+                    "vatAmount"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153)."
           },
           "400": {

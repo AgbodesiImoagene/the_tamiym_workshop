@@ -291,6 +291,35 @@ describe('Customer chooses a delivery option (e2e)', () => {
     expect(quote.shippingFee).toBe(900);
   });
 
+  it('offers, and orders with, rates saved before names were written in capitals', async () => {
+    const shopper = await seedShopper(`legacy-${Date.now()}`, 500);
+    // Written straight in the table, as an older admin screen saved them.
+    await prisma.shippingRate.createMany({
+      data: [
+        { zoneId: shopper.zone.id, serviceLevel: 'Standard', flatFee: 1500 },
+        { zoneId: shopper.zone.id, serviceLevel: 'express', flatFee: 4000 },
+      ],
+    });
+
+    const quote = await pricing.quoteStandard(
+      shopper.customer.id,
+      request(shopper),
+    );
+    expect(quote.shippingOptions.map((o) => [o.serviceLevel, o.fee])).toEqual([
+      ['STANDARD', 1500],
+      ['EXPRESS', 4000],
+    ]);
+
+    const created = await orders.create(
+      shopper.customer.id,
+      request(shopper, 'EXPRESS'),
+    );
+    expect(Number(created.shippingFee)).toBe(4000);
+    expect(created.shippingBreakdown).toMatchObject({
+      serviceLevel: 'EXPRESS',
+    });
+  });
+
   describe('idempotency', () => {
     it('replays the same order for the same key and the same level', async () => {
       const { shopper } = await shopperWithTwoLevels('replay');

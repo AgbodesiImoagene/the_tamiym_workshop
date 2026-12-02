@@ -1,16 +1,10 @@
+import type { components } from '@tamiym/types';
+
 /**
  * TTW-153: the delivery options of a quote (one per service level the zone
  * offers) and how they are written for the customer.
  */
-export interface ShippingOption {
-  serviceLevel: string;
-  fee: number;
-  currency: string;
-  minDeliveryDays: number | null;
-  maxDeliveryDays: number | null;
-  /** The option the totals of the quote are computed with. */
-  isSelected: boolean;
-}
+export type ShippingOption = components['schemas']['ShippingOptionDto'];
 
 /** "EXPRESS" -> "Express", "NEXT DAY-2" -> "Next day-2": names are stored in capitals. */
 export function serviceLevelLabel(serviceLevel: string): string {

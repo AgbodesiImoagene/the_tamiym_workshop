@@ -122,6 +122,27 @@ describe('ShippingAdminService.getZone - offeredAtCheckout', () => {
     expect(prisma.shippingRate.findMany).not.toHaveBeenCalled();
   });
 
+  it('counts a rate written in lower case as the same service level as its capitals name', async () => {
+    prisma.shippingZone.findUnique.mockResolvedValue({
+      ...zoneWith(['a']),
+      rates: [
+        { id: 'a', serviceLevel: 'Standard' },
+        { id: 'b', serviceLevel: 'STANDARD' },
+      ],
+    });
+    prisma.shippingRate.findMany.mockResolvedValue([
+      { id: 'a', zoneId: 'z1', serviceLevel: 'Standard' },
+      { id: 'b', zoneId: 'z1', serviceLevel: 'STANDARD' },
+    ]);
+
+    const zone = await service.getZone('z1');
+
+    expect(zone.rates.map((r) => [r.id, r.offeredAtCheckout])).toEqual([
+      ['a', true],
+      ['b', false],
+    ]);
+  });
+
   it('asks for the quoted rates of all listed zones in one query', async () => {
     prisma.shippingZone.findMany.mockResolvedValue([
       { ...zoneWith(['a', 'b']), id: 'z1' },

@@ -1,6 +1,6 @@
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { ShippingRateProvider } from '../generated/prisma/enums';
-import { DEFAULT_SERVICE_LEVEL, quotableRateQuery } from './quotable-rate';
+import { normalizeServiceLevel, quotableRateQuery } from './quotable-rate';
 import { PrismaService } from '../prisma/prisma.service';
 import { shippingWeightUnknown } from './shipping.errors';
 import type {
@@ -32,29 +32,6 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
     return request.destination.countryCode.length > 0;
   }
 
-  async quote(
-    request: ShippingQuoteRequest,
-  ): Promise<ShippingQuoteBreakdown | null> {
-    const now = request.now ?? new Date();
-    const serviceLevel = request.serviceLevel ?? DEFAULT_SERVICE_LEVEL;
-    const query = quotableRateQuery(
-      request.destination.zoneId,
-      serviceLevel,
-      now,
-      assertSupportedCurrency(request.currency),
-    );
-    const rate = await this.prisma.shippingRate.findFirst({
-      ...query,
-      include: { brackets: { orderBy: { minValue: 'asc' } } },
-    });
-
-    if (!rate) {
-      return null;
-    }
-
-    return this.buildBreakdown(rate, request);
-  }
-
   /**
    * TTW-153: every service level the zone offers, one rate each (the first of
    * the usual order: lowest priority, then the newest). A level whose fee cannot
@@ -81,13 +58,17 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
     const failures = new Map<string, HttpException>();
     const seen = new Set<string>();
     for (const rate of rates) {
-      if (seen.has(rate.serviceLevel)) continue;
-      seen.add(rate.serviceLevel);
+      // A rate saved before names were written in capitals ("Standard") is the same
+      // service level as its capitals name.
+      const serviceLevel =
+        normalizeServiceLevel(rate.serviceLevel) ?? rate.serviceLevel;
+      if (seen.has(serviceLevel)) continue;
+      seen.add(serviceLevel);
       try {
-        offers.push(this.buildBreakdown(rate, request));
+        offers.push(this.buildBreakdown(rate, serviceLevel, request));
       } catch (error) {
         if (!(error instanceof HttpException)) throw error;
-        failures.set(rate.serviceLevel, error);
+        failures.set(serviceLevel, error);
       }
     }
     return { offers, failures };
@@ -97,7 +78,6 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
     rate: {
       id: string;
       currency: string;
-      serviceLevel: string;
       priority: number;
       flatFee: unknown;
       bracketBasis: 'WEIGHT_GRAMS' | 'QUANTITY' | null;
@@ -105,6 +85,7 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
       minDeliveryDays: number | null;
       maxDeliveryDays: number | null;
     },
+    serviceLevel: string,
     request: ShippingQuoteRequest,
   ): ShippingQuoteBreakdown {
     const { appliedFee, bracket } = this.resolveFee(rate, request.shipment);
@@ -119,7 +100,7 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
       zoneName: request.destination.zoneName,
       appliedFee,
       currency: rate.currency,
-      serviceLevel: rate.serviceLevel,
+      serviceLevel,
       priority: rate.priority,
       vatAppliedToShipping: request.vatAppliedToShipping,
       resolutionMethod: request.destination.resolutionMethod,

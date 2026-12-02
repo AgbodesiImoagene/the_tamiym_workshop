@@ -144,6 +144,43 @@ describe('Shipping offers (TTW-153)', () => {
     });
   });
 
+  describe('rates saved before service levels were written in capitals', () => {
+    it('lists them under the capitals name, so the customer can choose them', async () => {
+      prisma.shippingRate.findMany.mockResolvedValue([
+        rate('old-std', 'Standard', 1500),
+        rate('old-exp', 'express', 4000),
+      ]);
+      const result = await engine.quoteWithOptions(request());
+      expect(result?.options.map((o) => o.serviceLevel)).toEqual([
+        'STANDARD',
+        'EXPRESS',
+      ]);
+      expect(result?.selected).toMatchObject({
+        serviceLevel: 'STANDARD',
+        rateId: 'old-std',
+      });
+      const chosen = await engine.quoteWithOptions(
+        request({ serviceLevel: 'EXPRESS' }),
+      );
+      expect(chosen?.selected).toMatchObject({
+        serviceLevel: 'EXPRESS',
+        rateId: 'old-exp',
+        appliedFee: 4000,
+      });
+    });
+
+    it('counts "Standard" and "STANDARD" as one service level: the first in the usual order wins', async () => {
+      prisma.shippingRate.findMany.mockResolvedValue([
+        rate('a', 'Standard', 1500, { priority: 10 }),
+        rate('b', 'STANDARD', 900, { priority: 50 }),
+      ]);
+      const { offers } = await provider.listOffers(request());
+      expect(offers.map((o) => [o.serviceLevel, o.rateId])).toEqual([
+        ['STANDARD', 'a'],
+      ]);
+    });
+  });
+
   describe('ShippingRateEngine.quoteWithOptions', () => {
     const twoLevels = () =>
       prisma.shippingRate.findMany.mockResolvedValue([
@@ -237,19 +274,49 @@ describe('Shipping offers (TTW-153)', () => {
       });
     });
 
-    it('refuses when the default STANDARD cannot be computed, as before', async () => {
+    it('selects the cheapest offer that works when STANDARD cannot be computed', async () => {
       prisma.shippingRate.findMany.mockResolvedValue([
         rate('std', 'STANDARD', 1500, {
           bracketBasis: 'WEIGHT_GRAMS',
           brackets: [{ minValue: 1000, fee: 5000 }],
         }),
         rate('exp', 'EXPRESS', 4000),
+        rate('eco', 'ECONOMY', 2500),
+      ]);
+      const result = await engine.quoteWithOptions(request({}, 1, null));
+      expect(result?.selected.serviceLevel).toBe('ECONOMY');
+      expect(result?.options.map((o) => o.serviceLevel)).toEqual([
+        'ECONOMY',
+        'EXPRESS',
+      ]);
+    });
+
+    it('refuses when no offer of the zone can be computed', async () => {
+      prisma.shippingRate.findMany.mockResolvedValue([
+        rate('std', 'STANDARD', 1500, {
+          bracketBasis: 'WEIGHT_GRAMS',
+          brackets: [{ minValue: 1000, fee: 5000 }],
+        }),
+        rate('exp', 'EXPRESS', 4000, {
+          bracketBasis: 'WEIGHT_GRAMS',
+          brackets: [{ minValue: 1000, fee: 9000 }],
+        }),
       ]);
       await expect(
         engine.quoteWithOptions(request({}, 1, null)),
       ).rejects.toMatchObject({
         response: { code: 'SHIPPING_WEIGHT_UNKNOWN' },
       });
+    });
+
+    it('breaks a tie of price by the names in code-point order, whatever the locale', async () => {
+      prisma.shippingRate.findMany.mockResolvedValue([
+        rate('a', 'A_B', 2000),
+        rate('b', 'AB', 2000),
+      ]);
+      const result = await engine.quoteWithOptions(request());
+      expect(result?.options.map((o) => o.serviceLevel)).toEqual(['AB', 'A_B']);
+      expect(result?.selected.serviceLevel).toBe('AB');
     });
 
     it('leaves out another level whose fee cannot be computed', async () => {

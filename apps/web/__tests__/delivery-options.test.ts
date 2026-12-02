@@ -3,6 +3,7 @@
  */
 import {
   deliveryDaysText,
+  optionChangeNeedsNewOrderKey,
   selectedServiceLevel,
   serviceLevelLabel,
   type ShippingOption,
@@ -67,5 +68,13 @@ describe('isServiceLevelNotOffered', () => {
 
   it('has a customer wording', () => {
     expect(SERVICE_LEVEL_NOT_OFFERED_MESSAGE).toMatch(/delivery option/i);
+  });
+});
+
+describe('optionChangeNeedsNewOrderKey', () => {
+  it('needs a new key only when an order already exists for the cart revision', () => {
+    expect(optionChangeNeedsNewOrderKey({ pendingOrderId: 'order-1' })).toBe(true);
+    expect(optionChangeNeedsNewOrderKey({ pendingOrderId: null })).toBe(false);
+    expect(optionChangeNeedsNewOrderKey({ pendingOrderId: undefined })).toBe(false);
   });
 });

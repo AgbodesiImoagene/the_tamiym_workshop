@@ -5069,6 +5069,52 @@ export interface components {
              */
             shippingAddressId: string;
         };
+        QuoteResponseDto: {
+            /** @example NGN */
+            currency: string;
+            /** @example 0 */
+            discountAmount: number;
+            /** @description One entry per quoted line, with the server unit price and the line total. */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /** @description How the selected delivery option was priced (rate, bracket, destination); frozen on the order. */
+            shippingBreakdown: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * @description Delivery fee of the selected delivery option.
+             * @example 1500
+             */
+            shippingFee: number;
+            /** @description Every delivery option of the zone, one per service level (TTW-153). */
+            shippingOptions: {
+                /** @example NGN */
+                currency: string;
+                /**
+                 * @description Delivery fee of this option, in the quote currency.
+                 * @example 4000
+                 */
+                fee: number;
+                /** @description True for the option the totals of this quote are computed with. */
+                isSelected: boolean;
+                /** @example 2 */
+                maxDeliveryDays: number | null;
+                /** @example 1 */
+                minDeliveryDays: number | null;
+                /**
+                 * @description Service level name, in capitals. Send it as `serviceLevel` to choose this option.
+                 * @example EXPRESS
+                 */
+                serviceLevel: string;
+            }[];
+            /** @example 5000 */
+            subtotalAmount: number;
+            /** @example 6500 */
+            totalAmount: number;
+            /** @example 0 */
+            vatAmount: number;
+        };
         RegisterDto: {
             /** @example user@example.com */
             email: string;
@@ -5162,6 +5208,26 @@ export interface components {
              * @example 500
              */
             amount: number;
+        };
+        ShippingOptionDto: {
+            /** @example NGN */
+            currency: string;
+            /**
+             * @description Delivery fee of this option, in the quote currency.
+             * @example 4000
+             */
+            fee: number;
+            /** @description True for the option the totals of this quote are computed with. */
+            isSelected: boolean;
+            /** @example 2 */
+            maxDeliveryDays: number | null;
+            /** @example 1 */
+            minDeliveryDays: number | null;
+            /**
+             * @description Service level name, in capitals. Send it as `serviceLevel` to choose this option.
+             * @example EXPRESS
+             */
+            serviceLevel: string;
         };
         ShippingRateBracketDto: {
             /**
@@ -13275,7 +13341,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** @example NGN */
+                        currency: string;
+                        /** @example 0 */
+                        discountAmount: number;
+                        /** @description One entry per quoted line, with the server unit price and the line total. */
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                        /** @description How the selected delivery option was priced (rate, bracket, destination); frozen on the order. */
+                        shippingBreakdown: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * @description Delivery fee of the selected delivery option.
+                         * @example 1500
+                         */
+                        shippingFee: number;
+                        /** @description Every delivery option of the zone, one per service level (TTW-153). */
+                        shippingOptions: {
+                            /** @example NGN */
+                            currency: string;
+                            /**
+                             * @description Delivery fee of this option, in the quote currency.
+                             * @example 4000
+                             */
+                            fee: number;
+                            /** @description True for the option the totals of this quote are computed with. */
+                            isSelected: boolean;
+                            /** @example 2 */
+                            maxDeliveryDays: number | null;
+                            /** @example 1 */
+                            minDeliveryDays: number | null;
+                            /**
+                             * @description Service level name, in capitals. Send it as `serviceLevel` to choose this option.
+                             * @example EXPRESS
+                             */
+                            serviceLevel: string;
+                        }[];
+                        /** @example 5000 */
+                        subtotalAmount: number;
+                        /** @example 6500 */
+                        totalAmount: number;
+                        /** @example 0 */
+                        vatAmount: number;
+                    };
+                };
             };
             /** @description Invalid input or address. SHIPPING_ADDRESS_NOT_COVERED — the delivery address matches no shipping zone, or its zone has no active rate (TTW-086); nothing is created, correct the address and retry. ADDRESS_STATE_NOT_DELIVERABLE — the saved address is in a state or LGA we no longer deliver to (TTW-217); orders already created are not affected. ADDRESS_LGA_REQUIRED — the saved address is in a Nigerian state that has LGAs but names none (TTW-221); the customer chooses an LGA and retries. PRODUCT_NOT_AVAILABLE — a line is for a product that is not active, draft or archived (TTW-275); nothing is created, the customer removes that line. VARIANT_NOT_FOUND / VARIANT_NOT_AVAILABLE — a line names a variant that no longer exists or is switched off (TTW-299); the body carries its `variantId`, nothing is created, the customer removes that line. DESIGN_REJECTED — a design on one of the lines was rejected by moderation and no person has approved it since (TTW-286); nothing is created, the customer removes that line. */
             400: {
@@ -14660,7 +14773,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** @example NGN */
+                        currency: string;
+                        /** @example 0 */
+                        discountAmount: number;
+                        /** @description One entry per quoted line, with the server unit price and the line total. */
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                        /** @description How the selected delivery option was priced (rate, bracket, destination); frozen on the order. */
+                        shippingBreakdown: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * @description Delivery fee of the selected delivery option.
+                         * @example 1500
+                         */
+                        shippingFee: number;
+                        /** @description Every delivery option of the zone, one per service level (TTW-153). */
+                        shippingOptions: {
+                            /** @example NGN */
+                            currency: string;
+                            /**
+                             * @description Delivery fee of this option, in the quote currency.
+                             * @example 4000
+                             */
+                            fee: number;
+                            /** @description True for the option the totals of this quote are computed with. */
+                            isSelected: boolean;
+                            /** @example 2 */
+                            maxDeliveryDays: number | null;
+                            /** @example 1 */
+                            minDeliveryDays: number | null;
+                            /**
+                             * @description Service level name, in capitals. Send it as `serviceLevel` to choose this option.
+                             * @example EXPRESS
+                             */
+                            serviceLevel: string;
+                        }[];
+                        /** @example 5000 */
+                        subtotalAmount: number;
+                        /** @example 6500 */
+                        totalAmount: number;
+                        /** @example 0 */
+                        vatAmount: number;
+                    };
+                };
             };
             /** @description Invalid input or address. SHIPPING_ADDRESS_NOT_COVERED — the delivery address matches no shipping zone, or its zone has no active rate (TTW-086); nothing is created, correct the address and retry. ADDRESS_STATE_NOT_DELIVERABLE — the saved address is in a state or LGA we no longer deliver to (TTW-217); orders already created are not affected. ADDRESS_LGA_REQUIRED — the saved address is in a Nigerian state that has LGAs but names none (TTW-221); the customer chooses an LGA and retries. A line with a `designId` is refused when the design does not exist, is for another product than the variant, or was rejected by moderation — DESIGN_REJECTED (TTW-239), which also covers a design that was rejected and that no person has approved since, its copies included (TTW-286); other PENDING, FLAGGED and APPROVED designs are quoted. PRODUCT_NOT_AVAILABLE — a line is for a product that is not active, draft or archived (TTW-275); nothing is created, the customer removes that line. VARIANT_NOT_FOUND / VARIANT_NOT_AVAILABLE — a line names a variant that no longer exists or is switched off (TTW-299); the body carries its `variantId`, nothing is created, the customer removes that line. */
             400: {

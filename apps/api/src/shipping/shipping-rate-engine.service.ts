@@ -9,30 +9,25 @@ import type {
   ShippingQuoteWithOptions,
 } from './shipping.types';
 
+/** Code-point order, so the choice never depends on the process locale. */
+function compareNames(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function byPriceThenName(
+  a: ShippingQuoteBreakdown,
+  b: ShippingQuoteBreakdown,
+): number {
+  return (
+    a.appliedFee - b.appliedFee || compareNames(a.serviceLevel, b.serviceLevel)
+  );
+}
+
 @Injectable()
 export class ShippingRateEngine {
   constructor(
     private readonly internalZoneRateProvider: InternalZoneRateProvider,
   ) {}
-
-  async quote(
-    request: ShippingQuoteRequest,
-  ): Promise<ShippingQuoteBreakdown | null> {
-    const providers = [this.internalZoneRateProvider];
-
-    for (const provider of providers) {
-      const supported = await Promise.resolve(provider.supports(request));
-      if (!supported) {
-        continue;
-      }
-      const quote = await provider.quote(request);
-      if (quote) {
-        return quote;
-      }
-    }
-
-    return null;
-  }
 
   /**
    * TTW-153: the quote for the service level the customer chose, with every
@@ -62,15 +57,10 @@ export class ShippingRateEngine {
         throw shippingServiceLevelNotOffered();
       }
     } else {
-      const standardFailure = failures.get(DEFAULT_SERVICE_LEVEL);
-      if (standardFailure) throw standardFailure;
+      // STANDARD when the zone offers it, else the cheapest offer that can be priced.
       selected =
         offers.find((offer) => offer.serviceLevel === DEFAULT_SERVICE_LEVEL) ??
-        [...offers].sort(
-          (a, b) =>
-            a.appliedFee - b.appliedFee ||
-            a.serviceLevel.localeCompare(b.serviceLevel),
-        )[0];
+        [...offers].sort(byPriceThenName)[0];
     }
     if (!selected) {
       const failure = failures.values().next().value;
@@ -84,8 +74,7 @@ export class ShippingRateEngine {
         (a, b) =>
           Number(b.serviceLevel === DEFAULT_SERVICE_LEVEL) -
             Number(a.serviceLevel === DEFAULT_SERVICE_LEVEL) ||
-          a.appliedFee - b.appliedFee ||
-          a.serviceLevel.localeCompare(b.serviceLevel),
+          byPriceThenName(a, b),
       )
       .map((offer) => ({
         serviceLevel: offer.serviceLevel,
