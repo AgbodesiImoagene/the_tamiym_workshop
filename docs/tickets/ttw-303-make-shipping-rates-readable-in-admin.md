@@ -65,6 +65,10 @@ No change to how a quote is computed.
 
 - Customers choosing a service level → TTW-304, waits for the client's answers.
 
+> TTW-153 later changed two things this ticket built: the mark is now per service level and named `offeredAtCheckout`
+> (it replaces `usedForQuotes` and `serviceLevelQuoted`), and the "Not offered to customers yet" warning is gone,
+> because customers now choose between every active service level.
+
 ## Review fixes (independent review of ac29320, 2026-12-02)
 
 The review found 7 points. Each is handled as follows.

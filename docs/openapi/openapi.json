@@ -723,6 +723,12 @@
             "minItems": 1,
             "type": "array"
           },
+          "serviceLevel": {
+            "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+            "example": "EXPRESS",
+            "maxLength": 30,
+            "type": "string"
+          },
           "shippingAddressId": {
             "example": "addr-1",
             "type": "string"
@@ -1179,7 +1185,8 @@
           },
           "serviceLevel": {
             "default": "STANDARD",
-            "example": "STANDARD",
+            "description": "Name of the delivery option customers choose (TTW-153). Saved in capitals; 1 to 30 letters, digits, spaces, \"_\" or \"-\".",
+            "example": "EXPRESS",
             "type": "string"
           }
         },
@@ -3590,6 +3597,12 @@
             "minItems": 1,
             "type": "array"
           },
+          "serviceLevel": {
+            "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+            "example": "EXPRESS",
+            "maxLength": 30,
+            "type": "string"
+          },
           "shippingAddressId": {
             "description": "Address ID for shipping zone lookup",
             "example": "addr-1",
@@ -4783,7 +4796,8 @@
             "type": "string"
           },
           "serviceLevel": {
-            "example": "STANDARD",
+            "description": "Name of the delivery option customers choose (TTW-153). Saved in capitals.",
+            "example": "EXPRESS",
             "type": "string"
           }
         },
@@ -13364,7 +13378,8 @@
                     "type": "string"
                   },
                   "serviceLevel": {
-                    "example": "STANDARD",
+                    "description": "Name of the delivery option customers choose (TTW-153). Saved in capitals.",
+                    "example": "EXPRESS",
                     "type": "string"
                   }
                 },
@@ -13541,7 +13556,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "List of zones with legacy areas, generic rules, and rates (each rate carries `usedForQuotes` and `serviceLevelQuoted`, TTW-303)"
+            "description": "List of zones with legacy areas, generic rules, and rates (each rate carries `offeredAtCheckout`, TTW-153)"
           }
         },
         "security": [
@@ -13664,7 +13679,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Zone with legacy areas, generic rules, and rates. Each rate carries `usedForQuotes` (the one rate a delivery quote charges today, TTW-303; never set on a deactivated zone) and `serviceLevelQuoted` (false for a service level that quotes never ask for; true for the one they ask for, even when that rate is switched off). The zone list and the zone update carry the same two fields."
+            "description": "Zone with legacy areas, generic rules, and rates. Each rate carries `offeredAtCheckout` (TTW-153): true for the rate customers are offered for its service level, which is the active rate with the lowest priority of that level; never set on a deactivated zone). The zone list and the zone update carry the same field."
           },
           "404": {
             "description": "Zone not found"
@@ -14023,7 +14038,8 @@
                   },
                   "serviceLevel": {
                     "default": "STANDARD",
-                    "example": "STANDARD",
+                    "description": "Name of the delivery option customers choose (TTW-153). Saved in capitals; 1 to 30 letters, digits, spaces, \"_\" or \"-\".",
+                    "example": "EXPRESS",
                     "type": "string"
                   }
                 },
@@ -16651,6 +16667,12 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "serviceLevel": {
+                    "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+                    "example": "EXPRESS",
+                    "maxLength": 30,
+                    "type": "string"
+                  },
                   "shippingAddressId": {
                     "example": "addr-1",
                     "type": "string"
@@ -16683,7 +16705,7 @@
             "description": "Campaign not found"
           },
           "409": {
-            "description": "IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a standard order or another campaign. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note); use a new key. A key already used for the same request on this campaign returns that order (201)."
+            "description": "IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a standard order or another campaign. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note, delivery option); use a new key. A key already used for the same request on this campaign returns that order (201). SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`."
           },
           "503": {
             "description": "Pricing unavailable: site settings are not configured (TTW-084)"
@@ -16752,6 +16774,12 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "serviceLevel": {
+                    "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+                    "example": "EXPRESS",
+                    "maxLength": 30,
+                    "type": "string"
+                  },
                   "shippingAddressId": {
                     "description": "Address ID for shipping zone lookup",
                     "example": "addr-1",
@@ -16770,7 +16798,7 @@
         },
         "responses": {
           "200": {
-            "description": "Quote with line items, shipping, VAT, and total"
+            "description": "Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153)."
           },
           "400": {
             "description": "Invalid input or address. SHIPPING_ADDRESS_NOT_COVERED — the delivery address matches no shipping zone, or its zone has no active rate (TTW-086); nothing is created, correct the address and retry. ADDRESS_STATE_NOT_DELIVERABLE — the saved address is in a state or LGA we no longer deliver to (TTW-217); orders already created are not affected. ADDRESS_LGA_REQUIRED — the saved address is in a Nigerian state that has LGAs but names none (TTW-221); the customer chooses an LGA and retries. PRODUCT_NOT_AVAILABLE — a line is for a product that is not active, draft or archived (TTW-275); nothing is created, the customer removes that line. VARIANT_NOT_FOUND / VARIANT_NOT_AVAILABLE — a line names a variant that no longer exists or is switched off (TTW-299); the body carries its `variantId`, nothing is created, the customer removes that line. DESIGN_REJECTED — a design on one of the lines was rejected by moderation and no person has approved it since (TTW-286); nothing is created, the customer removes that line."
@@ -16783,6 +16811,9 @@
           },
           "404": {
             "description": "Campaign not found"
+          },
+          "409": {
+            "description": "SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`."
           },
           "503": {
             "description": "Pricing unavailable: site settings are not configured (TTW-084)"
@@ -18386,6 +18417,12 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "serviceLevel": {
+                    "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+                    "example": "EXPRESS",
+                    "maxLength": 30,
+                    "type": "string"
+                  },
                   "shippingAddressId": {
                     "example": "addr-1",
                     "type": "string"
@@ -18415,7 +18452,7 @@
             "description": "Forbidden — EMAIL_NOT_VERIFIED when the account must verify before ordering"
           },
           "409": {
-            "description": "IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests."
+            "description": "IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note, delivery option); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests. SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`."
           },
           "503": {
             "description": "Pricing unavailable: site settings are not configured (TTW-084)"
@@ -18474,6 +18511,12 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "serviceLevel": {
+                    "description": "Delivery option the customer chose, among the `shippingOptions` of a quote. Left out: STANDARD when the zone offers it, else its cheapest option. Refused with 409 SHIPPING_SERVICE_LEVEL_NOT_OFFERED when the zone does not offer it.",
+                    "example": "EXPRESS",
+                    "maxLength": 30,
+                    "type": "string"
+                  },
                   "shippingAddressId": {
                     "description": "Address ID for shipping zone lookup",
                     "example": "addr-1",
@@ -18492,7 +18535,7 @@
         },
         "responses": {
           "200": {
-            "description": "Quote with line items, shipping, VAT, and total"
+            "description": "Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153)."
           },
           "400": {
             "description": "Invalid input or address. SHIPPING_ADDRESS_NOT_COVERED — the delivery address matches no shipping zone, or its zone has no active rate (TTW-086); nothing is created, correct the address and retry. ADDRESS_STATE_NOT_DELIVERABLE — the saved address is in a state or LGA we no longer deliver to (TTW-217); orders already created are not affected. ADDRESS_LGA_REQUIRED — the saved address is in a Nigerian state that has LGAs but names none (TTW-221); the customer chooses an LGA and retries. A line with a `designId` is refused when the design does not exist, is for another product than the variant, or was rejected by moderation — DESIGN_REJECTED (TTW-239), which also covers a design that was rejected and that no person has approved since, its copies included (TTW-286); other PENDING, FLAGGED and APPROVED designs are quoted. PRODUCT_NOT_AVAILABLE — a line is for a product that is not active, draft or archived (TTW-275); nothing is created, the customer removes that line. VARIANT_NOT_FOUND / VARIANT_NOT_AVAILABLE — a line names a variant that no longer exists or is switched off (TTW-299); the body carries its `variantId`, nothing is created, the customer removes that line."
@@ -18502,6 +18545,9 @@
           },
           "403": {
             "description": "The address, or a design named on a line, belongs to another customer (TTW-239)"
+          },
+          "409": {
+            "description": "SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`."
           },
           "503": {
             "description": "Pricing unavailable: site settings are not configured (TTW-084)"

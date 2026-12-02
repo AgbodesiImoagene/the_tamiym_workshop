@@ -43,10 +43,13 @@ import {
   ADDRESS_STATE_NOT_DELIVERABLE_MESSAGE,
   isAddressStateNotDeliverable,
   isAddressLgaRequired,
+  isServiceLevelNotOffered,
   isShippingNotCovered,
   unavailableLineVariantId,
+  SERVICE_LEVEL_NOT_OFFERED_MESSAGE,
   SHIPPING_NOT_COVERED_MESSAGE,
 } from '@/lib/checkout-errors';
+import { deliveryDaysText, selectedServiceLevel, serviceLevelLabel } from '@/lib/delivery-options';
 import { webLoginWithNext, webRegisterWithNext } from '@/lib/site';
 
 interface CheckoutFormState {
@@ -101,6 +104,8 @@ export default function FundraiserCheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [quote, setQuote] = useState<CampaignOrderQuote | null>(null);
   const [quoteAccepted, setQuoteAccepted] = useState(false);
+  // TTW-153: the delivery option the customer chose (null: the server picks one).
+  const [serviceLevel, setServiceLevel] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<CheckoutFormState>(() => addressToForm());
@@ -280,7 +285,7 @@ export default function FundraiserCheckoutPage() {
     return address.id;
   }
 
-  async function handleReviewQuote() {
+  async function handleReviewQuote(chosenLevel: string | null = serviceLevel) {
     if (!cart) return;
     setError(null);
     setGoneVariantId(null);
@@ -291,9 +296,17 @@ export default function FundraiserCheckoutPage() {
       const nextQuote = await quoteCampaignOrder(cart.campaignId, {
         shippingAddressId,
         items: cartLinesToQuoteItems(cart.lines),
+        ...(chosenLevel ? { serviceLevel: chosenLevel } : {}),
       });
       setQuote(nextQuote);
     } catch (err) {
+      // TTW-153: the chosen option is gone; the customer reviews the quote again.
+      if (isServiceLevelNotOffered(err)) {
+        setServiceLevel(null);
+        setQuote(null);
+        setError(SERVICE_LEVEL_NOT_OFFERED_MESSAGE);
+        return;
+      }
       if (isShippingNotCovered(err)) {
         setQuote(null);
         setError(SHIPPING_NOT_COVERED_MESSAGE);
@@ -327,6 +340,8 @@ export default function FundraiserCheckoutPage() {
     }
   }
 
+  const currentLevel = serviceLevel ?? selectedServiceLevel(quote?.shippingOptions);
+
   async function handlePlaceOrder() {
     if (!cart || !quote || !quoteAccepted) return;
     setError(null);
@@ -338,6 +353,7 @@ export default function FundraiserCheckoutPage() {
         shippingAddressId,
         items: cartLinesToQuoteItems(cart.lines),
         idempotencyKey: cart.idempotencyKey,
+        ...(currentLevel ? { serviceLevel: currentLevel } : {}),
       });
       const withPending = setPendingOrderId(cart, createdOrder.id);
       saveCampaignCart(withPending);
@@ -346,6 +362,14 @@ export default function FundraiserCheckoutPage() {
       const payment = await initiateOrderPayment(createdOrder.id, user?.email);
       window.location.assign(payment.authorizationUrl);
     } catch (err) {
+      // TTW-153: the chosen option is gone; nothing was created.
+      if (isServiceLevelNotOffered(err)) {
+        setServiceLevel(null);
+        setQuote(null);
+        setQuoteAccepted(false);
+        setError(SERVICE_LEVEL_NOT_OFFERED_MESSAGE);
+        return;
+      }
       // Nothing was created: the customer corrects the address, the cart stays (TTW-086).
       if (isShippingNotCovered(err)) {
         setQuote(null);
@@ -392,6 +416,20 @@ export default function FundraiserCheckoutPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  // Choosing another delivery option prices the quote again with it. An order already created
+  // for this cart revision keeps its option (the API refuses a known key with another one), so
+  // a new revision starts first.
+  function handleChooseOption(level: string) {
+    if (!cart || level === currentLevel || isQuoting) return;
+    if (cart.pendingOrderId) {
+      const rotated = withNewIdempotencyKey(cart);
+      saveCampaignCart(rotated);
+      setCart(rotated);
+    }
+    setServiceLevel(level);
+    void handleReviewQuote(level);
   }
 
   function handleRemoveGoneLine() {
@@ -777,6 +815,48 @@ export default function FundraiserCheckoutPage() {
                   </dd>
                 </div>
               </dl>
+              {quote.shippingOptions && quote.shippingOptions.length > 1 ? (
+                <fieldset className="space-y-2 rounded-xl border border-black/10 p-3">
+                  <legend className="px-1 text-sm font-semibold text-black">Delivery option</legend>
+                  {quote.shippingOptions.map((option) => {
+                    const days = deliveryDaysText(option.minDeliveryDays, option.maxDeliveryDays);
+                    return (
+                      <label
+                        key={option.serviceLevel}
+                        className="flex cursor-pointer items-center justify-between gap-3 text-sm text-black"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="delivery-option"
+                            checked={option.serviceLevel === currentLevel}
+                            disabled={isQuoting}
+                            onChange={() => handleChooseOption(option.serviceLevel)}
+                          />
+                          <span>
+                            {serviceLevelLabel(option.serviceLevel)}
+                            {days ? <span className="text-black/55"> · {days}</span> : null}
+                          </span>
+                        </span>
+                        <span className="font-semibold">
+                          {formatCurrency(option.fee, option.currency)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              ) : null}
+              {quote.shippingOptions?.length === 1
+                ? (() => {
+                    const days = deliveryDaysText(
+                      quote.shippingOptions[0].minDeliveryDays,
+                      quote.shippingOptions[0].maxDeliveryDays
+                    );
+                    return days ? (
+                      <p className="text-xs text-black/55">Estimated delivery: {days}</p>
+                    ) : null;
+                  })()
+                : null}
               <label className="flex items-start gap-3 text-sm text-black">
                 <input
                   type="checkbox"

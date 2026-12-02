@@ -56,10 +56,8 @@ export interface AdminShippingRate {
   /** TTW-098: what the brackets measure; null = flat fee only. */
   bracketBasis?: ShippingRateBracketBasis | null;
   brackets?: AdminShippingRateBracket[];
-  /** TTW-303: the rate a delivery quote uses today (set on a zone read only). */
-  usedForQuotes?: boolean;
-  /** TTW-303: false when quotes never ask for this rate's service level. */
-  serviceLevelQuoted?: boolean;
+  /** TTW-153: true for the rate customers are offered for its service level (set on zone reads only). */
+  offeredAtCheckout?: boolean;
 }
 
 /** TTW-098: from `minValue` (grams or items, inclusive) the rate charges `fee`. */

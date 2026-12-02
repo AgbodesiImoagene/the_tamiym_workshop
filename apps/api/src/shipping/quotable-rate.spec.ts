@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { quotableRateQuery } from './quotable-rate';
+import { normalizeServiceLevel, quotableRateQuery } from './quotable-rate';
 import { ShippingAdminService } from './shipping-admin.service';
 
 /**
@@ -31,7 +31,7 @@ describe('quotableRateQuery', () => {
   });
 });
 
-describe('ShippingAdminService.getZone - usedForQuotes', () => {
+describe('ShippingAdminService.getZone - offeredAtCheckout', () => {
   let service: ShippingAdminService;
   let prisma: {
     shippingZone: { findUnique: jest.Mock; findMany: jest.Mock };
@@ -64,39 +64,46 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
   it('marks only the rate a quote would pick', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue(zoneWith(['a', 'b', 'c']));
     prisma.shippingRate.findMany.mockResolvedValue([
-      { id: 'b', zoneId: 'z1' },
-      { id: 'a', zoneId: 'z1' },
+      { id: 'b', zoneId: 'z1', serviceLevel: 'STANDARD' },
+      { id: 'a', zoneId: 'z1', serviceLevel: 'STANDARD' },
     ]);
 
     const zone = await service.getZone('z1');
 
-    expect(zone.rates.map((r) => [r.id, r.usedForQuotes])).toEqual([
+    expect(zone.rates.map((r) => [r.id, r.offeredAtCheckout])).toEqual([
       ['a', false],
       ['b', true],
       ['c', false],
     ]);
     const args = prisma.shippingRate.findMany.mock.calls[0][0];
-    expect(args.where).toMatchObject({
-      zoneId: { in: ['z1'] },
-      serviceLevel: 'STANDARD',
-    });
+    expect(args.where).toMatchObject({ zoneId: { in: ['z1'] } });
+    expect(args.where).not.toHaveProperty('serviceLevel');
   });
 
-  it('says which rates have the service level quotes ask for', async () => {
+  it('marks the winner of every service level, as customers can choose between them', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue({
       ...zoneWith(['a']),
       rates: [
         { id: 'a', serviceLevel: 'STANDARD' },
+        { id: 'a2', serviceLevel: 'STANDARD' },
         { id: 'x', serviceLevel: 'EXPRESS' },
+        { id: 'y', serviceLevel: 'EXPRESS' },
       ],
     });
-    prisma.shippingRate.findMany.mockResolvedValue([{ id: 'a', zoneId: 'z1' }]);
+    prisma.shippingRate.findMany.mockResolvedValue([
+      { id: 'x', zoneId: 'z1', serviceLevel: 'EXPRESS' },
+      { id: 'a', zoneId: 'z1', serviceLevel: 'STANDARD' },
+      { id: 'y', zoneId: 'z1', serviceLevel: 'EXPRESS' },
+      { id: 'a2', zoneId: 'z1', serviceLevel: 'STANDARD' },
+    ]);
 
     const zone = await service.getZone('z1');
 
-    expect(zone.rates.map((r) => [r.id, r.serviceLevelQuoted])).toEqual([
+    expect(zone.rates.map((r) => [r.id, r.offeredAtCheckout])).toEqual([
       ['a', true],
-      ['x', false],
+      ['a2', false],
+      ['x', true],
+      ['y', false],
     ]);
   });
 
@@ -105,11 +112,13 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
       ...zoneWith(['a']),
       isActive: false,
     });
-    prisma.shippingRate.findMany.mockResolvedValue([{ id: 'a', zoneId: 'z1' }]);
+    prisma.shippingRate.findMany.mockResolvedValue([
+      { id: 'a', zoneId: 'z1', serviceLevel: 'STANDARD' },
+    ]);
 
     const zone = await service.getZone('z1');
 
-    expect(zone.rates.every((r) => r.usedForQuotes === false)).toBe(true);
+    expect(zone.rates.every((r) => r.offeredAtCheckout === false)).toBe(true);
     expect(prisma.shippingRate.findMany).not.toHaveBeenCalled();
   });
 
@@ -120,9 +129,9 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
       { ...zoneWith(['e']), id: 'z3', isActive: false },
     ]);
     prisma.shippingRate.findMany.mockResolvedValue([
-      { id: 'b', zoneId: 'z1' },
-      { id: 'a', zoneId: 'z1' },
-      { id: 'c', zoneId: 'z2' },
+      { id: 'b', zoneId: 'z1', serviceLevel: 'STANDARD' },
+      { id: 'a', zoneId: 'z1', serviceLevel: 'STANDARD' },
+      { id: 'c', zoneId: 'z2', serviceLevel: 'STANDARD' },
     ]);
 
     const zones = await service.listZones();
@@ -132,7 +141,9 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
       in: ['z1', 'z2'],
     });
     expect(
-      zones.map((z) => z.rates.filter((r) => r.usedForQuotes).map((r) => r.id)),
+      zones.map((z) =>
+        z.rates.filter((r) => r.offeredAtCheckout).map((r) => r.id),
+      ),
     ).toEqual([['b'], ['c'], []]);
   });
 
@@ -140,13 +151,13 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
     prisma.shippingRate.findMany.mockRejectedValue(new Error('db down'));
     const zone = await (
       service as unknown as {
-        markQuotedRates: (
+        markOfferedRates: (
           z: unknown[],
           o?: { bestEffort: boolean },
-        ) => Promise<Array<{ rates: Array<{ usedForQuotes: boolean }> }>>;
+        ) => Promise<Array<{ rates: Array<{ offeredAtCheckout: boolean }> }>>;
       }
-    ).markQuotedRates([zoneWith(['a'])], { bestEffort: true });
-    expect(zone[0].rates[0].usedForQuotes).toBe(false);
+    ).markOfferedRates([zoneWith(['a'])], { bestEffort: true });
+    expect(zone[0].rates[0].offeredAtCheckout).toBe(false);
   });
 
   it('marks no rate when none can be quoted', async () => {
@@ -155,6 +166,28 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
 
     const zone = await service.getZone('z1');
 
-    expect(zone.rates.every((r) => r.usedForQuotes === false)).toBe(true);
+    expect(zone.rates.every((r) => r.offeredAtCheckout === false)).toBe(true);
+  });
+});
+
+describe('normalizeServiceLevel (TTW-153)', () => {
+  it('trims and upper-cases', () => {
+    expect(normalizeServiceLevel('  express ')).toBe('EXPRESS');
+    expect(normalizeServiceLevel('Standard')).toBe('STANDARD');
+    expect(normalizeServiceLevel('next day-2')).toBe('NEXT DAY-2');
+  });
+
+  it('keeps a blank or missing name as undefined', () => {
+    expect(normalizeServiceLevel('   ')).toBeUndefined();
+    expect(normalizeServiceLevel(undefined)).toBeUndefined();
+    expect(normalizeServiceLevel(null)).toBeUndefined();
+  });
+});
+
+describe('quotableRateQuery without a service level (TTW-153)', () => {
+  it('asks for every service level of the zone', () => {
+    const { where } = quotableRateQuery('z1', null, new Date());
+    expect(where).not.toHaveProperty('serviceLevel');
+    expect(where).toMatchObject({ zoneId: 'z1', isActive: true });
   });
 });

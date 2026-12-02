@@ -4,7 +4,10 @@
  * and optional display granularity (e.g. nearest 100 NGN for the final total).
  */
 
-import type { ShippingQuoteBreakdown } from '../shipping/shipping.types';
+import type {
+  ShippingOption,
+  ShippingQuoteBreakdown,
+} from '../shipping/shipping.types';
 import type { OrderItemDisplaySnapshots } from '../orders/order-item-snapshot';
 
 /** Input for pricing pipeline. Product is derived from the variant. */
@@ -67,6 +70,8 @@ export interface QuoteResult {
   vatAmount: number;
   totalAmount: number;
   shippingBreakdown: ShippingBreakdown | null;
+  /** TTW-153: every delivery option of the zone; the selected one is what `shippingFee` charges. */
+  shippingOptions: ShippingOption[];
 }
 
 export type QuoteMode = 'standard' | 'campaign';

@@ -7,6 +7,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ServiceLevelField } from '../../shipping/service-level-field';
 import { QuoteItemDto } from './quote-item.dto';
 
 /**
@@ -28,4 +29,7 @@ export class QuoteRequestDto {
   @ValidateNested({ each: true })
   @Type(() => QuoteItemDto)
   items!: QuoteItemDto[];
+
+  @ServiceLevelField()
+  serviceLevel?: string;
 }

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 /**
  * TTW-086: the address matches no active shipping zone, or the zone has no
@@ -125,5 +125,24 @@ export function addressLgaRequired(): BadRequestException {
     statusCode: 400,
     code: ADDRESS_LGA_REQUIRED,
     message: ADDRESS_LGA_REQUIRED_MESSAGE,
+  });
+}
+
+/**
+ * TTW-153: the customer chose a service level the delivery zone does not offer
+ * (no active rate, or an admin switched it off meanwhile). Nothing is created:
+ * the customer reviews the quote again and chooses among the offers.
+ */
+export const SHIPPING_SERVICE_LEVEL_NOT_OFFERED =
+  'SHIPPING_SERVICE_LEVEL_NOT_OFFERED';
+
+export const SHIPPING_SERVICE_LEVEL_NOT_OFFERED_MESSAGE =
+  'This delivery option is not available for your address. Please choose another one.';
+
+export function shippingServiceLevelNotOffered(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: SHIPPING_SERVICE_LEVEL_NOT_OFFERED,
+    message: SHIPPING_SERVICE_LEVEL_NOT_OFFERED_MESSAGE,
   });
 }

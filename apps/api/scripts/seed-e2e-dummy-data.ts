@@ -362,6 +362,14 @@ async function main() {
       update: { name: 'Yobe', isActive: true },
       create: { code: 'YO', name: 'Yobe', isActive: true },
     });
+    // TTW-153: a state of its own, with no LGAs, so the delivery options journey can
+    // cover it with a throwaway zone that offers two service levels. Same code and
+    // name as prisma/seed.ts.
+    await prisma.geoState.upsert({
+      where: { code: 'GO' },
+      update: { name: 'Gombe', isActive: true },
+      create: { code: 'GO', name: 'Gombe', isActive: true },
+    });
     await prisma.geoLga.upsert({
       where: {
         stateCode_name: {

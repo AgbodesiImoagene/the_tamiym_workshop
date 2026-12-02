@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import type { CampaignCartLine } from './campaign-cart';
+import type { ShippingOption } from './delivery-options';
 
 export interface CampaignQuoteLineItem {
   variantId: string;
@@ -14,6 +15,8 @@ export interface CampaignOrderQuote {
   shippingFee: number;
   vatAmount: number;
   totalAmount: number;
+  /** TTW-153: every delivery option of the zone; `shippingFee` is that of the selected one. */
+  shippingOptions?: ShippingOption[];
   items: Array<{
     variantId: string;
     quantity: number;
@@ -54,7 +57,12 @@ export function cartLinesToQuoteItems(lines: CampaignCartLine[]): CampaignQuoteL
 
 export async function quoteCampaignOrder(
   campaignId: string,
-  input: { shippingAddressId: string; items: CampaignQuoteLineItem[] }
+  input: {
+    shippingAddressId: string;
+    items: CampaignQuoteLineItem[];
+    /** The delivery option chosen among the quote's options; left out, the server picks one. */
+    serviceLevel?: string;
+  }
 ) {
   return apiClient.post<CampaignOrderQuote>(`/campaigns/${campaignId}/orders/quote`, input);
 }
@@ -65,6 +73,7 @@ export async function createCampaignOrder(
     shippingAddressId: string;
     items: CampaignQuoteLineItem[];
     idempotencyKey: string;
+    serviceLevel?: string;
   }
 ) {
   return apiClient.post<CustomerOrderDetail>(`/campaigns/${campaignId}/orders`, input);

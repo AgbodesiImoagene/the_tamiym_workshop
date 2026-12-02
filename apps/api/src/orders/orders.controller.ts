@@ -50,7 +50,8 @@ export class OrdersController {
   @ApiBody({ type: QuoteRequestDto })
   @ApiResponse({
     status: 200,
-    description: 'Quote with line items, shipping, VAT, and total',
+    description:
+      'Quote with line items, shipping, VAT, and total. `shippingOptions` lists every delivery option of the zone (one per service level: fee, delivery days, which one is selected); `shippingFee` and the totals are those of the selected option. Send `serviceLevel` to choose one (TTW-153).',
   })
   @ApiResponse({
     status: 400,
@@ -62,6 +63,11 @@ export class OrdersController {
     status: 403,
     description:
       'The address, or a design named on a line, belongs to another customer (TTW-239)',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`.',
   })
   @ApiResponse({
     status: 503,
@@ -96,7 +102,7 @@ export class OrdersController {
   @ApiResponse({
     status: 409,
     description:
-      'IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests.',
+      'IDEMPOTENCY_KEY_REUSED — the idempotency key already belongs to a campaign order. IDEMPOTENCY_KEY_PAYLOAD_MISMATCH — the key was already used with different content (lines, saved delivery address, order note, delivery option); use a new key. A key already used for the same standard request returns that order (201), including under concurrent requests. SHIPPING_SERVICE_LEVEL_NOT_OFFERED — the `serviceLevel` the customer chose is not offered for this address (no active rate of that service level in the zone, or an admin switched it off, TTW-153); nothing is created, review the quote again and choose among its `shippingOptions`.',
   })
   @ApiResponse({
     status: 503,

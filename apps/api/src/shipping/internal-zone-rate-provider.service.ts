@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { ShippingRateProvider } from '../generated/prisma/enums';
 import { DEFAULT_SERVICE_LEVEL, quotableRateQuery } from './quotable-rate';
 import { PrismaService } from '../prisma/prisma.service';
@@ -52,6 +52,61 @@ export class InternalZoneRateProvider implements ShippingRateProviderContract {
       return null;
     }
 
+    return this.buildBreakdown(rate, request);
+  }
+
+  /**
+   * TTW-153: every service level the zone offers, one rate each (the first of
+   * the usual order: lowest priority, then the newest). A level whose fee cannot
+   * be computed (a weight rate with an unknown product weight) is not an offer:
+   * it is returned in `failures`, so the caller decides whether that matters.
+   */
+  async listOffers(request: ShippingQuoteRequest): Promise<{
+    offers: ShippingQuoteBreakdown[];
+    failures: Map<string, HttpException>;
+  }> {
+    const now = request.now ?? new Date();
+    const query = quotableRateQuery(
+      request.destination.zoneId,
+      null,
+      now,
+      assertSupportedCurrency(request.currency),
+    );
+    const rates = await this.prisma.shippingRate.findMany({
+      ...query,
+      include: { brackets: { orderBy: { minValue: 'asc' } } },
+    });
+
+    const offers: ShippingQuoteBreakdown[] = [];
+    const failures = new Map<string, HttpException>();
+    const seen = new Set<string>();
+    for (const rate of rates) {
+      if (seen.has(rate.serviceLevel)) continue;
+      seen.add(rate.serviceLevel);
+      try {
+        offers.push(this.buildBreakdown(rate, request));
+      } catch (error) {
+        if (!(error instanceof HttpException)) throw error;
+        failures.set(rate.serviceLevel, error);
+      }
+    }
+    return { offers, failures };
+  }
+
+  private buildBreakdown(
+    rate: {
+      id: string;
+      currency: string;
+      serviceLevel: string;
+      priority: number;
+      flatFee: unknown;
+      bracketBasis: 'WEIGHT_GRAMS' | 'QUANTITY' | null;
+      brackets: Array<{ minValue: number; fee: unknown }>;
+      minDeliveryDays: number | null;
+      maxDeliveryDays: number | null;
+    },
+    request: ShippingQuoteRequest,
+  ): ShippingQuoteBreakdown {
     const { appliedFee, bracket } = this.resolveFee(rate, request.shipment);
 
     return {

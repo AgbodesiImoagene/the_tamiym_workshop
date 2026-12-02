@@ -17,7 +17,11 @@ import {
 } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { canonicalCountryCode } from './country-code';
-import { DEFAULT_SERVICE_LEVEL, quotableRateQuery } from './quotable-rate';
+import {
+  DEFAULT_SERVICE_LEVEL,
+  normalizeServiceLevel,
+  quotableRateQuery,
+} from './quotable-rate';
 
 type ShippingZoneInput = {
   name?: string;
@@ -120,7 +124,7 @@ export class ShippingAdminService {
         },
       },
     });
-    return this.markQuotedRates(zones);
+    return this.markOfferedRates(zones);
   }
 
   async createZone(
@@ -149,7 +153,7 @@ export class ShippingAdminService {
     if (!zone) {
       throw new NotFoundException('Shipping zone not found');
     }
-    const [marked] = await this.markQuotedRates([zone]);
+    const [marked] = await this.markOfferedRates([zone]);
     return marked;
   }
 
@@ -195,7 +199,7 @@ export class ShippingAdminService {
         };
       },
     );
-    const [marked] = await this.markQuotedRates([result], {
+    const [marked] = await this.markOfferedRates([result], {
       bestEffort: true,
     });
     return marked;
@@ -579,18 +583,18 @@ export class ShippingAdminService {
   }
 
   /**
-   * TTW-303: tells the admin which rate a quote would charge (`usedForQuotes`:
-   * the quote's own rule, and never on a deactivated zone, which no quote
-   * reaches) and which rates have the service level quotes ask for
-   * (`serviceLevelQuoted`). One query for any number of zones. With
-   * `bestEffort`, a failed read marks nothing instead of failing the call, so
-   * a change that is already saved is not reported as an error.
+   * TTW-153: tells the admin which rate customers are offered (`offeredAtCheckout`:
+   * for each service level of a zone, the rate a quote uses, by the quote's own
+   * rule; never on a deactivated zone, which no quote reaches). One query for
+   * any number of zones. With `bestEffort`, a failed read marks nothing instead
+   * of failing the call, so a change that is already saved is not reported as
+   * an error.
    */
-  private async markQuotedRates<
+  private async markOfferedRates<
     Z extends {
       id: string;
       isActive: boolean;
-      rates: Array<{ id: string; serviceLevel: string }>;
+      rates: Array<{ id: string }>;
     },
   >(
     zones: Z[],
@@ -598,35 +602,32 @@ export class ShippingAdminService {
   ): Promise<
     Array<
       Omit<Z, 'rates'> & {
-        rates: Array<
-          Z['rates'][number] & {
-            usedForQuotes: boolean;
-            serviceLevelQuoted: boolean;
-          }
-        >;
+        rates: Array<Z['rates'][number] & { offeredAtCheckout: boolean }>;
       }
     >
   > {
     const activeIds = zones.filter((z) => z.isActive).map((z) => z.id);
-    const quotedIds = new Set<string>();
+    const offeredIds = new Set<string>();
     if (activeIds.length > 0) {
       try {
         const candidates = await this.prisma.shippingRate.findMany({
-          ...quotableRateQuery(activeIds, DEFAULT_SERVICE_LEVEL, new Date()),
-          select: { id: true, zoneId: true },
+          ...quotableRateQuery(activeIds, null, new Date()),
+          select: { id: true, zoneId: true, serviceLevel: true },
         });
-        // Ordered like the quote: the first rate seen for a zone is its winner.
-        const seenZones = new Set<string>();
+        // Ordered like the quote: the first rate seen for a zone and a service
+        // level is the one customers are offered.
+        const seen = new Set<string>();
         for (const rate of candidates) {
-          if (!seenZones.has(rate.zoneId)) {
-            seenZones.add(rate.zoneId);
-            quotedIds.add(rate.id);
+          const key = `${rate.zoneId}\u0000${rate.serviceLevel}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            offeredIds.add(rate.id);
           }
         }
       } catch (error) {
         if (!opts.bestEffort) throw error;
         this.logger.warn(
-          `Could not read the quoted shipping rates: ${error instanceof Error ? error.message : 'unknown error'}`,
+          `Could not read the offered shipping rates: ${error instanceof Error ? error.message : 'unknown error'}`,
         );
       }
     }
@@ -634,8 +635,7 @@ export class ShippingAdminService {
       ...zone,
       rates: zone.rates.map((rate) => ({
         ...rate,
-        usedForQuotes: quotedIds.has(rate.id),
-        serviceLevelQuoted: rate.serviceLevel === DEFAULT_SERVICE_LEVEL,
+        offeredAtCheckout: offeredIds.has(rate.id),
       })),
     }));
   }
@@ -766,10 +766,10 @@ export class ShippingAdminService {
         rates: {
           some: {
             isActive: true,
-            // The only rate `quote` ever asks for (default service level, NGN).
+            // A quote offers every service level of the zone (TTW-153), so a
+            // rate of any service level covers a state (NGN, internal).
             provider: ShippingRateProvider.INTERNAL,
             currency: CurrencyCode.NGN,
-            serviceLevel: 'STANDARD',
             OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
             AND: [
               { OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }] },
@@ -969,7 +969,9 @@ export class ShippingAdminService {
     return {
       zoneId,
       provider: dto.provider ?? ShippingRateProvider.INTERNAL,
-      serviceLevel: dto.serviceLevel?.trim() || 'STANDARD',
+      // TTW-153: names are written in capitals, so a customer's choice always matches.
+      serviceLevel:
+        normalizeServiceLevel(dto.serviceLevel) ?? DEFAULT_SERVICE_LEVEL,
       currency: dto.currency ?? CurrencyCode.NGN,
       flatFee: dto.flatFee ?? 0,
       priority,

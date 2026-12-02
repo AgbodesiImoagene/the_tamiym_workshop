@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -19,6 +20,10 @@ import {
 } from '../../generated/prisma/enums';
 import { ShippingRateBracketDto } from './shipping-rate-bracket.dto';
 import { IsOptionalStrictBoolean } from '../../common/boolean-fields.decorator';
+import {
+  normalizeServiceLevel,
+  SERVICE_LEVEL_PATTERN,
+} from '../../shipping/quotable-rate';
 
 export class CreateShippingRateDto {
   @ApiPropertyOptional({ enum: ShippingRateProvider })
@@ -26,9 +31,21 @@ export class CreateShippingRateDto {
   @IsEnum(ShippingRateProvider)
   provider?: ShippingRateProvider;
 
-  @ApiPropertyOptional({ example: 'STANDARD', default: 'STANDARD' })
+  @ApiPropertyOptional({
+    example: 'EXPRESS',
+    default: 'STANDARD',
+    description:
+      'Name of the delivery option customers choose (TTW-153). Saved in capitals; 1 to 30 letters, digits, spaces, "_" or "-".',
+  })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? normalizeServiceLevel(value) : value,
+  )
   @IsString()
+  @Matches(SERVICE_LEVEL_PATTERN, {
+    message:
+      'serviceLevel must be 1 to 30 capital letters, digits, spaces, "_" or "-"',
+  })
   serviceLevel?: string;
 
   @ApiPropertyOptional({ enum: CurrencyCode, default: CurrencyCode.NGN })

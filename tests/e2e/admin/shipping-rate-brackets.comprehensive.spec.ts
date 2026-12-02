@@ -51,8 +51,7 @@ type ZoneRateMarks = {
   priority: number;
   serviceLevel: string;
   bracketBasis: string | null;
-  usedForQuotes: boolean;
-  serviceLevelQuoted: boolean;
+  offeredAtCheckout: boolean;
 };
 
 async function shippingFeeFor(
@@ -167,7 +166,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
     const [rate] = await listZoneRates(admin, zone.id);
     expect(rate).not.toMatchObject({ bracketBasis: 'WEIGHT_GRAMS' });
   });
-  test('an admin creates a rate with brackets from the screen and sees which rate quotes use (TTW-303)', async ({
+  test('an admin creates a rate with brackets from the screen and sees which rate customers are offered (TTW-303, TTW-153)', async ({
     adminPage,
     admin,
     zone,
@@ -182,7 +181,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
     };
 
     await adminPage.goto(`/admin/shipping/zones/${zone.id}`);
-    await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+    await expect(adminPage.getByText('Offered at checkout')).toHaveCount(1);
 
     // A bracket that is not complete: the page says why the button stays off.
     await adminPage.getByLabel('Flat fee', { exact: true }).fill('2000');
@@ -200,30 +199,40 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
     await adminPage.getByRole('button', { name: 'Add shipping rate' }).click();
     await expect(adminPage.getByRole('status')).toContainText('Shipping rate added');
 
-    // The new rate has its bracket and the mark moved to it, on screen and in the API.
+    // The new rate has its bracket and took the offer from the old one, on screen and in the API.
     await expect(adminPage.getByRole('list', { name: 'STANDARD brackets' })).toContainText(
       'From 3 items'
     );
-    await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+    await expect(adminPage.getByText('Offered at checkout')).toHaveCount(1);
     let rates = await readRates();
     expect(rates.find((r) => r.priority === 5)).toMatchObject({
-      usedForQuotes: true,
+      offeredAtCheckout: true,
       bracketBasis: 'QUANTITY',
     });
-    expect(rates.find((r) => r.priority === 100)).toMatchObject({ usedForQuotes: false });
+    expect(rates.find((r) => r.priority === 100)).toMatchObject({ offeredAtCheckout: false });
 
-    // A service level quotes never ask for is flagged and takes no mark.
-    await adminPage.getByLabel('Service level').fill('EXPRESS');
+    // A name typed in lower case is written in capitals, and the rate is offered too: customers choose.
+    await adminPage.getByLabel('Service level').fill('express');
+    await expect(adminPage.getByLabel('Service level')).toHaveValue('EXPRESS');
     await adminPage.getByLabel('Flat fee', { exact: true }).fill('9000');
     await adminPage.getByLabel('Priority', { exact: true }).fill('1');
     await adminPage.getByRole('button', { name: 'Add shipping rate' }).click();
-    await expect(adminPage.getByText('Not offered to customers yet')).toHaveCount(1);
-    await expect(adminPage.getByText('Used for quotes')).toHaveCount(1);
+    await expect(adminPage.getByText('Offered at checkout')).toHaveCount(2);
+    await expect(adminPage.getByText('Not offered to customers yet')).toHaveCount(0);
     rates = await readRates();
     expect(rates.find((r) => r.serviceLevel === 'EXPRESS')).toMatchObject({
-      usedForQuotes: false,
-      serviceLevelQuoted: false,
+      offeredAtCheckout: true,
     });
-    expect(rates.find((r) => r.priority === 5)).toMatchObject({ usedForQuotes: true });
+    expect(rates.find((r) => r.priority === 5)).toMatchObject({ offeredAtCheckout: true });
+
+    // Switching the rate off stops offering it.
+    await adminPage.getByRole('button', { name: /Edit EXPRESS rate/i }).click();
+    await adminPage.getByRole('checkbox', { name: 'Rate is active' }).uncheck();
+    await adminPage.getByRole('button', { name: 'Save rate' }).click();
+    await expect(adminPage.getByText('Offered at checkout')).toHaveCount(1);
+    rates = await readRates();
+    expect(rates.find((r) => r.serviceLevel === 'EXPRESS')).toMatchObject({
+      offeredAtCheckout: false,
+    });
   });
 });

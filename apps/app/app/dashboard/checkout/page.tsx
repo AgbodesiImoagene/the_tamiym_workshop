@@ -15,13 +15,16 @@ import {
 import { EmailVerificationNotice } from '@/components/email-verification-banner';
 import { EMAIL_NOT_VERIFIED_CHECKOUT_MESSAGE, isEmailNotVerified } from '@/lib/email-verification';
 import { createOrder, initiateOrderPayment, quoteOrder, type OrderQuote } from '@/lib/checkout';
+import { deliveryDaysText, selectedServiceLevel, serviceLevelLabel } from '@/lib/delivery-options';
 import { ORDER_NOTE_MAX_LENGTH } from '@/lib/order-note';
 import {
   ADDRESS_LGA_REQUIRED_MESSAGE,
   ADDRESS_STATE_NOT_DELIVERABLE_MESSAGE,
   isAddressStateNotDeliverable,
   isAddressLgaRequired,
+  isServiceLevelNotOffered,
   isShippingNotCovered,
+  SERVICE_LEVEL_NOT_OFFERED_MESSAGE,
   SHIPPING_NOT_COVERED_MESSAGE,
   unavailableLineVariantId,
 } from '@/lib/checkout-errors';
@@ -156,6 +159,13 @@ export default function DashboardCheckoutPage() {
   // the existing order for a known key whatever the payload, so quoting a different
   // address needs a new key (TTW-037).
   const [savedAddressJson, setSavedAddressJson] = useState<string | null>(null);
+  // TTW-153: the delivery option the customer chose (null: the server picks one).
+  const [serviceLevel, setServiceLevel] = useState<string | null>(null);
+  // Option sent with the order of the current cart revision. The API refuses a known key
+  // with another option, so a changed option needs a new key (like the note).
+  const [sentLevel, setSentLevel] = useState<{ key: string; level: string | undefined } | null>(
+    null
+  );
 
   // Any new cart revision (lines changed here or in another tab) needs a new quote.
   const [quotedRevision, setQuotedRevision] = useState(idempotencyKey);
@@ -191,6 +201,11 @@ export default function DashboardCheckoutPage() {
     sentNote !== null &&
     sentNote.key === idempotencyKey &&
     sentNote.note !== (customerNote.trim() || undefined);
+
+  const currentLevel = serviceLevel ?? selectedServiceLevel(quote?.shippingOptions);
+  // An order already exists for this cart revision with another delivery option.
+  const levelChangeStartsNewOrder =
+    sentLevel !== null && sentLevel.key === idempotencyKey && sentLevel.level !== currentLevel;
 
   const goneLine =
     goneVariantId === null ? undefined : items.find((item) => item.variantId === goneVariantId);
@@ -281,7 +296,7 @@ export default function DashboardCheckoutPage() {
     return address.id;
   }
 
-  async function handleReviewQuote() {
+  async function handleReviewQuote(chosenLevel: string | null = serviceLevel) {
     setError(null);
     setSubmitMessage(null);
     setGoneVariantId(null);
@@ -296,11 +311,19 @@ export default function DashboardCheckoutPage() {
       const nextQuote = await quoteOrder({
         shippingAddressId,
         items: orderItems,
+        ...(chosenLevel ? { serviceLevel: chosenLevel } : {}),
       });
       // The cart or the address changed meanwhile: this quote prices something else.
       if (edits !== addressEdits.current || revision !== getCart()?.idempotencyKey) return;
       setQuote(nextQuote);
     } catch (err) {
+      // TTW-153: the chosen option is gone; the customer reviews the quote again.
+      if (isServiceLevelNotOffered(err)) {
+        setServiceLevel(null);
+        setQuote(null);
+        setError(SERVICE_LEVEL_NOT_OFFERED_MESSAGE);
+        return;
+      }
       if (isShippingNotCovered(err)) {
         setQuote(null);
         setError(SHIPPING_NOT_COVERED_MESSAGE);
@@ -340,6 +363,13 @@ export default function DashboardCheckoutPage() {
     startNewRevision('Your previous order expired. Review the quote again.');
   }
 
+  // Choosing another delivery option prices the quote again with it.
+  function chooseOption(level: string) {
+    if (level === currentLevel || isQuoting) return;
+    setServiceLevel(level);
+    void handleReviewQuote(level);
+  }
+
   function removeGoneLine() {
     if (goneLine) removeCartItem(cartLineKey(goneLine));
     setGoneVariantId(null);
@@ -350,8 +380,13 @@ export default function DashboardCheckoutPage() {
     let cart = getCart();
     if (!cart) return;
     const note = customerNote.trim() || undefined;
+    const level = currentLevel;
     const previous = sentNote;
-    if (previous && previous.key === cart.idempotencyKey && previous.note !== note) {
+    const previousLevel = sentLevel;
+    if (
+      (previous && previous.key === cart.idempotencyKey && previous.note !== note) ||
+      (previousLevel && previousLevel.key === cart.idempotencyKey && previousLevel.level !== level)
+    ) {
       rotateCartIdempotencyKey();
       cart = getCart();
       if (!cart) return;
@@ -369,8 +404,10 @@ export default function DashboardCheckoutPage() {
         items: toOrderItems(cart.lines),
         idempotencyKey: cart.idempotencyKey,
         customerNote: note,
+        ...(level ? { serviceLevel: level } : {}),
       });
       setSentNote({ key: cart.idempotencyKey, note });
+      setSentLevel({ key: cart.idempotencyKey, level });
       // Only the revision this order was created for; another tab may have changed it.
       setCartPendingOrder(order.id, cart.idempotencyKey);
 
@@ -389,6 +426,13 @@ export default function DashboardCheckoutPage() {
       // The cart is cleared on the confirmation page once payment is confirmed.
       window.location.assign(payment.authorizationUrl);
     } catch (err) {
+      // TTW-153: the chosen option is gone; nothing was created.
+      if (isServiceLevelNotOffered(err)) {
+        setServiceLevel(null);
+        setQuote(null);
+        setSubmitMessage(SERVICE_LEVEL_NOT_OFFERED_MESSAGE);
+        return;
+      }
       // Nothing was created: the customer corrects the address, the cart stays (TTW-086).
       if (isShippingNotCovered(err)) {
         setQuote(null);
@@ -737,12 +781,62 @@ export default function DashboardCheckoutPage() {
                     </span>
                   </div>
                 ) : null}
+                {quote?.shippingOptions && quote.shippingOptions.length > 1 ? (
+                  <fieldset className="space-y-2 rounded-xl border border-black/10 p-3">
+                    <legend className="px-1 text-sm font-semibold text-black">
+                      Delivery option
+                    </legend>
+                    {quote.shippingOptions.map((option) => {
+                      const days = deliveryDaysText(option.minDeliveryDays, option.maxDeliveryDays);
+                      return (
+                        <label
+                          key={option.serviceLevel}
+                          className="flex cursor-pointer items-center justify-between gap-3 text-sm"
+                        >
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name="delivery-option"
+                              checked={option.serviceLevel === currentLevel}
+                              disabled={isQuoting}
+                              onChange={() => chooseOption(option.serviceLevel)}
+                            />
+                            <span>
+                              {serviceLevelLabel(option.serviceLevel)}
+                              {days ? <span className="text-black/55"> · {days}</span> : null}
+                            </span>
+                          </span>
+                          <span className="font-semibold text-black">
+                            {quoteMoney(quote)(option.fee)}
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {levelChangeStartsNewOrder ? (
+                      <p role="status" className="text-xs text-amber-800">
+                        Changing the delivery option will create a new order. The previous unpaid
+                        order will expire on its own.
+                      </p>
+                    ) : null}
+                  </fieldset>
+                ) : null}
                 <div className="flex items-center justify-between">
                   <span className="text-black/70">Shipping</span>
                   <span className="font-semibold text-black">
                     {quote ? quoteMoney(quote)(quote.shippingFee) : 'Quote first'}
                   </span>
                 </div>
+                {quote?.shippingOptions?.length === 1
+                  ? (() => {
+                      const days = deliveryDaysText(
+                        quote.shippingOptions[0].minDeliveryDays,
+                        quote.shippingOptions[0].maxDeliveryDays
+                      );
+                      return days ? (
+                        <p className="-mt-2 text-xs text-black/55">Estimated delivery: {days}</p>
+                      ) : null;
+                    })()
+                  : null}
                 <div className="flex items-center justify-between">
                   <span className="text-black/70">
                     {quote?.pricesIncludeVat ? 'VAT (included)' : 'VAT'}

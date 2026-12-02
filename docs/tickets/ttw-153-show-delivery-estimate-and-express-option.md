@@ -1,9 +1,9 @@
 # TTW-153 — Show the delivery estimate and express option at checkout
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In review\
 **Risk:** Critical\
-**Blocked by:** TTW-243 (one active rate per service level), client answer Q39\
+**Blocked by:** None (decided by the product owner on 2026-12-02: no client answer needed)\
 **Blocks:** None
 
 ## Background
@@ -18,41 +18,19 @@ Client answers:
 
 ## Proposal
 
-Decision by the user, 2026-12-02: **the customer chooses the service level at checkout**, and the admin controls
-what is offered by switching a rate on or off. This ticket also covers what was first planned as TTW-304.
+Decision by the product owner (2026-12-02): **the customer chooses the service level at checkout**; no client answer (Q39) and no closed list are needed. The admin names the service levels freely (always saved in capitals) and stops offering one by switching its rate off. This ticket also covers the delivery estimate at checkout (row 8.7).
 
-Recommended design (to confirm in the design review once Q39 is answered):
+Built (TTW-153):
 
-1. **Foundation: TTW-243.** One active rate per zone, service level and currency, so every service level of a
-   zone is exactly one offer with one price. No priority to choose between rates.
-2. **Closed list of service levels, not free text.** `STANDARD` and `EXPRESS`, with the English labels
-   "Standard" and "Express" shown to customers. The admin picks one from a list (a typo can no longer create a
-   rate nobody pays). Deciding between a database enum and a constant is part of the design review.
-3. **Shipping options for an address.** A new customer endpoint, next to the order quote (and one for the
-   fundraiser checkout), takes the address and the cart and returns one offer per active rate of the zone:
-   service level, label, fee (brackets applied, as in the quote), delivery window, and which one is the default.
-   It uses the same engine as the quote, so the fee shown is the fee charged.
-4. **The quote and the order accept an optional `serviceLevel`.** Left out, it is `STANDARD`, so the current
-   clients keep working. The server recomputes the fee from the chosen level and never trusts a fee sent by
-   the browser. A level the zone does not offer is refused with a stable code (for example
-   `SHIPPING_SERVICE_LEVEL_NOT_OFFERED`, 409). The chosen level is frozen in `shippingBreakdown`, which already
-   stores `serviceLevel`, so a later price edit never changes an order.
-5. **Checkout screens** (customer checkout in `apps/app`, fundraiser checkout in `apps/web`). Under the
-   address: with two or more offers, a radio group "Standard 2-4 days ₦x / Express 1-2 days ₦y", Standard
-   selected; with one offer, only the delivery estimate. Choosing a level re-quotes and updates the totals.
-   Loading, empty, error and retry states are modelled. A state with no offer shows the existing "we don't
-   deliver there" refusal.
-6. **Admin.** Nothing new to build: the admin switches a rate off to stop offering that level.
-   TTW-303's "Not offered to customers yet" warning is removed here, since every level becomes offerable.
+1. **Names.** `normalizeServiceLevel` (`apps/api/src/shipping/quotable-rate.ts`): trim and capitals, 1 to 30 letters, digits, space, `_` or `-`. Applied by the admin DTOs and `ShippingAdminService` when a rate is saved, and by the `serviceLevel` of a quote or an order.
+2. **Offers.** `InternalZoneRateProvider.listOffers` reads every quotable rate of the zone and keeps one per service level (lowest priority, then the newest: the rule that already existed). `ShippingRateEngine.quoteWithOptions` picks the level asked for; with none asked, `STANDARD` if offered, else the cheapest. A level that is not offered is refused with 409 `SHIPPING_SERVICE_LEVEL_NOT_OFFERED`. A level whose fee cannot be computed (weight rate, unknown weight) is left out of the options, and refuses the quote only when it is the one in use.
+3. **Quote and order.** `serviceLevel` is optional on `QuoteRequestDto` and `CreateOrderDto` (standard and campaign orders). The quote returns `shippingOptions` (service level, fee, delivery days, `isSelected`); `shippingFee` and the totals are those of the selected option; the server always prices the chosen level itself. The order freezes the level in `shippingBreakdown`.
+4. **Idempotency.** The chosen level enters the order fingerprint only when one is sent (same technique as the note, TTW-197), so earlier fingerprints stay valid. The same key with another level gives `IDEMPOTENCY_KEY_PAYLOAD_MISMATCH`.
+5. **Coverage.** A state is covered by an active rate of any service level (`coveredStateCodes` no longer filters on `STANDARD`).
+6. **Admin.** Each zone read, list and update marks `offeredAtCheckout` (the rate customers get for each service level; never on a deactivated zone). The page shows "Offered at checkout", writes service levels in capitals and explains that customers choose. TTW-303's "Not offered to customers yet" warning is gone.
+7. **Checkouts.** `apps/app` (customer checkout) and `apps/web` (fundraiser checkout): with two or more options a "Delivery option" radio group (name, delivery days, price); with one, only "Estimated delivery". Choosing re-prices the quote (the order button waits for it). A choice that is no longer offered is forgotten with a message. In `apps/app`, changing the option once an order exists for the cart revision warns and uses a new idempotency key; in `apps/web`, the key is renewed when a pending order exists.
 
-What Q39 can change: the Figma says "2-Day Express **Production**". If the owner means faster production (not
-faster carrier delivery) with its own SLA and price, the price is probably a surcharge on the order, not a
-zone shipping rate. The offer mechanism above still carries it if the owner prices it per zone; otherwise a
-separate "production option" on the order is needed, which changes this design. This is the question to ask
-before coding.
-
-Rejected: a free-text service level typed by the admin and shown as is; choosing through priority; trusting the
-fee computed by the browser; changing the order total after payment starts.
+Rejected: a closed list of levels; a free label for the customer separate from the name; trusting a fee sent by the browser; choosing through priority.
 
 ## Invariants
 
@@ -85,7 +63,9 @@ fee computed by the browser; changing the order total after payment starts.
 
 ## Acceptance criteria
 
-- [ ] A customer sees when an order will arrive before paying.
+- [x] A customer sees when an order will arrive before paying (delivery days on each option, or "Estimated delivery").
+- [x] The customer chooses among the service levels of the zone; the order is charged and frozen at that level.
+- [x] An admin stops offering a level by switching its rate off; a level that is not offered is refused (409).
 - [ ] Every visible control works, in English, with theme tokens only. The journey was played end to end, and Playwright coverage is updated.
 - [ ] Swagger, shared contracts, migrations and docs are updated where applicable.
 - [ ] Required quality gates pass, with evidence recorded below.
@@ -96,7 +76,7 @@ fee computed by the browser; changing the order total after payment starts.
 
 ## Design review
 
-Pending.
+Critical risk (money, orders, idempotency). Blast radius: the quote and order creation (standard and campaign), the coverage guard, the admin zone page, both checkouts. Invariants checked by tests: the server prices the chosen level, a request without a level behaves as before, earlier idempotency fingerprints stay valid, the order keeps its fee after a rate edit, a state stays covered by any active rate. Design reviewed with the product owner on 2026-12-02 (plan approved).
 
 ## Implementation reviews
 
@@ -104,8 +84,16 @@ Pending.
 
 ## Verification evidence
 
-Pending implementation.
+- API unit: `pnpm --filter api exec jest` → 208 suites, 3 299 tests passed. New: `shipping-offers.spec.ts` (offers, default, fallback, refusal, weight), `quotable-rate.spec.ts`, `order-idempotency.spec.ts`, `dto/service-level.dto.spec.ts`, `pricing.service.spec.ts` (options and level passed to the engine), `shipping-admin.service.spec.ts` (names in capitals).
+- API real Postgres: `test/shipping-service-level-choice.e2e-spec.ts` (10 tests: options on a quote, chosen price and total, order charged and frozen, default STANDARD, brackets per level, switched-off level refused with no order, cheapest when no STANDARD, replay, key with another level refused, three simultaneous requests make one order) and `test/shipping-rate-quoted-mark.e2e-spec.ts` (the mark equals the offers). Whole `test:e2e`: 83 of 85 suites passed; the 2 failures (`auth-link-retention`, `auth-session-renewal`) are Redis-related: `auth-link-retention` fails the same way without these changes, `auth-session-renewal` passes alone.
+- `apps/app`: `jest` → 79 suites, 877 tests passed (8 new tests on the delivery options). `apps/web`: `jest` → 15 suites, 107 tests passed (helpers `delivery-options` and the error code).
+- Typecheck (api, app, web, admin, types), lint (0 errors), `openapi:generate` then `openapi:check`, `docs:validate`, `playwright:validate`: passed.
+- Playwright on production builds with a throwaway database (dropped afterwards): the new customer journey `checkout-shipping-coverage.spec.ts › offers the delivery options ... (TTW-153)` passed twice in a row (Standard and Express shown with prices and days, choosing Express re-quotes with `EXPRESS`, the order request carries it, the order is charged ₦4,000 and frozen as EXPRESS); admin `shipping-rate-brackets` (3 tests, including the offer mark moving and the lower-case name written in capitals), `shipping-zone-corrections`, `shipping-zone-area-picker`, the app checkout specs (instructions, idempotency, note, undeliverable state) and the fundraiser undeliverable-state spec: 29 passed in the last run.
+- Known failures that are not caused by this ticket, left alone: `checkout-shipping-coverage.spec.ts › refuses an uncovered state ...` and `fundraiser-checkout.comprehensive.spec.ts › offers the states and the LGAs ... as lists` both select "Abuja Federal Capital Territory", an option that TTW-301 and TTW-302 now label "Not delivered yet" without updating these specs; `fundraiser-checkout-undeliverable-state` (deactivated LGA) failed once and passed once (flaky).
+- NOT done: a Playwright journey for the fundraiser checkout (its spec only stores a fake cart; the page is covered by typecheck and the helper tests, and the order path by the API tests); `pnpm coverage:diff`; an independent review.
+
+Existing tests changed (plumbing or a rule that this ticket changes on purpose; no assertion was weakened): `pricing.service.spec.ts` (the engine mock answers `quoteWithOptions`), `shipping-admin-corrections.service.spec.ts` (the coverage query no longer filters on `STANDARD`), `test/shipping-zone-admin-corrections.e2e-spec.ts` (renaming the only `STANDARD` rate no longer loses coverage: that test now checks the opposite and that deactivating it warns), the TTW-303 tests (the mark is per service level, renamed `offeredAtCheckout`). `apps/api/scripts/seed-e2e-dummy-data.ts` seeds Gombe for the journey (an idempotent upsert); a database seeded before this ticket lacks it only for this journey.
 
 ## Completion summary
 
-Pending implementation.
+Customers choose their delivery option at checkout (customer and fundraiser). Names are saved in capitals; the admin switches a rate off to stop offering it. Deviations from the plan: `usedForQuotes` and `serviceLevelQuoted` became one field, `offeredAtCheckout`; the engine gained `quoteWithOptions` and kept `quote`; no Playwright journey for the fundraiser checkout. Follow-ups: TTW-243 (one active rate per service level, enforced by the database); update the two Abuja specs; show the chosen option on the order confirmation and detail pages.
