@@ -39,6 +39,30 @@ Rejected alternatives:
 - A free-text note typed by the admin: it goes stale as soon as someone moves the LGA.
 - Keeping the priority and warning on ties: it still lets two admins contradict each other.
 
+## Probe results (2026-12-02)
+
+After the user noticed that the same state and LGAs can be put in a second zone with no warning, 16 probes were run against real Postgres (production `AppModule`, synthetic states, LGAs and zones). Each recorded what the code does today. All 16 behaved as listed. The probe file was removed from the repository, because it describes the current behaviour and would break when this ticket lands; its cases are the starting point of the tests below.
+
+Confirmed, and already covered by the proposal above:
+
+- **P1** The same state goes into a second active zone with no warning and no refusal.
+- **P2** With a state in two zones, the **older** zone silently wins (same priority 200, oldest rule first).
+- **P5** An LGA exception added through the **rule form** (priority 100 for both kinds) loses to the older state rule: the exception is silently ignored. Through the areas route (state 200, LGA 100) it works (**P4**).
+- **P9** Two admins adding the same state to two zones at the same time both succeed (no database constraint).
+- **P14** An editable priority lets any admin override another zone (priority 0) with no trace.
+
+New blind spots, **not** in the proposal above (to add to this ticket, or to split off):
+
+- **P3, P12, P13 — the price moves with no warning when a zone changes.** Deleting the older zone, removing its area, or **reactivating** an old zone moves the price of the place to the other zone silently. The coverage-loss guard (TTW-097) only warns when a state would lose delivery, not when it changes zone. Proposal point 1 says "a rule on an inactive zone does not count", so **reactivating a zone must be refused (409 naming the zone) when one of its places is held by another active zone**, and deleting or deactivating a zone should list the places that will move.
+- **P6 — the resolver ignores rates.** A zone that matches but has no active rate (all switched off) hides a second zone that could quote: the address is refused ("we don't deliver") although a zone with a rate covers it. With one place, one zone this shrinks to the existing refusal, but the zone screen should say "no active rate: customers here are refused".
+- **P7 — a hidden second path.** Deleting a rule but not its area leaves a legacy area (`ShippingZoneArea`) that the resolver still uses (`LEGACY_NIGERIA_AREA`): customers can still order, while the zone screen shows no rule and the coverage guard (rules only) does not count it. Rule and area should be kept together, or the legacy fallback removed.
+- **P8 — duplicate zone names.** Two zones can have the same name, so a message that names a zone ("already in zone Lagos") would be ambiguous. Make names unique (case-insensitive).
+- **P10, P11 — CITY and postal rules.** A CITY rule without a state matches that city name in **every** state; a CITY rule (priority 100) beats a state rule (200) of another zone. The uniqueness rule must also cover CITY, `POSTAL_CODE` and `POSTAL_PREFIX` rules, or they must require a state.
+- **P16 — a state with an area but no rate** looks configured to an admin (the area exists) while every order is refused.
+- **The admin screen says nothing.** `apps/admin/app/admin/shipping/zones/[id]/page.tsx` has no message about a place held by another zone: the area picker should label such states and LGAs "In zone X" and disable them.
+
+Checked and safe: **P15** two LGAs with the same name in two states never mix up (Nigerian rules carry the parent state, and the areas route sets it).
+
 ## Invariants
 
 - An address matches at most one active zone, so the same address always gets the same fee.
