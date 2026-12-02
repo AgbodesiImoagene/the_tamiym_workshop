@@ -9,6 +9,7 @@ import {
   getCart,
   rotateCartIdempotencyKey,
   setCartPendingOrder,
+  removeCartItem,
   useCart,
 } from '@/lib/cart-store';
 import { EmailVerificationNotice } from '@/components/email-verification-banner';
@@ -22,6 +23,7 @@ import {
   isAddressLgaRequired,
   isShippingNotCovered,
   SHIPPING_NOT_COVERED_MESSAGE,
+  unavailableLineVariantId,
 } from '@/lib/checkout-errors';
 import { DELIVERY_INSTRUCTIONS_MAX_LENGTH, instructionsPayload } from '@/lib/delivery-instructions';
 import { getGeoLgas, getGeoStates, lgaIdPayload } from '@/lib/geo';
@@ -132,6 +134,8 @@ export default function DashboardCheckoutPage() {
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   // TTW-090: the API refused the order because the account email is unverified.
   const [emailNotVerified, setEmailNotVerified] = useState(false);
+  // TTW-299: the API refused a line whose variant is gone; '' when it did not say which.
+  const [goneVariantId, setGoneVariantId] = useState<string | null>(null);
   const [savedAddressId, setSavedAddressId] = useState<string | null>(null);
   // LGA currently saved on the account address (TTW-193): emptying it must be sent as null.
   const [savedLgaId, setSavedLgaId] = useState<string | null>(null);
@@ -184,6 +188,8 @@ export default function DashboardCheckoutPage() {
     sentNote.key === idempotencyKey &&
     sentNote.note !== (customerNote.trim() || undefined);
 
+  const goneLine =
+    goneVariantId === null ? undefined : items.find((item) => item.variantId === goneVariantId);
   const orderItems = useMemo(() => toOrderItems(items), [items]);
 
   // TTW-087: the state is chosen from our list. A saved address that has only the
@@ -256,6 +262,7 @@ export default function DashboardCheckoutPage() {
   async function handleReviewQuote() {
     setError(null);
     setSubmitMessage(null);
+    setGoneVariantId(null);
     setIsQuoting(true);
     try {
       if (savedAddressJson !== null && savedAddressJson !== JSON.stringify(form)) {
@@ -288,6 +295,12 @@ export default function DashboardCheckoutPage() {
         setError(ADDRESS_LGA_REQUIRED_MESSAGE);
         return;
       }
+      const goneId = unavailableLineVariantId(err);
+      if (goneId !== null) {
+        setQuote(null);
+        setGoneVariantId(goneId);
+        return;
+      }
       const apiError = err as ApiError;
       setError(apiError.message || 'Failed to calculate your quote');
     } finally {
@@ -305,6 +318,12 @@ export default function DashboardCheckoutPage() {
     startNewRevision('Your previous order expired. Review the quote again.');
   }
 
+  function removeGoneLine() {
+    if (goneLine) removeCartItem(cartLineKey(goneLine));
+    setGoneVariantId(null);
+    setQuote(null);
+  }
+
   async function handlePlaceOrder() {
     let cart = getCart();
     if (!cart) return;
@@ -317,6 +336,7 @@ export default function DashboardCheckoutPage() {
     }
     setError(null);
     setSubmitMessage(null);
+    setGoneVariantId(null);
     setEmailNotVerified(false);
     setIsSubmitting(true);
     try {
@@ -365,6 +385,12 @@ export default function DashboardCheckoutPage() {
       }
       if (isEmailNotVerified(err)) {
         setEmailNotVerified(true);
+        return;
+      }
+      const goneId = unavailableLineVariantId(err);
+      if (goneId !== null) {
+        setQuote(null);
+        setGoneVariantId(goneId);
         return;
       }
       const apiError = err as ApiError;
@@ -701,6 +727,39 @@ export default function DashboardCheckoutPage() {
                 <p role="alert" className="text-sm text-red-700">
                   {error}
                 </p>
+              ) : null}
+              {goneVariantId !== null ? (
+                <div role="alert" className="space-y-2 text-sm text-red-700">
+                  {goneLine ? (
+                    <>
+                      <p>
+                        <span className="font-semibold">{goneLine.productName}</span>
+                        {goneLine.variantName ? ` (${goneLine.variantName})` : ''} is no longer
+                        available for ordering. Remove it from your cart, or choose another option.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={removeGoneLine}
+                          className="rounded-full border border-red-700 px-3 py-1 font-semibold"
+                        >
+                          Remove from cart
+                        </button>
+                        <Link
+                          href={`/dashboard/products/${goneLine.productId}`}
+                          className="font-semibold underline"
+                        >
+                          View product
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      An item in your cart is no longer available. Go back to your cart, remove it,
+                      and add it again.
+                    </p>
+                  )}
+                </div>
               ) : null}
               {emailNotVerified && user ? (
                 <EmailVerificationNotice

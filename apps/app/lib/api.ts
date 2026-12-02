@@ -304,6 +304,8 @@ export interface ApiError {
   message: string;
   statusCode?: number;
   code?: string;
+  /** Set when the API refuses an order line because its variant is gone or unavailable (TTW-299). */
+  variantId?: string;
   blockers?: Array<{ code: string; message: string }>;
 }
 
@@ -347,6 +349,9 @@ export class ApiClient {
         }
         if (typeof data.code === 'string') {
           error.code = data.code;
+        }
+        if (typeof data.variantId === 'string') {
+          error.variantId = data.variantId;
         }
         if (Array.isArray(data.blockers)) {
           error.blockers = data.blockers;

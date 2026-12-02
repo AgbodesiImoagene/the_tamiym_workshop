@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ModerationStatus } from '../generated/prisma/enums';
 import type { PrismaService } from '../prisma/prisma.service';
 import { hasUnliftedRejection } from '../moderation/design-review';
+import { variantNotFound } from './product-orderability';
 
 type DesignReader = Pick<
   PrismaService,
@@ -128,7 +129,7 @@ export async function assertDesignsOrderableBy(
       );
     }
     if (!variant) {
-      throw new BadRequestException(`Variant ${item.variantId} not found`);
+      throw variantNotFound(item.variantId);
     }
     if (design.productId !== variant.productId) {
       throw new BadRequestException(
