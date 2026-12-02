@@ -78,6 +78,24 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
     });
   });
 
+  it('says which rates customers can be quoted at all', async () => {
+    prisma.shippingZone.findUnique.mockResolvedValue({
+      ...zoneWith(['a']),
+      rates: [
+        { id: 'a', serviceLevel: 'STANDARD' },
+        { id: 'x', serviceLevel: 'EXPRESS' },
+      ],
+    });
+    prisma.shippingRate.findFirst.mockResolvedValue({ id: 'a' });
+
+    const zone = await service.getZone('z1');
+
+    expect(zone.rates.map((r) => [r.id, r.offeredToCustomers])).toEqual([
+      ['a', true],
+      ['x', false],
+    ]);
+  });
+
   it('marks no rate when none can be quoted', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue(zoneWith(['a', 'b']));
     prisma.shippingRate.findFirst.mockResolvedValue(null);

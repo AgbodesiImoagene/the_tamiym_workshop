@@ -27,6 +27,7 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
       delete: jest.Mock;
     };
     shippingRate: {
+      findFirst: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
       delete: jest.Mock;
@@ -73,9 +74,12 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
           .fn()
           .mockResolvedValue({ id: 'z1', name: 'Lagos zone', isActive: true }),
         findMany: jest.fn(),
-        update: jest
-          .fn()
-          .mockResolvedValue({ id: 'z1', name: 'Lagos zone', isActive: false }),
+        update: jest.fn().mockResolvedValue({
+          id: 'z1',
+          name: 'Lagos zone',
+          isActive: false,
+          rates: [],
+        }),
         delete: jest.fn().mockResolvedValue({ id: 'z1' }),
       },
       shippingZoneArea: {
@@ -89,6 +93,8 @@ describe('ShippingAdminService - corrections (TTW-097)', () => {
         delete: jest.fn().mockResolvedValue(RULE),
       },
       shippingRate: {
+        // TTW-303: updateZone reads the rate a quote would use, to mark it.
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn().mockResolvedValue({
           id: 'rate-1',
           zoneId: 'z1',

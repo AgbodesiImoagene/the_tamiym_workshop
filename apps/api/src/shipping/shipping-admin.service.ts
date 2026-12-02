@@ -106,7 +106,7 @@ export class ShippingAdminService {
   }
 
   async listZones() {
-    return this.prisma.shippingZone.findMany({
+    const zones = await this.prisma.shippingZone.findMany({
       orderBy: { name: 'asc' },
       include: {
         areas: { include: { state: true, lga: true } },
@@ -117,6 +117,7 @@ export class ShippingAdminService {
         },
       },
     });
+    return Promise.all(zones.map((zone) => this.markQuotedRates(zone)));
   }
 
   async createZone(
@@ -145,18 +146,7 @@ export class ShippingAdminService {
     if (!zone) {
       throw new NotFoundException('Shipping zone not found');
     }
-    // TTW-303: mark the rate a quote would use, with the quote's own rule.
-    const quoted = await this.prisma.shippingRate.findFirst({
-      ...quotableRateQuery(id, DEFAULT_SERVICE_LEVEL, new Date()),
-      select: { id: true },
-    });
-    return {
-      ...zone,
-      rates: zone.rates.map((rate) => ({
-        ...rate,
-        usedForQuotes: rate.id === quoted?.id,
-      })),
-    };
+    return this.markQuotedRates(zone);
   }
 
   async updateZone(
@@ -170,7 +160,7 @@ export class ShippingAdminService {
     if (!existing) {
       throw new NotFoundException('Shipping zone not found');
     }
-    return this.withCoverageGuard(
+    const result = await this.withCoverageGuard(
       this.guardFor(opts, dto.isActive !== undefined),
       async (tx) => {
         const updated = await tx.shippingZone.update({
@@ -201,6 +191,7 @@ export class ShippingAdminService {
         };
       },
     );
+    return this.markQuotedRates(result);
   }
 
   async deleteZone(id: string, opts: CoverageOptions = {}) {
@@ -577,6 +568,42 @@ export class ShippingAdminService {
       matchContext: rule.matchContext,
       priority: rule.priority,
       isActive: rule.isActive,
+    };
+  }
+
+  /**
+   * TTW-303: tells the admin which rate a quote would charge (`usedForQuotes`,
+   * the quote's own rule) and which rates customers can be quoted at all
+   * (`offeredToCustomers`: quotes only ask for the default service level).
+   */
+  private async markQuotedRates<
+    Z extends {
+      id: string;
+      rates: Array<{ id: string; serviceLevel: string }>;
+    },
+  >(
+    zone: Z,
+  ): Promise<
+    Omit<Z, 'rates'> & {
+      rates: Array<
+        Z['rates'][number] & {
+          usedForQuotes: boolean;
+          offeredToCustomers: boolean;
+        }
+      >;
+    }
+  > {
+    const quoted = await this.prisma.shippingRate.findFirst({
+      ...quotableRateQuery(zone.id, DEFAULT_SERVICE_LEVEL, new Date()),
+      select: { id: true },
+    });
+    return {
+      ...zone,
+      rates: zone.rates.map((rate) => ({
+        ...rate,
+        usedForQuotes: rate.id === quoted?.id,
+        offeredToCustomers: rate.serviceLevel === DEFAULT_SERVICE_LEVEL,
+      })),
     };
   }
 
