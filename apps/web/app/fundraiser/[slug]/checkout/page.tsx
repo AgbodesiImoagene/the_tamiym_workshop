@@ -22,9 +22,12 @@ import {
   type CampaignOrderQuote,
 } from '@/lib/campaign-checkout';
 import {
+  cityAfterStateChange,
   findSelectedState,
   getGeoLgas,
   getGeoStates,
+  isDeliverable,
+  lgaFormPatch,
   lgaIdPayload,
   stateFormPatch,
   type GeoLga,
@@ -247,6 +250,11 @@ export default function FundraiserCheckoutPage() {
       ? lgaResult
       : null;
   const lgas = currentLgaResult?.lgas;
+  const selectedLga = lgas?.find((item) => item.id === form.lgaId);
+  // TTW-302: told before the quote, from the lists; the quote stays the authority.
+  const notDeliveredArea =
+    (!!selectedState && !isDeliverable(selectedState)) ||
+    (!!selectedLga && !isDeliverable(selectedLga));
   const lgasFailed = !!currentLgaResult?.failed;
 
   const lineCount = useMemo(
@@ -265,7 +273,8 @@ export default function FundraiserCheckoutPage() {
       ...(selectedState ? { stateCode: selectedState.code } : {}),
       ...lgaIdPayload(form.lgaId, savedLgaId),
       postalCode: form.postalCode || undefined,
-      country: form.country || 'Nigeria',
+      // TTW-302: the form shows Nigeria only, so that is what is saved.
+      country: 'Nigeria',
     });
     setSavedLgaId(address.lgaId ?? null);
     return address.id;
@@ -546,11 +555,6 @@ export default function FundraiserCheckoutPage() {
                 [
                   ['recipientName', 'Recipient name'],
                   ['phone', 'Phone'],
-                  ['addressLine1', 'Address line 1'],
-                  ['addressLine2', 'Address line 2'],
-                  ['city', 'City'],
-                  ['postalCode', 'Postal code'],
-                  ['country', 'Country'],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="space-y-2 text-sm font-medium text-black">
@@ -575,6 +579,7 @@ export default function FundraiserCheckoutPage() {
                     setForm((current) => ({
                       ...current,
                       ...stateFormPatch(states, event.target.value),
+                      city: cityAfterStateChange(lgas, current),
                     }))
                   }
                   disabled={!states}
@@ -582,8 +587,12 @@ export default function FundraiserCheckoutPage() {
                 >
                   <option value="">{states ? 'Select a state' : 'Loading states...'}</option>
                   {(states ?? []).map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name}
+                    <option
+                      key={item.code}
+                      value={item.code}
+                      disabled={!isDeliverable(item) && item.code !== selectedState?.code}
+                    >
+                      {isDeliverable(item) ? item.name : `${item.name} - Not delivered yet`}
                     </option>
                   ))}
                 </select>
@@ -619,7 +628,10 @@ export default function FundraiserCheckoutPage() {
                   id="fundraiser-lga"
                   value={form.lgaId}
                   onChange={(event) =>
-                    setForm((current) => ({ ...current, lgaId: event.target.value }))
+                    setForm((current) => ({
+                      ...current,
+                      ...lgaFormPatch(lgas, current, event.target.value),
+                    }))
                   }
                   disabled={!selectedState || (!lgas && !lgasFailed)}
                   className="h-11 w-full rounded-xl border border-black/15 bg-white px-4 outline-none"
@@ -632,8 +644,12 @@ export default function FundraiserCheckoutPage() {
                         : 'Select an LGA'}
                   </option>
                   {(lgas ?? []).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      disabled={!isDeliverable(item) && item.id !== form.lgaId}
+                    >
+                      {isDeliverable(item) ? item.name : `${item.name} - Not delivered yet`}
                     </option>
                   ))}
                 </select>
@@ -649,12 +665,83 @@ export default function FundraiserCheckoutPage() {
                     </button>
                   </p>
                 ) : null}
+                {notDeliveredArea ? (
+                  <p className="text-xs font-normal text-red-700">
+                    We don&apos;t deliver to this area yet. Choose a state and LGA that are not
+                    greyed out, or use another delivery address.
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-2 text-sm font-medium text-black">
+                <label htmlFor="fundraiser-city" className="block">
+                  City
+                </label>
+                <input
+                  id="fundraiser-city"
+                  aria-describedby="fundraiser-city-help"
+                  value={form.city}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, city: event.target.value }))
+                  }
+                  className="h-11 w-full rounded-xl border border-black/15 px-4 outline-none"
+                  placeholder="City or area"
+                />
+                <p id="fundraiser-city-help" className="text-xs font-normal text-black/60">
+                  Town or area. We fill it from your LGA; change it if needed.
+                </p>
+              </div>
+              <label className="space-y-2 text-sm font-medium text-black">
+                <span>Address line 1</span>
+                <input
+                  value={form.addressLine1}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, addressLine1: event.target.value }))
+                  }
+                  className="h-11 w-full rounded-xl border border-black/15 px-4 outline-none"
+                />
+              </label>
+              <label className="space-y-2 text-sm font-medium text-black">
+                <span>Address line 2</span>
+                <input
+                  value={form.addressLine2}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, addressLine2: event.target.value }))
+                  }
+                  className="h-11 w-full rounded-xl border border-black/15 px-4 outline-none"
+                />
+              </label>
+              <label className="space-y-2 text-sm font-medium text-black">
+                <span>Postal code</span>
+                <input
+                  value={form.postalCode}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, postalCode: event.target.value }))
+                  }
+                  className="h-11 w-full rounded-xl border border-black/15 px-4 outline-none"
+                />
+              </label>
+              <div className="space-y-2 text-sm font-medium text-black">
+                <label htmlFor="fundraiser-country" className="block">
+                  Country
+                </label>
+                <input
+                  id="fundraiser-country"
+                  aria-describedby="fundraiser-country-help"
+                  value="Nigeria"
+                  readOnly
+                  className="h-11 w-full cursor-not-allowed rounded-xl border border-black/15 bg-black/5 px-4 text-black/70 outline-none"
+                />
+                <p id="fundraiser-country-help" className="text-xs font-normal text-black/60">
+                  We deliver within Nigeria only.
+                </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => void handleReviewQuote()}
-              disabled={isQuoting || !form.addressLine1 || !form.city || !selectedState}
+              disabled={
+                isQuoting || !form.addressLine1 || !form.city || !selectedState || notDeliveredArea
+              }
               className="inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
             >
               {isQuoting ? 'Calculating…' : 'Review authoritative quote'}

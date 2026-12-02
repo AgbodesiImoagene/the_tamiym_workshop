@@ -4,11 +4,20 @@ import { apiClient } from './api';
 export interface GeoState {
   code: string;
   name: string;
+  /** False when no shipping zone delivers here (TTW-301). Missing is read as delivered. */
+  deliverable?: boolean;
 }
 
 export interface GeoLga {
   id: string;
   name: string;
+  /** False when no shipping zone delivers here (TTW-301). Missing is read as delivered. */
+  deliverable?: boolean;
+}
+
+/** TTW-302: a state or LGA is offered unless the API says it is not delivered to. */
+export function isDeliverable(item: { deliverable?: boolean }): boolean {
+  return item.deliverable !== false;
 }
 
 export async function getGeoStates() {
@@ -49,4 +58,28 @@ export function stateFormPatch(states: GeoState[] | undefined, code: string) {
 export function lgaIdPayload(formLgaId: string, savedLgaId: string | null | undefined) {
   if (formLgaId) return { lgaId: formLgaId };
   return savedLgaId ? { lgaId: null } : {};
+}
+
+/**
+ * TTW-302: the form fields that change with the LGA. An empty city, or one filled from the
+ * previous LGA, follows the LGA; a city the customer typed stays.
+ */
+export function lgaFormPatch(
+  lgas: GeoLga[] | undefined,
+  current: { city: string; lgaId: string },
+  nextLgaId: string
+) {
+  const next = lgas?.find((item) => item.id === nextLgaId);
+  const previous = lgas?.find((item) => item.id === current.lgaId);
+  const followsLga = current.city.trim() === '' || current.city === previous?.name;
+  return { lgaId: nextLgaId, city: next && followsLga ? next.name : current.city };
+}
+
+/** TTW-302: another state means another LGA list, so a city that came from the old LGA goes. */
+export function cityAfterStateChange(
+  lgas: GeoLga[] | undefined,
+  current: { city: string; lgaId: string }
+): string {
+  const previous = lgas?.find((item) => item.id === current.lgaId);
+  return previous && current.city === previous.name ? '' : current.city;
 }
