@@ -59,7 +59,7 @@ export interface AdminShippingRate {
   /** TTW-303: the rate a delivery quote uses today (set on a zone read only). */
   usedForQuotes?: boolean;
   /** TTW-303: false when quotes never ask for this rate's service level. */
-  offeredToCustomers?: boolean;
+  serviceLevelQuoted?: boolean;
 }
 
 /** TTW-098: from `minValue` (grams or items, inclusive) the rate charges `fee`. */

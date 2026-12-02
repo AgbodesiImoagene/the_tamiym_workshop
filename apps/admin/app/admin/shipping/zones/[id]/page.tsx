@@ -480,7 +480,7 @@ export default function AdminShippingZoneDetailPage() {
                                 Used for quotes
                               </p>
                             ) : null}
-                            {rate.offeredToCustomers === false ? (
+                            {rate.serviceLevelQuoted === false ? (
                               <p className="mt-1 text-xs text-black/55">
                                 Not offered to customers yet. Quotes only use the STANDARD service
                                 level.

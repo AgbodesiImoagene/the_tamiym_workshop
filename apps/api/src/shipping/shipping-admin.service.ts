@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
@@ -75,6 +76,8 @@ export const SHIPPING_COVERAGE_WOULD_BE_LOST =
 
 @Injectable()
 export class ShippingAdminService {
+  private readonly logger = new Logger(ShippingAdminService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -117,7 +120,7 @@ export class ShippingAdminService {
         },
       },
     });
-    return Promise.all(zones.map((zone) => this.markQuotedRates(zone)));
+    return this.markQuotedRates(zones);
   }
 
   async createZone(
@@ -146,7 +149,8 @@ export class ShippingAdminService {
     if (!zone) {
       throw new NotFoundException('Shipping zone not found');
     }
-    return this.markQuotedRates(zone);
+    const [marked] = await this.markQuotedRates([zone]);
+    return marked;
   }
 
   async updateZone(
@@ -191,7 +195,10 @@ export class ShippingAdminService {
         };
       },
     );
-    return this.markQuotedRates(result);
+    const [marked] = await this.markQuotedRates([result], {
+      bestEffort: true,
+    });
+    return marked;
   }
 
   async deleteZone(id: string, opts: CoverageOptions = {}) {
@@ -572,39 +579,65 @@ export class ShippingAdminService {
   }
 
   /**
-   * TTW-303: tells the admin which rate a quote would charge (`usedForQuotes`,
-   * the quote's own rule) and which rates customers can be quoted at all
-   * (`offeredToCustomers`: quotes only ask for the default service level).
+   * TTW-303: tells the admin which rate a quote would charge (`usedForQuotes`:
+   * the quote's own rule, and never on a deactivated zone, which no quote
+   * reaches) and which rates have the service level quotes ask for
+   * (`serviceLevelQuoted`). One query for any number of zones. With
+   * `bestEffort`, a failed read marks nothing instead of failing the call, so
+   * a change that is already saved is not reported as an error.
    */
   private async markQuotedRates<
     Z extends {
       id: string;
+      isActive: boolean;
       rates: Array<{ id: string; serviceLevel: string }>;
     },
   >(
-    zone: Z,
+    zones: Z[],
+    opts: { bestEffort?: boolean } = {},
   ): Promise<
-    Omit<Z, 'rates'> & {
-      rates: Array<
-        Z['rates'][number] & {
-          usedForQuotes: boolean;
-          offeredToCustomers: boolean;
-        }
-      >;
-    }
+    Array<
+      Omit<Z, 'rates'> & {
+        rates: Array<
+          Z['rates'][number] & {
+            usedForQuotes: boolean;
+            serviceLevelQuoted: boolean;
+          }
+        >;
+      }
+    >
   > {
-    const quoted = await this.prisma.shippingRate.findFirst({
-      ...quotableRateQuery(zone.id, DEFAULT_SERVICE_LEVEL, new Date()),
-      select: { id: true },
-    });
-    return {
+    const activeIds = zones.filter((z) => z.isActive).map((z) => z.id);
+    const quotedIds = new Set<string>();
+    if (activeIds.length > 0) {
+      try {
+        const candidates = await this.prisma.shippingRate.findMany({
+          ...quotableRateQuery(activeIds, DEFAULT_SERVICE_LEVEL, new Date()),
+          select: { id: true, zoneId: true },
+        });
+        // Ordered like the quote: the first rate seen for a zone is its winner.
+        const seenZones = new Set<string>();
+        for (const rate of candidates) {
+          if (!seenZones.has(rate.zoneId)) {
+            seenZones.add(rate.zoneId);
+            quotedIds.add(rate.id);
+          }
+        }
+      } catch (error) {
+        if (!opts.bestEffort) throw error;
+        this.logger.warn(
+          `Could not read the quoted shipping rates: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
+    }
+    return zones.map((zone) => ({
       ...zone,
       rates: zone.rates.map((rate) => ({
         ...rate,
-        usedForQuotes: rate.id === quoted?.id,
-        offeredToCustomers: rate.serviceLevel === DEFAULT_SERVICE_LEVEL,
+        usedForQuotes: quotedIds.has(rate.id),
+        serviceLevelQuoted: rate.serviceLevel === DEFAULT_SERVICE_LEVEL,
       })),
-    };
+    }));
   }
 
   private rateSnapshot(rate: {

@@ -100,7 +100,7 @@ describe('Shipping rate "used for quotes" mark (e2e)', () => {
   const marks = async (zoneId: string) => {
     const zone = await shippingAdmin.getZone(zoneId);
     return Object.fromEntries(
-      zone.rates.map((r) => [r.id, [r.usedForQuotes, r.offeredToCustomers]]),
+      zone.rates.map((r) => [r.id, [r.usedForQuotes, r.serviceLevelQuoted]]),
     );
   };
 
@@ -169,5 +169,21 @@ describe('Shipping rate "used for quotes" mark (e2e)', () => {
     expect(
       updated.rates.filter((r) => r.usedForQuotes).map((r) => r.id),
     ).toEqual([ids.b]);
+  });
+
+  it('marks no rate on a deactivated zone, which no quote reaches', async () => {
+    const { zone, ids } = await zoneWithRates('off', [
+      { key: 'a', priority: 10 },
+    ]);
+    await prisma.shippingZone.update({
+      where: { id: zone.id },
+      data: { isActive: false },
+    });
+
+    expect((await marks(zone.id))[ids.a][0]).toBe(false);
+    const listed = (await shippingAdmin.listZones()).find(
+      (z) => z.id === zone.id,
+    );
+    expect(listed?.rates.some((r) => r.usedForQuotes)).toBe(false);
   });
 });

@@ -34,12 +34,13 @@ describe('quotableRateQuery', () => {
 describe('ShippingAdminService.getZone - usedForQuotes', () => {
   let service: ShippingAdminService;
   let prisma: {
-    shippingZone: { findUnique: jest.Mock };
-    shippingRate: { findFirst: jest.Mock };
+    shippingZone: { findUnique: jest.Mock; findMany: jest.Mock };
+    shippingRate: { findMany: jest.Mock };
   };
 
   const zoneWith = (ids: string[]) => ({
     id: 'z1',
+    isActive: true,
     areas: [],
     rules: [],
     rates: ids.map((id) => ({ id, serviceLevel: 'STANDARD' })),
@@ -47,8 +48,8 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
 
   beforeEach(async () => {
     prisma = {
-      shippingZone: { findUnique: jest.fn() },
-      shippingRate: { findFirst: jest.fn() },
+      shippingZone: { findUnique: jest.fn(), findMany: jest.fn() },
+      shippingRate: { findMany: jest.fn() },
     };
     const module = await Test.createTestingModule({
       providers: [
@@ -62,7 +63,10 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
 
   it('marks only the rate a quote would pick', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue(zoneWith(['a', 'b', 'c']));
-    prisma.shippingRate.findFirst.mockResolvedValue({ id: 'b' });
+    prisma.shippingRate.findMany.mockResolvedValue([
+      { id: 'b', zoneId: 'z1' },
+      { id: 'a', zoneId: 'z1' },
+    ]);
 
     const zone = await service.getZone('z1');
 
@@ -71,14 +75,14 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
       ['b', true],
       ['c', false],
     ]);
-    const args = prisma.shippingRate.findFirst.mock.calls[0][0];
+    const args = prisma.shippingRate.findMany.mock.calls[0][0];
     expect(args.where).toMatchObject({
-      zoneId: 'z1',
+      zoneId: { in: ['z1'] },
       serviceLevel: 'STANDARD',
     });
   });
 
-  it('says which rates customers can be quoted at all', async () => {
+  it('says which rates have the service level quotes ask for', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue({
       ...zoneWith(['a']),
       rates: [
@@ -86,19 +90,68 @@ describe('ShippingAdminService.getZone - usedForQuotes', () => {
         { id: 'x', serviceLevel: 'EXPRESS' },
       ],
     });
-    prisma.shippingRate.findFirst.mockResolvedValue({ id: 'a' });
+    prisma.shippingRate.findMany.mockResolvedValue([{ id: 'a', zoneId: 'z1' }]);
 
     const zone = await service.getZone('z1');
 
-    expect(zone.rates.map((r) => [r.id, r.offeredToCustomers])).toEqual([
+    expect(zone.rates.map((r) => [r.id, r.serviceLevelQuoted])).toEqual([
       ['a', true],
       ['x', false],
     ]);
   });
 
+  it('marks no rate on a deactivated zone, which no quote reaches', async () => {
+    prisma.shippingZone.findUnique.mockResolvedValue({
+      ...zoneWith(['a']),
+      isActive: false,
+    });
+    prisma.shippingRate.findMany.mockResolvedValue([{ id: 'a', zoneId: 'z1' }]);
+
+    const zone = await service.getZone('z1');
+
+    expect(zone.rates.every((r) => r.usedForQuotes === false)).toBe(true);
+    expect(prisma.shippingRate.findMany).not.toHaveBeenCalled();
+  });
+
+  it('asks for the quoted rates of all listed zones in one query', async () => {
+    prisma.shippingZone.findMany.mockResolvedValue([
+      { ...zoneWith(['a', 'b']), id: 'z1' },
+      { ...zoneWith(['c', 'd']), id: 'z2' },
+      { ...zoneWith(['e']), id: 'z3', isActive: false },
+    ]);
+    prisma.shippingRate.findMany.mockResolvedValue([
+      { id: 'b', zoneId: 'z1' },
+      { id: 'a', zoneId: 'z1' },
+      { id: 'c', zoneId: 'z2' },
+    ]);
+
+    const zones = await service.listZones();
+
+    expect(prisma.shippingRate.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.shippingRate.findMany.mock.calls[0][0].where.zoneId).toEqual({
+      in: ['z1', 'z2'],
+    });
+    expect(
+      zones.map((z) => z.rates.filter((r) => r.usedForQuotes).map((r) => r.id)),
+    ).toEqual([['b'], ['c'], []]);
+  });
+
+  it('still answers a zone update when the quoted-rate read fails', async () => {
+    prisma.shippingRate.findMany.mockRejectedValue(new Error('db down'));
+    const zone = await (
+      service as unknown as {
+        markQuotedRates: (
+          z: unknown[],
+          o?: { bestEffort: boolean },
+        ) => Promise<Array<{ rates: Array<{ usedForQuotes: boolean }> }>>;
+      }
+    ).markQuotedRates([zoneWith(['a'])], { bestEffort: true });
+    expect(zone[0].rates[0].usedForQuotes).toBe(false);
+  });
+
   it('marks no rate when none can be quoted', async () => {
     prisma.shippingZone.findUnique.mockResolvedValue(zoneWith(['a', 'b']));
-    prisma.shippingRate.findFirst.mockResolvedValue(null);
+    prisma.shippingRate.findMany.mockResolvedValue([]);
 
     const zone = await service.getZone('z1');
 
