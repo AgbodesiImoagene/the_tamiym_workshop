@@ -11,6 +11,7 @@ import {
   isAddressLgaRequired,
   isAddressStateNotDeliverable,
   isShippingNotCovered,
+  unavailableLineVariantId,
 } from '../lib/checkout-errors';
 
 describe('isShippingNotCovered', () => {
@@ -72,5 +73,24 @@ describe('isAddressLgaRequired', () => {
   it('tells the customer to choose an LGA and that the cart is kept', () => {
     expect(ADDRESS_LGA_REQUIRED_MESSAGE).toMatch(/Choose your LGA/);
     expect(ADDRESS_LGA_REQUIRED_MESSAGE).toMatch(/cart is saved/);
+  });
+});
+
+describe('unavailableLineVariantId (TTW-300)', () => {
+  it.each(['VARIANT_NOT_FOUND', 'VARIANT_NOT_AVAILABLE', 'PRODUCT_NOT_AVAILABLE'])(
+    'returns the variant id of a %s refusal',
+    (code) => {
+      expect(unavailableLineVariantId({ statusCode: 400, code, variantId: 'var-1' })).toBe('var-1');
+    }
+  );
+
+  it('returns an empty id when the API did not say which variant', () => {
+    expect(unavailableLineVariantId({ code: 'VARIANT_NOT_FOUND', message: 'x' })).toBe('');
+  });
+
+  it('returns null for other errors and non-objects', () => {
+    expect(unavailableLineVariantId({ code: 'EMAIL_NOT_VERIFIED', variantId: 'v' })).toBeNull();
+    expect(unavailableLineVariantId({ message: 'Variant v not found' })).toBeNull();
+    expect(unavailableLineVariantId(null)).toBeNull();
   });
 });

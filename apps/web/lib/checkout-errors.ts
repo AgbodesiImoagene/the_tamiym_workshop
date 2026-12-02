@@ -47,3 +47,22 @@ export function isAddressLgaRequired(error: unknown): boolean {
     (error as { code?: unknown }).code === ADDRESS_LGA_REQUIRED
   );
 }
+
+/**
+ * TTW-300: the API refuses a cart line whose variant was changed, removed or
+ * switched off after it was added (TTW-299). The error carries the variant id,
+ * which the checkout turns into the name of the product.
+ */
+const UNAVAILABLE_LINE_CODES = [
+  'VARIANT_NOT_FOUND',
+  'VARIANT_NOT_AVAILABLE',
+  'PRODUCT_NOT_AVAILABLE',
+];
+
+/** The variant id of the refused cart line, '' when not given, or null for any other error. */
+export function unavailableLineVariantId(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const { code, variantId } = error as { code?: unknown; variantId?: unknown };
+  if (typeof code !== 'string' || !UNAVAILABLE_LINE_CODES.includes(code)) return null;
+  return typeof variantId === 'string' ? variantId : '';
+}
