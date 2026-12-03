@@ -121,9 +121,12 @@ export function cssBlendMode(blendMode: string): string {
   return known[blendMode] ?? 'normal';
 }
 
-/** A tint colour the page may paint: `#rgb` or `#rrggbb` only, never free text. */
+/**
+ * A tint colour the page may paint: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` only, never free
+ * text. The workshop accepts the same spellings (`isHexColor` in the API).
+ */
 export function safeTintHex(value: string | null): string | null {
-  return value && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : null;
+  return value && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? value : null;
 }
 
 /**
