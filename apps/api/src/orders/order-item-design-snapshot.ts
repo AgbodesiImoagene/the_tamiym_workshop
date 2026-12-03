@@ -411,6 +411,12 @@ export function designAssetIdsOf(snapshot: unknown): string[] {
   return [...ids];
 }
 
+/** Ids of the product sides a stored snapshot draws on (empty for no or an unknown snapshot). */
+export function viewIdsOf(snapshot: unknown): string[] {
+  if (!isStoredSnapshot(snapshot)) return [];
+  return [...new Set(snapshot.views.map((view) => view.productViewId))];
+}
+
 function isStoredSnapshot(value: unknown): value is DesignSnapshot {
   return (
     isRecord(value) &&

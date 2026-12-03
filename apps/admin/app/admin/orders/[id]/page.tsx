@@ -3,7 +3,7 @@
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminOrderShipments } from '@/components/admin-order-shipments';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
-import { OrderPrintFiles } from '@/components/order-print-files';
+import { ItemPhoto, OrderPrintFiles } from '@/components/order-print-files';
 import { createAdminRefund, getAdminOrder, updateAdminOrderStatus } from '@/lib/dashboard';
 import { OrderStatus } from '@tamiym/types';
 import {
@@ -199,23 +199,32 @@ export default function AdminOrderDetailPage() {
                 {order.items.map((item) => (
                   <div key={item.id} className="rounded-2xl border border-black/8 bg-[#f7f9fc] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-tamiym-blue">
-                          {item.product.name}
-                        </p>
-                        <p className="text-xs text-black/55">
-                          Variant: {item.variant.name} ({item.variant.sku})
-                        </p>
-                        {item.design ? (
-                          <p className="text-xs text-black/55">Design: {item.design.name}</p>
-                        ) : null}
+                      <div className="flex min-w-0 items-start gap-3">
+                        <ItemPhoto
+                          url={item.productPreview?.photoUrl}
+                          alt={`${item.product.name}, ${item.variant.name}`}
+                        />
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-tamiym-blue">
+                            {item.product.name}
+                          </p>
+                          <p className="text-xs text-black/55">
+                            Variant: {item.variant.name} ({item.variant.sku})
+                          </p>
+                          {item.design ? (
+                            <p className="text-xs text-black/55">Design: {item.design.name}</p>
+                          ) : null}
+                        </div>
                       </div>
                       <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-black/70">
                         Qty {item.quantity}
                       </span>
                     </div>
                     {item.design || item.printFiles ? (
-                      <OrderPrintFiles printFiles={item.printFiles} />
+                      <OrderPrintFiles
+                        printFiles={item.printFiles}
+                        productPreview={item.productPreview}
+                      />
                     ) : null}
                   </div>
                 ))}

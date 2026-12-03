@@ -7,8 +7,13 @@ import {
   apiPathHref,
   flipTransform,
   getOriginalFileLink,
+  cssBlendMode,
   layerBox,
   printAreaInCanvas,
+  safeImageHref,
+  safeTintHex,
+  type PreviewView,
+  type ProductPreview,
   type PrintFiles,
   type PrintImageLayer,
   type PrintLayer,
@@ -16,7 +21,7 @@ import {
   type PrintView,
 } from '@/lib/print-files';
 import { Button } from '@tamiym/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 function toTextAlign(value: string | undefined): 'left' | 'center' | 'right' | 'justify' {
   return value === 'center' || value === 'right' || value === 'justify' ? value : 'left';
@@ -34,10 +39,17 @@ function textDecoration(layer: PrintTextLayer): string | undefined {
   return lines.length > 0 ? lines.join(' ') : undefined;
 }
 
-/** One side of the design, drawn from the frozen layers: a layout preview, not a render. */
-function SidePreview({ view }: { view: PrintView }) {
+/**
+ * One side of the design, drawn from the frozen layers on the template of the product in the
+ * ordered colour (TTW-305): a layout preview, not a render. Like the customer's workshop, the
+ * design layers are clipped to the print area and sit above the template layers.
+ */
+function SidePreview({ view, template }: { view: PrintView; template: PreviewView | undefined }) {
   const area = printAreaInCanvas(view.printArea);
   const [failed, setFailed] = useState<Set<string>>(new Set());
+  const uid = useId().replace(/:/g, '');
+  const clipId = `clip-${uid}`;
+  const templateLayers = template?.templateLayers ?? [];
 
   return (
     <svg
@@ -46,6 +58,125 @@ function SidePreview({ view }: { view: PrintView }) {
       viewBox={`0 0 ${PRINT_CANVAS_SIZE} ${PRINT_CANVAS_SIZE}`}
       className="aspect-square w-full max-w-[320px] rounded-2xl border border-black/8 bg-white"
     >
+      {templateLayers.map((layer) => {
+        const href = safeImageHref(layer.imageUrl);
+        if (!href || failed.has(`template-${layer.id}`)) return null;
+        const tint = safeTintHex(layer.tintHex);
+        const filterId = `tint-${uid}-${layer.id}`;
+        return (
+          <g key={layer.id}>
+            {tint ? (
+              <filter id={filterId} colorInterpolationFilters="sRGB">
+                <feFlood floodColor={tint} result="tint" />
+                {/* The workshop blends the colour over the photo at 60%, keeping its shape. */}
+                <feComposite
+                  in="SourceGraphic"
+                  in2="tint"
+                  operator="arithmetic"
+                  k1="0"
+                  k2="0.4"
+                  k3="0.6"
+                  k4="0"
+                  result="mixed"
+                />
+                <feComposite in="mixed" in2="SourceAlpha" operator="in" />
+              </filter>
+            ) : null}
+            <image
+              href={href}
+              x={0}
+              y={0}
+              width={PRINT_CANVAS_SIZE}
+              height={PRINT_CANVAS_SIZE}
+              preserveAspectRatio="none"
+              opacity={layer.opacity}
+              filter={tint ? `url(#${filterId})` : undefined}
+              style={{ mixBlendMode: cssBlendMode(layer.blendMode) as 'normal' }}
+              onError={() => setFailed((prev) => new Set(prev).add(`template-${layer.id}`))}
+            />
+          </g>
+        );
+      })}
+      {area ? (
+        <clipPath id={clipId}>
+          <rect x={area.x} y={area.y} width={area.width} height={area.height} />
+        </clipPath>
+      ) : null}
+      <g clipPath={area ? `url(#${clipId})` : undefined}>
+        {view.layers.map((layer, index) => {
+          const box = layerBox(layer);
+          const transform = `rotate(${box.angle} ${box.pivotX} ${box.pivotY})`;
+          if (layer.kind === 'image') {
+            const href = apiPathHref(layer.previewPath);
+            const broken = failed.has(layer.designAssetId);
+            return (
+              <g key={`${layer.designAssetId}-${index}`} transform={transform}>
+                <g transform={flipTransform(layer)} opacity={layer.opacity}>
+                  {href && !broken ? (
+                    <image
+                      href={href}
+                      x={box.x}
+                      y={box.y}
+                      width={box.width}
+                      height={box.height}
+                      preserveAspectRatio="none"
+                      onError={() => setFailed((prev) => new Set(prev).add(layer.designAssetId))}
+                    />
+                  ) : (
+                    <rect
+                      x={box.x}
+                      y={box.y}
+                      width={box.width}
+                      height={box.height}
+                      fill="none"
+                      stroke="currentColor"
+                      className="text-black/45"
+                    />
+                  )}
+                </g>
+              </g>
+            );
+          }
+          const fontSize = (layer.fontSize ?? 24) * (layer.scaleY ?? 1);
+          // The browser wraps the text inside the stored width, like the editor did, and
+          // honours the alignment; a text with no width grows to its content.
+          return (
+            <g key={`text-${index}`} transform={transform}>
+              <g transform={flipTransform(layer)} opacity={layer.opacity}>
+                <foreignObject
+                  x={box.x}
+                  y={box.y}
+                  width={box.width > 0 ? box.width : PRINT_CANVAS_SIZE}
+                  height={Math.max(box.height, fontSize * 1.3)}
+                  overflow="visible"
+                >
+                  <div
+                    style={{
+                      fontSize,
+                      lineHeight: (layer.lineHeight ?? 1.16) * FABRIC_FONT_HEIGHT_FACTOR,
+                      fontFamily: layer.fontFamily,
+                      fontWeight: layer.fontWeight,
+                      fontStyle: layer.fontStyle === 'italic' ? 'italic' : undefined,
+                      textDecoration: textDecoration(layer),
+                      // Fabric's charSpacing is in thousandths of an em.
+                      letterSpacing: layer.charSpacing
+                        ? `${layer.charSpacing / 1000}em`
+                        : undefined,
+                      color: layer.fill ?? 'inherit',
+                      backgroundColor: layer.textBackgroundColor ?? layer.backgroundColor,
+                      textAlign: toTextAlign(layer.textAlign),
+                      whiteSpace: 'pre-wrap',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {layer.text}
+                  </div>
+                </foreignObject>
+              </g>
+            </g>
+          );
+        })}
+      </g>
       {area ? (
         <rect
           x={area.x}
@@ -58,77 +189,6 @@ function SidePreview({ view }: { view: PrintView }) {
           className="text-black/35"
         />
       ) : null}
-      {view.layers.map((layer, index) => {
-        const box = layerBox(layer);
-        const transform = `rotate(${box.angle} ${box.pivotX} ${box.pivotY})`;
-        if (layer.kind === 'image') {
-          const href = apiPathHref(layer.previewPath);
-          const broken = failed.has(layer.designAssetId);
-          return (
-            <g key={`${layer.designAssetId}-${index}`} transform={transform}>
-              <g transform={flipTransform(layer)} opacity={layer.opacity}>
-                {href && !broken ? (
-                  <image
-                    href={href}
-                    x={box.x}
-                    y={box.y}
-                    width={box.width}
-                    height={box.height}
-                    preserveAspectRatio="none"
-                    onError={() => setFailed((prev) => new Set(prev).add(layer.designAssetId))}
-                  />
-                ) : (
-                  <rect
-                    x={box.x}
-                    y={box.y}
-                    width={box.width}
-                    height={box.height}
-                    fill="none"
-                    stroke="currentColor"
-                    className="text-black/45"
-                  />
-                )}
-              </g>
-            </g>
-          );
-        }
-        const fontSize = (layer.fontSize ?? 24) * (layer.scaleY ?? 1);
-        // The browser wraps the text inside the stored width, like the editor did, and
-        // honours the alignment; a text with no width grows to its content.
-        return (
-          <g key={`text-${index}`} transform={transform}>
-            <g transform={flipTransform(layer)} opacity={layer.opacity}>
-              <foreignObject
-                x={box.x}
-                y={box.y}
-                width={box.width > 0 ? box.width : PRINT_CANVAS_SIZE}
-                height={Math.max(box.height, fontSize * 1.3)}
-                overflow="visible"
-              >
-                <div
-                  style={{
-                    fontSize,
-                    lineHeight: (layer.lineHeight ?? 1.16) * FABRIC_FONT_HEIGHT_FACTOR,
-                    fontFamily: layer.fontFamily,
-                    fontWeight: layer.fontWeight,
-                    fontStyle: layer.fontStyle === 'italic' ? 'italic' : undefined,
-                    textDecoration: textDecoration(layer),
-                    // Fabric's charSpacing is in thousandths of an em.
-                    letterSpacing: layer.charSpacing ? `${layer.charSpacing / 1000}em` : undefined,
-                    color: layer.fill ?? 'inherit',
-                    backgroundColor: layer.textBackgroundColor ?? layer.backgroundColor,
-                    textAlign: toTextAlign(layer.textAlign),
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {layer.text}
-                </div>
-              </foreignObject>
-            </g>
-          </g>
-        );
-      })}
     </svg>
   );
 }
@@ -232,8 +292,36 @@ function textLook(layer: PrintTextLayer) {
     .join(' · ');
 }
 
+/** Photo of the ordered variant next to the item (TTW-305); a grey tile when there is none. */
+export function ItemPhoto({ url, alt }: { url: string | null | undefined; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  const href = safeImageHref(url);
+  return (
+    <div
+      data-testid="item-photo"
+      className="size-16 shrink-0 overflow-hidden rounded-xl border border-black/8 bg-white"
+    >
+      {href && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the address comes from the API, any host
+        <img
+          src={href}
+          alt={alt}
+          className="size-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** The print shop section of an admin order item (TTW-101). */
-export function OrderPrintFiles({ printFiles }: { printFiles: PrintFiles | null | undefined }) {
+export function OrderPrintFiles({
+  printFiles,
+  productPreview,
+}: {
+  printFiles: PrintFiles | null | undefined;
+  productPreview?: ProductPreview | null;
+}) {
   if (!printFiles) {
     return (
       <p data-testid="print-files-missing" className="text-xs text-black/55">
@@ -266,7 +354,16 @@ export function OrderPrintFiles({ printFiles }: { printFiles: PrintFiles | null 
           >
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-black/80">{view.displayName}</h4>
-              <SidePreview view={view} />
+              <SidePreview
+                view={view}
+                template={productPreview?.views.find((v) => v.productViewId === view.productViewId)}
+              />
+              {productPreview?.views.find((v) => v.productViewId === view.productViewId)
+                ?.templateLayers.length ? null : (
+                <p data-testid="print-side-no-product" className="text-xs text-black/55">
+                  No product picture for this side: the layout is shown on its own.
+                </p>
+              )}
               {view.printArea ? null : (
                 <p className="text-xs text-black/55">No print area is set for this side.</p>
               )}

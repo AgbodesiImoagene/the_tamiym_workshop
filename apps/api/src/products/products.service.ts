@@ -55,6 +55,7 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { summarizeProductCard } from './product-card-summary';
 import { BULK_TIER_SELECT, toBulkTiers } from './bulk-tiers';
+import { resolveDerivativeUrl } from './derivative-url';
 
 type UploadedImageFile = {
   buffer: Buffer;
@@ -107,26 +108,7 @@ export class ProductsService {
       | undefined,
     preferred: MediaDerivativeType,
   ): string | null {
-    if (!derivatives || derivatives.length === 0) {
-      return null;
-    }
-    const byType = new Map(
-      derivatives.map((derivative) => [derivative.type, derivative.url]),
-    );
-    if (preferred === MediaDerivativeType.THUMB) {
-      return (
-        byType.get(MediaDerivativeType.THUMB) ??
-        byType.get(MediaDerivativeType.DISPLAY) ??
-        byType.get(MediaDerivativeType.ORIGINAL) ??
-        null
-      );
-    }
-    return (
-      byType.get(MediaDerivativeType.DISPLAY) ??
-      byType.get(MediaDerivativeType.ORIGINAL) ??
-      byType.get(MediaDerivativeType.THUMB) ??
-      null
-    );
+    return resolveDerivativeUrl(derivatives, preferred);
   }
 
   private buildVariantKey(

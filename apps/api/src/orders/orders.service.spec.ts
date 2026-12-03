@@ -146,6 +146,10 @@ describe('OrdersService', () => {
       campaign: { findUnique: jest.fn().mockResolvedValue({ id: 'camp-1' }) },
       design: { findUnique: jest.fn() },
       designAsset: { findMany: jest.fn().mockResolvedValue([]) },
+      // TTW-305: what the admin order draws behind the frozen design.
+      productView: { findMany: jest.fn().mockResolvedValue([]) },
+      productImage: { findMany: jest.fn().mockResolvedValue([]) },
+      variantOptionValue: { findMany: jest.fn().mockResolvedValue([]) },
       productVariant: { findUnique: jest.fn() },
       productPrice: { findFirst: jest.fn() },
       user: {
@@ -1503,6 +1507,183 @@ describe('OrdersService', () => {
       expect(order.items[0].printFiles?.views[0].layers[0]).toMatchObject({
         kind: 'image',
         file: null,
+      });
+    });
+
+    it('adds the product photo and the template of the ordered colour to each item (TTW-305)', async () => {
+      const withFront = {
+        version: 1,
+        capturedAt: '2026-11-21T10:00:00.000Z',
+        designId: 'd1',
+        designName: 'Frozen',
+        productId: 'p1',
+        views: [
+          {
+            key: 'front',
+            displayName: 'Front',
+            sortOrder: 0,
+            productViewId: 'view-front',
+            printArea: null,
+            layers: [{ kind: 'text', text: 'Hi' }],
+          },
+        ],
+      };
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+        id: 'order-1',
+        items: [
+          {
+            id: 'oi-1',
+            productId: 'p1',
+            variantId: 'v1',
+            designSnapshot: withFront,
+          },
+          {
+            id: 'oi-2',
+            productId: 'p1',
+            variantId: 'v2',
+            designSnapshot: withFront,
+          },
+          {
+            id: 'oi-3',
+            productId: 'p1',
+            variantId: 'v3',
+            designSnapshot: withFront,
+          },
+        ],
+      });
+      const display = (url: string) => ({
+        derivatives: [{ type: 'DISPLAY', url }],
+      });
+      // v1 and v3 are black (S and M), v2 is white. Only v1 has its own photo.
+      (prisma.productImage.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'i1',
+          productId: 'p1',
+          variantId: 'v1',
+          sortOrder: 0,
+          mediaAsset: display('/black.webp'),
+        },
+      ]);
+      (prisma.variantOptionValue.findMany as jest.Mock).mockResolvedValue([
+        { variantId: 'v1', optionValueId: 'black', option: { code: 'color' } },
+        { variantId: 'v1', optionValueId: 's', option: { code: 'size' } },
+        { variantId: 'v2', optionValueId: 'white', option: { code: 'color' } },
+        { variantId: 'v3', optionValueId: 'black', option: { code: 'color' } },
+        { variantId: 'v3', optionValueId: 'm', option: { code: 'size' } },
+      ]);
+      (prisma.productView.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'view-front',
+          productId: 'p1',
+          templateLayers: [
+            {
+              id: 'base',
+              blendMode: 'NORMAL',
+              opacity: 1,
+              zIndex: 1,
+              image: { mediaAsset: display('/shirt.webp') },
+            },
+          ],
+          templateEffects: [
+            {
+              optionValueId: 'black',
+              templateLayerId: 'base',
+              effectType: 'TINT',
+              tintHex: '#111111',
+              replacementImage: null,
+            },
+          ],
+        },
+      ]);
+
+      const order = await service.findOneForAdmin('order-1');
+
+      expect(order.items[0].productPreview).toEqual({
+        photoUrl: '/black.webp',
+        views: [
+          {
+            productViewId: 'view-front',
+            templateLayers: [
+              {
+                id: 'base',
+                blendMode: 'NORMAL',
+                opacity: 1,
+                imageUrl: '/shirt.webp',
+                tintHex: '#111111',
+              },
+            ],
+          },
+        ],
+      });
+      // The white one gets neither the black photo nor the black tint.
+      expect(order.items[1].productPreview).toMatchObject({
+        photoUrl: null,
+        views: [{ templateLayers: [{ tintHex: null }] }],
+      });
+      // Another size of the ordered colour shows the photo uploaded on its sibling.
+      expect(order.items[2].productPreview?.photoUrl).toBe('/black.webp');
+      // One query per kind for the whole order, not one per item, and only the sides of the design.
+      expect(prisma.productView.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.productView.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { productId: { in: ['p1'] }, id: { in: ['view-front'] } },
+        }),
+      );
+      expect(prisma.productImage.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.variantOptionValue.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads no template for an order without a frozen design, but still gives the photo (TTW-305)', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+        id: 'order-1',
+        items: [
+          {
+            id: 'oi-1',
+            productId: 'p1',
+            variantId: 'v1',
+            designSnapshot: null,
+          },
+        ],
+      });
+      (prisma.productImage.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'i2',
+          productId: 'p1',
+          variantId: null,
+          sortOrder: 0,
+          mediaAsset: {
+            derivatives: [{ type: 'DISPLAY', url: '/shared.webp' }],
+          },
+        },
+      ]);
+
+      const order = await service.findOneForAdmin('order-1');
+
+      expect(prisma.productView.findMany).not.toHaveBeenCalled();
+      expect(order.items[0].productPreview).toEqual({
+        photoUrl: '/shared.webp',
+        views: [],
+      });
+    });
+
+    it('still answers when a product has no photo and no template (TTW-305)', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+        id: 'order-1',
+        items: [
+          {
+            id: 'oi-1',
+            productId: 'p1',
+            variantId: 'v1',
+            designSnapshot: null,
+          },
+        ],
+      });
+
+      const order = await service.findOneForAdmin('order-1');
+
+      expect(order.items[0].productPreview).toEqual({
+        photoUrl: null,
+        views: [],
       });
     });
 

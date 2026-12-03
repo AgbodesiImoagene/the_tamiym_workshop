@@ -12,10 +12,13 @@ import {
   AuthSurface,
   CurrencyCode,
   MediaAssetStatus,
+  MediaDerivativeType,
   MediaSourceType,
   MediaVisibility,
   ModerationStatus,
   ProductStatus,
+  TemplateEffectType,
+  TemplateLayerType,
   ShippingRateProvider,
   ShippingRuleMatchType,
   UserRole,
@@ -43,6 +46,8 @@ describe('Order print files (e2e)', () => {
   const categoryIds: string[] = [];
   const zoneIds: string[] = [];
   const mediaIds: string[] = [];
+  // Product pictures are held by `ProductImage` (Restrict): deleted after the products.
+  const productMediaIds: string[] = [];
 
   async function makeUser(role: UserRole, label: string) {
     const email = `print-${label}-${suffix}@example.com`;
@@ -110,6 +115,9 @@ describe('Order print files (e2e)', () => {
     });
     await prisma.mediaAsset.deleteMany({ where: { id: { in: mediaIds } } });
     await prisma.product.deleteMany({ where: { id: { in: productIds } } });
+    await prisma.mediaAsset.deleteMany({
+      where: { id: { in: productMediaIds } },
+    });
     await prisma.category.deleteMany({ where: { id: { in: categoryIds } } });
     await prisma.shippingZone.deleteMany({ where: { id: { in: zoneIds } } });
     await prisma.authSession.deleteMany({ where: { userId: { in: userIds } } });
@@ -312,6 +320,145 @@ describe('Order print files (e2e)', () => {
     });
     return { ...s, design, order };
   }
+
+  /** A public product picture (photo or template layer) with its DISPLAY rendition. */
+  async function productPicture(
+    productId: string,
+    label: string,
+    variantId?: string,
+  ) {
+    const media = await prisma.mediaAsset.create({
+      data: {
+        sourceType: MediaSourceType.UPLOAD,
+        status: MediaAssetStatus.READY,
+        scanStatus: VirusScanStatus.CLEAN,
+        moderationStatus: ModerationStatus.APPROVED,
+        visibility: MediaVisibility.PUBLIC,
+        originalKey: `media/preview-${label}-${suffix}/original.png`,
+        originalMime: 'image/png',
+        originalBytes: 100,
+        originalWidth: 600,
+        originalHeight: 600,
+        derivatives: {
+          create: {
+            type: MediaDerivativeType.DISPLAY,
+            key: `media/preview-${label}-${suffix}/display.png`,
+            url: `https://cdn.example.test/${label}-${suffix}.png`,
+            mimeType: 'image/png',
+            sizeBytes: 100,
+          },
+        },
+      },
+    });
+    productMediaIds.push(media.id);
+    return prisma.productImage.create({
+      data: { productId, mediaAssetId: media.id, variantId },
+    });
+  }
+
+  it('shows the product photo and the template of the ordered colour, even on an archived product (TTW-305)', async () => {
+    const s = await orderTwoSidedDesign('preview');
+    const option = await prisma.productOption.create({
+      data: {
+        productId: s.product.id,
+        code: 'color',
+        name: 'Colour',
+        values: {
+          create: [
+            { valueCode: 'NAVY', displayName: 'Navy' },
+            { valueCode: 'WHITE', displayName: 'White' },
+          ],
+        },
+      },
+      include: { values: true },
+    });
+    const navy = option.values.find((v) => v.valueCode === 'NAVY')!;
+    await prisma.variantOptionValue.create({
+      data: {
+        variantId: s.variant.id,
+        optionId: option.id,
+        optionValueId: navy.id,
+      },
+    });
+    // Another size of the same colour holds the photo: the ordered variant has none of its own.
+    const sibling = await prisma.productVariant.create({
+      data: {
+        productId: s.product.id,
+        name: 'S',
+        sku: `SKU-PRINT-sib-${suffix}`,
+      },
+    });
+    await prisma.variantOptionValue.create({
+      data: {
+        variantId: sibling.id,
+        optionId: option.id,
+        optionValueId: navy.id,
+      },
+    });
+    await productPicture(s.product.id, 'navy-photo', sibling.id);
+    const base = await productPicture(s.product.id, 'front-template');
+    const layer = await prisma.workshopTemplateLayer.create({
+      data: {
+        productId: s.product.id,
+        productViewId: s.front.id,
+        key: 'base',
+        layerType: TemplateLayerType.BASE,
+        imageId: base.id,
+        zIndex: 1,
+      },
+    });
+    await prisma.optionValueTemplateEffect.create({
+      data: {
+        productId: s.product.id,
+        productViewId: s.front.id,
+        optionId: option.id,
+        optionValueId: navy.id,
+        templateLayerId: layer.id,
+        effectType: TemplateEffectType.TINT,
+        tintHex: '#112233',
+      },
+    });
+    // The workshop only serves ACTIVE products; the admin order must not depend on it.
+    await prisma.product.update({
+      where: { id: s.product.id },
+      data: { status: ProductStatus.ARCHIVED },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get(`/v1/admin/orders/${s.order.id}`)
+      .set('Authorization', adminAuth)
+      .expect(200);
+
+    const preview = res.body.items[0].productPreview;
+    expect(preview.photoUrl).toBe(
+      `https://cdn.example.test/navy-photo-${suffix}.png`,
+    );
+    // Only the sides of the frozen design come back: front and back, front has the template.
+    const byView = Object.fromEntries(
+      preview.views.map(
+        (v: { productViewId: string; templateLayers: unknown[] }) => [
+          v.productViewId,
+          v.templateLayers,
+        ],
+      ),
+    );
+    expect(Object.keys(byView).sort()).toEqual([s.back.id, s.front.id].sort());
+    expect(byView[s.back.id]).toEqual([]);
+    expect(byView[s.front.id]).toEqual([
+      {
+        id: layer.id,
+        blendMode: 'NORMAL',
+        opacity: 1,
+        imageUrl: `https://cdn.example.test/front-template-${suffix}.png`,
+        tintHex: '#112233',
+      },
+    ]);
+    // The customer routes never carry it.
+    const mine = await request(app.getHttpServer())
+      .get(`/v1/orders/${s.order.id}`)
+      .set('Authorization', customerAuth);
+    expect(JSON.stringify(mine.body)).not.toContain('productPreview');
+  });
 
   it('freezes the design on the order item when the order is placed', async () => {
     const s = await orderTwoSidedDesign('freeze');

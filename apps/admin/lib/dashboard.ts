@@ -8,7 +8,7 @@ import {
   UserRole,
 } from '@tamiym/types';
 import { apiClient } from './api';
-import type { PrintFiles } from './print-files';
+import type { PrintFiles, ProductPreview } from './print-files';
 
 export type AdminCampaignStatus = CampaignStatus | 'REVIEW';
 
@@ -122,6 +122,8 @@ export interface AdminOrderDetail extends AdminOrder {
     } | null;
     /** TTW-101: the design frozen when the order was placed. Null when none was recorded. */
     printFiles?: PrintFiles | null;
+    /** TTW-305: the product photo and the template of each side, in the ordered colour. */
+    productPreview?: ProductPreview | null;
   }>;
   refunds?: Array<{
     id: string;
