@@ -1,6 +1,7 @@
 'use client';
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
+import { OrderItemPhoto } from '@/components/order-item-photo';
 import { OrderStatusBanner } from '@/components/order-status-banner';
 import { ApiError } from '@/lib/auth';
 import {
@@ -187,15 +188,21 @@ export default function DashboardOrderDetailPage() {
                 {order.items.map((item) => (
                   <div key={item.id} className="rounded-2xl border border-black/10 p-4">
                     <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="font-semibold text-black">{item.productNameSnapshot}</p>
-                        <p className="text-sm text-black/60">{item.variantDisplaySnapshot}</p>
-                        {item.legacySnapshotDisclosure ? (
-                          <p className="mt-1 text-xs text-amber-800">
-                            Display names were backfilled from the current catalogue and may not
-                            match what you originally saw.
-                          </p>
-                        ) : null}
+                      <div className="flex min-w-0 items-start gap-4">
+                        <OrderItemPhoto
+                          url={item.imageUrl}
+                          alt={`${item.productNameSnapshot}, ${item.variantDisplaySnapshot}`}
+                        />
+                        <div>
+                          <p className="font-semibold text-black">{item.productNameSnapshot}</p>
+                          <p className="text-sm text-black/60">{item.variantDisplaySnapshot}</p>
+                          {item.legacySnapshotDisclosure ? (
+                            <p className="mt-1 text-xs text-amber-800">
+                              Display names were backfilled from the current catalogue and may not
+                              match what you originally saw.
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="text-right text-sm">
                         <p className="font-semibold text-black">Qty {item.quantity}</p>

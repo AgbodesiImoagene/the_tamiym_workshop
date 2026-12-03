@@ -51,6 +51,8 @@ export interface CustomerOrderItemDetail {
   productNameSnapshot: string;
   variantDisplaySnapshot: string;
   optionPresentationSnapshot?: CustomerOrderOptionPresentation[] | null;
+  /** Photo of the ordered product in the ordered colour (TTW-306); null when it has none. */
+  imageUrl?: string | null;
   snapshotSource: string;
   snapshotVersion: number;
   legacySnapshotDisclosure?: boolean;
