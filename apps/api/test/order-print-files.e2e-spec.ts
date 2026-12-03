@@ -453,10 +453,22 @@ describe('Order print files (e2e)', () => {
         tintHex: '#112233',
       },
     ]);
-    // The customer routes never carry it.
+    // The buyer sees the photo (TTW-306) but never the template preview.
+    const login = await app
+      .get(AuthService)
+      .login(
+        { email: s.customer.email, password: PASSWORD },
+        AuthSurface.CUSTOMER,
+      );
+    if (isMfaChallengeResponse(login))
+      throw new Error('customer must not need MFA');
     const mine = await request(app.getHttpServer())
       .get(`/v1/orders/${s.order.id}`)
-      .set('Authorization', customerAuth);
+      .set('Authorization', `Bearer ${login.access_token}`)
+      .expect(200);
+    expect(mine.body.items[0].imageUrl).toBe(
+      `https://cdn.example.test/navy-photo-${suffix}.png`,
+    );
     expect(JSON.stringify(mine.body)).not.toContain('productPreview');
   });
 

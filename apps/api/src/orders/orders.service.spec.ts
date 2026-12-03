@@ -1807,6 +1807,49 @@ describe('OrdersService', () => {
       );
     });
 
+    it('gives each item the photo of the ordered product and colour (TTW-306)', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue(ownedDetailRow);
+      // var-1 is black; its photo sits on a sibling size (var-2) of the same colour.
+      (prisma.variantOptionValue.findMany as jest.Mock).mockResolvedValue([
+        {
+          variantId: 'var-1',
+          optionValueId: 'black',
+          option: { code: 'color' },
+        },
+        {
+          variantId: 'var-2',
+          optionValueId: 'black',
+          option: { code: 'color' },
+        },
+      ]);
+      (prisma.productImage.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'i1',
+          productId: 'prod-1',
+          variantId: 'var-2',
+          sortOrder: 0,
+          mediaAsset: {
+            derivatives: [{ type: 'DISPLAY', url: '/black.webp' }],
+          },
+        },
+      ]);
+
+      const result = await service.findOne('user-1', 'order-1');
+
+      expect(result.items[0].imageUrl).toBe('/black.webp');
+      // The customer answer carries no template or admin preview.
+      expect(JSON.stringify(result)).not.toContain('productPreview');
+      expect(prisma.productView.findMany).not.toHaveBeenCalled();
+    });
+
+    it('gives a null image when the product has no photo (TTW-306)', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue(ownedDetailRow);
+
+      const result = await service.findOne('user-1', 'order-1');
+
+      expect(result.items[0].imageUrl).toBeNull();
+    });
+
     it('includes customer-safe shipment timeline when present', async () => {
       (prisma.order.findUnique as jest.Mock).mockResolvedValue(ownedDetailRow);
       const shipments = (service as unknown as { shipments: ShipmentsService })

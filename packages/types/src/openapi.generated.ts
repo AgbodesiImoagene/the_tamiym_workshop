@@ -4290,6 +4290,11 @@ export interface components {
                 designId?: Record<string, never> | null;
                 /** @example oi-1 */
                 id: string;
+                /**
+                 * @description Photo of the ordered product in the ordered colour (TTW-306): the ordered variant, else another size of the same colour, else a photo shared by all variants. Read live from the catalogue, not frozen. Null when the product has no photo.
+                 * @example https://cdn.example.com/products/tee-black.webp
+                 */
+                imageUrl?: Record<string, never> | null;
                 /** @description True when snapshotSource is BACKFILLED_CURRENT_CATALOG — display may not match what the buyer originally saw. */
                 legacySnapshotDisclosure?: boolean;
                 /** @example 10000 */
@@ -4432,6 +4437,11 @@ export interface components {
             designId?: Record<string, never> | null;
             /** @example oi-1 */
             id: string;
+            /**
+             * @description Photo of the ordered product in the ordered colour (TTW-306): the ordered variant, else another size of the same colour, else a photo shared by all variants. Read live from the catalogue, not frozen. Null when the product has no photo.
+             * @example https://cdn.example.com/products/tee-black.webp
+             */
+            imageUrl?: Record<string, never> | null;
             /** @description True when snapshotSource is BACKFILLED_CURRENT_CATALOG — display may not match what the buyer originally saw. */
             legacySnapshotDisclosure?: boolean;
             /** @example 10000 */
@@ -14927,6 +14937,11 @@ export interface operations {
                             designId?: Record<string, never> | null;
                             /** @example oi-1 */
                             id: string;
+                            /**
+                             * @description Photo of the ordered product in the ordered colour (TTW-306): the ordered variant, else another size of the same colour, else a photo shared by all variants. Read live from the catalogue, not frozen. Null when the product has no photo.
+                             * @example https://cdn.example.com/products/tee-black.webp
+                             */
+                            imageUrl?: Record<string, never> | null;
                             /** @description True when snapshotSource is BACKFILLED_CURRENT_CATALOG — display may not match what the buyer originally saw. */
                             legacySnapshotDisclosure?: boolean;
                             /** @example 10000 */
@@ -15127,6 +15142,11 @@ export interface operations {
                             designId?: Record<string, never> | null;
                             /** @example oi-1 */
                             id: string;
+                            /**
+                             * @description Photo of the ordered product in the ordered colour (TTW-306): the ordered variant, else another size of the same colour, else a photo shared by all variants. Read live from the catalogue, not frozen. Null when the product has no photo.
+                             * @example https://cdn.example.com/products/tee-black.webp
+                             */
+                            imageUrl?: Record<string, never> | null;
                             /** @description True when snapshotSource is BACKFILLED_CURRENT_CATALOG — display may not match what the buyer originally saw. */
                             legacySnapshotDisclosure?: boolean;
                             /** @example 10000 */

@@ -67,6 +67,14 @@ export class CustomerOrderItemDetailDto {
   })
   optionPresentationSnapshot?: CustomerOrderOptionPresentationDto[] | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    example: 'https://cdn.example.com/products/tee-black.webp',
+    description:
+      'Photo of the ordered product in the ordered colour (TTW-306): the ordered variant, else another size of the same colour, else a photo shared by all variants. Read live from the catalogue, not frozen. Null when the product has no photo.',
+  })
+  imageUrl?: string | null;
+
   @ApiProperty({ enum: OrderItemSnapshotSource })
   snapshotSource!: OrderItemSnapshotSource;
 

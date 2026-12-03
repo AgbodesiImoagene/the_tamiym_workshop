@@ -73,6 +73,7 @@ import { isColorOptionCode } from '../products/color-option';
 import { resolveDerivativeUrl } from '../products/derivative-url';
 import {
   buildProductPreview,
+  pickProductPhoto,
   type AdminProductPreview,
 } from './order-item-product-preview';
 
@@ -964,6 +965,7 @@ export class OrdersService {
       payments: order.payments,
     });
 
+    const photos = await this.productPhotosFor(order.items);
     const shipment = await this.shipments.getCustomerSummaryForOrder(order.id);
 
     const activeShipment = await this.prisma.shipment.findFirst({
@@ -1018,6 +1020,7 @@ export class OrdersService {
           )
             ? (item.optionPresentationSnapshot as unknown as CustomerOrderDetailDto['items'][number]['optionPresentationSnapshot'])
             : null,
+          imageUrl: photos.get(item.id) ?? null,
           snapshotSource: item.snapshotSource,
           snapshotVersion: item.snapshotVersion,
           legacySnapshotDisclosure:
@@ -1142,6 +1145,101 @@ export class OrdersService {
   }
 
   /**
+   * Rows needed to choose the photo of an ordered variant (TTW-305, TTW-306): every photo of the
+   * products and the option values of every variant, in two queries for the whole order.
+   */
+  private async loadPhotoRows(productIds: string[]) {
+    const [images, optionValues] = await Promise.all([
+      this.prisma.productImage.findMany({
+        where: { productId: { in: productIds } },
+        orderBy: { sortOrder: 'asc' },
+        select: {
+          id: true,
+          productId: true,
+          variantId: true,
+          sortOrder: true,
+          mediaAsset: {
+            select: { derivatives: { select: { type: true, url: true } } },
+          },
+        },
+      }),
+      // Every variant of the products: the ordered colour is shared by its other sizes.
+      this.prisma.variantOptionValue.findMany({
+        where: { variant: { productId: { in: productIds } } },
+        select: {
+          variantId: true,
+          optionValueId: true,
+          option: { select: { code: true } },
+        },
+      }),
+    ]);
+    return { images, optionValues };
+  }
+
+  /** What `pickProductPhoto` and `buildProductPreview` need for one ordered variant. */
+  private photoInputsFor(
+    item: { productId: string; variantId: string },
+    rows: Awaited<ReturnType<OrdersService['loadPhotoRows']>>,
+  ) {
+    const own = rows.optionValues.filter(
+      (row) => row.variantId === item.variantId,
+    );
+    const colourValueIds = own
+      .filter((row) => isColorOptionCode(row.option.code))
+      .map((row) => row.optionValueId);
+    const sameColourVariantIds = [
+      ...new Set(
+        rows.optionValues
+          .filter((row) => colourValueIds.includes(row.optionValueId))
+          .map((row) => row.variantId),
+      ),
+    ];
+    return {
+      variantId: item.variantId,
+      sameColourVariantIds,
+      optionValueIds: own.map((row) => row.optionValueId),
+      images: rows.images
+        .filter((image) => image.productId === item.productId)
+        .map((image) => ({
+          id: image.id,
+          variantId: image.variantId,
+          sortOrder: image.sortOrder,
+          url: resolveDerivativeUrl(
+            image.mediaAsset?.derivatives,
+            MediaDerivativeType.DISPLAY,
+          ),
+        })),
+    };
+  }
+
+  /**
+   * TTW-306: the photo of each ordered item for the customer: its variant, else another size of
+   * its colour, else a shared photo, never another colour. Read live, and not limited to ACTIVE
+   * products, so an old order keeps its picture. Null when there is none.
+   */
+  private async productPhotosFor(
+    items: Array<{ id: string; productId: string; variantId: string }>,
+  ): Promise<Map<string, string | null>> {
+    const photos = new Map<string, string | null>();
+    if (items.length === 0) return photos;
+    const rows = await this.loadPhotoRows([
+      ...new Set(items.map((item) => item.productId)),
+    ]);
+    for (const item of items) {
+      const input = this.photoInputsFor(item, rows);
+      photos.set(
+        item.id,
+        pickProductPhoto(
+          input.images,
+          input.variantId,
+          input.sameColourVariantIds,
+        ),
+      );
+    }
+    return photos;
+  }
+
+  /**
    * TTW-305: the product photo and, per side, the template layers of the colour that was
    * ordered, so the admin sees the design on the product as the customer's workshop does.
    * Read live from the product (the template is not frozen, unlike the design), in one
@@ -1169,27 +1267,8 @@ export class OrdersService {
       select: { mediaAsset: { select: { derivatives } } },
     };
 
-    const [images, optionValues, views] = await Promise.all([
-      this.prisma.productImage.findMany({
-        where: { productId: { in: productIds } },
-        orderBy: { sortOrder: 'asc' },
-        select: {
-          id: true,
-          productId: true,
-          variantId: true,
-          sortOrder: true,
-          mediaAsset: { select: { derivatives } },
-        },
-      }),
-      // Every variant of the products: the ordered colour is shared by its other sizes.
-      this.prisma.variantOptionValue.findMany({
-        where: { variant: { productId: { in: productIds } } },
-        select: {
-          variantId: true,
-          optionValueId: true,
-          option: { select: { code: true } },
-        },
-      }),
+    const [{ images, optionValues }, views] = await Promise.all([
+      this.loadPhotoRows(productIds),
       viewIds.length === 0
         ? Promise.resolve([])
         : this.prisma.productView.findMany({
@@ -1222,34 +1301,12 @@ export class OrdersService {
 
     const display = MediaDerivativeType.DISPLAY;
     for (const item of items) {
-      const own = optionValues.filter(
-        (row) => row.variantId === item.variantId,
-      );
-      const colourValueIds = own
-        .filter((row) => isColorOptionCode(row.option.code))
-        .map((row) => row.optionValueId);
-      const sameColourVariantIds = [
-        ...new Set(
-          optionValues
-            .filter((row) => colourValueIds.includes(row.optionValueId))
-            .map((row) => row.variantId),
-        ),
-      ];
+      const photo = this.photoInputsFor(item, { images, optionValues });
       previews.set(
         item.id,
         buildProductPreview({
-          variantId: item.variantId,
-          sameColourVariantIds,
+          ...photo,
           onlyViewIds: viewIdsOf(item.designSnapshot),
-          optionValueIds: own.map((row) => row.optionValueId),
-          images: images
-            .filter((image) => image.productId === item.productId)
-            .map((image) => ({
-              id: image.id,
-              variantId: image.variantId,
-              sortOrder: image.sortOrder,
-              url: resolveDerivativeUrl(image.mediaAsset?.derivatives, display),
-            })),
           views: views
             .filter((view) => view.productId === item.productId)
             .map((view) => ({
