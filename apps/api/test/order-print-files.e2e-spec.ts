@@ -472,6 +472,106 @@ describe('Order print files (e2e)', () => {
     expect(JSON.stringify(mine.body)).not.toContain('productPreview');
   });
 
+  it('never shows the photo of another colour, and swaps the template image of the ordered colour (TTW-305)', async () => {
+    const s = await orderTwoSidedDesign('othercolour');
+    const option = await prisma.productOption.create({
+      data: {
+        productId: s.product.id,
+        code: 'color',
+        name: 'Colour',
+        values: {
+          create: [
+            { valueCode: 'NAVY', displayName: 'Navy' },
+            { valueCode: 'WHITE', displayName: 'White' },
+          ],
+        },
+      },
+      include: { values: true },
+    });
+    const navy = option.values.find((v) => v.valueCode === 'NAVY')!;
+    const white = option.values.find((v) => v.valueCode === 'WHITE')!;
+    // The ordered variant is white; the only variant with a photo is navy.
+    await prisma.variantOptionValue.create({
+      data: {
+        variantId: s.variant.id,
+        optionId: option.id,
+        optionValueId: white.id,
+      },
+    });
+    const navyVariant = await prisma.productVariant.create({
+      data: {
+        productId: s.product.id,
+        name: 'Navy M',
+        sku: `SKU-PRINT-navy-${suffix}`,
+      },
+    });
+    await prisma.variantOptionValue.create({
+      data: {
+        variantId: navyVariant.id,
+        optionId: option.id,
+        optionValueId: navy.id,
+      },
+    });
+    await productPicture(s.product.id, 'only-navy-photo', navyVariant.id);
+    const base = await productPicture(s.product.id, 'plain-template');
+    const whiteImage = await productPicture(s.product.id, 'white-template');
+    const layer = await prisma.workshopTemplateLayer.create({
+      data: {
+        productId: s.product.id,
+        productViewId: s.front.id,
+        key: 'base',
+        layerType: TemplateLayerType.BASE,
+        imageId: base.id,
+        zIndex: 1,
+      },
+    });
+    await prisma.optionValueTemplateEffect.createMany({
+      data: [
+        {
+          productId: s.product.id,
+          productViewId: s.front.id,
+          optionId: option.id,
+          optionValueId: white.id,
+          templateLayerId: layer.id,
+          effectType: TemplateEffectType.REPLACE_IMAGE,
+          replacementImageId: whiteImage.id,
+        },
+        {
+          // The navy tint must not reach the white order.
+          productId: s.product.id,
+          productViewId: s.front.id,
+          optionId: option.id,
+          optionValueId: navy.id,
+          templateLayerId: layer.id,
+          effectType: TemplateEffectType.TINT,
+          tintHex: '#000080',
+        },
+      ],
+    });
+
+    const res = await request(app.getHttpServer())
+      .get(`/v1/admin/orders/${s.order.id}`)
+      .set('Authorization', adminAuth)
+      .expect(200);
+
+    const preview = res.body.items[0].productPreview;
+    // The navy photo is never taken for a white order. A picture tied to no variant (here the
+    // template image) can be the shared photo: the customer's product page does the same.
+    expect(preview.photoUrl).not.toContain('only-navy-photo');
+    const front = preview.views.find(
+      (v: { productViewId: string }) => v.productViewId === s.front.id,
+    );
+    expect(front.templateLayers).toEqual([
+      {
+        id: layer.id,
+        blendMode: 'NORMAL',
+        opacity: 1,
+        imageUrl: `https://cdn.example.test/white-template-${suffix}.png`,
+        tintHex: null,
+      },
+    ]);
+  });
+
   it('freezes the design on the order item when the order is placed', async () => {
     const s = await orderTwoSidedDesign('freeze');
 

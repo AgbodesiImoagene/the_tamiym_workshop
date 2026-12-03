@@ -75,7 +75,9 @@ describeViewportMatrix('Admin order print files @comprehensive @admin @critical'
     await expect(
       front.getByRole('img', { name: /Layout preview of the Front side/i })
     ).toBeVisible();
-    await expect(front.locator('svg image').first()).toBeVisible();
+    // The seeded template image is a PNG data URL, unlike the design layers (API addresses): so
+    // this is the template drawn under the design, not the design itself.
+    await expect(front.locator('svg image[href^="data:image/png"]')).toHaveCount(1);
     await expect(front.getByTestId('print-side-no-product')).toHaveCount(0);
     await expect(back.getByTestId('print-side-no-product')).toHaveText(
       'No product picture for this side: the layout is shown on its own.'

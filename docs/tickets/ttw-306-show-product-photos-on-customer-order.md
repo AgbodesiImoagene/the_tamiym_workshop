@@ -1,7 +1,7 @@
 # TTW-306 — Show the product photos on the customer order page
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** In review\
 **Risk:** Low\
 **Blocked by:** None (reuses the photo rule of TTW-305)\
 **Blocks:** None
@@ -48,10 +48,10 @@ image. Requested by the product owner 2026-12-03.
 
 ## Acceptance criteria
 
-- [ ] Each item of the customer order page shows the photo of the ordered product and colour.
-- [ ] No photo or a broken image shows a plain tile.
-- [ ] Required quality gates pass with evidence recorded below.
-- [ ] OpenAPI and shared types regenerated.
+- [x] Each item of the customer order page shows the photo of the ordered product and colour (browser walkthrough, e2e).
+- [x] No photo or a broken image shows a plain tile (component; broken image not exercised in the browser).
+- [ ] Required quality gates pass with evidence recorded below (Playwright and coverage gates not run yet).
+- [x] OpenAPI and shared types regenerated.
 
 ## Out of scope
 
@@ -66,7 +66,10 @@ order and the customer order choose the photo the same way. Public image address
 
 ## Implementation reviews
 
-None yet.
+1. Independent review by a fresh agent, 2026-12-03, read-only, together with TTW-305: no defect in the
+   customer code (no leak of `productPreview` or `designSnapshot`, no extra query per item, authorisation
+   unchanged). Its findings on tests and evidence are handled in TTW-305 ("Implementation reviews", 2).
+   Not re-reviewed after the fixes.
 
 ## Verification evidence
 
@@ -78,7 +81,7 @@ None yet.
 
 ## Completion summary
 
-Customer order items carry `imageUrl` and the order page shows it. Not complete: Playwright test not run,
-coverage gates not run, no independent review, not committed. Note: the dev seed gives each product one
+Customer order items carry `imageUrl` and the order page shows it. Committed and merged into local `main` (not pushed). Not complete: Playwright test not run,
+coverage gates not run. Note: the dev seed gives each product one
 shared photo, so 'White / L' of the Essential Long Sleeve Tee shows the navy photo; the rule (own variant,
 same colour, shared photo) cannot do better with that data.

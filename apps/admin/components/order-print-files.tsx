@@ -50,146 +50,158 @@ function SidePreview({ view, template }: { view: PrintView; template: PreviewVie
   const uid = useId().replace(/:/g, '');
   const clipId = `clip-${uid}`;
   const templateLayers = template?.templateLayers ?? [];
+  // The note is about what is really drawn: layers whose address is refused or whose picture
+  // failed to load leave the layout alone on white, and the page says so.
+  const drawnTemplate = templateLayers.filter(
+    (layer) => safeImageHref(layer.imageUrl) && !failed.has(`template-${layer.id}`)
+  );
 
   return (
-    <svg
-      role="img"
-      aria-label={`Layout preview of the ${view.displayName} side`}
-      viewBox={`0 0 ${PRINT_CANVAS_SIZE} ${PRINT_CANVAS_SIZE}`}
-      className="aspect-square w-full max-w-[320px] rounded-2xl border border-black/8 bg-white"
-    >
-      {templateLayers.map((layer) => {
-        const href = safeImageHref(layer.imageUrl);
-        if (!href || failed.has(`template-${layer.id}`)) return null;
-        const tint = safeTintHex(layer.tintHex);
-        const filterId = `tint-${uid}-${layer.id}`;
-        return (
-          <g key={layer.id}>
-            {tint ? (
-              <filter id={filterId} colorInterpolationFilters="sRGB">
-                <feFlood floodColor={tint} result="tint" />
-                {/* The workshop blends the colour over the photo at 60%, keeping its shape. */}
-                <feComposite
-                  in="SourceGraphic"
-                  in2="tint"
-                  operator="arithmetic"
-                  k1="0"
-                  k2="0.4"
-                  k3="0.6"
-                  k4="0"
-                  result="mixed"
-                />
-                <feComposite in="mixed" in2="SourceAlpha" operator="in" />
-              </filter>
-            ) : null}
-            <image
-              href={href}
-              x={0}
-              y={0}
-              width={PRINT_CANVAS_SIZE}
-              height={PRINT_CANVAS_SIZE}
-              preserveAspectRatio="none"
-              opacity={layer.opacity}
-              filter={tint ? `url(#${filterId})` : undefined}
-              style={{ mixBlendMode: cssBlendMode(layer.blendMode) as 'normal' }}
-              onError={() => setFailed((prev) => new Set(prev).add(`template-${layer.id}`))}
-            />
-          </g>
-        );
-      })}
-      {area ? (
-        <clipPath id={clipId}>
-          <rect x={area.x} y={area.y} width={area.width} height={area.height} />
-        </clipPath>
-      ) : null}
-      <g clipPath={area ? `url(#${clipId})` : undefined}>
-        {view.layers.map((layer, index) => {
-          const box = layerBox(layer);
-          const transform = `rotate(${box.angle} ${box.pivotX} ${box.pivotY})`;
-          if (layer.kind === 'image') {
-            const href = apiPathHref(layer.previewPath);
-            const broken = failed.has(layer.designAssetId);
-            return (
-              <g key={`${layer.designAssetId}-${index}`} transform={transform}>
-                <g transform={flipTransform(layer)} opacity={layer.opacity}>
-                  {href && !broken ? (
-                    <image
-                      href={href}
-                      x={box.x}
-                      y={box.y}
-                      width={box.width}
-                      height={box.height}
-                      preserveAspectRatio="none"
-                      onError={() => setFailed((prev) => new Set(prev).add(layer.designAssetId))}
-                    />
-                  ) : (
-                    <rect
-                      x={box.x}
-                      y={box.y}
-                      width={box.width}
-                      height={box.height}
-                      fill="none"
-                      stroke="currentColor"
-                      className="text-black/45"
-                    />
-                  )}
-                </g>
-              </g>
-            );
-          }
-          const fontSize = (layer.fontSize ?? 24) * (layer.scaleY ?? 1);
-          // The browser wraps the text inside the stored width, like the editor did, and
-          // honours the alignment; a text with no width grows to its content.
+    <>
+      <svg
+        role="img"
+        aria-label={`Layout preview of the ${view.displayName} side`}
+        viewBox={`0 0 ${PRINT_CANVAS_SIZE} ${PRINT_CANVAS_SIZE}`}
+        className="aspect-square w-full max-w-[320px] rounded-2xl border border-black/8 bg-white"
+      >
+        {templateLayers.map((layer) => {
+          const href = safeImageHref(layer.imageUrl);
+          if (!href || failed.has(`template-${layer.id}`)) return null;
+          const tint = safeTintHex(layer.tintHex);
+          const filterId = `tint-${uid}-${layer.id}`;
           return (
-            <g key={`text-${index}`} transform={transform}>
-              <g transform={flipTransform(layer)} opacity={layer.opacity}>
-                <foreignObject
-                  x={box.x}
-                  y={box.y}
-                  width={box.width > 0 ? box.width : PRINT_CANVAS_SIZE}
-                  height={Math.max(box.height, fontSize * 1.3)}
-                  overflow="visible"
-                >
-                  <div
-                    style={{
-                      fontSize,
-                      lineHeight: (layer.lineHeight ?? 1.16) * FABRIC_FONT_HEIGHT_FACTOR,
-                      fontFamily: layer.fontFamily,
-                      fontWeight: layer.fontWeight,
-                      fontStyle: layer.fontStyle === 'italic' ? 'italic' : undefined,
-                      textDecoration: textDecoration(layer),
-                      // Fabric's charSpacing is in thousandths of an em.
-                      letterSpacing: layer.charSpacing
-                        ? `${layer.charSpacing / 1000}em`
-                        : undefined,
-                      color: layer.fill ?? 'inherit',
-                      backgroundColor: layer.textBackgroundColor ?? layer.backgroundColor,
-                      textAlign: toTextAlign(layer.textAlign),
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {layer.text}
-                  </div>
-                </foreignObject>
-              </g>
+            <g key={layer.id}>
+              {tint ? (
+                <filter id={filterId} colorInterpolationFilters="sRGB">
+                  <feFlood floodColor={tint} result="tint" />
+                  {/* The workshop blends the colour over the photo at 60%, keeping its shape. */}
+                  <feComposite
+                    in="SourceGraphic"
+                    in2="tint"
+                    operator="arithmetic"
+                    k1="0"
+                    k2="0.4"
+                    k3="0.6"
+                    k4="0"
+                    result="mixed"
+                  />
+                  <feComposite in="mixed" in2="SourceAlpha" operator="in" />
+                </filter>
+              ) : null}
+              <image
+                href={href}
+                x={0}
+                y={0}
+                width={PRINT_CANVAS_SIZE}
+                height={PRINT_CANVAS_SIZE}
+                preserveAspectRatio="none"
+                opacity={layer.opacity}
+                filter={tint ? `url(#${filterId})` : undefined}
+                style={{ mixBlendMode: cssBlendMode(layer.blendMode) as 'normal' }}
+                onError={() => setFailed((prev) => new Set(prev).add(`template-${layer.id}`))}
+              />
             </g>
           );
         })}
-      </g>
-      {area ? (
-        <rect
-          x={area.x}
-          y={area.y}
-          width={area.width}
-          height={area.height}
-          fill="none"
-          stroke="currentColor"
-          strokeDasharray="8 6"
-          className="text-black/35"
-        />
-      ) : null}
-    </svg>
+        {area ? (
+          <clipPath id={clipId}>
+            <rect x={area.x} y={area.y} width={area.width} height={area.height} />
+          </clipPath>
+        ) : null}
+        <g clipPath={area ? `url(#${clipId})` : undefined}>
+          {view.layers.map((layer, index) => {
+            const box = layerBox(layer);
+            const transform = `rotate(${box.angle} ${box.pivotX} ${box.pivotY})`;
+            if (layer.kind === 'image') {
+              const href = apiPathHref(layer.previewPath);
+              const broken = failed.has(layer.designAssetId);
+              return (
+                <g key={`${layer.designAssetId}-${index}`} transform={transform}>
+                  <g transform={flipTransform(layer)} opacity={layer.opacity}>
+                    {href && !broken ? (
+                      <image
+                        href={href}
+                        x={box.x}
+                        y={box.y}
+                        width={box.width}
+                        height={box.height}
+                        preserveAspectRatio="none"
+                        onError={() => setFailed((prev) => new Set(prev).add(layer.designAssetId))}
+                      />
+                    ) : (
+                      <rect
+                        x={box.x}
+                        y={box.y}
+                        width={box.width}
+                        height={box.height}
+                        fill="none"
+                        stroke="currentColor"
+                        className="text-black/45"
+                      />
+                    )}
+                  </g>
+                </g>
+              );
+            }
+            const fontSize = (layer.fontSize ?? 24) * (layer.scaleY ?? 1);
+            // The browser wraps the text inside the stored width, like the editor did, and
+            // honours the alignment; a text with no width grows to its content.
+            return (
+              <g key={`text-${index}`} transform={transform}>
+                <g transform={flipTransform(layer)} opacity={layer.opacity}>
+                  <foreignObject
+                    x={box.x}
+                    y={box.y}
+                    width={box.width > 0 ? box.width : PRINT_CANVAS_SIZE}
+                    height={Math.max(box.height, fontSize * 1.3)}
+                    overflow="visible"
+                  >
+                    <div
+                      style={{
+                        fontSize,
+                        lineHeight: (layer.lineHeight ?? 1.16) * FABRIC_FONT_HEIGHT_FACTOR,
+                        fontFamily: layer.fontFamily,
+                        fontWeight: layer.fontWeight,
+                        fontStyle: layer.fontStyle === 'italic' ? 'italic' : undefined,
+                        textDecoration: textDecoration(layer),
+                        // Fabric's charSpacing is in thousandths of an em.
+                        letterSpacing: layer.charSpacing
+                          ? `${layer.charSpacing / 1000}em`
+                          : undefined,
+                        color: layer.fill ?? 'inherit',
+                        backgroundColor: layer.textBackgroundColor ?? layer.backgroundColor,
+                        textAlign: toTextAlign(layer.textAlign),
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {layer.text}
+                    </div>
+                  </foreignObject>
+                </g>
+              </g>
+            );
+          })}
+        </g>
+        {area ? (
+          <rect
+            x={area.x}
+            y={area.y}
+            width={area.width}
+            height={area.height}
+            fill="none"
+            stroke="currentColor"
+            strokeDasharray="8 6"
+            className="text-black/35"
+          />
+        ) : null}
+      </svg>
+      {drawnTemplate.length > 0 ? null : (
+        <p data-testid="print-side-no-product" className="text-xs text-black/55">
+          No product picture for this side: the layout is shown on its own.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -358,12 +370,6 @@ export function OrderPrintFiles({
                 view={view}
                 template={productPreview?.views.find((v) => v.productViewId === view.productViewId)}
               />
-              {productPreview?.views.find((v) => v.productViewId === view.productViewId)
-                ?.templateLayers.length ? null : (
-                <p data-testid="print-side-no-product" className="text-xs text-black/55">
-                  No product picture for this side: the layout is shown on its own.
-                </p>
-              )}
               {view.printArea ? null : (
                 <p className="text-xs text-black/55">No print area is set for this side.</p>
               )}

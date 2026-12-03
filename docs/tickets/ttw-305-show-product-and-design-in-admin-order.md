@@ -1,7 +1,7 @@
 # TTW-305 — Show the product photo and the design on it in the admin order page
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** In review\
 **Risk:** Standard\
 **Blocked by:** None\
 **Blocks:** None
@@ -63,11 +63,11 @@ The API (`OrdersService.findOneForAdmin`) selects no `ProductImage` and no templ
 
 ## Acceptance criteria
 
-- [ ] Each item of an admin order shows the product photo of the ordered colour.
-- [ ] Each design side shows the design on the product's template, clipped to the print area, matching the customer's workshop.
-- [ ] Archived product, product without template, broken image: the page still renders with a clear fallback.
-- [ ] Required quality gates pass with evidence recorded below.
-- [ ] OpenAPI and shared types regenerated.
+- [x] Each item of an admin order shows the product photo of the ordered colour (browser walkthrough, e2e).
+- [x] Each design side shows the design on the product's template, clipped to the print area, matching the customer's workshop (browser walkthrough; not compared pixel by pixel).
+- [x] Archived product, product without template, broken image: the page still renders with a clear fallback (API e2e; the fallback note reads what is really drawn).
+- [ ] Required quality gates pass with evidence recorded below (Playwright and coverage gates not run yet).
+- [x] OpenAPI and shared types regenerated.
 
 ## Review follow-ups (2026-12-03)
 
@@ -99,6 +99,18 @@ image, `data:` pictures (dev seed). Verdict: go.
    photo missing for another size of the ordered colour (important), no acceptance test (nit), repeated
    templates in the payload (nit), `productPreview` not typed in OpenAPI (nit). All four handled, see
    "Review follow-ups". Not re-reviewed after the fixes.
+2. Independent review by a fresh agent (no shared context), 2026-12-03, read-only, over TTW-305 and TTW-306.
+   Verdict FAIL conditional: no production bug; the Playwright assertion on the template was too weak
+   (`svg image` also matched the design layer), the tickets claimed evidence not obtained, tint spellings
+   with 4 or 8 digits were ignored, the fallback note ignored layers refused or failing to load, no API e2e
+   for REPLACE_IMAGE or for a photo of another colour only. Fixed on `claude/ttw-305-review-fixes`: the
+   assertion now targets the PNG data-URL template image, `safeTintHex` takes `#rgba` and `#rrggbbaa`, the
+   note is computed from the layers really drawn, a real-Postgres e2e covers REPLACE_IMAGE and the
+   other-colour tint and photo. Left open: Playwright and coverage gates not run; the TINT filter keeps a
+   slightly lighter edge on semi-transparent pixels than Fabric's (cosmetic); `loadPhotoRows` does not
+   filter images by scan or moderation status, like the product pages. A picture tied to no variant (a
+   template image included) can be the shared photo, as on the customer's product page. Not re-reviewed
+   after these fixes.
 
 ## Verification evidence
 
