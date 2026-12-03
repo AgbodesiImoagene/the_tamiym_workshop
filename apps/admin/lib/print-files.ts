@@ -87,6 +87,59 @@ export interface PrintFiles {
   views: PrintView[];
 }
 
+/** TTW-305: one template layer of a side, already in the colour that was ordered. */
+export interface PreviewTemplateLayer {
+  id: string;
+  blendMode: string;
+  opacity: number;
+  imageUrl: string;
+  /** Hex colour the layer is tinted with, or null. */
+  tintHex: string | null;
+}
+
+export interface PreviewView {
+  productViewId: string;
+  /** From the back to the front. */
+  templateLayers: PreviewTemplateLayer[];
+}
+
+/** TTW-305: the product photo and the template of each side, read live from the product. */
+export interface ProductPreview {
+  photoUrl: string | null;
+  views: PreviewView[];
+}
+
+/** The CSS `mix-blend-mode` of a template layer; the API sends the Prisma `BlendMode` names. */
+export function cssBlendMode(blendMode: string): string {
+  const known: Record<string, string> = {
+    MULTIPLY: 'multiply',
+    SCREEN: 'screen',
+    OVERLAY: 'overlay',
+    DARKEN: 'darken',
+    LIGHTEN: 'lighten',
+  };
+  return known[blendMode] ?? 'normal';
+}
+
+/** A tint colour the page may paint: `#rgb` or `#rrggbb` only, never free text. */
+export function safeTintHex(value: string | null): string | null {
+  return value && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : null;
+}
+
+/**
+ * Product pictures are drawn only from http(s) or root-relative addresses, or from a raster
+ * `data:` image (the dev seed stores its pictures that way). Never SVG, never any other scheme.
+ */
+export function safeImageHref(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const rasterData = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value);
+  return rasterData ||
+    /^https?:\/\//i.test(value) ||
+    (value.startsWith('/') && !value.startsWith('//'))
+    ? value
+    : null;
+}
+
 const API_BASE_URL = () => process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1';
 
 /** Address of a stable API path such as `/design-assets/<id>/file?variant=display`. */

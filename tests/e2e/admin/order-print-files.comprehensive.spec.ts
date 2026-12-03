@@ -58,6 +58,30 @@ describeViewportMatrix('Admin order print files @comprehensive @admin @critical'
     await assertVisibleControlsEnabled(adminPage.locator('main'));
   });
 
+  test('the item shows its product photo and the design on the product template (TTW-305)', async ({
+    adminPage,
+  }) => {
+    await standInForStoredPreview(adminPage);
+    await adminPage.goto(`/admin/orders/${E2E_ORDER_PROCESSING_ID}`);
+    await expect(adminPage.getByRole('heading', { name: /Order detail/i })).toBeVisible();
+
+    // The seeded hoodie has a photo: the item row shows it as a picture.
+    await expect(adminPage.getByTestId('item-photo').first().getByRole('img')).toBeVisible();
+
+    // The front side has a template layer (the hoodie photo): the design sits on it and there
+    // is no "no product picture" note. The back side has none: the note says so.
+    const front = adminPage.getByTestId('print-side-front');
+    const back = adminPage.getByTestId('print-side-back');
+    await expect(
+      front.getByRole('img', { name: /Layout preview of the Front side/i })
+    ).toBeVisible();
+    await expect(front.locator('svg image').first()).toBeVisible();
+    await expect(front.getByTestId('print-side-no-product')).toHaveCount(0);
+    await expect(back.getByTestId('print-side-no-product')).toHaveText(
+      'No product picture for this side: the layout is shown on its own.'
+    );
+  });
+
   test('the original file opens through a fresh signed link', async ({ adminPage }) => {
     await standInForStoredPreview(adminPage);
     // The link comes from the real API. The new tab is replaced by a stub window, so we can

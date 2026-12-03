@@ -59,11 +59,22 @@ import type { OrderItemDisplaySnapshots } from './order-item-snapshot';
 import {
   buildDesignSnapshot,
   designAssetIdsOf,
+  viewIdsOf,
   toAdminPrintFiles,
   type DesignSnapshot,
   type PrintFileFacts,
 } from './order-item-design-snapshot';
-import { ShipmentDirection, ShipmentStatus } from '../generated/prisma/enums';
+import {
+  MediaDerivativeType,
+  ShipmentDirection,
+  ShipmentStatus,
+} from '../generated/prisma/enums';
+import { isColorOptionCode } from '../products/color-option';
+import { resolveDerivativeUrl } from '../products/derivative-url';
+import {
+  buildProductPreview,
+  type AdminProductPreview,
+} from './order-item-product-preview';
 
 import {
   IDEMPOTENCY_KEY_PAYLOAD_MISMATCH,
@@ -1126,7 +1137,148 @@ export class OrdersService {
     if (!order) {
       throw new NotFoundException('Order not found');
     }
-    return this.withPrintFiles(order);
+    const previews = await this.productPreviewsFor(order.items);
+    return this.withPrintFiles(order, previews);
+  }
+
+  /**
+   * TTW-305: the product photo and, per side, the template layers of the colour that was
+   * ordered, so the admin sees the design on the product as the customer's workshop does.
+   * Read live from the product (the template is not frozen, unlike the design), in one
+   * query per kind for the whole order, and never required to be ACTIVE: an order on an
+   * archived product must still show. A missing image only leaves the preview empty.
+   */
+  private async productPreviewsFor(
+    items: Array<{
+      id: string;
+      productId: string;
+      variantId: string;
+      designSnapshot: Prisma.JsonValue | null;
+    }>,
+  ): Promise<Map<string, AdminProductPreview>> {
+    const previews = new Map<string, AdminProductPreview>();
+    if (items.length === 0) return previews;
+    const productIds = [...new Set(items.map((item) => item.productId))];
+    // Only the sides of the frozen designs: an item without a design needs no template, and the
+    // answer stays small.
+    const viewIds = [
+      ...new Set(items.flatMap((item) => viewIdsOf(item.designSnapshot))),
+    ];
+    const derivatives = { select: { type: true, url: true } };
+    const imageOf = {
+      select: { mediaAsset: { select: { derivatives } } },
+    };
+
+    const [images, optionValues, views] = await Promise.all([
+      this.prisma.productImage.findMany({
+        where: { productId: { in: productIds } },
+        orderBy: { sortOrder: 'asc' },
+        select: {
+          id: true,
+          productId: true,
+          variantId: true,
+          sortOrder: true,
+          mediaAsset: { select: { derivatives } },
+        },
+      }),
+      // Every variant of the products: the ordered colour is shared by its other sizes.
+      this.prisma.variantOptionValue.findMany({
+        where: { variant: { productId: { in: productIds } } },
+        select: {
+          variantId: true,
+          optionValueId: true,
+          option: { select: { code: true } },
+        },
+      }),
+      viewIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.productView.findMany({
+            where: { productId: { in: productIds }, id: { in: viewIds } },
+            orderBy: { sortOrder: 'asc' },
+            select: {
+              id: true,
+              productId: true,
+              templateLayers: {
+                select: {
+                  id: true,
+                  blendMode: true,
+                  opacity: true,
+                  zIndex: true,
+                  image: imageOf,
+                },
+              },
+              templateEffects: {
+                select: {
+                  optionValueId: true,
+                  templateLayerId: true,
+                  effectType: true,
+                  tintHex: true,
+                  replacementImage: imageOf,
+                },
+              },
+            },
+          }),
+    ]);
+
+    const display = MediaDerivativeType.DISPLAY;
+    for (const item of items) {
+      const own = optionValues.filter(
+        (row) => row.variantId === item.variantId,
+      );
+      const colourValueIds = own
+        .filter((row) => isColorOptionCode(row.option.code))
+        .map((row) => row.optionValueId);
+      const sameColourVariantIds = [
+        ...new Set(
+          optionValues
+            .filter((row) => colourValueIds.includes(row.optionValueId))
+            .map((row) => row.variantId),
+        ),
+      ];
+      previews.set(
+        item.id,
+        buildProductPreview({
+          variantId: item.variantId,
+          sameColourVariantIds,
+          onlyViewIds: viewIdsOf(item.designSnapshot),
+          optionValueIds: own.map((row) => row.optionValueId),
+          images: images
+            .filter((image) => image.productId === item.productId)
+            .map((image) => ({
+              id: image.id,
+              variantId: image.variantId,
+              sortOrder: image.sortOrder,
+              url: resolveDerivativeUrl(image.mediaAsset?.derivatives, display),
+            })),
+          views: views
+            .filter((view) => view.productId === item.productId)
+            .map((view) => ({
+              id: view.id,
+              templateLayers: view.templateLayers.map((layer) => ({
+                id: layer.id,
+                blendMode: layer.blendMode,
+                opacity: layer.opacity,
+                zIndex: layer.zIndex,
+                imageUrl: resolveDerivativeUrl(
+                  layer.image?.mediaAsset?.derivatives,
+                  display,
+                ),
+              })),
+              effects: view.templateEffects.map((effect) => ({
+                optionValueId: effect.optionValueId,
+                templateLayerId: effect.templateLayerId,
+                effectType: effect.effectType,
+                tintHex: effect.tintHex,
+                replacementImageUrl: resolveDerivativeUrl(
+                  effect.replacementImage?.mediaAsset?.derivatives,
+                  display,
+                ),
+              })),
+            })),
+        }),
+      );
+    }
+    return previews;
   }
 
   /**
@@ -1135,8 +1287,10 @@ export class OrdersService {
    * query. Items without a copy get `printFiles: null`.
    */
   private async withPrintFiles<
-    T extends { items: Array<{ designSnapshot: Prisma.JsonValue | null }> },
-  >(order: T) {
+    T extends {
+      items: Array<{ id: string; designSnapshot: Prisma.JsonValue | null }>;
+    },
+  >(order: T, previews: Map<string, AdminProductPreview>) {
     const assetIds = [
       ...new Set(
         order.items.flatMap((item) => designAssetIdsOf(item.designSnapshot)),
@@ -1174,6 +1328,7 @@ export class OrdersService {
       items: order.items.map(({ designSnapshot, ...item }) => ({
         ...item,
         printFiles: toAdminPrintFiles(designSnapshot, facts),
+        productPreview: previews.get(item.id) ?? null,
       })),
     };
   }
