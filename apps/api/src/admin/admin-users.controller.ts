@@ -79,7 +79,11 @@ export class AdminUsersController {
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiResponse({ status: 200, description: 'Updated user' })
-  @ApiResponse({ status: 400, description: 'Bad request (e.g. last admin)' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad request: last admin, missing or invalid reason, or an ADMIN grant to an account that is not active or has an unverified email',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

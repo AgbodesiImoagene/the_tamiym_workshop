@@ -5361,7 +5361,7 @@ export interface components {
             subjectTemplate?: Record<string, never>;
         };
         UpdateAdminUserRoleDto: {
-            /** @description Required when promoting CUSTOMER → ORGANIZER (creates equivalent APPROVED application). */
+            /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log). */
             reason?: string;
             /** @enum {string} */
             role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -11762,7 +11762,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Required when promoting CUSTOMER → ORGANIZER (creates equivalent APPROVED application). */
+                    /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log). */
                     reason?: string;
                     /** @enum {string} */
                     role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -11777,7 +11777,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Bad request (e.g. last admin) */
+            /** @description Bad request: last admin, missing or invalid reason, or an ADMIN grant to an account that is not active or has an unverified email */
             400: {
                 headers: {
                     [name: string]: unknown;

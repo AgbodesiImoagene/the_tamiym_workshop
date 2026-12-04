@@ -156,6 +156,27 @@ export class AdminUsersService {
       return target;
     }
 
+    // TTW-314: granting ADMIN is deliberate and must be able to sign in afterwards.
+    const grantingAdmin = newRole === UserRole.ADMIN;
+    const adminReason = reason?.trim() ?? '';
+    if (grantingAdmin) {
+      if (target.status !== UserStatus.ACTIVE) {
+        throw new BadRequestException(
+          'Only an active account can be made an admin.',
+        );
+      }
+      if (!target.emailVerifiedAt) {
+        throw new BadRequestException(
+          'This account has not verified its email, so it could never sign in as an admin.',
+        );
+      }
+      if (adminReason.length < 10 || adminReason.length > 500) {
+        throw new BadRequestException(
+          'A reason of 10 to 500 characters is required to grant admin access.',
+        );
+      }
+    }
+
     if (target.role === UserRole.ADMIN && newRole !== UserRole.ADMIN) {
       const adminCount = await this.prisma.user.count({
         where: {
@@ -211,8 +232,9 @@ export class AdminUsersService {
       targetId: targetUserId,
       before: { role: target.role },
       after: { role: newRole },
-      note:
-        target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER
+      note: grantingAdmin
+        ? `Admin granted ADMIN access: ${adminReason}`
+        : target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER
           ? 'Admin CUSTOMER→ORGANIZER override'
           : 'Admin changed user role',
       source: AuditSource.ADMIN_API,
