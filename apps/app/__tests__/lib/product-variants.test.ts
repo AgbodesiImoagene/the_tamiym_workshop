@@ -206,6 +206,21 @@ describe('imagesForColor', () => {
     expect(imagesForColor(detail, red).map((image) => image.url)).toEqual(['/main.png']);
   });
 
+  it('shows the shared photo of a product that has no variant (TTW-309)', () => {
+    const detail = product([], imageList);
+
+    expect(imagesForColor(detail, undefined).map((image) => image.url)).toEqual(['/generic.png']);
+  });
+
+  it('shows the main image of a product that has no variant and no shared photo (TTW-309)', () => {
+    const detail: DashboardProductDetail = {
+      ...product([], [{ id: 'i1', variantId: 'v1', url: '/other-colour.png', altText: null }]),
+      productImageRoles: [{ image: { id: 'm1', url: '/main.png', altText: null } }],
+    };
+
+    expect(imagesForColor(detail, undefined).map((image) => image.url)).toEqual(['/main.png']);
+  });
+
   it('returns nothing when the product has no usable image', () => {
     const detail = product([variant('v9', ['RED', 'Red'], ['S', 'S'])]);
     const [red] = groupVariantsByColor(detail);

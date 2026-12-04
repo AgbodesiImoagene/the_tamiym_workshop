@@ -103,7 +103,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
   const groups = useMemo(() => (product ? groupVariantsByColor(product) : []), [product]);
   const activeGroup = groups.find((group) => group.code === selectedColor) ?? groups[0];
   const images = useMemo(
-    () => (product && activeGroup ? imagesForColor(product, activeGroup) : []),
+    () => (product ? imagesForColor(product, activeGroup) : []),
     [product, activeGroup]
   );
   const price = product ? headlinePrice(product, activeGroup) : null;
