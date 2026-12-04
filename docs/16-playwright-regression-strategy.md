@@ -59,7 +59,7 @@ Each row needs happy-path, validation/error, authorization and responsive covera
 | Admin catalog         | category/product CRUD, variants/options, media roles, workshop views/print areas/layers/effects, pricing, inventory and destructive confirmations                                                                                                           |
 | Admin commerce        | order search/filter/detail, legal status transitions, refund states, inventory consequences, customer notification evidence                                                                                                                                 |
 | Admin fundraising     | campaign queue/detail, moderation, activate/reject/disable, payout policy, payout preview/create/approve/execute/retry and two-person manual adjustment                                                                                                     |
-| Admin operations      | media moderation, discounts, bulk pricing, shipping zones/rules/rates, notification routes/broadcast, team roles/last-admin rule, site settings, analytics filters and CSV export                                                                           |
+| Admin operations      | media moderation, discounts, bulk pricing, shipping zones/rules/rates, notification routes/broadcast, admin team (admins only, add/remove, last-admin rule), site settings, analytics filters and CSV export                                                |
 
 ## Canonical cross-surface journeys
 

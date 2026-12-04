@@ -17,7 +17,6 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
@@ -27,6 +26,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { AdminUsersService } from './admin-users.service';
 import { UpdateAdminUserRoleDto } from './dto/update-admin-user-role.dto';
+import { ListAdminUsersQueryDto } from './dto/list-admin-users-query.dto';
 
 @ApiTags('Admin')
 @Controller('admin/users')
@@ -37,20 +37,16 @@ export class AdminUsersController {
 
   @Get()
   @ApiOperation({ summary: 'Search users (admin)' })
-  @ApiQuery({
-    name: 'q',
-    required: false,
-    description: 'Email or name substring',
-  })
-  @ApiQuery({ name: 'take', required: false, description: 'Max rows (1–100)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiResponse({ status: 200, description: 'Matching users' })
+  @ApiResponse({ status: 400, description: 'Invalid role filter' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async search(@Query('q') q?: string, @Query('take') take?: string) {
+  async search(@Query() query: ListAdminUsersQueryDto) {
+    const { q, take, role } = query;
     const n = take !== undefined && take !== '' ? Number(take) : 50;
-    return this.adminUsers.searchUsers(q, Number.isFinite(n) ? n : 50);
+    return this.adminUsers.searchUsers(q, Number.isFinite(n) ? n : 50, role);
   }
 
   @Patch(':id/role')
