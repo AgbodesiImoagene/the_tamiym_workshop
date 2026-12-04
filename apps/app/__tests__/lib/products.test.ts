@@ -37,6 +37,22 @@ describe('getDashboardProducts', () => {
   });
 });
 
+describe('getDashboardProducts search (TTW-307)', () => {
+  it('sends the search term with the other filters, encoded', async () => {
+    getMock.mockResolvedValue([]);
+    await getDashboardProducts({ categorySlug: 'apparel', search: 'campus hoodie', limit: 13 });
+    expect(getMock).toHaveBeenCalledWith(
+      '/products?categorySlug=apparel&search=campus+hoodie&limit=13'
+    );
+  });
+
+  it('omits an empty or blank search', async () => {
+    getMock.mockResolvedValue([]);
+    await getDashboardProducts({ search: '   ' });
+    expect(getMock).toHaveBeenCalledWith('/products');
+  });
+});
+
 describe('getAllDashboardProducts', () => {
   it('stops after a short first page', async () => {
     getMock.mockResolvedValueOnce(products(7));
