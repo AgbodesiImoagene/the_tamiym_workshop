@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable react-hooks/set-state-in-effect -- Search results intentionally seed editable role drafts. */
-
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import { searchAdminUsers, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
 import { authApi } from '@/lib/auth';
@@ -15,11 +13,6 @@ import {
   CardTitle,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Table,
   TableBody,
   TableCell,
@@ -28,171 +21,147 @@ import {
   TableRow,
 } from '@tamiym/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 
-const ROLE_OPTIONS = [UserRole.CUSTOMER, UserRole.ORGANIZER, UserRole.ADMIN] as const;
-
-function roleLabel(role: UserRole) {
-  switch (role) {
-    case UserRole.ADMIN:
-      return 'Admin';
-    case UserRole.ORGANIZER:
-      return 'Organizer';
-    default:
-      return 'Customer';
-  }
-}
+type PendingChange = { id: string; role: UserRole } | null;
 
 export default function AdminTeamPage() {
   const queryClient = useQueryClient();
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [draftRoles, setDraftRoles] = useState<Record<string, UserRole>>({});
-  const [rowError, setRowError] = useState<Record<string, string | null>>({});
+  const [pending, setPending] = useState<PendingChange>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    authApi.getMe().then((u) => {
-      if (!cancelled) setCurrentUserId(u.id);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
+  const currentUserId = meQuery.data?.id ?? null;
 
-  const usersQuery = useQuery({
-    queryKey: ['admin-users', appliedQuery],
-    queryFn: () =>
-      searchAdminUsers({
-        q: appliedQuery || undefined,
-        take: 50,
-      }),
+  const adminsQuery = useQuery({
+    queryKey: ['admin-users', 'admins'],
+    queryFn: () => searchAdminUsers({ role: UserRole.ADMIN, take: 100 }),
   });
+  const admins = adminsQuery.data ?? [];
 
-  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const candidatesQuery = useQuery({
+    queryKey: ['admin-users', 'candidates', appliedQuery],
+    queryFn: () => searchAdminUsers({ q: appliedQuery, take: 20 }),
+    enabled: appliedQuery.length > 0,
+  });
+  const candidates = (candidatesQuery.data ?? []).filter((u) => u.role !== UserRole.ADMIN);
 
-  useEffect(() => {
-    setDraftRoles((prev) => {
-      const next: Record<string, UserRole> = {};
-      let changed = false;
-      for (const u of users) {
-        const current = prev[u.id];
-        next[u.id] = current ?? u.role;
-        if (current === undefined) changed = true;
-      }
-      if (!changed && Object.keys(prev).length === users.length) {
-        return prev;
-      }
-      return next;
-    });
-  }, [users]);
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, role }: { id: string; role: UserRole }) => {
-      return updateAdminUserRole(id, role);
+  const roleMutation = useMutation({
+    mutationFn: ({ id, role }: { id: string; role: UserRole }) => updateAdminUserRole(id, role),
+    onSuccess: () => {
+      setPending(null);
+      setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData<AdminDirectoryUser[] | undefined>(
-        ['admin-users', appliedQuery],
-        (old) => old?.map((u) => (u.id === updated.id ? { ...u, ...updated } : u))
-      );
-      setDraftRoles((d) => ({ ...d, [updated.id]: updated.role }));
-      setRowError((e) => ({ ...e, [updated.id]: null }));
-    },
-    onError: (err: Error & { message?: string }, { id }) => {
-      setRowError((e) => ({
-        ...e,
-        [id]: err.message ?? 'Update failed',
-      }));
+    onError: (err: Error) => {
+      setPending(null);
+      setError(err.message || 'Update failed');
     },
   });
 
-  const applySearch = useCallback(() => {
+  function applySearch() {
+    setError(null);
+    setPending(null);
     setAppliedQuery(searchDraft.trim());
-  }, [searchDraft]);
+  }
 
-  const dirtyById = useMemo(() => {
-    const m: Record<string, boolean> = {};
-    for (const u of users) {
-      const draft = draftRoles[u.id];
-      m[u.id] = draft !== undefined && draft !== u.role;
+  function renderConfirm(user: AdminDirectoryUser, role: UserRole, label: string) {
+    const isPending = pending?.id === user.id && pending.role === role;
+    if (!isPending) {
+      return (
+        <Button
+          type="button"
+          size="sm"
+          variant={role === UserRole.ADMIN ? 'default' : 'outline'}
+          className="rounded-lg"
+          disabled={roleMutation.isPending}
+          onClick={() => {
+            setError(null);
+            setPending({ id: user.id, role });
+          }}
+        >
+          {label}
+        </Button>
+      );
     }
-    return m;
-  }, [users, draftRoles]);
+    return (
+      <div className="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="rounded-lg"
+          disabled={roleMutation.isPending}
+          onClick={() => roleMutation.mutate({ id: user.id, role })}
+        >
+          Confirm
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="rounded-lg"
+          disabled={roleMutation.isPending}
+          onClick={() => setPending(null)}
+        >
+          Cancel
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <AdminShell
       activeNav="team"
-      title="Admins & roles"
-      description="Search users and grant or revoke admin access. Removing the last admin is blocked. Role changes sign the user out of other sessions (refresh tokens are cleared)."
+      title="Admin team"
+      description="Staff who can sign in to this console. Granting or removing admin access signs that person out of their other sessions. The last admin cannot be removed."
     >
       <div className="space-y-6">
-        <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-          <CardHeader>
-            <CardTitle>Find users</CardTitle>
-            <CardDescription>
-              Search by email or name. Leave blank to list the most recently created accounts (up to
-              50).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="user-search">Search</Label>
-              <Input
-                id="user-search"
-                value={searchDraft}
-                onChange={(e) => setSearchDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') applySearch();
-                }}
-                placeholder="email or name"
-                className="rounded-xl"
-              />
-            </div>
-            <Button
-              type="button"
-              className="rounded-xl"
-              onClick={applySearch}
-              disabled={usersQuery.isFetching}
-            >
-              Search
-            </Button>
-          </CardContent>
-        </Card>
+        {error ? (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        ) : null}
 
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
-            <CardTitle>Users</CardTitle>
-            <CardDescription>
-              Any admin can change another user&apos;s role. You cannot remove admin from the only
-              remaining admin account.
-            </CardDescription>
+            <CardTitle>Admins</CardTitle>
+            <CardDescription>Everyone with admin access today.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {usersQuery.isError && (
-              <p className="text-sm text-red-600">Could not load users. Try again.</p>
-            )}
-            {usersQuery.isLoading ? (
+            {adminsQuery.isError ? (
+              <div className="space-y-2">
+                <p className="text-sm text-red-600">Could not load admins.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-lg"
+                  onClick={() => void adminsQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : adminsQuery.isLoading ? (
               <p className="text-sm text-black/60">Loading…</p>
-            ) : users.length === 0 ? (
-              <p className="text-sm text-black/60">No users match this search.</p>
+            ) : admins.length === 0 ? (
+              <p className="text-sm text-black/60">No admins found.</p>
             ) : (
               <div className="rounded-xl border border-black/8">
-                <Table className="min-w-[640px]">
+                <Table className="min-w-[560px]">
                   <TableHeader className="border-b border-black/8 bg-black/[0.02] text-xs uppercase tracking-wide text-black/55">
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="px-4 py-3 font-semibold">User</TableHead>
+                      <TableHead className="px-4 py-3 font-semibold">Admin</TableHead>
                       <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
                       <TableHead className="px-4 py-3 font-semibold">Joined</TableHead>
-                      <TableHead className="px-4 py-3 font-semibold">Role</TableHead>
-                      <TableHead className="px-4 py-3 font-semibold"> </TableHead>
+                      <TableHead className="px-4 py-3 font-semibold">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users.map((u) => {
-                      const draft = draftRoles[u.id] ?? u.role;
-                      const dirty = dirtyById[u.id];
+                    {admins.map((u) => {
                       const isSelf = currentUserId === u.id;
                       return (
                         <TableRow key={u.id} className="border-b border-black/6 last:border-0">
@@ -206,44 +175,15 @@ export default function AdminTeamPage() {
                                 </span>
                               ) : null}
                             </div>
-                            {rowError[u.id] ? (
-                              <p className="mt-1 text-xs text-red-600">{rowError[u.id]}</p>
-                            ) : null}
                           </TableCell>
                           <TableCell className="px-4 py-3 text-black/70">{u.status}</TableCell>
                           <TableCell className="px-4 py-3 text-black/70">
                             {formatAdminDate(u.createdAt)}
                           </TableCell>
-                          <TableCell className="px-4 py-3">
-                            <Select
-                              value={draft}
-                              onValueChange={(val) =>
-                                setDraftRoles((d) => ({ ...d, [u.id]: val as UserRole }))
-                              }
-                              disabled={updateMutation.isPending}
-                            >
-                              <SelectTrigger className="w-full max-w-[11rem] rounded-lg">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {ROLE_OPTIONS.map((r) => (
-                                  <SelectItem key={r} value={r}>
-                                    {roleLabel(r)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
                           <TableCell className="px-4 py-3 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="rounded-lg"
-                              disabled={!dirty || updateMutation.isPending}
-                              onClick={() => updateMutation.mutate({ id: u.id, role: draft })}
-                            >
-                              Update
-                            </Button>
+                            {isSelf
+                              ? null
+                              : renderConfirm(u, UserRole.CUSTOMER, 'Remove admin access')}
                           </TableCell>
                         </TableRow>
                       );
@@ -251,6 +191,62 @@ export default function AdminTeamPage() {
                   </TableBody>
                 </Table>
               </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+          <CardHeader>
+            <CardTitle>Add an admin</CardTitle>
+            <CardDescription>
+              Search an existing account by email or name, then grant admin access.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="admin-candidate-search">Search accounts</Label>
+                <Input
+                  id="admin-candidate-search"
+                  value={searchDraft}
+                  onChange={(e) => setSearchDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applySearch();
+                  }}
+                  placeholder="email or name"
+                  className="rounded-xl"
+                />
+              </div>
+              <Button
+                type="button"
+                className="rounded-xl"
+                onClick={applySearch}
+                disabled={candidatesQuery.isFetching}
+              >
+                Search
+              </Button>
+            </div>
+
+            {appliedQuery.length === 0 ? null : candidatesQuery.isError ? (
+              <p className="text-sm text-red-600">Could not search accounts. Try again.</p>
+            ) : candidatesQuery.isLoading ? (
+              <p className="text-sm text-black/60">Searching…</p>
+            ) : candidates.length === 0 ? (
+              <p className="text-sm text-black/60">No non-admin account matches this search.</p>
+            ) : (
+              <ul className="divide-y divide-black/6 rounded-xl border border-black/8">
+                {candidates.map((u) => (
+                  <li key={u.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <div>
+                      <div className="font-medium text-tamiym-blue">{u.email}</div>
+                      <div className="text-sm text-black/55">
+                        {u.firstName} {u.lastName}
+                      </div>
+                    </div>
+                    {renderConfirm(u, UserRole.ADMIN, 'Make admin')}
+                  </li>
+                ))}
+              </ul>
             )}
           </CardContent>
         </Card>

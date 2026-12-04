@@ -79,7 +79,7 @@ const secondaryNavItems: AdminNavItem[] = [
     href: '/admin/notifications',
     hint: 'Operational alerts',
   },
-  { key: 'team', label: 'Admins', href: '/admin/team', hint: 'User roles' },
+  { key: 'team', label: 'Admin team', href: '/admin/team', hint: 'Staff & access' },
   { key: 'settings', label: 'Settings', href: '/admin/settings/site', hint: 'Site policies' },
 ];
 

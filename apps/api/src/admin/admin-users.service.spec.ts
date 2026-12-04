@@ -51,6 +51,46 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('searchUsers', () => {
+    it('excludes deleted users and orders newest first (current behaviour)', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers();
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({ status: { not: UserStatus.DELETED } });
+      expect(args.orderBy).toEqual({ createdAt: 'desc' });
+      expect(args.take).toBe(50);
+    });
+
+    it('matches email or name and clamps take to 1..100', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers('  ann ', 500);
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(100);
+      expect(args.where.OR).toHaveLength(3);
+      expect(args.where.OR[0]).toEqual({
+        email: { contains: 'ann', mode: 'insensitive' },
+      });
+    });
+
+    it('filters by role when given', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers(undefined, 50, UserRole.ADMIN);
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        status: { not: UserStatus.DELETED },
+        role: UserRole.ADMIN,
+      });
+    });
+
+    it('combines the role filter with the text search', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers('ann', 50, UserRole.ADMIN);
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where.role).toBe(UserRole.ADMIN);
+      expect(args.where.OR).toHaveLength(3);
+    });
+  });
+
   it('setUserRole throws when user missing', async () => {
     prisma.user.findFirst.mockResolvedValue(null);
     await expect(

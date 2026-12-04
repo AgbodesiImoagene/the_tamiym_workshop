@@ -4,6 +4,36 @@ import { AdminUsersService } from './admin-users.service';
 import { UserRole } from '../generated/prisma/enums';
 
 describe('AdminUsersController', () => {
+  it('search forwards q, take and role to the service', async () => {
+    const adminUsers = { searchUsers: jest.fn().mockResolvedValue([]) };
+    const module = await Test.createTestingModule({
+      controllers: [AdminUsersController],
+      providers: [{ provide: AdminUsersService, useValue: adminUsers }],
+    }).compile();
+    const controller = module.get(AdminUsersController);
+    await controller.search({ q: 'ann', take: '20', role: UserRole.ADMIN });
+    expect(adminUsers.searchUsers).toHaveBeenCalledWith(
+      'ann',
+      20,
+      UserRole.ADMIN,
+    );
+  });
+
+  it('search keeps the default take of 50 and no role filter', async () => {
+    const adminUsers = { searchUsers: jest.fn().mockResolvedValue([]) };
+    const module = await Test.createTestingModule({
+      controllers: [AdminUsersController],
+      providers: [{ provide: AdminUsersService, useValue: adminUsers }],
+    }).compile();
+    const controller = module.get(AdminUsersController);
+    await controller.search({});
+    expect(adminUsers.searchUsers).toHaveBeenCalledWith(
+      undefined,
+      50,
+      undefined,
+    );
+  });
+
   it('resetMfa delegates to the service', async () => {
     const adminUsers = {
       resetUserMfa: jest.fn().mockResolvedValue({ reset: true }),

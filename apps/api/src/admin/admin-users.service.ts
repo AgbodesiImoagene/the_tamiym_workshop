@@ -46,13 +46,18 @@ export class AdminUsersService {
     private readonly organizerApplications: OrganizerApplicationsService,
   ) {}
 
-  async searchUsers(q?: string, take = 50): Promise<AdminUserListRow[]> {
+  async searchUsers(
+    q?: string,
+    take = 50,
+    role?: UserRole,
+  ): Promise<AdminUserListRow[]> {
     const trimmed = q?.trim();
     const limit = Math.min(Math.max(take, 1), 100);
 
     return this.prisma.user.findMany({
       where: {
         status: { not: UserStatus.DELETED },
+        ...(role ? { role } : {}),
         ...(trimmed
           ? {
               OR: [

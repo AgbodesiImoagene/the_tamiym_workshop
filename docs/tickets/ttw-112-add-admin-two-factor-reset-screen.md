@@ -14,7 +14,7 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 ## Proposal
 
-- Add the action to the Team screen, calling `POST /v1/admin/users/{id}/mfa/reset`, with a confirmation and a reason if the API asks for one.
+- Add the action to the Admin team screen (`/admin/team`), calling `POST /v1/admin/users/{id}/mfa/reset`, with a confirmation and a reason if the API asks for one.
 
 ## Invariants
 

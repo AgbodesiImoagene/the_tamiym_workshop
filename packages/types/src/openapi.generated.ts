@@ -5835,6 +5835,8 @@ export interface components {
             /** @enum {string} */
             currency?: "NGN";
         };
+        /** @enum {string} */
+        UserRole: "ADMIN" | "CUSTOMER" | "ORGANIZER";
         VerifyEmailDto: {
             /**
              * @description Email verification token
@@ -11596,6 +11598,8 @@ export interface operations {
                 q?: string;
                 /** @description Max rows (1–100) */
                 take?: string;
+                /** @description Only return users with this role */
+                role?: "ADMIN" | "CUSTOMER" | "ORGANIZER";
             };
             header?: never;
             path?: never;
@@ -11605,6 +11609,13 @@ export interface operations {
         responses: {
             /** @description Matching users */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid role filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

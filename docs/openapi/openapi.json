@@ -5206,6 +5206,14 @@
         },
         "type": "object"
       },
+      "UserRole": {
+        "enum": [
+          "ADMIN",
+          "CUSTOMER",
+          "ORGANIZER"
+        ],
+        "type": "string"
+      },
       "VerifyEmailDto": {
         "properties": {
           "token": {
@@ -14595,6 +14603,21 @@
             "name": "take",
             "required": false,
             "schema": {
+              "default": 50,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only return users with this role",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ADMIN",
+                "CUSTOMER",
+                "ORGANIZER"
+              ],
               "type": "string"
             }
           }
@@ -14602,6 +14625,9 @@
         "responses": {
           "200": {
             "description": "Matching users"
+          },
+          "400": {
+            "description": "Invalid role filter"
           },
           "401": {
             "description": "Unauthorized"
