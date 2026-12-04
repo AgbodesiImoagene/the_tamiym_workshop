@@ -1,0 +1,75 @@
+/**
+ * TTW-307: the product list can be searched by name.
+ */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import DashboardProductsPage from '@/app/dashboard/products/page';
+import { getDashboardCategories, getDashboardProducts } from '@/lib/products';
+
+jest.mock('@/lib/current-user', () => ({ useCurrentUser: () => ({ user: { id: 'u1' } }) }));
+jest.mock('@/components/product-card', () => ({
+  ProductCard: ({ product }: { product: { name: string } }) => <article>{product.name}</article>,
+}));
+jest.mock('@/lib/products', () => ({
+  getDashboardCategories: jest.fn(),
+  getDashboardProducts: jest.fn(),
+}));
+
+const productsMock = jest.mocked(getDashboardProducts);
+const categoriesMock = jest.mocked(getDashboardCategories);
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <DashboardProductsPage />
+    </QueryClientProvider>
+  );
+}
+
+const lastCall = () => productsMock.mock.calls[productsMock.mock.calls.length - 1][0];
+
+describe('Product list search', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    categoriesMock.mockResolvedValue([{ id: 'c1', name: 'Apparel', slug: 'apparel' }]);
+    productsMock.mockResolvedValue([{ id: 'p1', name: 'Campus Hoodie' }] as never);
+  });
+
+  it('waits for a pause in typing, then searches from page 1', async () => {
+    jest.useFakeTimers();
+    try {
+      renderPage();
+      const box = screen.getByRole('searchbox', { name: 'Search products' });
+      fireEvent.change(box, { target: { value: 'hoo' } });
+      fireEvent.change(box, { target: { value: 'hoodie' } });
+      expect(productsMock.mock.calls.every(([p]) => !p?.search)).toBe(true);
+
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      await waitFor(() => expect(lastCall()).toMatchObject({ search: 'hoodie', offset: 0 }));
+      expect(productsMock.mock.calls.filter(([p]) => p?.search === 'hoo')).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('says nothing matched and clears the search, without the preview cards', async () => {
+    renderPage();
+    await screen.findByText('Campus Hoodie');
+    productsMock.mockResolvedValue([]);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), {
+      target: { value: 'zzz' },
+    });
+
+    expect(await screen.findByText('No products match "zzz".')).toBeInTheDocument();
+    expect(screen.queryByText(/Preview/)).not.toBeInTheDocument();
+
+    productsMock.mockResolvedValue([{ id: 'p1', name: 'Campus Hoodie' }] as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('searchbox', { name: 'Search products' })).toHaveValue('');
+    expect(await screen.findByText('Campus Hoodie')).toBeInTheDocument();
+    expect(lastCall()?.search).toBeUndefined();
+  });
+});

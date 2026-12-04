@@ -66,6 +66,29 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     await expect(customerPage.getByText('Bulk Item 01')).toBeVisible();
   });
 
+  test('the list can be searched by product name (TTW-307)', async ({ customerPage }) => {
+    await customerPage.goto('/dashboard/products');
+    const search = customerPage.getByRole('searchbox', { name: 'Search products' });
+    const cards = customerPage.getByRole('link', { name: /^View product/ });
+
+    await search.fill('Hoodie');
+    await expect(cards).toHaveCount(1);
+    await expect(customerPage.getByText('Campus Hoodie', { exact: true })).toBeVisible();
+
+    // The search keeps the active category.
+    await customerPage.getByRole('tab', { name: 'Bulk Catalogue' }).click();
+    await expect(customerPage.getByText(/No products match/)).toBeVisible();
+
+    await search.fill('zzzznotaproduct');
+    const empty = customerPage.getByText('No products match "zzzznotaproduct".');
+    await expect(empty).toBeVisible();
+    await expect(customerPage.getByText(/Preview while catalog/)).toHaveCount(0);
+
+    await customerPage.getByRole('button', { name: 'Clear search' }).click();
+    await expect(search).toHaveValue('');
+    await expect(cards.first()).toBeVisible();
+  });
+
   test('each card shows its own colours and sizes, with no invented data (TTW-204)', async ({
     customerPage,
   }) => {

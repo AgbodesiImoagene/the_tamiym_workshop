@@ -5,13 +5,14 @@ import { ProductImagePlaceholder } from '@/components/product-image-placeholder'
 import { getDashboardCategories, getDashboardProducts } from '@/lib/products';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Tabs, TabsList, TabsTrigger } from '@tamiym/ui';
 import { useCurrentUser } from '@/lib/current-user';
 
 // Not a valid slug, so it can never collide with a real category.
 const ALL_CATEGORIES = '__all__';
 const PAGE_SIZE = 12;
+const SEARCH_DEBOUNCE_MS = 300;
 
 const previewCards = [
   { name: 'Classic Tee', subtitle: 'Preview while catalog is being published' },
@@ -23,6 +24,19 @@ export default function DashboardProductsPage() {
   const { user } = useCurrentUser();
   const [activeCategory, setActiveCategory] = useState<string>(ALL_CATEGORIES);
   const [page, setPage] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+
+  // One request per pause in typing, not one per key. A new search starts again at page 1.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === search) return;
+      setSearch(next);
+      setPage(0);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
   const categoriesQuery = useQuery({
     queryKey: ['dashboard-categories'],
@@ -34,9 +48,14 @@ export default function DashboardProductsPage() {
 
   // The API returns no total: ask for one extra product to know whether a next page exists.
   const productsQuery = useQuery({
-    queryKey: ['dashboard-products', categorySlug ?? ALL_CATEGORIES, page],
+    queryKey: ['dashboard-products', categorySlug ?? ALL_CATEGORIES, search, page],
     queryFn: () =>
-      getDashboardProducts({ categorySlug, limit: PAGE_SIZE + 1, offset: page * PAGE_SIZE }),
+      getDashboardProducts({
+        categorySlug,
+        search: search || undefined,
+        limit: PAGE_SIZE + 1,
+        offset: page * PAGE_SIZE,
+      }),
     enabled: !!user,
     placeholderData: keepPreviousData,
   });
@@ -64,6 +83,17 @@ export default function DashboardProductsPage() {
             >
               View cart
             </Link>
+          </div>
+
+          <div className="relative max-w-md">
+            <input
+              type="search"
+              aria-label="Search products"
+              placeholder="Search by product name"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              className="h-11 w-full rounded-full border border-black/15 bg-white px-5 text-sm text-black placeholder:text-black/50 focus:border-[#1e39d2] focus:outline-none"
+            />
           </div>
 
           <div className="overflow-x-auto border-b border-black/10 pb-1">
@@ -129,11 +159,27 @@ export default function DashboardProductsPage() {
               </nav>
             ) : null}
           </div>
-        ) : activeCategory !== ALL_CATEGORIES || page > 0 ? (
+        ) : search || activeCategory !== ALL_CATEGORIES || page > 0 ? (
           <div className="rounded-[24px] border border-dashed border-black/20 bg-[#f8fbff] px-5 py-4 text-sm text-black/70">
             {page > 0
               ? 'There are no more products on this page.'
-              : 'No products in this category yet.'}
+              : search
+                ? `No products match "${search}".`
+                : 'No products in this category yet.'}
+            {search ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ml-3"
+                onClick={() => {
+                  setSearchInput('');
+                  setSearch('');
+                  setPage(0);
+                }}
+              >
+                Clear search
+              </Button>
+            ) : null}
             {page > 0 ? (
               <Button type="button" variant="outline" className="ml-3" onClick={() => setPage(0)}>
                 Back to first page
