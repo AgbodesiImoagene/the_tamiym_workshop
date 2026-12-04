@@ -44,9 +44,14 @@ export class AdminUsersController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async search(@Query() query: ListAdminUsersQueryDto) {
-    const { q, take, role } = query;
+    const { q, take, role, excludeRole } = query;
     const n = take !== undefined && take !== '' ? Number(take) : 50;
-    return this.adminUsers.searchUsers(q, Number.isFinite(n) ? n : 50, role);
+    return this.adminUsers.searchUsers(
+      q,
+      Number.isFinite(n) ? n : 50,
+      role,
+      excludeRole,
+    );
   }
 
   @Patch(':id/role')

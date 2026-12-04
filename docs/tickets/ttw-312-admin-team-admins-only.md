@@ -70,7 +70,13 @@ Author self-review, 2026-12-04 (no independent reviewer yet; one is required bef
 
 ## Implementation reviews
 
-Not done yet.
+Review 1 (independent fresh-context reviewer, 2026-12-04, charter: correctness and security of admin privileges): **PASS**, no important API defect. Findings:
+
+1. Own row showed "Remove admin access" while `/auth/me` was loading or failed. Fixed: no remove action until the profile query has succeeded (`canRemoveAdmins`). In practice the admin shell already blocks the page until its own `/auth/me` returns, so the window is tiny; fix is defensive. Guard test `no remove action is shown while the signed-in admin is still unknown` passes before and after (it could not be made to fail on the old page for that reason).
+2. Candidate search fetched 20 rows and filtered admins in the browser. Fixed: new `excludeRole` query param on `GET /admin/users` (ignored when `role` is set); the page uses `excludeRole=ADMIN`. Tests written first (4 failed), then passed.
+   Not fixed, left as nits: hard-coded `text-red-600` (same as other admin pages); remove/confirm/cancel buttons lack the email in their accessible name; load/search errors lack `role="alert"`; `take` has no numeric validation (unchanged behaviour); no HTTP-level test of `?role=ROOT` through the real ValidationPipe.
+   Noted by the reviewer: the global ValidationPipe now rejects unknown query params on this route with 400 (the only caller sends q, role, take).
+   Observed while testing: the shared e2e DB holds more than 100 admins, so the admins list (take=100) is silently capped. Pagination belongs to TTW-313.
 
 ## Verification evidence
 
@@ -80,9 +86,10 @@ Not done yet.
 - `pnpm openapi:generate` then `pnpm openapi:check`: pass. `pnpm docs:validate`, `pnpm playwright:validate`: pass.
 - `pnpm --filter admin typecheck` OK; `pnpm --filter admin lint` 0 errors; `@tamiym/types` typecheck OK; prettier clean on touched files.
 - `pnpm build` (5 tasks OK), dev servers stopped with the owner's approval, then `pnpm exec playwright test tests/e2e/admin/admin-team.comprehensive.spec.ts tests/e2e/admin/sidebar-navigation.comprehensive.spec.ts --project=setup --project=chromium-admin`: 19 passed (3 new team tests; sidebar spec on desktop/tablet/mobile with the "Admin team" heading). `seed:e2e` not re-run (shared test DB already seeded).
+- Review fixes: API `src/admin` 20 suites / 111 tests pass; api typecheck, admin typecheck OK; api lint 0 errors (14 warnings), admin lint 0 errors (22 warnings); `openapi:check` pass. After `pnpm build`: admin-team + sidebar specs 19 passed; after the last test edit, `admin-team.comprehensive.spec.ts` alone 14 passed once, two immediate reruns hit the admin login throttle (429 in auth.setup), not re-verified.
 - NOT done: no manual browser walkthrough by the owner. A real add/remove of an admin is not covered by e2e (a role change revokes sessions of shared seeded accounts); covered only by existing `setUserRole` unit tests.
 - Deviation from plan: no pagination or `status` filter on `GET /admin/users` (admins are few; moved to TTW-313).
-- Independent implementation review: not done.
+- Independent implementation review: done (see above).
 
 ## Completion summary
 

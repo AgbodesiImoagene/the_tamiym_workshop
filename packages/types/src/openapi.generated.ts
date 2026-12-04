@@ -11600,6 +11600,8 @@ export interface operations {
                 take?: string;
                 /** @description Only return users with this role */
                 role?: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                /** @description Leave out users with this role (ignored when role is set) */
+                excludeRole?: "ADMIN" | "CUSTOMER" | "ORGANIZER";
             };
             header?: never;
             path?: never;

@@ -14620,6 +14620,20 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "Leave out users with this role (ignored when role is set)",
+            "in": "query",
+            "name": "excludeRole",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ADMIN",
+                "CUSTOMER",
+                "ORGANIZER"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {

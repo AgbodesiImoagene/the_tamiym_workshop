@@ -34,6 +34,8 @@ export default function AdminTeamPage() {
 
   const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
   const currentUserId = meQuery.data?.id ?? null;
+  // Never offer to remove an admin until we know which row is the signed-in admin.
+  const canRemoveAdmins = meQuery.isSuccess;
 
   const adminsQuery = useQuery({
     queryKey: ['admin-users', 'admins'],
@@ -43,10 +45,10 @@ export default function AdminTeamPage() {
 
   const candidatesQuery = useQuery({
     queryKey: ['admin-users', 'candidates', appliedQuery],
-    queryFn: () => searchAdminUsers({ q: appliedQuery, take: 20 }),
+    queryFn: () => searchAdminUsers({ q: appliedQuery, take: 20, excludeRole: UserRole.ADMIN }),
     enabled: appliedQuery.length > 0,
   });
-  const candidates = (candidatesQuery.data ?? []).filter((u) => u.role !== UserRole.ADMIN);
+  const candidates = candidatesQuery.data ?? [];
 
   const roleMutation = useMutation({
     mutationFn: ({ id, role }: { id: string; role: UserRole }) => updateAdminUserRole(id, role),
@@ -181,7 +183,7 @@ export default function AdminTeamPage() {
                             {formatAdminDate(u.createdAt)}
                           </TableCell>
                           <TableCell className="px-4 py-3 text-right">
-                            {isSelf
+                            {isSelf || !canRemoveAdmins
                               ? null
                               : renderConfirm(u, UserRole.CUSTOMER, 'Remove admin access')}
                           </TableCell>

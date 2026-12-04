@@ -50,6 +50,7 @@ export class AdminUsersService {
     q?: string,
     take = 50,
     role?: UserRole,
+    excludeRole?: UserRole,
   ): Promise<AdminUserListRow[]> {
     const trimmed = q?.trim();
     const limit = Math.min(Math.max(take, 1), 100);
@@ -57,7 +58,11 @@ export class AdminUsersService {
     return this.prisma.user.findMany({
       where: {
         status: { not: UserStatus.DELETED },
-        ...(role ? { role } : {}),
+        ...(role
+          ? { role }
+          : excludeRole
+            ? { role: { not: excludeRole } }
+            : {}),
         ...(trimmed
           ? {
               OR: [

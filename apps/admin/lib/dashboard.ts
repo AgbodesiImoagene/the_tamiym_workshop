@@ -597,10 +597,16 @@ export interface AdminDirectoryUser {
   emailVerifiedAt: string | null;
 }
 
-export async function searchAdminUsers(params?: { q?: string; take?: number; role?: UserRole }) {
+export async function searchAdminUsers(params?: {
+  q?: string;
+  take?: number;
+  role?: UserRole;
+  excludeRole?: UserRole;
+}) {
   const sp = new URLSearchParams();
   if (params?.q?.trim()) sp.set('q', params.q.trim());
   if (params?.role) sp.set('role', params.role);
+  if (params?.excludeRole) sp.set('excludeRole', params.excludeRole);
   if (params?.take != null) sp.set('take', String(params.take));
   const qs = sp.toString();
   return apiClient.get<AdminDirectoryUser[]>(`/admin/users${qs ? `?${qs}` : ''}`);

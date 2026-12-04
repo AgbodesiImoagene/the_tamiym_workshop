@@ -18,4 +18,17 @@ describe('ListAdminUsersQueryDto', () => {
     const errors = await validate(dto);
     expect(errors.map((e) => e.property)).toContain('role');
   });
+
+  it('accepts a valid excludeRole and rejects an unknown one', async () => {
+    const ok = plainToInstance(ListAdminUsersQueryDto, {
+      excludeRole: 'ADMIN',
+    });
+    expect(await validate(ok)).toHaveLength(0);
+    const bad = plainToInstance(ListAdminUsersQueryDto, {
+      excludeRole: 'ROOT',
+    });
+    expect((await validate(bad)).map((e) => e.property)).toContain(
+      'excludeRole',
+    );
+  });
 });

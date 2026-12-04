@@ -82,6 +82,26 @@ describe('AdminUsersService', () => {
       });
     });
 
+    it('excludes a role when excludeRole is given', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers('ann', 20, undefined, UserRole.ADMIN);
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where.role).toEqual({ not: UserRole.ADMIN });
+      expect(args.where.OR).toHaveLength(3);
+    });
+
+    it('role wins over excludeRole when both are given', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      await service.searchUsers(
+        undefined,
+        20,
+        UserRole.ORGANIZER,
+        UserRole.ADMIN,
+      );
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where.role).toBe(UserRole.ORGANIZER);
+    });
+
     it('combines the role filter with the text search', async () => {
       prisma.user.findMany.mockResolvedValue([]);
       await service.searchUsers('ann', 50, UserRole.ADMIN);

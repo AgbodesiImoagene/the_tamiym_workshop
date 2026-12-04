@@ -11,11 +11,17 @@ describe('AdminUsersController', () => {
       providers: [{ provide: AdminUsersService, useValue: adminUsers }],
     }).compile();
     const controller = module.get(AdminUsersController);
-    await controller.search({ q: 'ann', take: '20', role: UserRole.ADMIN });
+    await controller.search({
+      q: 'ann',
+      take: '20',
+      role: UserRole.ADMIN,
+      excludeRole: UserRole.CUSTOMER,
+    });
     expect(adminUsers.searchUsers).toHaveBeenCalledWith(
       'ann',
       20,
       UserRole.ADMIN,
+      UserRole.CUSTOMER,
     );
   });
 
@@ -30,6 +36,7 @@ describe('AdminUsersController', () => {
     expect(adminUsers.searchUsers).toHaveBeenCalledWith(
       undefined,
       50,
+      undefined,
       undefined,
     );
   });

@@ -22,4 +22,13 @@ export class ListAdminUsersQueryDto {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+
+  @ApiPropertyOptional({
+    enum: UserRole,
+    enumName: 'UserRole',
+    description: 'Leave out users with this role (ignored when role is set)',
+  })
+  @IsOptional()
+  @IsEnum(UserRole)
+  excludeRole?: UserRole;
 }
