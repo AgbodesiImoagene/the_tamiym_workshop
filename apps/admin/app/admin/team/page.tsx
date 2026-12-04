@@ -19,17 +19,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Textarea,
 } from '@tamiym/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 type PendingChange = { id: string; role: UserRole } | null;
 
+const REASON_MIN = 10;
+const REASON_MAX = 500;
+
 export default function AdminTeamPage() {
   const queryClient = useQueryClient();
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
+  const [adminSearchDraft, setAdminSearchDraft] = useState('');
+  const [adminQuery, setAdminQuery] = useState('');
   const [pending, setPending] = useState<PendingChange>(null);
+  const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
@@ -38,8 +45,8 @@ export default function AdminTeamPage() {
   const canRemoveAdmins = meQuery.isSuccess;
 
   const adminsQuery = useQuery({
-    queryKey: ['admin-users', 'admins'],
-    queryFn: () => searchAdminUsers({ role: UserRole.ADMIN, take: 100 }),
+    queryKey: ['admin-users', 'admins', adminQuery],
+    queryFn: () => searchAdminUsers({ role: UserRole.ADMIN, q: adminQuery, take: 100 }),
   });
   const admins = adminsQuery.data ?? [];
 
@@ -51,14 +58,17 @@ export default function AdminTeamPage() {
   const candidates = candidatesQuery.data ?? [];
 
   const roleMutation = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: UserRole }) => updateAdminUserRole(id, role),
+    mutationFn: ({ id, role, why }: { id: string; role: UserRole; why?: string }) =>
+      updateAdminUserRole(id, role, why),
     onSuccess: () => {
       setPending(null);
+      setReason('');
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (err: Error) => {
       setPending(null);
+      setReason('');
       setError(err.message || 'Update failed');
     },
   });
@@ -66,8 +76,19 @@ export default function AdminTeamPage() {
   function applySearch() {
     setError(null);
     setPending(null);
+    setReason('');
     setAppliedQuery(searchDraft.trim());
   }
+
+  function applyAdminSearch() {
+    setError(null);
+    setPending(null);
+    setReason('');
+    setAdminQuery(adminSearchDraft.trim());
+  }
+
+  const trimmedReason = reason.trim();
+  const reasonValid = trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
   function renderConfirm(user: AdminDirectoryUser, role: UserRole, label: string) {
     const isPending = pending?.id === user.id && pending.role === role;
@@ -81,6 +102,7 @@ export default function AdminTeamPage() {
           disabled={roleMutation.isPending}
           onClick={() => {
             setError(null);
+            setReason('');
             setPending({ id: user.id, role });
           }}
         >
@@ -94,8 +116,14 @@ export default function AdminTeamPage() {
           type="button"
           size="sm"
           className="rounded-lg"
-          disabled={roleMutation.isPending}
-          onClick={() => roleMutation.mutate({ id: user.id, role })}
+          disabled={roleMutation.isPending || (role === UserRole.ADMIN && !reasonValid)}
+          onClick={() =>
+            roleMutation.mutate({
+              id: user.id,
+              role,
+              why: role === UserRole.ADMIN ? trimmedReason : undefined,
+            })
+          }
         >
           Confirm
         </Button>
@@ -132,6 +160,30 @@ export default function AdminTeamPage() {
             <CardDescription>Everyone with admin access today.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="admin-list-search">Search admins</Label>
+                <Input
+                  id="admin-list-search"
+                  value={adminSearchDraft}
+                  onChange={(e) => setAdminSearchDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyAdminSearch();
+                  }}
+                  placeholder="email or name"
+                  className="rounded-xl"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl"
+                onClick={applyAdminSearch}
+                aria-label="Search admins"
+              >
+                Search
+              </Button>
+            </div>
             {adminsQuery.isError ? (
               <div className="space-y-2">
                 <p className="text-sm text-red-600">Could not load admins.</p>
@@ -148,7 +200,9 @@ export default function AdminTeamPage() {
             ) : adminsQuery.isLoading ? (
               <p className="text-sm text-black/60">Loading…</p>
             ) : admins.length === 0 ? (
-              <p className="text-sm text-black/60">No admins found.</p>
+              <p className="text-sm text-black/60">
+                {adminQuery ? 'No admin matches this search.' : 'No admins found.'}
+              </p>
             ) : (
               <div className="rounded-xl border border-black/8">
                 <Table className="min-w-[560px]">
@@ -237,17 +291,64 @@ export default function AdminTeamPage() {
               <p className="text-sm text-black/60">No non-admin account matches this search.</p>
             ) : (
               <ul className="divide-y divide-black/6 rounded-xl border border-black/8">
-                {candidates.map((u) => (
-                  <li key={u.id} className="flex items-center justify-between gap-4 px-4 py-3">
-                    <div>
-                      <div className="font-medium text-tamiym-blue">{u.email}</div>
-                      <div className="text-sm text-black/55">
-                        {u.firstName} {u.lastName}
+                {candidates.map((u) => {
+                  const verified = Boolean(u.emailVerifiedAt);
+                  const active = u.status === 'ACTIVE';
+                  const canGrant = verified && active;
+                  const promoting = pending?.id === u.id && pending.role === UserRole.ADMIN;
+                  return (
+                    <li key={u.id} className="space-y-3 px-4 py-3">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <div className="font-medium text-tamiym-blue">{u.email}</div>
+                          <div className="text-sm text-black/55">
+                            {u.firstName} {u.lastName}
+                          </div>
+                          {!active ? (
+                            <p className="mt-1 text-xs text-black/60">
+                              This account is not active, so it cannot be made an admin.
+                            </p>
+                          ) : verified ? null : (
+                            <p className="mt-1 text-xs text-black/60">
+                              Email not verified: this account could not sign in as an admin.
+                            </p>
+                          )}
+                        </div>
+                        {canGrant ? (
+                          renderConfirm(u, UserRole.ADMIN, 'Make admin')
+                        ) : (
+                          <Button type="button" size="sm" className="rounded-lg" disabled>
+                            Make admin
+                          </Button>
+                        )}
                       </div>
-                    </div>
-                    {renderConfirm(u, UserRole.ADMIN, 'Make admin')}
-                  </li>
-                ))}
+                      {promoting ? (
+                        <div className="max-w-xl space-y-2">
+                          <p role="note" className="text-sm text-black/70">
+                            {u.email} will become an admin only. They will no longer be able to sign
+                            in to the customer app, will be signed out everywhere, and their orders
+                            and campaigns stay on this account. Prefer a dedicated work account over
+                            someone&apos;s personal shopping account.
+                          </p>
+                          <Label htmlFor={`admin-reason-${u.id}`}>
+                            Reason for making {u.email} an admin
+                          </Label>
+                          <Textarea
+                            id={`admin-reason-${u.id}`}
+                            value={reason}
+                            maxLength={REASON_MAX}
+                            onChange={(e) => setReason(e.target.value)}
+                            className="rounded-xl"
+                            rows={3}
+                          />
+                          <p className="text-xs text-black/55">
+                            {REASON_MIN}–{REASON_MAX} characters. It is kept in the audit log.
+                          </p>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </CardContent>

@@ -15,11 +15,14 @@ export class UpdateAdminUserRoleDto {
 
   @ApiPropertyOptional({
     description:
-      'Required when promoting CUSTOMER → ORGANIZER (creates equivalent APPROVED application).',
+      'Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log).',
     minLength: 10,
     maxLength: 500,
   })
-  @ValidateIf((o: UpdateAdminUserRoleDto) => o.role === UserRole.ORGANIZER)
+  @ValidateIf(
+    (o: UpdateAdminUserRoleDto) =>
+      o.role === UserRole.ORGANIZER || o.role === UserRole.ADMIN,
+  )
   @IsString()
   @MinLength(10)
   @MaxLength(500)
