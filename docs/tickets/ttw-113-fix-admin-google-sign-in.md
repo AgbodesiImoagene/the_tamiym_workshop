@@ -1,7 +1,7 @@
-# TTW-113 — Fix or remove admin Google sign-in
+# TTW-113 — Fix or remove admin Google sign-in (resolved: removed)
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In progress\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None
@@ -45,7 +45,7 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 ## Acceptance criteria
 
-- [ ] The admin login page has no broken button.
+- [x] The admin login page has no broken button.
 - [ ] Every visible control works, in English, with theme tokens only. The journey was played end to end, and Playwright coverage is updated.
 - [ ] Swagger, shared contracts, migrations and docs are updated where applicable.
 - [ ] Required quality gates pass, with evidence recorded below.
@@ -56,19 +56,24 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 ## Design review
 
-Pending.
+Client decision of 2026-11-24 (Q7) settles the choice: remove the button, do not build `/auth/google/admin`. Removing a control that points to a non-existent route adds no auth surface. Invariants hold: the only admin login path stays password + two-factor, and Google sign-in cannot grant the admin role (no such path remains in `apps/admin`). The API was not touched: it never had a Google admin route. `GoogleOAuthButton` in `packages/ui` stays, since `apps/web` login and register still use it.
 
 ## Implementation reviews
 
-Pending.
+Pending (independent review still to do).
 
 ## Verification evidence
 
-Pending implementation.
+- Red first: `tests/e2e/admin/admin-login-no-google.spec.ts` failed on the unchanged page (`getByRole('link', { name: /google/i })` expected 0, received 1).
+- Green after removal: same spec, 1 passed (run with a throwaway Playwright config against `next dev -p 3003`, config deleted afterwards; full `playwright test` with build and seed NOT run).
+- `pnpm --filter admin typecheck`: pass. `pnpm --filter admin lint`: 0 errors, 22 warnings (all pre-existing, none in touched files).
+- `pnpm playwright:validate`: passed (new manifest entry `ADMIN-LOGIN-NO-GOOGLE`). `pnpm docs:validate`: passed.
+- Prettier clean on touched files.
+- Not verified: the existing admin MFA smoke (`admin-mfa.smoke.spec.ts`) was not re-run, it needs the full seeded stack.
 
 ## Completion summary
 
-Pending implementation.
+Removed from `apps/admin/app/auth/login/page.tsx`: the Google button, the "or use email" separator, the `?error=` effect that only mapped Google errors, and the Google mention in the description. Removed from `apps/admin/lib/auth.ts`: `getAdminGoogleSignInUrl`, `GOOGLE_SIGN_IN_ERROR_MESSAGES` and the now-unused `API_BASE_URL`. Added the Playwright spec and its manifest entry. Deviation from the plan: none beyond deleting `API_BASE_URL`.
 
 ## Client decision (2026-11-24)
 
