@@ -71,7 +71,7 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     const search = customerPage.getByRole('searchbox', { name: 'Search products' });
     const cards = customerPage.getByRole('link', { name: /^View product/ });
 
-    await search.fill('Hoodie');
+    await search.fill('hood');
     await expect(cards).toHaveCount(1);
     await expect(customerPage.getByText('Campus Hoodie', { exact: true })).toBeVisible();
 

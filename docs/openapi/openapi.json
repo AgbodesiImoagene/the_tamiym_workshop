@@ -20904,6 +20904,17 @@
             }
           },
           {
+            "description": "Products whose name contains this text, ignoring case (\"Class\" finds \"Classic Tee\"). Unlike search, a part of a word matches.",
+            "in": "query",
+            "name": "nameContains",
+            "required": false,
+            "schema": {
+              "example": "Class",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
             "description": "Sort order for the list",
             "in": "query",
             "name": "sort",
