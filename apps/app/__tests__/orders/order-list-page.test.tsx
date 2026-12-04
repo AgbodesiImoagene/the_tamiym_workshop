@@ -1,8 +1,8 @@
 /**
- * TTW-253: the order history shows no stand-in picture. The orders API sends no product
- * photo, so each card says the image is not available.
+ * TTW-253: the order history shows no stand-in picture; a card says the image is not
+ * available when there is none. TTW-308: a card shows the photo of its first item.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import DashboardOrdersPage from '@/app/dashboard/orders/page';
@@ -27,7 +27,7 @@ jest.mock('@/lib/dashboard', () => ({
   getCustomerOrders: jest.fn(),
 }));
 
-function order(id: string, name: string) {
+function order(id: string, name: string, imageUrl?: string | null) {
   return {
     id,
     status: 'PAID',
@@ -43,6 +43,7 @@ function order(id: string, name: string) {
         variantDisplaySnapshot: 'Black / S',
         snapshotSource: 'ORDER',
         unitFinalPrice: 5000,
+        ...(imageUrl !== undefined ? { imageUrl } : {}),
       },
     ],
   };
@@ -63,5 +64,39 @@ describe('order history page', () => {
     await screen.findByText('Classic Tee');
     expect(screen.getAllByText('Image not available')).toHaveLength(2);
     expect(container.querySelector('img[src*="product-fallback"]')).toBeNull();
+  });
+
+  it('shows the photo of the first item, and the tile only where there is none (TTW-308)', async () => {
+    jest
+      .mocked(getCustomerOrders)
+      .mockResolvedValue([
+        order('o1', 'Classic Tee', 'https://cdn.example.com/tee.webp'),
+        order('o2', 'Workshop Hoodie', null),
+      ] as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardOrdersPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByText('Classic Tee');
+    expect(screen.getByAltText('Classic Tee, Black / S')).toBeInTheDocument();
+    expect(screen.getAllByText('Image not available')).toHaveLength(1);
+  });
+
+  it('falls back to the tile when the picture cannot load (TTW-308)', async () => {
+    jest
+      .mocked(getCustomerOrders)
+      .mockResolvedValue([order('o1', 'Classic Tee', 'https://cdn.example.com/bad.webp')] as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardOrdersPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.error(await screen.findByAltText('Classic Tee, Black / S'));
+    expect(await screen.findByText('Image not available')).toBeInTheDocument();
   });
 });

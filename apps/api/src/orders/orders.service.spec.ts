@@ -1730,6 +1730,75 @@ describe('OrdersService', () => {
       expect(result[0].items[0].productNameSnapshot).toBe('Classic Tee');
       expect(result[0].totalAmount).toBe(10000);
     });
+
+    it('gives each item the photo of the ordered product and colour (TTW-308)', async () => {
+      (prisma.order.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'order-1',
+          status: OrderStatus.PAID,
+          paymentStatus: 'PAID',
+          currency: 'NGN',
+          totalAmount: 10000,
+          createdAt: new Date('2026-08-21T00:00:00.000Z'),
+          expiresAt: null,
+          items: [
+            {
+              id: 'oi-1',
+              productId: 'prod-1',
+              variantId: 'var-1',
+              quantity: 1,
+              productNameSnapshot: 'Classic Tee',
+              variantDisplaySnapshot: 'Black / S',
+              snapshotSource: 'PURCHASE',
+              unitFinalPrice: 5000,
+            },
+            {
+              id: 'oi-2',
+              productId: 'prod-2',
+              variantId: 'var-9',
+              quantity: 1,
+              productNameSnapshot: 'No photo',
+              variantDisplaySnapshot: 'Red / S',
+              snapshotSource: 'PURCHASE',
+              unitFinalPrice: 5000,
+            },
+          ],
+        },
+      ]);
+      // var-1 is black; its photo sits on a sibling size (var-2) of the same colour.
+      (prisma.variantOptionValue.findMany as jest.Mock).mockResolvedValue([
+        {
+          variantId: 'var-1',
+          optionValueId: 'black',
+          option: { code: 'color' },
+        },
+        {
+          variantId: 'var-2',
+          optionValueId: 'black',
+          option: { code: 'color' },
+        },
+      ]);
+      (prisma.productImage.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'i1',
+          productId: 'prod-1',
+          variantId: 'var-2',
+          sortOrder: 0,
+          mediaAsset: {
+            derivatives: [{ type: 'DISPLAY', url: '/black.webp' }],
+          },
+        },
+      ]);
+
+      const result = await service.findAll('user-1');
+
+      expect(result[0].items[0].imageUrl).toBe('/black.webp');
+      expect(result[0].items[1].imageUrl).toBeNull();
+      expect(prisma.productImage.findMany).toHaveBeenCalledTimes(1);
+      // Only the photo address leaves the service, not the internal ids.
+      expect(result[0].items[0]).not.toHaveProperty('productId');
+      expect(result[0].items[0]).not.toHaveProperty('variantId');
+    });
   });
 
   describe('findOne', () => {

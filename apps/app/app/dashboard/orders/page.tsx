@@ -1,7 +1,7 @@
 'use client';
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
-import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
+import { OrderCardPhoto } from '@/components/order-card-photo';
 import { getCustomerOrders } from '@/lib/dashboard';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -82,7 +82,10 @@ export default function DashboardOrdersPage() {
                   className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-[0_4px_4px_rgba(0,0,0,0.12)]"
                 >
                   <div className="relative h-[260px]">
-                    <ProductImagePlaceholder />
+                    <OrderCardPhoto
+                      url={order.items[0]?.imageUrl}
+                      alt={`${title}, ${order.items[0]?.variantDisplaySnapshot ?? ''}`}
+                    />
                   </div>
                   <div className="space-y-3 p-5">
                     <div className="space-y-1">

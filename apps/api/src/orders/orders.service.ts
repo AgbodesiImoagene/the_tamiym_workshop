@@ -843,6 +843,8 @@ export class OrdersService {
         items: {
           select: {
             id: true,
+            productId: true,
+            variantId: true,
             quantity: true,
             productNameSnapshot: true,
             variantDisplaySnapshot: true,
@@ -852,6 +854,10 @@ export class OrdersService {
         },
       },
     });
+    // TTW-308: one photo pass for every item of every order in the list.
+    const photos = await this.productPhotosFor(
+      orders.flatMap((order) => order.items),
+    );
     return orders.map((order) => ({
       id: order.id,
       status: order.status,
@@ -867,6 +873,7 @@ export class OrdersService {
         variantDisplaySnapshot: item.variantDisplaySnapshot,
         snapshotSource: item.snapshotSource,
         unitFinalPrice: this.decimalToNumber(item.unitFinalPrice),
+        imageUrl: photos.get(item.id) ?? null,
       })),
     }));
   }

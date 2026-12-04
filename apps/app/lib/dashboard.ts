@@ -16,6 +16,8 @@ export interface CustomerOrderListItem {
     variantDisplaySnapshot: string;
     snapshotSource: string;
     unitFinalPrice: number;
+    /** Photo of the ordered product and colour (TTW-308); null when there is none. */
+    imageUrl?: string | null;
   }>;
 }
 
