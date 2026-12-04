@@ -239,9 +239,13 @@ export function bulkTierTables(
 /**
  * Images of the chosen colour, else the images that belong to no variant, else the product's
  * main images (the ones the product list shows), else none. Never another colour's photo.
+ * A product without variant has no colour group (TTW-309): it skips the first step.
  */
-export function imagesForColor(detail: DashboardProductDetail, group: ColorGroup): ProductImage[] {
-  const variantIds = new Set(group.choices.map((choice) => choice.variantId));
+export function imagesForColor(
+  detail: DashboardProductDetail,
+  group: ColorGroup | undefined
+): ProductImage[] {
+  const variantIds = new Set(group?.choices.map((choice) => choice.variantId));
   const usable = detail.images.filter(
     (image): image is DashboardProductDetail['images'][number] & { url: string } =>
       typeof image.url === 'string' && image.url.length > 0
