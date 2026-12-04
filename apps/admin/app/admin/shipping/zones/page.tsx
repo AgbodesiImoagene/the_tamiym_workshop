@@ -3,7 +3,7 @@
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import {
   createAdminShippingZone,
-  getAdminShippingZones,
+  getAdminShippingZonesPage,
   type AdminShippingZone,
 } from '@/lib/shipping';
 import {
@@ -20,7 +20,7 @@ import {
   Skeleton,
   Textarea,
 } from '@tamiym/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -66,10 +66,18 @@ export default function AdminShippingZonesPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [page, setPage] = useState(1);
+
   const zonesQuery = useQuery({
-    queryKey: ['admin-shipping-zones'],
-    queryFn: getAdminShippingZones,
+    queryKey: ['admin-shipping-zones', 'page', page],
+    queryFn: () => getAdminShippingZonesPage(page),
+    placeholderData: keepPreviousData,
   });
+  const totalPages = zonesQuery.data?.totalPages ?? 1;
+  // A page that no longer exists (zones deleted elsewhere): fall back to the last one.
+  if (zonesQuery.data && page > zonesQuery.data.totalPages) {
+    setPage(zonesQuery.data.totalPages);
+  }
 
   const createZoneMutation = useMutation({
     mutationFn: () =>
@@ -79,6 +87,7 @@ export default function AdminShippingZonesPage() {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['admin-shipping-zones'] });
+      setPage(1);
       setMessage('Shipping zone created.');
       setError(null);
       setName('');
@@ -113,8 +122,34 @@ export default function AdminShippingZonesPage() {
               </div>
             ) : zonesQuery.isError ? (
               <p className="text-sm text-red-700">We could not load shipping zones right now.</p>
-            ) : zonesQuery.data && zonesQuery.data.length > 0 ? (
-              zonesQuery.data.map((zone) => <ZoneCard key={zone.id} zone={zone} />)
+            ) : zonesQuery.data && zonesQuery.data.items.length > 0 ? (
+              <>
+                {zonesQuery.data.items.map((zone) => (
+                  <ZoneCard key={zone.id} zone={zone} />
+                ))}
+                <nav
+                  aria-label="Zone list pagination"
+                  className="flex items-center justify-between gap-3 pt-2"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((current) => Math.max(current - 1, 1))}
+                    disabled={page <= 1 || zonesQuery.isFetching}
+                  >
+                    Previous
+                  </Button>
+                  <p className="text-xs text-black/60" aria-live="polite">
+                    Page {page} of {totalPages} · {zonesQuery.data.total} zone(s)
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((current) => Math.min(current + 1, totalPages))}
+                    disabled={page >= totalPages || zonesQuery.isFetching}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              </>
             ) : (
               <EmptyState
                 title="No shipping zones yet"

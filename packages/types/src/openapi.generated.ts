@@ -1848,6 +1848,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/shipping-zones/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List shipping zones, one page at a time */
+        get: operations["AdminShippingController_listZonesPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/shipping-zones/{id}": {
         parameters: {
             query?: never;
@@ -11003,6 +11020,34 @@ export interface operations {
             };
             /** @description SHIPPING_ZONE_NAME_TAKEN: a zone has this name (capitals ignored) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminShippingController_listZonesPage: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of zones, ordered by name: `{ items, total, page, limit, totalPages }`. Items have the same shape as `GET /admin/shipping-zones`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid page or limit */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
