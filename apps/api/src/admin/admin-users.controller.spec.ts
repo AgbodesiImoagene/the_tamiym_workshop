@@ -4,6 +4,19 @@ import { AdminUsersService } from './admin-users.service';
 import { UserRole } from '../generated/prisma/enums';
 
 describe('AdminUsersController', () => {
+  it('listPage delegates the query to the service', async () => {
+    const page = { items: [], total: 0, page: 2, limit: 10, totalPages: 1 };
+    const adminUsers = { listUsersPage: jest.fn().mockResolvedValue(page) };
+    const module = await Test.createTestingModule({
+      controllers: [AdminUsersController],
+      providers: [{ provide: AdminUsersService, useValue: adminUsers }],
+    }).compile();
+    const controller = module.get(AdminUsersController);
+    const query = { q: 'ann', role: UserRole.CUSTOMER, page: 2 };
+    await expect(controller.listPage(query)).resolves.toBe(page);
+    expect(adminUsers.listUsersPage).toHaveBeenCalledWith(query);
+  });
+
   it('search forwards q, take and role to the service', async () => {
     const adminUsers = { searchUsers: jest.fn().mockResolvedValue([]) };
     const module = await Test.createTestingModule({

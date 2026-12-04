@@ -612,8 +612,33 @@ export async function searchAdminUsers(params?: {
   return apiClient.get<AdminDirectoryUser[]>(`/admin/users${qs ? `?${qs}` : ''}`);
 }
 
-export async function updateAdminUserRole(userId: string, role: UserRole) {
+export async function updateAdminUserRole(userId: string, role: UserRole, reason?: string) {
   return apiClient.patch<AdminDirectoryUser>(`/admin/users/${userId}/role`, {
     role,
+    ...(reason ? { reason } : {}),
   });
+}
+
+export interface AdminUsersPage {
+  items: AdminDirectoryUser[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const USERS_PAGE_SIZE = 10;
+
+/** TTW-313: one page of customers and organisers (the API never returns admins here). */
+export async function getAdminUsersPage(params: {
+  page: number;
+  q?: string;
+  role?: UserRole;
+  status?: 'ACTIVE' | 'SUSPENDED';
+}) {
+  const sp = new URLSearchParams({ page: String(params.page), limit: String(USERS_PAGE_SIZE) });
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.role) sp.set('role', params.role);
+  if (params.status) sp.set('status', params.status);
+  return apiClient.get<AdminUsersPage>(`/admin/users/page?${sp.toString()}`);
 }

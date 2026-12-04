@@ -27,6 +27,7 @@ import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { AdminUsersService } from './admin-users.service';
 import { UpdateAdminUserRoleDto } from './dto/update-admin-user-role.dto';
 import { ListAdminUsersQueryDto } from './dto/list-admin-users-query.dto';
+import { ListAdminUsersPageQueryDto } from './dto/list-admin-users-page-query.dto';
 
 @ApiTags('Admin')
 @Controller('admin/users')
@@ -52,6 +53,24 @@ export class AdminUsersController {
       role,
       excludeRole,
     );
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'List customers and organisers, one page at a time (admin)',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page, newest first: `{ items, total, page, limit, totalPages }`. Never contains ADMIN or deleted accounts. Items have the same shape as `GET /admin/users`.',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid filter, page or limit' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async listPage(@Query() query: ListAdminUsersPageQueryDto) {
+    return this.adminUsers.listUsersPage(query);
   }
 
   @Patch(':id/role')

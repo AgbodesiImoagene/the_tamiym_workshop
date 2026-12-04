@@ -65,7 +65,7 @@ docs/      Architecture, backend, deployment, and readiness docs
 
 ### `apps/admin`
 
-- Next.js 16 admin app with routes for catalog, pricing, orders, campaigns, moderation, payouts, notifications, shipping zones, admin team, and site settings.
+- Next.js 16 admin app with routes for catalog, pricing, orders, campaigns, moderation, payouts, notifications, shipping zones, users, admin team, and site settings.
 - **Partial** — substantial admin surface exists; release proof and remaining policy tickets are tracked separately.
 
 ## Shared package status

@@ -51,6 +51,84 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('listUsersPage', () => {
+    const row = {
+      id: 'u1',
+      email: 'a@x.com',
+      firstName: 'A',
+      lastName: 'B',
+      role: UserRole.CUSTOMER,
+      status: UserStatus.ACTIVE,
+      createdAt: new Date(),
+      emailVerifiedAt: null,
+    };
+
+    it('never lists admins or deleted users and returns the page envelope', async () => {
+      prisma.user.findMany.mockResolvedValue([row]);
+      prisma.user.count.mockResolvedValue(23);
+      const result = await service.listUsersPage({});
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        status: { not: UserStatus.DELETED },
+        role: { not: UserRole.ADMIN },
+      });
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+      expect(args.skip).toBe(0);
+      expect(args.take).toBe(10);
+      expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
+      expect(result).toEqual({
+        items: [row],
+        total: 23,
+        page: 1,
+        limit: 10,
+        totalPages: 3,
+      });
+    });
+
+    it('skips earlier pages and clamps limit to 50', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      const result = await service.listUsersPage({ page: 3, limit: 500 });
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(50);
+      expect(args.skip).toBe(100);
+      expect(result.totalPages).toBe(1);
+    });
+
+    it('filters by role and status and searches email or name', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listUsersPage({
+        q: '  ann ',
+        role: UserRole.ORGANIZER,
+        status: UserStatus.SUSPENDED,
+      });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toBe(UserRole.ORGANIZER);
+      expect(where.status).toBe(UserStatus.SUSPENDED);
+      expect(where.OR).toHaveLength(3);
+      expect(where.OR[0]).toEqual({
+        email: { contains: 'ann', mode: 'insensitive' },
+      });
+    });
+
+    it('ignores a DELETED status even if a caller bypasses the DTO', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listUsersPage({ status: UserStatus.DELETED });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.status).toEqual({ not: UserStatus.DELETED });
+    });
+
+    it('never lets a caller ask for ADMIN through the role filter', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listUsersPage({ role: UserRole.ADMIN });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toEqual({ not: UserRole.ADMIN });
+    });
+  });
+
   describe('searchUsers', () => {
     it('excludes deleted users and orders newest first (current behaviour)', async () => {
       prisma.user.findMany.mockResolvedValue([]);

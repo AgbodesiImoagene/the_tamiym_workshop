@@ -46,6 +46,63 @@ export class AdminUsersService {
     private readonly organizerApplications: OrganizerApplicationsService,
   ) {}
 
+  /** TTW-313: one page of customers and organisers (never ADMIN, never DELETED). */
+  async listUsersPage(query: {
+    q?: string;
+    role?: UserRole;
+    status?: UserStatus;
+    page?: number;
+    limit?: number;
+  }) {
+    const limit = Math.min(
+      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
+      50,
+    );
+    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
+    const trimmed = query.q?.trim();
+    const where = {
+      status:
+        query.status === UserStatus.ACTIVE ||
+        query.status === UserStatus.SUSPENDED
+          ? query.status
+          : { not: UserStatus.DELETED },
+      role:
+        query.role && query.role !== UserRole.ADMIN
+          ? query.role
+          : { not: UserRole.ADMIN },
+      ...(trimmed
+        ? {
+            OR: [
+              { email: { contains: trimmed, mode: 'insensitive' as const } },
+              {
+                firstName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+              {
+                lastName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: ADMIN_USER_LIST_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
+  }
+
   async searchUsers(
     q?: string,
     take = 50,

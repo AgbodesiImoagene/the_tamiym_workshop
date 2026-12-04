@@ -1990,6 +1990,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List customers and organisers, one page at a time (admin) */
+        get: operations["AdminUsersController_listPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/mfa/reset": {
         parameters: {
             query?: never;
@@ -11617,6 +11634,52 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid role filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUsersController_listPage: {
+        parameters: {
+            query?: {
+                /** @description Email or name substring */
+                q?: string;
+                role?: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                status?: "ACTIVE" | "SUSPENDED";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page, newest first: `{ items, total, page, limit, totalPages }`. Never contains ADMIN or deleted accounts. Items have the same shape as `GET /admin/users`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid filter, page or limit */
             400: {
                 headers: {
                     [name: string]: unknown;
