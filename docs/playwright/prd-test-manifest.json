@@ -403,6 +403,16 @@
       "tags": ["@smoke", "@admin", "@critical"]
     },
     {
+      "id": "ADMIN-LOGIN-NO-GOOGLE",
+      "surface": "admin",
+      "feature": "Admin login page offers email and password only, with no Google sign-in button",
+      "prd_ref": "Security — privileged auth",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-login-no-google.spec.ts"],
+      "browser_tiers": ["smoke"],
+      "tags": ["@smoke", "@admin"]
+    },
+    {
       "id": "ADMIN-COMMERCE",
       "surface": "admin",
       "feature": "Order search, detail and refund operations",

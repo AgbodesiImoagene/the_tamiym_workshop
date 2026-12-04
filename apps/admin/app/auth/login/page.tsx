@@ -1,16 +1,9 @@
 'use client';
 
-import {
-  authApi,
-  ApiError,
-  getAdminGoogleSignInUrl,
-  GOOGLE_SIGN_IN_ERROR_MESSAGES,
-  type AdminMfaEnrollmentStart,
-  type AdminMfaStatus,
-} from '@/lib/auth';
+import { authApi, ApiError, type AdminMfaEnrollmentStart, type AdminMfaStatus } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,7 +16,6 @@ import {
   FormLabel,
   FormMessage,
   FormProvider,
-  GoogleOAuthButton,
   Input,
 } from '@tamiym/ui';
 
@@ -59,18 +51,6 @@ export default function AdminLoginPage() {
   const [enrollment, setEnrollment] = useState<AdminMfaEnrollmentStart | null>(null);
   const [useRecovery, setUseRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('error');
-    if (code) {
-      queueMicrotask(() =>
-        setError(GOOGLE_SIGN_IN_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.')
-      );
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }, []);
 
   const passwordForm = useForm<AdminLoginValues>({
     resolver: zodResolver(adminLoginSchema),
@@ -182,7 +162,7 @@ export default function AdminLoginPage() {
 
   const description =
     step === 'password'
-      ? 'Use your admin email and password, or sign in with an existing admin Google account.'
+      ? 'Use your admin email and password.'
       : step === 'enroll'
         ? 'Scan the QR URI in your authenticator app, save your recovery codes, then enter a code to finish.'
         : 'Enter the 6-digit code from your authenticator app, or use a recovery code.';
@@ -237,18 +217,6 @@ export default function AdminLoginPage() {
       {step === 'password' ? (
         <FormProvider {...passwordForm}>
           <form className="space-y-6" onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}>
-            <div className="space-y-3">
-              <GoogleOAuthButton
-                href={getAdminGoogleSignInUrl('/admin')}
-                title="Sign in with Google"
-                subtitle="Only existing admin accounts can use Google sign-in."
-              />
-              <div className="relative py-2 text-center text-xs text-muted-foreground">
-                <span className="relative z-10 bg-white px-2">or use email</span>
-                <span className="bg-border absolute top-1/2 right-0 left-0 z-0 h-px -translate-y-1/2" />
-              </div>
-            </div>
-
             <div className="space-y-4">
               <FormField
                 control={passwordForm.control}
