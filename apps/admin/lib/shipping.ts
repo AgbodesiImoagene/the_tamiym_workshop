@@ -81,6 +81,23 @@ export async function getAdminShippingZones() {
   return apiClient.get<AdminShippingZone[]>('/admin/shipping-zones');
 }
 
+export interface AdminShippingZonesPage {
+  items: AdminShippingZone[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+/** TTW-310: one page of the zone list. The detail page keeps using `getAdminShippingZones`. */
+export async function getAdminShippingZonesPage(page: number, limit = ZONES_PAGE_SIZE) {
+  return apiClient.get<AdminShippingZonesPage>(
+    `/admin/shipping-zones/page?page=${page}&limit=${limit}`
+  );
+}
+
+export const ZONES_PAGE_SIZE = 10;
+
 export async function getAdminShippingZone(id: string) {
   return apiClient.get<AdminShippingZone>(`/admin/shipping-zones/${id}`);
 }

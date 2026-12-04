@@ -26,6 +26,7 @@ import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { CreateShippingZoneDto } from './dto/create-shipping-zone.dto';
+import { ListShippingZonesQueryDto } from './dto/list-shipping-zones-query.dto';
 import { UpdateShippingZoneDto } from './dto/update-shipping-zone.dto';
 import { CreateShippingZoneAreaDto } from './dto/create-shipping-zone-area.dto';
 import { CreateShippingRateDto } from './dto/create-shipping-rate.dto';
@@ -115,6 +116,20 @@ export class AdminShippingController {
   })
   async listZones() {
     return this.shippingAdmin.listZones();
+  }
+
+  @Get('shipping-zones/page')
+  @ApiOperation({ summary: 'List shipping zones, one page at a time' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page of zones, ordered by name: `{ items, total, page, limit, totalPages }`. Items have the same shape as `GET /admin/shipping-zones`.',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
+  async listZonesPage(@Query() query: ListShippingZonesQueryDto) {
+    return this.shippingAdmin.listZonesPage(query);
   }
 
   @Post('shipping-zones')

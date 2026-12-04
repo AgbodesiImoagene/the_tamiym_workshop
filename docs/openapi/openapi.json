@@ -13778,6 +13778,54 @@
         ]
       }
     },
+    "/v1/admin/shipping-zones/page": {
+      "get": {
+        "operationId": "AdminShippingController_listZonesPage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of zones, ordered by name: `{ items, total, page, limit, totalPages }`. Items have the same shape as `GET /admin/shipping-zones`."
+          },
+          "400": {
+            "description": "Invalid page or limit"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List shipping zones, one page at a time",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/shipping-zones/{id}": {
       "delete": {
         "operationId": "AdminShippingController_deleteZone",
