@@ -13,6 +13,7 @@ const SIDEBAR_ROUTES = [
   { href: '/admin/shipping/zones', heading: /Shipping zones/i },
   { href: '/admin/moderation/campaigns', heading: /Campaign moderation/i },
   { href: '/admin/notifications', heading: /Notifications/i },
+  { href: '/admin/users', heading: /^Users$/i },
   { href: '/admin/team', heading: /Admin team/i },
   { href: '/admin/settings/site', heading: /Site settings/i },
 ] as const;

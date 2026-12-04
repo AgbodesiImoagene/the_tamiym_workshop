@@ -383,6 +383,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-USERS",
+      "surface": "admin",
+      "feature": "Admin finds customers and organisers (never admins) with search, role filter and paging, and starts an organiser promotion that needs a reason",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-users.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-ZONES-PAGINATION",
       "surface": "admin",
       "feature": "Admin browses the shipping zone list one page at a time with Previous and Next",

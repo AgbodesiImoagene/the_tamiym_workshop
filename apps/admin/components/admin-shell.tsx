@@ -28,6 +28,7 @@ type AdminNavKey =
   | 'shipping'
   | 'moderation'
   | 'notifications'
+  | 'users'
   | 'team'
   | 'settings';
 
@@ -79,6 +80,7 @@ const secondaryNavItems: AdminNavItem[] = [
     href: '/admin/notifications',
     hint: 'Operational alerts',
   },
+  { key: 'users', label: 'Users', href: '/admin/users', hint: 'Customers & organisers' },
   { key: 'team', label: 'Admin team', href: '/admin/team', hint: 'Staff & access' },
   { key: 'settings', label: 'Settings', href: '/admin/settings/site', hint: 'Site policies' },
 ];
