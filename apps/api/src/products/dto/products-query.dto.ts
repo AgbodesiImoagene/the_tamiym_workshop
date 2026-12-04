@@ -6,6 +6,7 @@ import {
   IsEnum,
   Min,
   Max,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { IsOptionalQueryBoolean } from '../../common/boolean-fields.decorator';
@@ -53,6 +54,17 @@ export class ProductsQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({
+    example: 'Class',
+    maxLength: 100,
+    description:
+      'Products whose name contains this text, ignoring case ("Class" finds "Classic Tee"). Unlike search, a part of a word matches.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  nameContains?: string;
 
   @ApiPropertyOptional({
     enum: ProductSort,

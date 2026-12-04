@@ -91,8 +91,8 @@ export interface DashboardCategory {
 
 export interface DashboardProductsParams {
   categorySlug?: string;
-  /** Whole-word search on the product name and description (TTW-307). */
-  search?: string;
+  /** A part of the product name, any case: "Class" finds "Classic Tee" (TTW-307). */
+  nameContains?: string;
   limit?: number;
   offset?: number;
 }
@@ -105,8 +105,8 @@ export async function getDashboardCategories() {
 export async function getDashboardProducts(params: DashboardProductsParams = {}) {
   const query = new URLSearchParams();
   if (params.categorySlug) query.set('categorySlug', params.categorySlug);
-  const search = params.search?.trim();
-  if (search) query.set('search', search);
+  const nameContains = params.nameContains?.trim();
+  if (nameContains) query.set('nameContains', nameContains);
   if (params.limit !== undefined) query.set('limit', String(params.limit));
   if (params.offset !== undefined) query.set('offset', String(params.offset));
   const qs = query.toString();

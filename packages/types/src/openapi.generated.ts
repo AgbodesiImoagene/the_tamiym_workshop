@@ -15904,6 +15904,8 @@ export interface operations {
                 available?: boolean;
                 /** @description Full-text search in product name and description (PostgreSQL FTS; multi-word matches any word) */
                 search?: string;
+                /** @description Products whose name contains this text, ignoring case ("Class" finds "Classic Tee"). Unlike search, a part of a word matches. */
+                nameContains?: string;
                 /** @description Sort order for the list */
                 sort?: "name_asc" | "name_desc" | "newest" | "oldest";
                 /** @description Minimum product base price (NGN) */

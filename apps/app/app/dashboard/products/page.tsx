@@ -52,7 +52,7 @@ export default function DashboardProductsPage() {
     queryFn: () =>
       getDashboardProducts({
         categorySlug,
-        search: search || undefined,
+        nameContains: search || undefined,
         limit: PAGE_SIZE + 1,
         offset: page * PAGE_SIZE,
       }),

@@ -183,6 +183,12 @@ export class ProductsService {
       }
     }
 
+    const nameContains =
+      typeof query?.nameContains === 'string' ? query.nameContains.trim() : '';
+    if (nameContains) {
+      where.name = { contains: nameContains, mode: 'insensitive' };
+    }
+
     const minPrice = query?.minPrice;
     const maxPrice = query?.maxPrice;
     const needPriceFilter =

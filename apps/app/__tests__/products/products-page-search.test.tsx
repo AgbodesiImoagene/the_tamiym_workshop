@@ -43,13 +43,13 @@ describe('Product list search', () => {
       const box = screen.getByRole('searchbox', { name: 'Search products' });
       fireEvent.change(box, { target: { value: 'hoo' } });
       fireEvent.change(box, { target: { value: 'hoodie' } });
-      expect(productsMock.mock.calls.every(([p]) => !p?.search)).toBe(true);
+      expect(productsMock.mock.calls.every(([p]) => !p?.nameContains)).toBe(true);
 
       await act(async () => {
         jest.advanceTimersByTime(400);
       });
-      await waitFor(() => expect(lastCall()).toMatchObject({ search: 'hoodie', offset: 0 }));
-      expect(productsMock.mock.calls.filter(([p]) => p?.search === 'hoo')).toHaveLength(0);
+      await waitFor(() => expect(lastCall()).toMatchObject({ nameContains: 'hoodie', offset: 0 }));
+      expect(productsMock.mock.calls.filter(([p]) => p?.nameContains === 'hoo')).toHaveLength(0);
     } finally {
       jest.useRealTimers();
     }
@@ -70,6 +70,6 @@ describe('Product list search', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toHaveValue('');
     expect(await screen.findByText('Campus Hoodie')).toBeInTheDocument();
-    expect(lastCall()?.search).toBeUndefined();
+    expect(lastCall()?.nameContains).toBeUndefined();
   });
 });

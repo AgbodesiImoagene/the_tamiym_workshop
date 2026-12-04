@@ -317,6 +317,29 @@ describe('ProductsService', () => {
       );
     });
 
+    it('should filter by a part of the name, ignoring case (TTW-307)', async () => {
+      (prisma.product.findMany as jest.Mock).mockResolvedValue([]);
+
+      await service.findAll({ nameContains: '  Class ' });
+
+      expect(prisma.product.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            name: { contains: 'Class', mode: 'insensitive' },
+          }),
+        }),
+      );
+    });
+
+    it('should not filter by name when nameContains is blank (TTW-307)', async () => {
+      (prisma.product.findMany as jest.Mock).mockResolvedValue([]);
+
+      await service.findAll({ nameContains: '   ' });
+
+      const call = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
+      expect(call.where).not.toHaveProperty('name');
+    });
+
     it('should format multi-word search as OR for FTS (e.g. "blue tee" -> "blue | tee")', async () => {
       (prisma.product.findMany as jest.Mock).mockResolvedValue([]);
 
