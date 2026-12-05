@@ -1,7 +1,7 @@
 # TTW-318 — Redesign the Admin team page: invite in a dialog, paged tabs, filters
 
 **Epic:** Admin console
-**Status:** Implemented; independent implementation review PASS (2026-12-05) and its four findings addressed. Nothing committed.
+**Status:** Complete. Independent review PASS (findings addressed); owner saw the page in a browser and approved; committed and merged into local `main` on 2026-12-05 (not pushed).
 **Risk:** High (the page lists admin accounts and drives admin invitations)
 **Blocked by:** None (TTW-312, TTW-314, TTW-315, TTW-316 are on `main`)
 **Blocks:** None. Overlaps with TTW-317 (roles and permissions) on the same page: see "Invariants" and "Out of scope".
@@ -227,4 +227,4 @@ All run in this worktree on 2026-12-05.
 
 ## Completion summary
 
-_To be written after the independent review passes._
+Shipped: invite dialog, Admins and Invitations tabs (paged, filters and view in the URL), `GET /admin/users/admins`, `GET /admin/admin-invitations/page`, the cap fix for expired re-invites, docs and manifest. No Prisma schema change and no migration. Commit: `feat: redesign the Admin team page ... (TTW-318)` on `claude/vibrant-jepsen-1ad95b`, fast-forwarded into local `main` (hash in `git log`). Not pushed. The API changed, so the dev API must restart; `apps/admin` hot-reloads. Follow-ups: none ticketed; TTW-317 adds the Role column.
