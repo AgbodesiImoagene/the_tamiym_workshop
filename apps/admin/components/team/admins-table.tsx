@@ -1,0 +1,251 @@
+'use client';
+
+import { AdminStatusBadge } from '@/components/admin-status-badge';
+import { formatAdminDate } from '@/components/admin-shell';
+import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
+import { TeamPager } from '@/components/team/team-pager';
+import { getAdminsPage, updateAdminUserRole, type AdminTeamMember } from '@/lib/dashboard';
+import { authApi } from '@/lib/auth';
+import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
+import { UserRole } from '@tamiym/types';
+import {
+  Button,
+  ConfirmDialog,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@tamiym/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'All statuses' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+] as const;
+
+/** Columns of the table. TTW-317 adds a Role column here: one header and one cell. */
+const COLUMN_COUNT = 6;
+
+const joinedFormat = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' });
+function formatJoined(value: string) {
+  return joinedFormat.format(new Date(value));
+}
+
+interface AdminsTableProps {
+  view: TeamView;
+  onViewChange: (next: Partial<TeamView>, replace?: boolean) => void;
+}
+
+/** TTW-318: the Admins tab. The pager is the table footer: nothing is rendered below it. */
+export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<AdminTeamMember | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
+  const currentUserId = meQuery.data?.id ?? null;
+  // Never offer to remove an admin until we know which row is the signed-in admin.
+  const canRemoveAdmins = meQuery.isSuccess;
+
+  const adminsQuery = useQuery({
+    queryKey: ['admin-team', 'admins', view.page, view.q, view.status],
+    queryFn: () =>
+      getAdminsPage({
+        page: view.page,
+        q: view.q || undefined,
+        status: view.status === 'ALL' ? undefined : (view.status as 'ACTIVE' | 'SUSPENDED'),
+      }),
+    placeholderData: keepPreviousData,
+  });
+  const data = adminsQuery.data;
+
+  // A page that no longer exists (admins removed elsewhere): fall back to the last one.
+  useEffect(() => {
+    if (data && view.page > data.totalPages) onViewChange({ page: data.totalPages }, true);
+  }, [data, view.page, onViewChange]);
+
+  const removeMutation = useMutation({
+    mutationFn: (id: string) => updateAdminUserRole(id, UserRole.CUSTOMER),
+    onSuccess: () => {
+      setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err: Error) => setError(err.message || 'Update failed'),
+  });
+
+  const items = data?.items ?? [];
+  const filtered = view.q !== '' || view.status !== 'ALL';
+
+  return (
+    <div className="space-y-4">
+      {error ? (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
+      <TeamToolbar
+        idPrefix="admin-list"
+        searchLabel="Search admins"
+        appliedQuery={view.q}
+        onSearch={(q) => {
+          setError(null);
+          onViewChange({ q, page: 1 });
+        }}
+        statusLabel="Status"
+        status={view.status}
+        statusOptions={STATUS_OPTIONS}
+        onStatusChange={(status) => {
+          setError(null);
+          onViewChange({ status, page: 1 });
+        }}
+      />
+
+      <div className="overflow-hidden rounded-xl border border-black/8">
+        {adminsQuery.isError && !data ? (
+          <div className="space-y-3 px-4 py-8 text-center">
+            <p role="alert" className="text-sm text-red-700">
+              Could not load admins.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-lg"
+              onClick={() => void adminsQuery.refetch()}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Table className="min-w-[760px]" aria-busy={adminsQuery.isFetching}>
+              <TableHeader className="border-b border-black/8 bg-black/[0.02] text-xs uppercase tracking-wide text-black/55">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="px-4 py-3 font-semibold">Admin</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Two-factor</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Last sign-in</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Joined</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {adminsQuery.isLoading ? (
+                  <TableSkeletonRows columns={COLUMN_COUNT} />
+                ) : items.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={COLUMN_COUNT} className="px-4 py-10 text-center">
+                      <p className="text-sm text-black/60">
+                        {filtered ? 'No admin matches these filters.' : 'No admins found.'}
+                      </p>
+                      {filtered ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="mt-3 rounded-lg"
+                          onClick={() => onViewChange({ q: '', status: 'ALL', page: 1 })}
+                        >
+                          Clear filters
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  items.map((u) => {
+                    const isSelf = currentUserId === u.id;
+                    return (
+                      <TableRow key={u.id} className="border-b border-black/6 last:border-0">
+                        <TableCell className="px-4 py-3">
+                          <div
+                            className="max-w-[18rem] truncate font-medium text-tamiym-blue"
+                            title={u.email}
+                          >
+                            {u.email}
+                          </div>
+                          <div className="text-black/55">
+                            {u.firstName} {u.lastName}
+                            {isSelf ? (
+                              <span className="ml-2 text-xs font-semibold text-black/40">
+                                (you)
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="px-4 py-3">
+                          <AdminStatusBadge value={u.status} />
+                        </TableCell>
+                        <TableCell className="px-4 py-3">
+                          <AdminStatusBadge value={u.mfaEnabled ? 'ENABLED' : 'NOT_SET_UP'} />
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-4 py-3 text-black/70">
+                          {u.lastLoginAt ? formatAdminDate(u.lastLoginAt) : 'Never'}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-4 py-3 text-black/70">
+                          {formatJoined(u.createdAt)}
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right">
+                          {isSelf || !canRemoveAdmins ? null : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg"
+                              disabled={removeMutation.isPending}
+                              onClick={() => {
+                                setError(null);
+                                setRemoveTarget(u);
+                                setConfirmOpen(true);
+                              }}
+                            >
+                              Remove admin access
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+            {data && data.total > 0 ? (
+              <TeamPager
+                label="Admins"
+                page={view.page}
+                totalPages={data.totalPages}
+                total={data.total}
+                pageSize={TEAM_PAGE_SIZE}
+                noun="admin"
+                busy={adminsQuery.isFetching}
+                onPageChange={(page) => {
+                  setError(null);
+                  onViewChange({ page });
+                }}
+              />
+            ) : null}
+          </>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        destructive
+        title={`Remove admin access for ${removeTarget?.email ?? 'this person'}?`}
+        description="They are signed out of their other sessions and can no longer use this console. Their account stays, as a customer account. The last admin cannot be removed."
+        confirmLabel="Remove admin access"
+        onConfirm={() => {
+          if (removeTarget) removeMutation.mutate(removeTarget.id);
+        }}
+      />
+    </div>
+  );
+}

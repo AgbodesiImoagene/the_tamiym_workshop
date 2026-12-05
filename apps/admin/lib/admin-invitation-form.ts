@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /** TTW-316: client-side checks for the "Invite an admin" form. The API remains the authority. */
 export const INVITATION_REASON_MIN = 10;
 export const INVITATION_REASON_MAX = 500;
@@ -15,23 +17,32 @@ export type InvitationFormResult =
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateInvitationForm(input: InvitationFormInput): InvitationFormResult {
-  const value = {
-    email: input.email.trim(),
-    firstName: input.firstName.trim(),
-    lastName: input.lastName.trim(),
-    reason: input.reason.trim(),
-  };
-  if (!EMAIL_SHAPE.test(value.email))
-    return { ok: false, field: 'email', message: 'Enter a valid email address.' };
-  if (!value.firstName) return { ok: false, field: 'firstName', message: 'Enter a first name.' };
-  if (!value.lastName) return { ok: false, field: 'lastName', message: 'Enter a last name.' };
-  if (value.reason.length < INVITATION_REASON_MIN || value.reason.length > INVITATION_REASON_MAX) {
-    return {
-      ok: false,
-      field: 'reason',
+/**
+ * TTW-318: the same rules as a Zod schema, for React Hook Form in the invite dialog. Every field
+ * is trimmed first; the messages are the ones `validateInvitationForm` has always given.
+ */
+export const invitationFormSchema = z.object({
+  email: z.string().trim().regex(EMAIL_SHAPE, { message: 'Enter a valid email address.' }),
+  firstName: z.string().trim().min(1, { message: 'Enter a first name.' }),
+  lastName: z.string().trim().min(1, { message: 'Enter a last name.' }),
+  reason: z
+    .string()
+    .trim()
+    .min(INVITATION_REASON_MIN, {
       message: `The reason must be ${INVITATION_REASON_MIN}–${INVITATION_REASON_MAX} characters.`,
-    };
-  }
-  return { ok: true, value };
+    })
+    .max(INVITATION_REASON_MAX, {
+      message: `The reason must be ${INVITATION_REASON_MIN}–${INVITATION_REASON_MAX} characters.`,
+    }),
+});
+
+export function validateInvitationForm(input: InvitationFormInput): InvitationFormResult {
+  const parsed = invitationFormSchema.safeParse(input);
+  if (parsed.success) return { ok: true, value: parsed.data };
+  const issue = parsed.error.issues[0];
+  return {
+    ok: false,
+    field: issue.path[0] as keyof InvitationFormInput,
+    message: issue.message,
+  };
 }

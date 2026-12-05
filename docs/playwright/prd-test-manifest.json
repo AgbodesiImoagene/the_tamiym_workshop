@@ -393,9 +393,22 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-TEAM-PAGE",
+      "surface": "admin",
+      "feature": "Admin team page (TTW-318): Admins and Invitations tabs with a pending-count badge, paged tables whose pager is the last element, search and status filters kept in the URL, status/two-factor/last sign-in columns, an Invite dialog (button, Escape, focus return, validation), a confirm dialog before removing admin access (Cancel changes nothing), an error state with Retry, and the last-admin and own-row protections",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": [
+        "tests/e2e/admin/admin-team.comprehensive.spec.ts",
+        "tests/e2e/admin/admin-team-redesign.comprehensive.spec.ts"
+      ],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-TEAM-INVITATIONS",
       "surface": "admin",
-      "feature": "Admin invites a new admin by email from the Admin team page (reason 10-500), sees and revokes pending invitations, and an address that already has an account is refused; the invitee accepts the link and reaches TOTP enrolment",
+      "feature": "Admin invites a new admin by email from the Invite dialog of the Admin team page (reason 10-500), sees the pending invitation on the Invitations tab and revokes it, and an address that already has an account is refused; the invitee accepts the link and reaches TOTP enrolment",
       "prd_ref": "Admin Dashboard",
       "automation": "automated",
       "tests": [

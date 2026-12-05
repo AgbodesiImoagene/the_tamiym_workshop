@@ -253,6 +253,33 @@ describe('AdminInvitationsService (TTW-315)', () => {
       expect(prisma.adminInvitation.create).toHaveBeenCalledTimes(1);
     });
 
+    it('re-inviting an EXPIRED address counts against the pending cap (TTW-318)', async () => {
+      prisma.adminInvitation.findUnique.mockResolvedValue(
+        row({ expiresAt: new Date(Date.now() - 60_000) }),
+      );
+      prisma.adminInvitation.count.mockResolvedValue(
+        ADMIN_INVITATION_MAX_PENDING,
+      );
+      const error = await service.create(actor, dto).catch((e: unknown) => e);
+      expect((error as HttpException).getStatus()).toBe(429);
+      expect(prisma.adminInvitation.create).not.toHaveBeenCalled();
+      expect(mailQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('re-inviting an EXPIRED address is allowed while a slot is free (TTW-318)', async () => {
+      prisma.adminInvitation.findUnique.mockResolvedValue(
+        row({ expiresAt: new Date(Date.now() - 60_000) }),
+      );
+      prisma.adminInvitation.count.mockResolvedValue(
+        ADMIN_INVITATION_MAX_PENDING - 1,
+      );
+      await service.create(actor, dto);
+      expect(prisma.adminInvitation.deleteMany).toHaveBeenCalledWith({
+        where: { email: 'new.admin@example.com' },
+      });
+      expect(prisma.adminInvitation.create).toHaveBeenCalledTimes(1);
+    });
+
     it('refuses a new email once the pending cap is reached', async () => {
       prisma.adminInvitation.count.mockResolvedValue(
         ADMIN_INVITATION_MAX_PENDING,
@@ -325,6 +352,97 @@ describe('AdminInvitationsService (TTW-315)', () => {
       await expect(
         service.list({ ...actor, role: UserRole.ORGANIZER }),
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('listPage (TTW-318)', () => {
+    const pendingRow = {
+      ...row(),
+      invitedBy: { id: 'admin-1', firstName: 'Ada', lastName: 'Boss' },
+    };
+    const expiredRow = {
+      ...row({
+        id: 'inv-2',
+        email: 'late@example.com',
+        expiresAt: new Date(Date.now() - 60_000),
+      }),
+      invitedBy: null,
+    };
+
+    beforeEach(() => {
+      prisma.adminInvitation.count.mockResolvedValue(0);
+    });
+
+    it('returns the page envelope, newest first, with each row marked PENDING or EXPIRED and no secret', async () => {
+      prisma.adminInvitation.findMany.mockResolvedValue([
+        pendingRow,
+        expiredRow,
+      ]);
+      prisma.adminInvitation.count.mockResolvedValue(23);
+      const result = await service.listPage(actor, {});
+      const args = prisma.adminInvitation.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({});
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+      expect(args.skip).toBe(0);
+      expect(args.take).toBe(10);
+      expect(prisma.adminInvitation.count).toHaveBeenCalledWith({
+        where: args.where,
+      });
+      expect(result).toMatchObject({
+        total: 23,
+        page: 1,
+        limit: 10,
+        totalPages: 3,
+      });
+      expect(result.items.map((i) => i.status)).toEqual(['PENDING', 'EXPIRED']);
+      expect(result.items[1].invitedBy).toBeNull();
+      for (const item of result.items) {
+        expect(item).not.toHaveProperty('tokenHash');
+      }
+      expect(args.select).not.toHaveProperty('tokenHash');
+    });
+
+    it('filters PENDING as not yet expired and EXPIRED as already expired', async () => {
+      prisma.adminInvitation.findMany.mockResolvedValue([]);
+      await service.listPage(actor, { status: 'PENDING' });
+      await service.listPage(actor, { status: 'EXPIRED' });
+      const [pending, expired] = prisma.adminInvitation.findMany.mock.calls.map(
+        (c: [{ where: Record<string, unknown> }]) => c[0].where,
+      );
+      expect(pending).toEqual({ expiresAt: { gt: expect.any(Date) } });
+      expect(expired).toEqual({ expiresAt: { lte: expect.any(Date) } });
+    });
+
+    it('searches email and names, skips earlier pages and clamps the limit', async () => {
+      prisma.adminInvitation.findMany.mockResolvedValue([]);
+      const result = await service.listPage(actor, {
+        q: '  nia ',
+        page: 3,
+        limit: 500,
+      });
+      const args = prisma.adminInvitation.findMany.mock.calls[0][0];
+      expect(args.take).toBe(50);
+      expect(args.skip).toBe(100);
+      expect(args.where.OR).toHaveLength(3);
+      expect(args.where.OR[0]).toEqual({
+        email: { contains: 'nia', mode: 'insensitive' },
+      });
+      expect(result.totalPages).toBe(1);
+    });
+
+    it('combines the search and the status filter', async () => {
+      prisma.adminInvitation.findMany.mockResolvedValue([]);
+      await service.listPage(actor, { q: 'nia', status: 'EXPIRED' });
+      const where = prisma.adminInvitation.findMany.mock.calls[0][0].where;
+      expect(where.expiresAt).toEqual({ lte: expect.any(Date) });
+      expect(where.OR).toHaveLength(3);
+    });
+
+    it('refuses callers the invite seam rejects', async () => {
+      await expect(
+        service.listPage({ ...actor, role: UserRole.ORGANIZER }, {}),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.adminInvitation.findMany).not.toHaveBeenCalled();
     });
   });
 

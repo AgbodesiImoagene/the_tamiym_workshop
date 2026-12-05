@@ -28,6 +28,7 @@ import { AdminUsersService } from './admin-users.service';
 import { UpdateAdminUserRoleDto } from './dto/update-admin-user-role.dto';
 import { ListAdminUsersQueryDto } from './dto/list-admin-users-query.dto';
 import { ListAdminUsersPageQueryDto } from './dto/list-admin-users-page-query.dto';
+import { ListAdminsPageQueryDto } from './dto/list-admins-page-query.dto';
 
 @ApiTags('Admin')
 @Controller('admin/users')
@@ -71,6 +72,74 @@ export class AdminUsersController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async listPage(@Query() query: ListAdminUsersPageQueryDto) {
     return this.adminUsers.listUsersPage(query);
+  }
+
+  @Get('admins')
+  @ApiOperation({
+    summary: 'List admin accounts, one page at a time (admin)',
+    description:
+      'The Admin team page. Only ADMIN accounts that are not deleted, newest first (ties broken by id). Searchable by email or name; filterable by ACTIVE or SUSPENDED.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page: `{ items, total, page, limit, totalPages }`. Items have the fields of `GET /admin/users` plus `lastLoginAt` (null when the admin has never signed in) and `mfaEnabled` (true once two-factor authentication is set up). No secret is ever returned.',
+    schema: {
+      type: 'object',
+      required: ['items', 'total', 'page', 'limit', 'totalPages'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: [
+              'id',
+              'email',
+              'firstName',
+              'lastName',
+              'role',
+              'status',
+              'createdAt',
+              'emailVerifiedAt',
+              'lastLoginAt',
+              'mfaEnabled',
+            ],
+            properties: {
+              id: { type: 'string' },
+              email: { type: 'string' },
+              firstName: { type: 'string' },
+              lastName: { type: 'string' },
+              role: { type: 'string', enum: ['ADMIN'] },
+              status: { type: 'string', enum: ['ACTIVE', 'SUSPENDED'] },
+              createdAt: { type: 'string', format: 'date-time' },
+              emailVerifiedAt: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+              },
+              lastLoginAt: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+              },
+              mfaEnabled: { type: 'boolean' },
+            },
+          },
+        },
+        total: { type: 'integer' },
+        page: { type: 'integer' },
+        limit: { type: 'integer' },
+        totalPages: { type: 'integer' },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'Invalid status, page or limit' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async listAdmins(@Query() query: ListAdminsPageQueryDto) {
+    return this.adminUsers.listAdminsPage(query);
   }
 
   @Patch(':id/role')

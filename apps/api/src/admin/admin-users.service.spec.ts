@@ -51,6 +51,128 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('listAdminsPage (TTW-318)', () => {
+    const adminRow = {
+      id: 'a1',
+      email: 'boss@x.com',
+      firstName: 'Ada',
+      lastName: 'Boss',
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+      lastLoginAt: new Date('2026-02-01T00:00:00Z'),
+      adminMfaCredential: { enabledAt: new Date('2026-01-02T00:00:00Z') },
+    };
+
+    it('lists only non-deleted ADMIN accounts and returns the page envelope', async () => {
+      prisma.user.findMany.mockResolvedValue([adminRow]);
+      prisma.user.count.mockResolvedValue(23);
+      const result = await service.listAdminsPage({});
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        role: UserRole.ADMIN,
+        status: { not: UserStatus.DELETED },
+      });
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+      expect(args.skip).toBe(0);
+      expect(args.take).toBe(10);
+      expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
+      expect(result).toMatchObject({
+        total: 23,
+        page: 1,
+        limit: 10,
+        totalPages: 3,
+      });
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('turns the MFA credential into a boolean and never returns it', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        adminRow,
+        {
+          ...adminRow,
+          id: 'a2',
+          lastLoginAt: null,
+          adminMfaCredential: { enabledAt: null },
+        },
+        { ...adminRow, id: 'a3', adminMfaCredential: null },
+      ]);
+      prisma.user.count.mockResolvedValue(3);
+      const { items } = await service.listAdminsPage({});
+      expect(items.map((i) => i.mfaEnabled)).toEqual([true, false, false]);
+      expect(items[1].lastLoginAt).toBeNull();
+      for (const item of items) {
+        expect(item).not.toHaveProperty('adminMfaCredential');
+        expect(item).not.toHaveProperty('passwordHash');
+        expect(item).not.toHaveProperty('avatarKey');
+      }
+    });
+
+    it('only selects the MFA enablement date, never a secret', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({});
+      const select = prisma.user.findMany.mock.calls[0][0].select;
+      expect(select.adminMfaCredential).toEqual({
+        select: { enabledAt: true },
+      });
+      expect(select).not.toHaveProperty('passwordHash');
+      expect(select).not.toHaveProperty('avatarKey');
+    });
+
+    it('skips earlier pages and clamps limit to 50', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      const result = await service.listAdminsPage({ page: 3, limit: 500 });
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(50);
+      expect(args.skip).toBe(100);
+      expect(result.totalPages).toBe(1);
+    });
+
+    it('filters by status and searches email or name', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({
+        q: '  ada ',
+        status: UserStatus.SUSPENDED,
+      });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toBe(UserRole.ADMIN);
+      expect(where.status).toBe(UserStatus.SUSPENDED);
+      expect(where.OR).toHaveLength(3);
+      expect(where.OR[0]).toEqual({
+        email: { contains: 'ada', mode: 'insensitive' },
+      });
+    });
+
+    it('ignores a DELETED status even if a caller bypasses the DTO', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ status: UserStatus.DELETED });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.status).toEqual({ not: UserStatus.DELETED });
+    });
+
+    it('never lets a caller widen the list to other roles (TTW-318)', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ role: UserRole.CUSTOMER } as never);
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toBe(UserRole.ADMIN);
+    });
+
+    it('ignores a blank search', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ q: '   ' });
+      expect(prisma.user.findMany.mock.calls[0][0].where).not.toHaveProperty(
+        'OR',
+      );
+    });
+  });
+
   describe('listUsersPage', () => {
     const row = {
       id: 'u1',

@@ -19,13 +19,19 @@ const THROTTLER_TTL = 'THROTTLER:TTL';
 
 describe('AdminInvitationsController (TTW-315)', () => {
   const actor = { id: 'admin-1', role: UserRole.ADMIN } as RequestUser;
-  let service: { create: jest.Mock; list: jest.Mock; revoke: jest.Mock };
+  let service: {
+    create: jest.Mock;
+    list: jest.Mock;
+    listPage: jest.Mock;
+    revoke: jest.Mock;
+  };
   let controller: AdminInvitationsController;
 
   beforeEach(async () => {
     service = {
       create: jest.fn(),
       list: jest.fn(),
+      listPage: jest.fn(),
       revoke: jest.fn().mockResolvedValue(undefined),
     };
     const module = await Test.createTestingModule({
@@ -85,6 +91,14 @@ describe('AdminInvitationsController (TTW-315)', () => {
     service.list.mockResolvedValue([]);
     await expect(controller.list(actor)).resolves.toEqual([]);
     expect(service.list).toHaveBeenCalledWith(actor);
+  });
+
+  it('listPage delegates the actor and the query (TTW-318)', async () => {
+    const page = { items: [], total: 0, page: 1, limit: 10, totalPages: 1 };
+    service.listPage.mockResolvedValue(page);
+    const query = { q: 'nia', status: 'EXPIRED' as const, page: 2 };
+    await expect(controller.listPage(actor, query)).resolves.toBe(page);
+    expect(service.listPage).toHaveBeenCalledWith(actor, query);
   });
 
   it('revoke delegates the actor and the id and answers nothing', async () => {

@@ -31,6 +31,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/admin-invitations/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List admin invitations, one page at a time
+         * @description The Invitations tab of the Admin team page: pending and expired invitations, newest first (ties broken by id). Searchable by email or name; `status=PENDING` or `EXPIRED` narrows it. An expired invitation can be re-sent with `POST /admin/admin-invitations` for the same address. No tokens.
+         */
+        get: operations["AdminInvitationsController_listPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/admin-invitations/{id}": {
         parameters: {
             query?: never;
@@ -2026,6 +2046,26 @@ export interface paths {
         };
         /** Search users (admin) */
         get: operations["AdminUsersController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List admin accounts, one page at a time (admin)
+         * @description The Admin team page. Only ADMIN accounts that are not deleted, newest first (ties broken by id). Searchable by email or name; filterable by ACTIVE or SUSPENDED.
+         */
+        get: operations["AdminUsersController_listAdmins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6124,6 +6164,81 @@ export interface operations {
             };
             /** @description Hourly limit, resend cooldown or pending-invitation cap reached */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminInvitationsController_listPage: {
+        parameters: {
+            query?: {
+                /** @description Email or name substring */
+                q?: string;
+                /** @description PENDING: the link still works. EXPIRED: the 3-day link has run out. Omit for both. */
+                status?: "EXPIRED" | "PENDING";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page: `{ items, total, page, limit, totalPages }`. Items are the invitation view plus `status` (PENDING or EXPIRED). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /**
+                             * Format: date-time
+                             * @description When the latest invitation to this address was sent.
+                             */
+                            createdAt: string;
+                            /** @example new.admin@example.com */
+                            email: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            firstName: string;
+                            id: string;
+                            invitedBy: {
+                                firstName?: string;
+                                id?: string;
+                                lastName?: string;
+                            } | null;
+                            lastName: string;
+                            reason: string;
+                            /** @enum {string} */
+                            status: "EXPIRED" | "PENDING";
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid status, page or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11911,6 +12026,75 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid role filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUsersController_listAdmins: {
+        parameters: {
+            query?: {
+                /** @description Email or name substring */
+                q?: string;
+                status?: "ACTIVE" | "SUSPENDED";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page: `{ items, total, page, limit, totalPages }`. Items have the fields of `GET /admin/users` plus `lastLoginAt` (null when the admin has never signed in) and `mfaEnabled` (true once two-factor authentication is set up). No secret is ever returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            email: string;
+                            /** Format: date-time */
+                            emailVerifiedAt: string | null;
+                            firstName: string;
+                            id: string;
+                            /** Format: date-time */
+                            lastLoginAt: string | null;
+                            lastName: string;
+                            mfaEnabled: boolean;
+                            /** @enum {string} */
+                            role: "ADMIN";
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid status, page or limit */
             400: {
                 headers: {
                     [name: string]: unknown;

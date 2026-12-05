@@ -26,6 +26,12 @@ const ADMIN_USER_LIST_SELECT = {
   emailVerifiedAt: true,
 } as const;
 
+/** Row of the Admin team page: the usual list fields plus sign-in and two-factor state. */
+export type AdminTeamRow = AdminUserListRow & {
+  lastLoginAt: Date | null;
+  mfaEnabled: boolean;
+};
+
 export type AdminUserListRow = {
   id: string;
   email: string;
@@ -45,6 +51,72 @@ export class AdminUsersService {
     private readonly adminMfa: AdminMfaService,
     private readonly organizerApplications: OrganizerApplicationsService,
   ) {}
+
+  /**
+   * TTW-318: one page of ADMIN accounts (never DELETED), for the Admin team page. Only the date
+   * the second factor was enabled is read from the MFA credential, never a secret.
+   */
+  async listAdminsPage(query: {
+    q?: string;
+    status?: UserStatus;
+    page?: number;
+    limit?: number;
+  }) {
+    const limit = Math.min(
+      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
+      50,
+    );
+    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
+    const trimmed = query.q?.trim();
+    const where = {
+      role: UserRole.ADMIN,
+      status:
+        query.status === UserStatus.ACTIVE ||
+        query.status === UserStatus.SUSPENDED
+          ? query.status
+          : { not: UserStatus.DELETED },
+      ...(trimmed
+        ? {
+            OR: [
+              { email: { contains: trimmed, mode: 'insensitive' as const } },
+              {
+                firstName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+              {
+                lastName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: {
+          ...ADMIN_USER_LIST_SELECT,
+          lastLoginAt: true,
+          adminMfaCredential: { select: { enabledAt: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    const items: AdminTeamRow[] = rows.map(
+      ({ adminMfaCredential, ...rest }) => ({
+        ...rest,
+        mfaEnabled: adminMfaCredential?.enabledAt != null,
+      }),
+    );
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
+  }
 
   /** TTW-313: one page of customers and organisers (never ADMIN, never DELETED). */
   async listUsersPage(query: {

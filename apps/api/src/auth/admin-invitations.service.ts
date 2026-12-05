@@ -62,6 +62,11 @@ export interface CreateAdminInvitationInput {
 }
 
 /** What the admin app may see of an invitation. Never the token, never its digest. */
+export interface AdminInvitationPageItem extends AdminInvitationView {
+  /** PENDING while the link still works, EXPIRED once its 3 days have run out. */
+  status: 'PENDING' | 'EXPIRED';
+}
+
 export interface AdminInvitationView {
   id: string;
   email: string;
@@ -195,9 +200,10 @@ export class AdminInvitationsService {
               HttpStatus.TOO_MANY_REQUESTS,
             );
           }
-          // Replace: the old row (and so the old link) is gone before the new one exists.
-          await tx.adminInvitation.deleteMany({ where: { email } });
-        } else {
+        }
+        // A pending row is replaced in place (one pending address stays one pending address).
+        // A missing or EXPIRED row becomes a new pending invitation, so the cap applies (TTW-318).
+        if (!current || current.expiresAt.getTime() <= now.getTime()) {
           const pending = await tx.adminInvitation.count({
             where: { expiresAt: { gt: now } },
           });
@@ -211,6 +217,10 @@ export class AdminInvitationsService {
               HttpStatus.TOO_MANY_REQUESTS,
             );
           }
+        }
+        // Replace: the old row (and so the old link) is gone before the new one exists.
+        if (current) {
+          await tx.adminInvitation.deleteMany({ where: { email } });
         }
 
         const created = await tx.adminInvitation.create({
@@ -294,6 +304,80 @@ export class AdminInvitationsService {
       },
     });
     return rows.map(toView);
+  }
+
+  /**
+   * TTW-318: one page of invitations, pending and expired, for the Admin team page. Same view as
+   * `list`, plus a `status`. Expired rows stay visible until the daily cleanup removes them, so an
+   * admin can see them and invite the address again. Never a token or its digest.
+   */
+  async listPage(
+    actor: RequestUser,
+    query: {
+      q?: string;
+      status?: 'PENDING' | 'EXPIRED';
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    this.assertCanInvite(actor);
+    const limit = Math.min(
+      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
+      50,
+    );
+    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
+    const trimmed = query.q?.trim();
+    const now = new Date();
+    const where = {
+      ...(query.status === 'PENDING'
+        ? { expiresAt: { gt: now } }
+        : query.status === 'EXPIRED'
+          ? { expiresAt: { lte: now } }
+          : {}),
+      ...(trimmed
+        ? {
+            OR: [
+              { email: { contains: trimmed, mode: 'insensitive' as const } },
+              {
+                firstName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+              {
+                lastName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.adminInvitation.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          reason: true,
+          expiresAt: true,
+          createdAt: true,
+          invitedBy: { select: { id: true, firstName: true, lastName: true } },
+        },
+      }),
+      this.prisma.adminInvitation.count({ where }),
+    ]);
+    const items: AdminInvitationPageItem[] = rows.map((row) => ({
+      ...toView(row),
+      status: row.expiresAt.getTime() > now.getTime() ? 'PENDING' : 'EXPIRED',
+    }));
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
   }
 
   /**

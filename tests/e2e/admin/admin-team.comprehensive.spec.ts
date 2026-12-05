@@ -4,9 +4,16 @@ import { expect, e2eUsers, test } from '../fixtures/test';
  * TTW-312: the Admin team page lists admins only. These checks never change a role:
  * a role change revokes the target's sessions, which would break specs sharing seeded accounts.
  */
+/**
+ * TTW-318: the list is paged, newest first, and the shared test database holds hundreds of admins
+ * created by other suites. These checks therefore open the seeded e2e admins through the search
+ * instead of relying on where they fall in the list.
+ */
+const SEEDED_ADMINS = '/admin/team?q=e2e%40tamiym.test';
+
 test.describe('Admin team @comprehensive @admin', () => {
   test('lists admins only and protects the signed-in admin row', async ({ adminPage }) => {
-    await adminPage.goto('/admin/team');
+    await adminPage.goto(SEEDED_ADMINS);
     await expect(adminPage.getByRole('heading', { name: 'Admin team', level: 1 })).toBeVisible();
 
     const adminsTable = adminPage.getByRole('table');
@@ -29,7 +36,7 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       await new Promise((resolve) => setTimeout(resolve, 2500));
       await route.continue();
     });
-    await adminPage.goto('/admin/team');
+    await adminPage.goto(SEEDED_ADMINS);
 
     const removeButtons = adminPage.getByRole('button', { name: 'Remove admin access' });
     let violations = 0;
@@ -72,6 +79,6 @@ test.describe('Admin team: search @comprehensive @admin', () => {
 
     await box.fill('nobody-matches-this@tamiym.test');
     await adminPage.getByRole('button', { name: 'Search admins' }).click();
-    await expect(adminPage.getByText('No admin matches this search.')).toBeVisible();
+    await expect(adminPage.getByText('No admin matches these filters.')).toBeVisible();
   });
 });

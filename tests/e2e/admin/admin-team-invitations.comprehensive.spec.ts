@@ -19,6 +19,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await expect(adminPage.getByRole('button', { name: 'Make admin' })).toHaveCount(0);
       await expect(adminPage.getByLabel('Search accounts')).toHaveCount(0);
 
+      await adminPage.getByRole('button', { name: 'Invite an admin' }).click();
       await adminPage.getByLabel('Email', { exact: true }).fill(email);
       await adminPage.getByLabel('First name').fill('Ife');
       await adminPage.getByLabel('Last name').fill('Balogun');
@@ -28,15 +29,19 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await adminPage.getByRole('button', { name: 'Send invitation' }).click();
 
       await expect(adminPage.getByRole('status')).toContainText(`Invitation sent to ${email}`);
-      const pending = adminPage.getByRole('listitem').filter({ hasText: email });
+      // TTW-318: the page shows the Invitations tab, with the new pending invitation in a row.
+      const pending = adminPage.getByRole('row').filter({ hasText: email });
       await expect(pending).toBeVisible();
       await expect(pending).toContainText('Ife Balogun');
-      await expect(pending).toContainText('expires');
-      // The invitee is not an admin yet: the admins table does not list them.
+      await expect(pending).toContainText('Expires');
+      // The invitee is not an admin yet: the Admins tab does not list them.
+      await adminPage.getByRole('tab', { name: /Admins/ }).click();
       await expect(adminPage.getByRole('table').getByText(email)).toHaveCount(0);
+      await adminPage.getByRole('tab', { name: /Invitations/ }).click();
+      await expect(pending).toBeVisible();
 
       await pending.getByRole('button', { name: `Revoke invitation for ${email}` }).click();
-      await expect(adminPage.getByRole('listitem').filter({ hasText: email })).toHaveCount(0);
+      await expect(adminPage.getByRole('row').filter({ hasText: email })).toHaveCount(0);
     } finally {
       const admin = await createAdminApi();
       try {
@@ -53,6 +58,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
 
   test('a short reason is refused on the page before anything is sent', async ({ adminPage }) => {
     await adminPage.goto('/admin/team');
+    await adminPage.getByRole('button', { name: 'Invite an admin' }).click();
     await adminPage.getByLabel('Email', { exact: true }).fill(`short.${Date.now()}@tamiym.test`);
     await adminPage.getByLabel('First name').fill('Ife');
     await adminPage.getByLabel('Last name').fill('Balogun');
@@ -77,6 +83,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
     });
     try {
       await page.goto('/admin/team');
+      await page.getByRole('button', { name: 'Invite an admin' }).click();
       await page.getByLabel('Email', { exact: true }).fill(e2eUsers.customer.email);
       await page.getByLabel('First name').fill('Ife');
       await page.getByLabel('Last name').fill('Balogun');
@@ -86,9 +93,12 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await expect(page.getByRole('alert').filter({ hasText: /already/i })).toContainText(
         'This email address already belongs to an account.'
       );
-      await expect(
-        page.getByRole('listitem').filter({ hasText: e2eUsers.customer.email })
-      ).toHaveCount(0);
+      // Nothing was created: close the dialog and look at the Invitations tab.
+      await page.keyboard.press('Escape');
+      await page.getByRole('tab', { name: /Invitations/ }).click();
+      await expect(page.getByRole('row').filter({ hasText: e2eUsers.customer.email })).toHaveCount(
+        0
+      );
       assertClean();
     } finally {
       await context.close();
