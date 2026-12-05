@@ -1,7 +1,20 @@
 'use client';
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
-import { searchAdminUsers, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
+import {
+  createAdminInvitation,
+  getAdminInvitations,
+  revokeAdminInvitation,
+  searchAdminUsers,
+  updateAdminUserRole,
+  type AdminDirectoryUser,
+} from '@/lib/dashboard';
+import {
+  INVITATION_REASON_MAX,
+  INVITATION_REASON_MIN,
+  validateInvitationForm,
+  type InvitationFormInput,
+} from '@/lib/admin-invitation-form';
 import { authApi } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
 import {
@@ -26,18 +39,21 @@ import { useState } from 'react';
 
 type PendingChange = { id: string; role: UserRole } | null;
 
-const REASON_MIN = 10;
-const REASON_MAX = 500;
-
 export default function AdminTeamPage() {
   const queryClient = useQueryClient();
-  const [searchDraft, setSearchDraft] = useState('');
-  const [appliedQuery, setAppliedQuery] = useState('');
   const [adminSearchDraft, setAdminSearchDraft] = useState('');
   const [adminQuery, setAdminQuery] = useState('');
   const [pending, setPending] = useState<PendingChange>(null);
-  const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteFirstName, setInviteFirstName] = useState('');
+  const [inviteLastName, setInviteLastName] = useState('');
+  const [inviteReason, setInviteReason] = useState('');
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteErrorField, setInviteErrorField] = useState<keyof InvitationFormInput | null>(null);
+  const [inviteSent, setInviteSent] = useState<string | null>(null);
+  const [revokingIds, setRevokingIds] = useState<string[]>([]);
+  const [invitationsError, setInvitationsError] = useState<string | null>(null);
 
   const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
   const currentUserId = meQuery.data?.id ?? null;
@@ -50,45 +66,79 @@ export default function AdminTeamPage() {
   });
   const admins = adminsQuery.data ?? [];
 
-  const candidatesQuery = useQuery({
-    queryKey: ['admin-users', 'candidates', appliedQuery],
-    queryFn: () => searchAdminUsers({ q: appliedQuery, take: 20, excludeRole: UserRole.ADMIN }),
-    enabled: appliedQuery.length > 0,
+  const invitationsQuery = useQuery({
+    queryKey: ['admin-invitations'],
+    queryFn: () => getAdminInvitations(),
   });
-  const candidates = candidatesQuery.data ?? [];
+  const invitations = invitationsQuery.data ?? [];
+
+  const inviteMutation = useMutation({
+    mutationFn: createAdminInvitation,
+    onSuccess: (_data, input) => {
+      setInviteEmail('');
+      setInviteFirstName('');
+      setInviteLastName('');
+      setInviteReason('');
+      setInviteError(null);
+      setInviteErrorField(null);
+      setInviteSent(input.email);
+      void queryClient.invalidateQueries({ queryKey: ['admin-invitations'] });
+    },
+    // The API's refusal (existing email, throttle, cooldown, cap) is shown as received.
+    onError: (err: Error) => {
+      setInviteSent(null);
+      setInviteErrorField(null);
+      setInviteError(err.message || 'Invitation failed');
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (id: string) => revokeAdminInvitation(id),
+    onMutate: (id) => setRevokingIds((ids) => [...ids, id]),
+    onSuccess: () => {
+      setInvitationsError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-invitations'] });
+    },
+    onError: (err: Error) => setInvitationsError(err.message || 'Could not revoke the invitation'),
+    onSettled: (_data, _err, id) => setRevokingIds((ids) => ids.filter((x) => x !== id)),
+  });
+
+  function submitInvite() {
+    setInviteSent(null);
+    const result = validateInvitationForm({
+      email: inviteEmail,
+      firstName: inviteFirstName,
+      lastName: inviteLastName,
+      reason: inviteReason,
+    });
+    if (!result.ok) {
+      setInviteErrorField(result.field);
+      setInviteError(result.message);
+      return;
+    }
+    setInviteError(null);
+    setInviteErrorField(null);
+    inviteMutation.mutate(result.value);
+  }
 
   const roleMutation = useMutation({
-    mutationFn: ({ id, role, why }: { id: string; role: UserRole; why?: string }) =>
-      updateAdminUserRole(id, role, why),
+    mutationFn: ({ id, role }: { id: string; role: UserRole }) => updateAdminUserRole(id, role),
     onSuccess: () => {
       setPending(null);
-      setReason('');
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (err: Error) => {
       setPending(null);
-      setReason('');
       setError(err.message || 'Update failed');
     },
   });
 
-  function applySearch() {
-    setError(null);
-    setPending(null);
-    setReason('');
-    setAppliedQuery(searchDraft.trim());
-  }
-
   function applyAdminSearch() {
     setError(null);
     setPending(null);
-    setReason('');
     setAdminQuery(adminSearchDraft.trim());
   }
-
-  const trimmedReason = reason.trim();
-  const reasonValid = trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
   function renderConfirm(user: AdminDirectoryUser, role: UserRole, label: string) {
     const isPending = pending?.id === user.id && pending.role === role;
@@ -97,12 +147,11 @@ export default function AdminTeamPage() {
         <Button
           type="button"
           size="sm"
-          variant={role === UserRole.ADMIN ? 'default' : 'outline'}
+          variant="outline"
           className="rounded-lg"
           disabled={roleMutation.isPending}
           onClick={() => {
             setError(null);
-            setReason('');
             setPending({ id: user.id, role });
           }}
         >
@@ -116,14 +165,8 @@ export default function AdminTeamPage() {
           type="button"
           size="sm"
           className="rounded-lg"
-          disabled={roleMutation.isPending || (role === UserRole.ADMIN && !reasonValid)}
-          onClick={() =>
-            roleMutation.mutate({
-              id: user.id,
-              role,
-              why: role === UserRole.ADMIN ? trimmedReason : undefined,
-            })
-          }
+          disabled={roleMutation.isPending}
+          onClick={() => roleMutation.mutate({ id: user.id, role })}
         >
           Confirm
         </Button>
@@ -145,7 +188,7 @@ export default function AdminTeamPage() {
     <AdminShell
       activeNav="team"
       title="Admin team"
-      description="Staff who can sign in to this console. Granting or removing admin access signs that person out of their other sessions. The last admin cannot be removed."
+      description="Staff who can sign in to this console. New admins are invited by email and set their own password. Removing admin access signs that person out of their other sessions. The last admin cannot be removed."
     >
       <div className="space-y-6">
         {error ? (
@@ -253,102 +296,148 @@ export default function AdminTeamPage() {
 
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
-            <CardTitle>Add an admin</CardTitle>
+            <CardTitle>Invite an admin</CardTitle>
             <CardDescription>
-              Search an existing account by email or name, then grant admin access.
+              Send a single-use link to a new email address. The person sets a password, then signs
+              in and enrols two-factor authentication. Use an address that has no account yet.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="admin-candidate-search">Search accounts</Label>
+          <CardContent>
+            <form
+              className="max-w-xl space-y-4"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitInvite();
+              }}
+            >
+              <div className="space-y-2">
+                <Label htmlFor="invite-email">Email</Label>
                 <Input
-                  id="admin-candidate-search"
-                  value={searchDraft}
-                  onChange={(e) => setSearchDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') applySearch();
-                  }}
-                  placeholder="email or name"
+                  id="invite-email"
+                  aria-invalid={inviteErrorField === 'email' || undefined}
+                  aria-describedby={inviteErrorField === 'email' ? 'invite-error' : undefined}
+                  type="email"
+                  autoComplete="off"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
                   className="rounded-xl"
                 />
               </div>
-              <Button
-                type="button"
-                className="rounded-xl"
-                onClick={applySearch}
-                disabled={candidatesQuery.isFetching}
-              >
-                Search
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="invite-first-name">First name</Label>
+                  <Input
+                    id="invite-first-name"
+                    aria-invalid={inviteErrorField === 'firstName' || undefined}
+                    aria-describedby={inviteErrorField === 'firstName' ? 'invite-error' : undefined}
+                    value={inviteFirstName}
+                    onChange={(e) => setInviteFirstName(e.target.value)}
+                    className="rounded-xl"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invite-last-name">Last name</Label>
+                  <Input
+                    id="invite-last-name"
+                    aria-invalid={inviteErrorField === 'lastName' || undefined}
+                    aria-describedby={inviteErrorField === 'lastName' ? 'invite-error' : undefined}
+                    value={inviteLastName}
+                    onChange={(e) => setInviteLastName(e.target.value)}
+                    className="rounded-xl"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invite-reason">Reason for inviting this person</Label>
+                <Textarea
+                  id="invite-reason"
+                  aria-invalid={inviteErrorField === 'reason' || undefined}
+                  aria-describedby={inviteErrorField === 'reason' ? 'invite-error' : undefined}
+                  value={inviteReason}
+                  maxLength={INVITATION_REASON_MAX}
+                  onChange={(e) => setInviteReason(e.target.value)}
+                  className="rounded-xl"
+                  rows={3}
+                />
+                <p className="text-xs text-black/55">
+                  {INVITATION_REASON_MIN}–{INVITATION_REASON_MAX} characters. It is kept in the
+                  audit log.
+                </p>
+              </div>
+              {inviteError ? (
+                <p id="invite-error" role="alert" className="text-sm text-red-600">
+                  {inviteError}
+                </p>
+              ) : null}
+              {inviteSent ? (
+                <p role="status" className="text-sm text-black/70">
+                  Invitation sent to {inviteSent}. The link works once and expires in 3 days.
+                </p>
+              ) : null}
+              <Button type="submit" className="rounded-xl" disabled={inviteMutation.isPending}>
+                {inviteMutation.isPending ? 'Sending…' : 'Send invitation'}
               </Button>
-            </div>
+            </form>
+          </CardContent>
+        </Card>
 
-            {appliedQuery.length === 0 ? null : candidatesQuery.isError ? (
-              <p className="text-sm text-red-600">Could not search accounts. Try again.</p>
-            ) : candidatesQuery.isLoading ? (
-              <p className="text-sm text-black/60">Searching…</p>
-            ) : candidates.length === 0 ? (
-              <p className="text-sm text-black/60">No non-admin account matches this search.</p>
+        <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+          <CardHeader>
+            <CardTitle>Pending invitations</CardTitle>
+            <CardDescription>
+              Invitations not yet accepted. Revoking one makes its link stop working at once.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {invitationsError ? (
+              <p role="alert" className="text-sm text-red-600">
+                {invitationsError}
+              </p>
+            ) : null}
+            {invitationsQuery.isError ? (
+              <div className="space-y-2">
+                <p className="text-sm text-red-600">Could not load invitations.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-lg"
+                  onClick={() => void invitationsQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : invitationsQuery.isLoading ? (
+              <p className="text-sm text-black/60">Loading…</p>
+            ) : invitations.length === 0 ? (
+              <p className="text-sm text-black/60">No pending invitation.</p>
             ) : (
               <ul className="divide-y divide-black/6 rounded-xl border border-black/8">
-                {candidates.map((u) => {
-                  const verified = Boolean(u.emailVerifiedAt);
-                  const active = u.status === 'ACTIVE';
-                  const canGrant = verified && active;
-                  const promoting = pending?.id === u.id && pending.role === UserRole.ADMIN;
-                  return (
-                    <li key={u.id} className="space-y-3 px-4 py-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="font-medium text-tamiym-blue">{u.email}</div>
-                          <div className="text-sm text-black/55">
-                            {u.firstName} {u.lastName}
-                          </div>
-                          {!active ? (
-                            <p className="mt-1 text-xs text-black/60">
-                              This account is not active, so it cannot be made an admin.
-                            </p>
-                          ) : verified ? null : (
-                            <p className="mt-1 text-xs text-black/60">
-                              Email not verified: this account could not sign in as an admin.
-                            </p>
-                          )}
-                        </div>
-                        {canGrant ? (
-                          renderConfirm(u, UserRole.ADMIN, 'Make admin')
-                        ) : (
-                          <Button type="button" size="sm" className="rounded-lg" disabled>
-                            Make admin
-                          </Button>
-                        )}
+                {invitations.map((inv) => (
+                  <li key={inv.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <div>
+                      <div className="font-medium text-tamiym-blue">{inv.email}</div>
+                      <div className="text-sm text-black/55">
+                        {inv.firstName} {inv.lastName} · expires {formatAdminDate(inv.expiresAt)}
                       </div>
-                      {promoting ? (
-                        <div className="max-w-xl space-y-2">
-                          <p role="note" className="text-sm text-black/70">
-                            {u.email} will become an admin only. They will no longer be able to sign
-                            in to the customer app, will be signed out everywhere, and their orders
-                            and campaigns stay on this account. Prefer a dedicated work account over
-                            someone&apos;s personal shopping account.
-                          </p>
-                          <Label htmlFor={`admin-reason-${u.id}`}>
-                            Reason for making {u.email} an admin
-                          </Label>
-                          <Textarea
-                            id={`admin-reason-${u.id}`}
-                            value={reason}
-                            maxLength={REASON_MAX}
-                            onChange={(e) => setReason(e.target.value)}
-                            className="rounded-xl"
-                            rows={3}
-                          />
-                          <p className="text-xs text-black/55">
-                            {REASON_MIN}–{REASON_MAX} characters. It is kept in the audit log.
-                          </p>
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-lg"
+                      aria-label={`Revoke invitation for ${inv.email}`}
+                      disabled={revokingIds.includes(inv.id)}
+                      onClick={() => {
+                        setInvitationsError(null);
+                        revokeMutation.mutate(inv.id);
+                      }}
+                    >
+                      Revoke
+                    </Button>
+                  </li>
+                ))}
               </ul>
             )}
           </CardContent>

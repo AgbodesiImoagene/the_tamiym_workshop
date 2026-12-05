@@ -4250,7 +4250,7 @@
       "UpdateAdminUserRoleDto": {
         "properties": {
           "reason": {
-            "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log).",
+            "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation.",
             "maxLength": 500,
             "minLength": 10,
             "type": "string"
@@ -15146,7 +15146,7 @@
               "schema": {
                 "properties": {
                   "reason": {
-                    "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log).",
+                    "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation.",
                     "maxLength": 500,
                     "minLength": 10,
                     "type": "string"
@@ -15174,7 +15174,7 @@
             "description": "Updated user"
           },
           "400": {
-            "description": "Bad request: last admin, missing or invalid reason, or an ADMIN grant to an account that is not active or has an unverified email"
+            "description": "Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations)"
           },
           "401": {
             "description": "Unauthorized"

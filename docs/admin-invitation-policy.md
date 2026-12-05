@@ -1,6 +1,6 @@
 # Admin invitation policy (TTW-315)
 
-**Status:** implemented (backend and acceptance page). The admin screen to send, list and revoke invitations, and the removal of "Make admin", are TTW-316.
+**Status:** implemented (backend, acceptance page, and the Admin team page to send, list and revoke invitations; "Make admin" removed in TTW-316).
 
 A new admin is added by **inviting a new email address**. Nothing is promoted: no existing account ever becomes an admin through this flow.
 
@@ -49,7 +49,7 @@ If the invitee's mailbox is compromised during those 3 days, whoever reads the m
 
 - **A removed admin cannot be re-invited.** Removing an admin keeps their `User` row, so their address "already has an account" and the invitation is refused with 409. The way back is the break-glass CLI `pnpm --filter api admin:create`. _Pending final owner confirmation_; the alternative (a follow-up ticket to re-activate such an account) is not built.
 - Inviting an ORGANIZER or a CUSTOMER.
-- Promoting an existing account by invitation. (Promotion through `PATCH /admin/users/:id/role` still exists until TTW-316.)
+- Promoting an existing account by invitation. (Promotion no longer exists: `PATCH /admin/users/:id/role` with `ADMIN` returns 400, TTW-316.)
 - Plus-addressing and Gmail dots cannot be policed: `a+1@x.com` and `a@x.com` are different addresses to the API.
 
 ## Break-glass

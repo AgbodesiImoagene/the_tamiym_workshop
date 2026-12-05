@@ -393,6 +393,19 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-TEAM-INVITATIONS",
+      "surface": "admin",
+      "feature": "Admin invites a new admin by email from the Admin team page (reason 10-500), sees and revokes pending invitations, and an address that already has an account is refused; the invitee accepts the link and reaches TOTP enrolment",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": [
+        "tests/e2e/admin/admin-team-invitations.comprehensive.spec.ts",
+        "tests/e2e/admin/admin-invitation.comprehensive.spec.ts"
+      ],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-ZONES-PAGINATION",
       "surface": "admin",
       "feature": "Admin browses the shipping zone list one page at a time with Previous and Next",

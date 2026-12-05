@@ -237,7 +237,7 @@ describe('AdminUsersService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  describe('granting ADMIN (TTW-314)', () => {
+  describe('granting ADMIN (TTW-316)', () => {
     const customer = {
       id: 'u3',
       email: 'c@x.com',
@@ -248,69 +248,34 @@ describe('AdminUsersService', () => {
       createdAt: new Date(),
       emailVerifiedAt: new Date(),
     };
-    const reason = 'Joins the support team on 2026-12-05.';
 
-    it('refuses an account whose email is not verified', async () => {
-      prisma.user.findFirst.mockResolvedValue({
-        ...customer,
-        emailVerifiedAt: null,
-      });
-      await expect(
-        service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.ADMIN, reason),
-      ).rejects.toThrow(BadRequestException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-      expect(audit.log).not.toHaveBeenCalled();
-    });
-
-    it('refuses an account that is not active', async () => {
-      prisma.user.findFirst.mockResolvedValue({
-        ...customer,
-        status: UserStatus.SUSPENDED,
-      });
-      await expect(
-        service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.ADMIN, reason),
-      ).rejects.toThrow(BadRequestException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it('refuses a missing or too short reason even if the DTO was bypassed', async () => {
+    it('refuses to grant ADMIN and points to invitations, even for a verified active account with a reason', async () => {
       prisma.user.findFirst.mockResolvedValue(customer);
-      await expect(
-        service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.ADMIN),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        service.setUserRole(
-          'a1',
-          UserRole.ADMIN,
-          'u3',
-          UserRole.ADMIN,
-          'short',
-        ),
-      ).rejects.toThrow(BadRequestException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it('grants ADMIN to a verified active account and keeps the reason in the audit note', async () => {
-      prisma.user.findFirst.mockResolvedValue(customer);
-      prisma.user.update.mockResolvedValue({
-        ...customer,
-        role: UserRole.ADMIN,
-      });
-      const result = await service.setUserRole(
+      const attempt = service.setUserRole(
         'a1',
         UserRole.ADMIN,
         'u3',
         UserRole.ADMIN,
-        `  ${reason}  `,
+        'Joins the support team on 2026-12-05.',
       );
-      expect(result.role).toBe(UserRole.ADMIN);
-      expect(audit.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventName: 'admin.user.role_updated',
-          after: { role: UserRole.ADMIN },
-          note: expect.stringContaining(reason),
-        }),
-      );
+      await expect(attempt).rejects.toThrow(BadRequestException);
+      await expect(attempt).rejects.toThrow(/invit/i);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.authToken.deleteMany).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('also refuses ADMIN for an account that is already an admin (always 400, never a silent 200)', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...customer,
+        role: UserRole.ADMIN,
+      });
+      await expect(
+        service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.ADMIN),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
     });
 
     it('does not ask for a reason or verification when removing admin access', async () => {
@@ -340,24 +305,24 @@ describe('AdminUsersService', () => {
       email: 'b@x.com',
       firstName: 'B',
       lastName: 'C',
-      role: UserRole.CUSTOMER,
+      role: UserRole.ADMIN,
       status: UserStatus.ACTIVE,
       createdAt: new Date(),
       emailVerifiedAt: new Date(),
     };
-    const after = { ...before, role: UserRole.ADMIN };
+    const after = { ...before, role: UserRole.CUSTOMER };
     prisma.user.findFirst.mockResolvedValue(before);
+    prisma.user.count.mockResolvedValue(2);
     prisma.user.update.mockResolvedValue(after);
 
     const result = await service.setUserRole(
       'admin-1',
       UserRole.ADMIN,
       'u2',
-      UserRole.ADMIN,
-      'Joins the support team.',
+      UserRole.CUSTOMER,
     );
 
-    expect(result.role).toBe(UserRole.ADMIN);
+    expect(result.role).toBe(UserRole.CUSTOMER);
     expect(prisma.authToken.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u2', tokenType: TokenType.REFRESH },
     });
@@ -369,8 +334,8 @@ describe('AdminUsersService', () => {
       expect.objectContaining({
         eventName: 'admin.user.role_updated',
         entityId: 'u2',
-        before: { role: UserRole.CUSTOMER },
-        after: { role: UserRole.ADMIN },
+        before: { role: UserRole.ADMIN },
+        after: { role: UserRole.CUSTOMER },
       }),
     );
   });

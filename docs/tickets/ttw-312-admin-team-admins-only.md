@@ -2,6 +2,7 @@
 
 **Epic:** Admin console
 **Status:** In progress
+**Superseded in part (TTW-316):** "Make admin" and the "Add an admin" search were removed; admins are added by invitation (TTW-315/TTW-316). This ticket is kept as dated history of what was built then.
 **Risk:** High (admin privileges)
 **Blocked by:** None
 **Blocks:** TTW-313 (separate Users page)

@@ -8,17 +8,8 @@ async function invalidFields(input: Record<string, unknown>) {
 }
 
 describe('UpdateAdminUserRoleDto', () => {
-  it('requires a reason of 10-500 characters to grant ADMIN', async () => {
-    expect(await invalidFields({ role: 'ADMIN' })).toContain('reason');
-    expect(await invalidFields({ role: 'ADMIN', reason: 'short' })).toContain(
-      'reason',
-    );
-    expect(
-      await invalidFields({ role: 'ADMIN', reason: 'x'.repeat(501) }),
-    ).toContain('reason');
-    expect(
-      await invalidFields({ role: 'ADMIN', reason: 'Joins the support team.' }),
-    ).toEqual([]);
+  it('does not ask for a reason with ADMIN: the service refuses that role and points to invitations', async () => {
+    expect(await invalidFields({ role: 'ADMIN' })).toEqual([]);
   });
 
   it('still requires a reason to grant ORGANIZER', async () => {

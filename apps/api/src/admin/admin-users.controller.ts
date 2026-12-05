@@ -82,7 +82,7 @@ export class AdminUsersController {
   @ApiResponse({
     status: 400,
     description:
-      'Bad request: last admin, missing or invalid reason, or an ADMIN grant to an account that is not active or has an unverified email',
+      'Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations)',
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

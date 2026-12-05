@@ -642,3 +642,37 @@ export async function getAdminUsersPage(params: {
   if (params.status) sp.set('status', params.status);
   return apiClient.get<AdminUsersPage>(`/admin/users/page?${sp.toString()}`);
 }
+
+/**
+ * TTW-316: admin invitations (API: TTW-315). Row of `GET /admin/admin-invitations`: pending,
+ * unexpired invitations, newest first. The token and its digest are never returned.
+ */
+export interface AdminInvitation {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  reason: string;
+  expiresAt: string;
+  createdAt: string;
+  invitedBy: { id: string; firstName: string; lastName: string } | null;
+}
+
+export interface CreateAdminInvitationInput {
+  email: string;
+  firstName: string;
+  lastName: string;
+  reason: string;
+}
+
+export async function createAdminInvitation(input: CreateAdminInvitationInput) {
+  return apiClient.post<AdminInvitation>('/admin/admin-invitations', input);
+}
+
+export async function getAdminInvitations() {
+  return apiClient.get<AdminInvitation[]>('/admin/admin-invitations');
+}
+
+export async function revokeAdminInvitation(id: string) {
+  return apiClient.delete<void>(`/admin/admin-invitations/${encodeURIComponent(id)}`);
+}

@@ -5450,7 +5450,7 @@ export interface components {
             subjectTemplate?: Record<string, never>;
         };
         UpdateAdminUserRoleDto: {
-            /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log). */
+            /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation. */
             reason?: string;
             /** @enum {string} */
             role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -12039,7 +12039,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) or ADMIN (kept in the audit log). */
+                    /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation. */
                     reason?: string;
                     /** @enum {string} */
                     role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -12054,7 +12054,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Bad request: last admin, missing or invalid reason, or an ADMIN grant to an account that is not active or has an unverified email */
+            /** @description Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations) */
             400: {
                 headers: {
                     [name: string]: unknown;
