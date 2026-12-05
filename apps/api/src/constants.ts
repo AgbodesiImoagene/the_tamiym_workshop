@@ -26,11 +26,18 @@ export const JOB_GOOGLE_LINKED_ACCOUNT_SUSPENDED_EMAIL =
 /** Email carrying the one-time code that confirms a new sign-up (TTW-254). */
 export const JOB_SIGNUP_CODE_EMAIL = 'signup-code-email';
 
-/** Jobs whose data carries a working reset or verification link, or a sign-up code (TTW-184, TTW-254). */
+/** Email carrying the single-use link that lets a new admin set a password (TTW-315). */
+export const JOB_ADMIN_INVITATION_EMAIL = 'admin-invitation-email';
+/** Notice to the inviting admin once the invitation was accepted (TTW-315). Carries no link. */
+export const JOB_ADMIN_INVITATION_ACCEPTED_EMAIL =
+  'admin-invitation-accepted-email';
+
+/** Jobs whose data carries a working reset, verification or invitation link, or a sign-up code (TTW-184, TTW-254, TTW-315). */
 export const AUTH_LINK_JOB_NAMES: ReadonlySet<string> = new Set([
   JOB_VERIFICATION_EMAIL,
   JOB_PASSWORD_RESET_EMAIL,
   JOB_SIGNUP_CODE_EMAIL,
+  JOB_ADMIN_INVITATION_EMAIL,
 ]);
 /**
  * TTW-184: options for the jobs above. `removeOnFail: true` deletes the job
@@ -47,6 +54,20 @@ export const JOB_EXECUTE_PAYOUT_RUN = 'execute-payout-run';
 /** Token TTLs in milliseconds */
 export const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+/**
+ * Admin invitation (TTW-315). A 3-day link on a privileged account is exposed if the invitee's
+ * mailbox is compromised: it is single-use, the inviter is told when it is accepted, and the
+ * resulting account is visible and removable in the admins list. See docs/admin-invitation-policy.md.
+ */
+export const ADMIN_INVITATION_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+/** Minimum time between two invitations to the same address (a resend replaces the first). */
+export const ADMIN_INVITATION_RESEND_COOLDOWN_MS = 60_000;
+/** Invitations that may be pending at once, across all admins. */
+export const ADMIN_INVITATION_MAX_PENDING = 20;
+/** Per-admin throttle on `POST /admin/admin-invitations` (Nest Throttler, keyed by admin id). */
+export const ADMIN_INVITATION_THROTTLE_LIMIT = 10;
+export const ADMIN_INVITATION_THROTTLE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 /** Sign-up email code (TTW-254). */
 export const SIGNUP_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -145,6 +166,16 @@ export const AUTH_RATE_LIMIT_BUCKETS = {
     identityLimit: 30,
     ipLimit: 120,
     ttlMs: 60_000,
+  },
+  /**
+   * TTW-315: `POST /auth/admin/accept-invitation`. Identity = fingerprint of the token (as for a
+   * password reset); the IP budget is what stops a caller who rotates tokens. A real invitee
+   * needs one or two tries.
+   */
+  admin_invitation_accept: {
+    identityLimit: 5,
+    ipLimit: 20,
+    ttlMs: 15 * 60_000,
   },
   /** TTW-262: `GET /auth/csrf`, called by a tab that lost its CSRF token. Same identity rule. */
   csrf_token: {

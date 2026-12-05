@@ -71,6 +71,18 @@ export const authApi = {
     return response;
   },
 
+  /**
+   * TTW-315: set the password of an invited admin from the emailed link. Public; issues no
+   * session. The admin then signs in, which starts TOTP enrolment. A dead link answers 400
+   * with code `INVALID_ADMIN_INVITATION`.
+   */
+  acceptInvitation: async (token: string, password: string): Promise<{ message: string }> => {
+    return apiClient.post<{ message: string }>('/auth/admin/accept-invitation', {
+      token,
+      password,
+    });
+  },
+
   /** Start TOTP enrollment; returns otpauth URI + recovery codes once. */
   mfaEnrollStart: async (mfaToken: string): Promise<AdminMfaEnrollmentStart> => {
     return apiClient.post<AdminMfaEnrollmentStart>('/auth/admin/mfa/enroll/start', {

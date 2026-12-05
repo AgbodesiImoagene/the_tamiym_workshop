@@ -5,7 +5,9 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { AdminInvitationsService } from '../src/auth/admin-invitations.service';
 import {
+  JOB_ADMIN_INVITATION_EMAIL,
   JOB_GOOGLE_LINKED_ACCOUNT_SUSPENDED_EMAIL,
   JOB_PASSWORD_RESET_EMAIL,
   JOB_VERIFICATION_EMAIL,
@@ -184,5 +186,80 @@ describe('Failed reset and verification jobs leave no working link in Redis (TTW
     const after = await dumpMailQueue();
     expect(after).not.toContain(reset.rawToken);
     expect(after).not.toContain(verify.rawToken);
+  });
+
+  it('removes an admin-invitation job at its final failure, with no trace of its link in Redis (TTW-315)', async () => {
+    const inviter = await prisma.user.create({
+      data: {
+        email: `ttw315-retention-${Date.now()}@example.com`,
+        passwordHash: await bcrypt.hash('OldPassword123!', 4),
+        firstName: 'Inv',
+        lastName: 'Iter',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: new Date(),
+      },
+    });
+    createdUserIds.push(inviter.id);
+    const inviteeEmail = `ttw315-retention-invitee-${Date.now()}@example.com`;
+    await app
+      .get(AdminInvitationsService)
+      .create({ id: inviter.id, role: UserRole.ADMIN } as never, {
+        email: inviteeEmail,
+        firstName: 'Nia',
+        lastName: 'Okoro',
+        reason: 'Retention check for the link',
+      });
+    try {
+      const index = mailAdd.mock.calls.findIndex(
+        ([name, data]: [string, { to?: string }]) =>
+          name === JOB_ADMIN_INVITATION_EMAIL && data.to === inviteeEmail,
+      );
+      expect(index).toBeGreaterThanOrEqual(0);
+      const data = mailAdd.mock.calls[index][1] as { inviteUrl: string };
+      const rawToken = new URLSearchParams(
+        new URL(data.inviteUrl).hash.slice(1),
+      ).get('token') as string;
+      const job = (await mailAdd.mock.results[index].value) as Job;
+      expect(await dumpMailQueue()).toContain(rawToken);
+
+      const attempts = job.opts.attempts ?? 1;
+      const redis = await queue.client;
+      await redis.hset(queue.toKey(job.id as string), 'atm', attempts - 1);
+
+      await worker?.close();
+      const processor = app.get(MailProcessor);
+      const failed = new Promise<void>((resolve) => {
+        worker = new Worker(MAIL_QUEUE_NAME, (j: Job) => processor.process(j), {
+          connection: {
+            host: process.env.REDIS_HOST ?? 'localhost',
+            port: Number(process.env.REDIS_PORT ?? 6379),
+            password: process.env.REDIS_PASSWORD || undefined,
+            db: Number(process.env.REDIS_DB ?? 0),
+          },
+        });
+        worker.on('failed', (j) => {
+          if (j?.id === job.id) resolve();
+        });
+      });
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        failed,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('job never failed')),
+            30_000,
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
+
+      expect(await queue.getJob(job.id as string)).toBeUndefined();
+      expect(await dumpMailQueue()).not.toContain(rawToken);
+    } finally {
+      await prisma.adminInvitation.deleteMany({
+        where: { email: inviteeEmail },
+      });
+      await prisma.auditLog.deleteMany({ where: { actorUserId: inviter.id } });
+    }
   });
 });

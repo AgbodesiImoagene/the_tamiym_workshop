@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AcceptAdminInvitationDto": {
+        "properties": {
+          "password": {
+            "description": "The password for the new admin account. Same strength rules as a password reset.",
+            "example": "Str0ng!Passw0rd",
+            "minLength": 8,
+            "type": "string"
+          },
+          "token": {
+            "description": "Token from the invitation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "token"
+        ],
+        "type": "object"
+      },
       "AddCampaignOfferDto": {
         "properties": {
           "designId": {
@@ -325,6 +344,37 @@
           "addressLine1",
           "city",
           "state"
+        ],
+        "type": "object"
+      },
+      "CreateAdminInvitationDto": {
+        "properties": {
+          "email": {
+            "description": "Address of the person to invite. Must not belong to any existing account, whatever its status.",
+            "example": "new.admin@example.com",
+            "type": "string"
+          },
+          "firstName": {
+            "example": "Nia",
+            "type": "string"
+          },
+          "lastName": {
+            "example": "Okoro",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why this person needs admin access. Kept in the audit log.",
+            "example": "Joins the support rota",
+            "maxLength": 500,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "firstName",
+          "lastName",
+          "reason"
         ],
         "type": "object"
       },
@@ -5295,6 +5345,275 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/v1/admin/admin-invitations": {
+      "get": {
+        "description": "Unexpired invitations only, newest first. No tokens.",
+        "operationId": "AdminInvitationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "createdAt": {
+                        "description": "When the latest invitation to this address was sent.",
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "email": {
+                        "example": "new.admin@example.com",
+                        "type": "string"
+                      },
+                      "expiresAt": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "invitedBy": {
+                        "nullable": true,
+                        "properties": {
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "createdAt",
+                      "email",
+                      "expiresAt",
+                      "firstName",
+                      "id",
+                      "invitedBy",
+                      "lastName",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Pending invitations"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List pending admin invitations",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "description": "Emails a single-use link (valid 3 days) to an address that has no account. Inviting an address that already has a pending invitation replaces it: the older link stops working at once (resend). Limits: 10 invitations per hour per admin, one invitation per address per minute, 20 pending in total. The token is never returned.",
+        "operationId": "AdminInvitationsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {
+                    "description": "Address of the person to invite. Must not belong to any existing account, whatever its status.",
+                    "example": "new.admin@example.com",
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "example": "Nia",
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "example": "Okoro",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "Why this person needs admin access. Kept in the audit log.",
+                    "example": "Joins the support rota",
+                    "maxLength": 500,
+                    "minLength": 10,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "firstName",
+                  "lastName",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "createdAt": {
+                      "description": "When the latest invitation to this address was sent.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "email": {
+                      "example": "new.admin@example.com",
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "invitedBy": {
+                      "nullable": true,
+                      "properties": {
+                        "firstName": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "createdAt",
+                    "email",
+                    "expiresAt",
+                    "firstName",
+                    "id",
+                    "invitedBy",
+                    "lastName",
+                    "reason"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invitation created and the email queued"
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "The address already belongs to an account (any status). Invite a different address."
+          },
+          "429": {
+            "description": "Hourly limit, resend cooldown or pending-invitation cap reached"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Invite a new admin by email",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/admin-invitations/{id}": {
+      "delete": {
+        "description": "Deletes the invitation. Its link stops working at once.",
+        "operationId": "AdminInvitationsController_revoke",
+        "parameters": [
+          {
+            "description": "Invitation id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found: already accepted, revoked, replaced or expired"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Revoke a pending admin invitation",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/analytics/campaigns/{campaignId}/snapshot": {
       "get": {
         "description": "Goal, gross currentAmount cache, ledger eligible balance, paid orders, last payout + meta.",
@@ -14878,6 +15197,90 @@
         "summary": "Change a user role (admin)",
         "tags": [
           "Admin"
+        ]
+      }
+    },
+    "/v1/auth/admin/accept-invitation": {
+      "post": {
+        "description": "Consumes the single-use token from the invitation link and creates the admin account (email already verified). No session is issued: sign in at /auth/admin/login next, which starts TOTP enrolment. Every unusable link (unknown, expired, used, revoked, replaced, or address taken) gets the same 400.",
+        "operationId": "AuthController_acceptAdminInvitation",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "password": {
+                    "description": "The password for the new admin account. Same strength rules as a password reset.",
+                    "example": "Str0ng!Passw0rd",
+                    "minLength": 8,
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "Token from the invitation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password",
+                  "token"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "example": "Your admin account is ready. Sign in to finish setting up two-factor authentication.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Account created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "example": "INVALID_ADMIN_INVITATION",
+                      "type": "string"
+                    },
+                    "message": {
+                      "example": "This invitation link is invalid or has expired"
+                    },
+                    "statusCode": {
+                      "example": 400,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid or expired link (code INVALID_ADMIN_INVITATION), or a password that is not strong enough (validation message)"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Rate limiter unavailable (fails closed)"
+          }
+        },
+        "summary": "Accept an admin invitation and set a password",
+        "tags": [
+          "Auth"
         ]
       }
     },

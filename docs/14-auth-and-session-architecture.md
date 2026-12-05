@@ -60,7 +60,7 @@ Mutating methods (`POST`/`PUT`/`PATCH`/`DELETE`) that present a surface **access
 Exempt:
 
 - Non-mutating methods.
-- `@Public()` session-establishing paths, matched by path suffix: `auth/login`, `auth/admin/login`, `auth/admin/mfa/enroll/start`, `auth/admin/mfa/enroll/confirm`, `auth/admin/mfa/challenge`, `auth/admin/mfa/recover`, `auth/register`, `auth/register/start`, `auth/register/verify`, `auth/register/resend`, `auth/google`, `auth/google/callback`, `auth/forgot-password`, `auth/reset-password`, `auth/verify-email`, `auth/resend-verification`.
+- `@Public()` session-establishing paths, matched by path suffix: `auth/login`, `auth/admin/login`, `auth/admin/mfa/enroll/start`, `auth/admin/mfa/enroll/confirm`, `auth/admin/mfa/challenge`, `auth/admin/mfa/recover`, `auth/register`, `auth/register/start`, `auth/register/verify`, `auth/register/resend`, `auth/google`, `auth/google/callback`, `auth/forgot-password`, `auth/reset-password`, `auth/admin/accept-invitation` (TTW-315: the invitee may hold an admin cookie of their own), `auth/verify-email`, `auth/resend-verification`.
 - Exact path `…/webhooks/paystack` — authenticated by Paystack signature.
 - Requests with **no** surface session cookie: `Authorization: Bearer` clients and body-only `POST /auth/refresh` (`{ "refresh_token": ... }`), neither of which a cross-site page can forge.
 
@@ -133,6 +133,16 @@ ADMIN console login requires TOTP (or a single-use recovery code) before an `Aut
 4. TOTP secrets are AES-256-GCM encrypted with `MFA_TOTP_ENCRYPTION_KEY` (32-byte base64) and a `keyVersion` column for rotation. Recovery codes are stored as sha256 hashes only. Under `NODE_ENV=production`, `validateEnv` refuses the committed test key and any key made of one repeated byte (for example 32 zero bytes), so a public value cannot protect real admin secrets (TTW-180).
 5. Another admin may `POST /admin/users/:id/mfa/reset` (audited) to clear MFA and revoke sessions.
 
+## Admin invitation (TTW-315)
+
+An admin is added by inviting a **new** email address (no promotion). Full rules, limits, risks and what is unsupported: `docs/admin-invitation-policy.md`.
+
+- `POST/GET /admin/admin-invitations` and `DELETE /admin/admin-invitations/:id` are ADMIN-only; the caller check is the single seam `canInviteAdmins(actor)` (interim: any ADMIN).
+- `POST /auth/admin/accept-invitation` is public and, like the other public admin routes, does **not** check Origin. It is on the CSRF exemption list: the single-use token in the body is the credential, and an admin cookie in the same browser must not turn it into a 403. It issues no session; the invitee then signs in and reaches TOTP enrolment (an ADMIN with a password and a verified email and no TOTP gets `ENROLLMENT_REQUIRED`).
+- Before acceptance no `User`, `AuthSession` or `AdminMfaCredential` exists: a pending invitee is not an admin, does not count in the admins list or the last-admin guard, and cannot sign in.
+- The token is stored as a SHA-256 digest only and travels in the URL fragment (`<admin app>/auth/accept-invite#token=…`), so it never reaches a server log, proxy, CDN or `Referer`. The acceptance page sets `referrer: no-referrer` and `noindex`, reads the token once and clears it from the address bar.
+- Rate limit: bucket `admin_invitation_accept` (identity = token fingerprint, plus IP). Invitation creation is throttled per admin id (`AdminUserThrottlerGuard`), not per IP.
+
 ## Auth abuse throttles (TTW-023)
 
 Auth/recovery/MFA routes use Redis-backed `AuthRateLimitGuard` (not in-memory Nest Throttler):
@@ -140,6 +150,7 @@ Auth/recovery/MFA routes use Redis-backed `AuthRateLimitGuard` (not in-memory Ne
 - Keys: `ttw:auth:rl:id:{bucket}:{normalizedEmail|user:<id>|reset:<tokenHash>|mfa:<tokenHash>}` and `ttw:auth:rl:ip:{bucket}:{req.ip}`.
 - MFA identity uses **verified** JWT `sub` (signature checked; forged tokens fall back to a token fingerprint).
 - Password-reset identity is a truncated sha256 of the reset token (never a shared `anon` key).
+- Admin invitation acceptance (TTW-315) uses its own bucket, keyed like a password reset (a hash of the token in the body).
 - Refresh and CSRF-token identity (TTW-262) is a truncated sha256 of the session cookie, or the IP when there is none.
 - Counters use atomic Redis `INCR`+`PEXPIRE` (Lua) so TTL cannot be lost after a partial failure.
 - Deny when **either** counter exceeds the bucket limit. Client IP comes from Express with `trust proxy = 1` (first hop only).

@@ -7,6 +7,50 @@
  * Source: docs/openapi/openapi.json
  */
 export interface paths {
+    "/v1/admin/admin-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending admin invitations
+         * @description Unexpired invitations only, newest first. No tokens.
+         */
+        get: operations["AdminInvitationsController_list"];
+        put?: never;
+        /**
+         * Invite a new admin by email
+         * @description Emails a single-use link (valid 3 days) to an address that has no account. Inviting an address that already has a pending invitation replaces it: the older link stops working at once (resend). Limits: 10 invitations per hour per admin, one invitation per address per minute, 20 pending in total. The token is never returned.
+         */
+        post: operations["AdminInvitationsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/admin-invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a pending admin invitation
+         * @description Deletes the invitation. Its link stops working at once.
+         */
+        delete: operations["AdminInvitationsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/analytics/campaigns/{campaignId}/snapshot": {
         parameters: {
             query?: never;
@@ -2041,6 +2085,26 @@ export interface paths {
         patch: operations["AdminUsersController_updateRole"];
         trace?: never;
     };
+    "/v1/auth/admin/accept-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an admin invitation and set a password
+         * @description Consumes the single-use token from the invitation link and creates the admin account (email already verified). No session is issued: sign in at /auth/admin/login next, which starts TOTP enrolment. Every unusable link (unknown, expired, used, revoked, replaced, or address taken) gets the same 400.
+         */
+        post: operations["AuthController_acceptAdminInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/admin/login": {
         parameters: {
             query?: never;
@@ -3632,6 +3696,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptAdminInvitationDto: {
+            /**
+             * @description The password for the new admin account. Same strength rules as a password reset.
+             * @example Str0ng!Passw0rd
+             */
+            password: string;
+            /** @description Token from the invitation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here. */
+            token: string;
+        };
         AddCampaignOfferDto: {
             /** @example design-1 */
             designId: string;
@@ -3785,6 +3858,22 @@ export interface components {
              * @example LA
              */
             stateCode?: string;
+        };
+        CreateAdminInvitationDto: {
+            /**
+             * @description Address of the person to invite. Must not belong to any existing account, whatever its status.
+             * @example new.admin@example.com
+             */
+            email: string;
+            /** @example Nia */
+            firstName: string;
+            /** @example Okoro */
+            lastName: string;
+            /**
+             * @description Why this person needs admin access. Kept in the audit log.
+             * @example Joins the support rota
+             */
+            reason: string;
         };
         CreateAdminNotificationRouteDto: {
             /** @description Handlebars HTML body; omit to use built-in default */
@@ -5896,6 +5985,194 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AdminInvitationsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending invitations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: date-time
+                         * @description When the latest invitation to this address was sent.
+                         */
+                        createdAt: string;
+                        /** @example new.admin@example.com */
+                        email: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        firstName: string;
+                        id: string;
+                        invitedBy: {
+                            firstName?: string;
+                            id?: string;
+                            lastName?: string;
+                        } | null;
+                        lastName: string;
+                        reason: string;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminInvitationsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Address of the person to invite. Must not belong to any existing account, whatever its status.
+                     * @example new.admin@example.com
+                     */
+                    email: string;
+                    /** @example Nia */
+                    firstName: string;
+                    /** @example Okoro */
+                    lastName: string;
+                    /**
+                     * @description Why this person needs admin access. Kept in the audit log.
+                     * @example Joins the support rota
+                     */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Invitation created and the email queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: date-time
+                         * @description When the latest invitation to this address was sent.
+                         */
+                        createdAt: string;
+                        /** @example new.admin@example.com */
+                        email: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        firstName: string;
+                        id: string;
+                        invitedBy: {
+                            firstName?: string;
+                            id?: string;
+                            lastName?: string;
+                        } | null;
+                        lastName: string;
+                        reason: string;
+                    };
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The address already belongs to an account (any status). Invite a different address. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hourly limit, resend cooldown or pending-invitation cap reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminInvitationsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invitation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found: already accepted, revoked, replaced or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AnalyticsController_getCampaignSnapshot: {
         parameters: {
             query?: never;
@@ -11800,6 +12077,71 @@ export interface operations {
             };
             /** @description User not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_acceptAdminInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The password for the new admin account. Same strength rules as a password reset.
+                     * @example Str0ng!Passw0rd
+                     */
+                    password: string;
+                    /** @description Token from the invitation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here. */
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Your admin account is ready. Sign in to finish setting up two-factor authentication. */
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Invalid or expired link (code INVALID_ADMIN_INVITATION), or a password that is not strong enough (validation message) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example INVALID_ADMIN_INVITATION */
+                        code?: string;
+                        /** @example This invitation link is invalid or has expired */
+                        message?: unknown;
+                        /** @example 400 */
+                        statusCode?: number;
+                    };
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limiter unavailable (fails closed) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

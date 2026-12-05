@@ -52,6 +52,89 @@ describe('MailService', () => {
     );
   });
 
+  describe('admin invitation emails (TTW-315)', () => {
+    function build() {
+      const mailer = {
+        sendMail: jest.fn().mockResolvedValue(undefined),
+      } as unknown as MailTransportService;
+      return { mailer, service: new MailService(mailer) };
+    }
+
+    it('sends the invitation with the link, inviter and first name in the template context', async () => {
+      const { mailer, service } = build();
+      await service.sendAdminInvitationEmail({
+        to: 'new@example.com',
+        inviteUrl: 'https://admin.example.com/auth/accept-invite#token=abc',
+        inviterName: 'Ada Boss',
+        firstName: 'Nia',
+        invitationId: 'inv-1',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+      expect(mailer.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'new@example.com',
+          template: 'admin-invitation',
+          context: {
+            inviteUrl: 'https://admin.example.com/auth/accept-invite#token=abc',
+            inviterName: 'Ada Boss',
+            firstName: 'Nia',
+          },
+        }),
+      );
+    });
+
+    it('sends the accepted notice to the inviter', async () => {
+      const { mailer, service } = build();
+      await service.sendAdminInvitationAcceptedEmail({
+        to: 'boss@example.com',
+        inviterFirstName: 'Ada',
+        inviteeName: 'Nia Okoro',
+        inviteeEmail: 'new@example.com',
+      });
+      expect(mailer.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'boss@example.com',
+          template: 'admin-invitation-accepted',
+          context: {
+            inviterFirstName: 'Ada',
+            inviteeName: 'Nia Okoro',
+            inviteeEmail: 'new@example.com',
+          },
+        }),
+      );
+    });
+
+    it('has real templates that render the link and the names', () => {
+      // The renderer is stubbed under NODE_ENV=test; this check needs the real one.
+      const env = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      try {
+        const real = buildMailTemplateRenderer(join(__dirname, 'templates'));
+        const invitation = real.render('admin-invitation', {
+          inviteUrl: 'https://admin.example.com/auth/accept-invite#token=abc',
+          inviterName: 'Ada Boss',
+          firstName: 'Nia',
+        });
+        expect(invitation).toContain('Ada Boss');
+        expect(invitation).toContain('Nia');
+        // Handlebars escapes `=` as `&#x3D;` inside the markup; a mail client decodes it.
+        expect(invitation.replaceAll('&#x3D;', '=')).toContain(
+          'https://admin.example.com/auth/accept-invite#token=abc',
+        );
+        expect(invitation).toContain('3 days');
+        const notice = real.render('admin-invitation-accepted', {
+          inviterFirstName: 'Ada',
+          inviteeName: 'Nia Okoro',
+          inviteeEmail: 'new@example.com',
+        });
+        expect(notice).toContain('Nia Okoro');
+        expect(notice).toContain('new@example.com');
+      } finally {
+        process.env.NODE_ENV = env;
+      }
+    });
+  });
+
   describe('Google-linked password-removed notice (TTW-179)', () => {
     it('sends the notice template to the account address', async () => {
       const mailer = {

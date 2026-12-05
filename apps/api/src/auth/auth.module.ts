@@ -4,6 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { SignupCodeService } from './signup-code.service';
+import { AdminInvitationsService } from './admin-invitations.service';
 import { AuthController } from './auth.controller';
 import { GoogleOAuthController } from './google-oauth.controller';
 import { GoogleOAuthService } from './google-oauth.service';
@@ -50,6 +51,7 @@ import { StringValue } from 'ms';
   providers: [
     AuthService,
     SignupCodeService,
+    AdminInvitationsService,
     AuthSessionService,
     AdminMfaService,
     GoogleOAuthService,
@@ -64,6 +66,7 @@ import { StringValue } from 'ms';
   ],
   exports: [
     AuthService,
+    AdminInvitationsService,
     AuthSessionService,
     AdminMfaService,
     AccountPolicyService,

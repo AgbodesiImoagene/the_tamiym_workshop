@@ -32,6 +32,8 @@ import {
   VerifySignupCodeDto,
 } from './dto/signup-code.dto';
 import { SignupCodeService } from './signup-code.service';
+import { AdminInvitationsService } from './admin-invitations.service';
+import { AcceptAdminInvitationDto } from './dto/accept-admin-invitation.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
@@ -86,6 +88,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly signupCode: SignupCodeService,
+    private readonly adminInvitations: AdminInvitationsService,
   ) {}
 
   /**
@@ -678,6 +681,59 @@ export class AuthController {
   })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.token, dto.newPassword);
+  }
+
+  /**
+   * TTW-315: accept an admin invitation. Public and not Origin-checked, like the other public
+   * admin routes; exempt from CSRF (see `CSRF_EXEMPT_PUBLIC_PATHS`) because the single-use token
+   * in the body is the credential. Creates the ADMIN account and signs nobody in: the invitee
+   * signs in next, and TOTP enrolment starts there.
+   */
+  @Public()
+  @Post('admin/accept-invitation')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthRateLimitGuard)
+  @AuthRateLimit('admin_invitation_accept')
+  @ApiOperation({
+    summary: 'Accept an admin invitation and set a password',
+    description:
+      'Consumes the single-use token from the invitation link and creates the admin account (email already verified). No session is issued: sign in at /auth/admin/login next, which starts TOTP enrolment. Every unusable link (unknown, expired, used, revoked, replaced, or address taken) gets the same 400.',
+  })
+  @ApiBody({ type: AcceptAdminInvitationDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Account created',
+    schema: {
+      type: 'object',
+      properties: {
+        message: {
+          type: 'string',
+          example:
+            'Your admin account is ready. Sign in to finish setting up two-factor authentication.',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid or expired link (code INVALID_ADMIN_INVITATION), or a password that is not strong enough (validation message)',
+    schema: {
+      type: 'object',
+      properties: {
+        statusCode: { type: 'number', example: 400 },
+        code: { type: 'string', example: 'INVALID_ADMIN_INVITATION' },
+        message: { example: 'This invitation link is invalid or has expired' },
+      },
+    },
+  })
+  @ApiResponse({ status: 429, description: 'Too many attempts' })
+  @ApiResponse({
+    status: 503,
+    description: 'Rate limiter unavailable (fails closed)',
+  })
+  acceptAdminInvitation(@Body() dto: AcceptAdminInvitationDto) {
+    return this.adminInvitations.accept(dto.token, dto.password);
   }
 
   /**

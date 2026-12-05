@@ -5,7 +5,11 @@ import { MailProcessor } from './mail.processor';
 import { MailService } from '../mail.service';
 import { ObservabilityService } from '../../observability/observability.service';
 import { NotificationOutboxDeliveryService } from '../notification-outbox-delivery.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
+  AUTH_LINK_JOB_NAMES,
+  JOB_ADMIN_INVITATION_ACCEPTED_EMAIL,
+  JOB_ADMIN_INVITATION_EMAIL,
   JOB_GOOGLE_LINKED_ACCOUNT_SUSPENDED_EMAIL,
   JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL,
   JOB_NOTIFICATION_OUTBOX,
@@ -24,8 +28,11 @@ describe('MailProcessor', () => {
       | 'sendPasswordResetEmail'
       | 'sendGoogleLinkedPasswordRemovedEmail'
       | 'sendGoogleLinkedAccountSuspendedEmail'
+      | 'sendAdminInvitationEmail'
+      | 'sendAdminInvitationAcceptedEmail'
     >
   >;
+  let prisma: { adminInvitation: { findFirst: jest.Mock } };
   let delivery: jest.Mocked<
     Pick<NotificationOutboxDeliveryService, 'deliverOutbox'>
   >;
@@ -42,7 +49,10 @@ describe('MailProcessor', () => {
       sendGoogleLinkedAccountSuspendedEmail: jest
         .fn()
         .mockResolvedValue(undefined),
+      sendAdminInvitationEmail: jest.fn().mockResolvedValue(undefined),
+      sendAdminInvitationAcceptedEmail: jest.fn().mockResolvedValue(undefined),
     };
+    prisma = { adminInvitation: { findFirst: jest.fn() } };
     delivery = {
       deliverOutbox: jest.fn().mockResolvedValue(undefined),
     };
@@ -56,6 +66,7 @@ describe('MailProcessor', () => {
         { provide: MailService, useValue: mailService },
         { provide: ObservabilityService, useValue: observability },
         { provide: NotificationOutboxDeliveryService, useValue: delivery },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
 
@@ -111,6 +122,115 @@ describe('MailProcessor', () => {
 
       expect(mailService.sendSignupCodeEmail).not.toHaveBeenCalled();
       expect(JSON.stringify(log.mock.calls)).not.toContain('123456');
+      log.mockRestore();
+    });
+  });
+
+  describe('admin invitation email (TTW-315)', () => {
+    const LINK =
+      'https://admin.example.com/auth/accept-invite#token=SECRETTOKEN';
+    const data = () => ({
+      to: 'new@example.com',
+      inviteUrl: LINK,
+      inviterName: 'Ada Boss',
+      firstName: 'Nia',
+      invitationId: 'inv-1',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    it('is registered as an auth-link job, so its give-up is logged and its link leaves Redis', () => {
+      expect(AUTH_LINK_JOB_NAMES.has(JOB_ADMIN_INVITATION_EMAIL)).toBe(true);
+    });
+
+    it('sends the mail while the invitation is still pending, and logs neither address nor link', async () => {
+      prisma.adminInvitation.findFirst.mockResolvedValue({ id: 'inv-1' });
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+
+      await processor.process(makeJob(JOB_ADMIN_INVITATION_EMAIL, data()));
+
+      expect(prisma.adminInvitation.findFirst).toHaveBeenCalledWith({
+        where: { id: 'inv-1', expiresAt: { gt: expect.any(Date) } },
+        select: { id: true },
+      });
+      expect(mailService.sendAdminInvitationEmail).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(log.mock.calls);
+      expect(logged).not.toContain('new@example.com');
+      expect(logged).not.toContain('SECRETTOKEN');
+      log.mockRestore();
+    });
+
+    it('skips the mail when the invitation was revoked or replaced (row gone)', async () => {
+      prisma.adminInvitation.findFirst.mockResolvedValue(null);
+      await processor.process(makeJob(JOB_ADMIN_INVITATION_EMAIL, data()));
+      expect(mailService.sendAdminInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('skips the mail when the invitation has expired, without even reading the database', async () => {
+      await processor.process(
+        makeJob(JOB_ADMIN_INVITATION_EMAIL, {
+          ...data(),
+          expiresAt: new Date(Date.now() - 1_000).toISOString(),
+        }),
+      );
+      expect(prisma.adminInvitation.findFirst).not.toHaveBeenCalled();
+      expect(mailService.sendAdminInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('logs a warning without address, link or token at its final failure, then rethrows', async () => {
+      prisma.adminInvitation.findFirst.mockResolvedValue({ id: 'inv-1' });
+      mailService.sendAdminInvitationEmail.mockRejectedValue(
+        Object.assign(new Error(`bad address new@example.com ${LINK}`), {
+          code: 'EENVELOPE',
+        }),
+      );
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      await expect(
+        processor.process(
+          makeJob(JOB_ADMIN_INVITATION_EMAIL, data(), {
+            attemptsMade: 7,
+            opts: { attempts: 8 },
+          }),
+        ),
+      ).rejects.toThrow();
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain('Gave up on admin-invitation-email');
+      expect(logged).not.toContain('new@example.com');
+      expect(logged).not.toContain('SECRETTOKEN');
+      warn.mockRestore();
+    });
+  });
+
+  describe('admin invitation accepted notice (TTW-315)', () => {
+    it('is not an auth-link job: it carries no link', () => {
+      expect(AUTH_LINK_JOB_NAMES.has(JOB_ADMIN_INVITATION_ACCEPTED_EMAIL)).toBe(
+        false,
+      );
+    });
+
+    it('sends the notice and logs no address', async () => {
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      const data = {
+        to: 'boss@example.com',
+        inviterFirstName: 'Ada',
+        inviteeName: 'Nia Okoro',
+        inviteeEmail: 'new@example.com',
+      };
+      await processor.process(
+        makeJob(JOB_ADMIN_INVITATION_ACCEPTED_EMAIL, data),
+      );
+      expect(mailService.sendAdminInvitationAcceptedEmail).toHaveBeenCalledWith(
+        data,
+      );
+      const logged = JSON.stringify(log.mock.calls);
+      expect(logged).not.toContain('boss@example.com');
+      expect(logged).not.toContain('new@example.com');
       log.mockRestore();
     });
   });

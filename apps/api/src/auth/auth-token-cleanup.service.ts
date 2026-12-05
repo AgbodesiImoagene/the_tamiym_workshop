@@ -57,6 +57,16 @@ export class AuthTokenCleanupService {
               );
             }
 
+            // TTW-315: an invitation past its expiry is dead (accept and list already ignore it).
+            const invitations = await this.prisma.adminInvitation.deleteMany({
+              where: { expiresAt: { lt: now } },
+            });
+            if (invitations.count > 0) {
+              this.logger.log(
+                `Deleted ${invitations.count} expired admin invitation(s)`,
+              );
+            }
+
             const sessions = await this.prisma.authSession.deleteMany({
               where: {
                 OR: [

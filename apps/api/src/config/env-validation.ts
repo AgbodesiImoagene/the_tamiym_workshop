@@ -218,6 +218,13 @@ export function validateEnv(
     }
   }
 
+  // TTW-315: base URL of the admin console, used to build the invitation link. Optional: the
+  // first AUTH_ADMIN_ORIGINS entry is the fallback. A value that is set must be usable.
+  const adminAppUrl = envString(config.ADMIN_APP_URL);
+  if (adminAppUrl !== '') {
+    assertHttpUrl('ADMIN_APP_URL', adminAppUrl);
+  }
+
   if (process.env.NODE_ENV !== 'production' && !isLocalEnvironment()) {
     // A named environment such as staging: no local fallback, so name the address (TTW-100).
     const apiPublicUrl = config.API_PUBLIC_URL;

@@ -7,6 +7,8 @@ import {
   JOB_VERIFICATION_EMAIL,
   JOB_SIGNUP_CODE_EMAIL,
   JOB_PASSWORD_RESET_EMAIL,
+  JOB_ADMIN_INVITATION_EMAIL,
+  JOB_ADMIN_INVITATION_ACCEPTED_EMAIL,
   JOB_NOTIFICATION_OUTBOX,
   JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL,
   JOB_GOOGLE_LINKED_ACCOUNT_SUSPENDED_EMAIL,
@@ -16,6 +18,8 @@ import {
   SendVerificationEmailPayload,
   SendSignupCodeEmailPayload,
   SendPasswordResetEmailPayload,
+  SendAdminInvitationEmailPayload,
+  SendAdminInvitationAcceptedEmailPayload,
   SendGoogleLinkedPasswordRemovedEmailPayload,
   SendGoogleLinkedAccountSuspendedEmailPayload,
 } from '../mail.service';
@@ -23,6 +27,7 @@ import { ObservabilityService } from '../../observability/observability.service'
 import { runWithRequestContext } from '../../request-context/request-context.store';
 import { NotificationOutboxDeliveryService } from '../notification-outbox-delivery.service';
 import { bullProcessorOptions } from '../../queues/bull-processor.options';
+import { PrismaService } from '../../prisma/prisma.service';
 
 export interface NotificationOutboxJobData {
   outboxId: string;
@@ -36,6 +41,7 @@ export class MailProcessor extends WorkerHost {
     private readonly mailService: MailService,
     private readonly observability: ObservabilityService,
     private readonly notificationOutboxDelivery: NotificationOutboxDeliveryService,
+    private readonly prisma: PrismaService,
   ) {
     super();
   }
@@ -44,6 +50,8 @@ export class MailProcessor extends WorkerHost {
     job: Job<
       | SendVerificationEmailPayload
       | SendPasswordResetEmailPayload
+      | SendAdminInvitationEmailPayload
+      | SendAdminInvitationAcceptedEmailPayload
       | SendGoogleLinkedPasswordRemovedEmailPayload
       | SendGoogleLinkedAccountSuspendedEmailPayload
       | NotificationOutboxJobData,
@@ -92,6 +100,44 @@ export class MailProcessor extends WorkerHost {
               );
               this.logger.log(
                 `Sent password reset email (job ${job.id ?? 'unknown'})`,
+              );
+              break;
+            case JOB_ADMIN_INVITATION_EMAIL: {
+              // A retry can come hours later, after the invitation was revoked, replaced (the
+              // replacement is a new row) or expired: never deliver a link that no longer works
+              // (TTW-315). No address and no link in any log line (TTW-184).
+              const data = job.data as SendAdminInvitationEmailPayload;
+              if (Date.parse(data.expiresAt) <= Date.now()) {
+                this.logger.log(
+                  `Skipped expired admin invitation email (job ${job.id ?? 'unknown'})`,
+                );
+                break;
+              }
+              const pending = await this.prisma.adminInvitation.findFirst({
+                where: {
+                  id: data.invitationId,
+                  expiresAt: { gt: new Date() },
+                },
+                select: { id: true },
+              });
+              if (!pending) {
+                this.logger.log(
+                  `Skipped admin invitation email, invitation no longer pending (job ${job.id ?? 'unknown'})`,
+                );
+                break;
+              }
+              await this.mailService.sendAdminInvitationEmail(data);
+              this.logger.log(
+                `Sent admin invitation email (job ${job.id ?? 'unknown'})`,
+              );
+              break;
+            }
+            case JOB_ADMIN_INVITATION_ACCEPTED_EMAIL:
+              await this.mailService.sendAdminInvitationAcceptedEmail(
+                job.data as SendAdminInvitationAcceptedEmailPayload,
+              );
+              this.logger.log(
+                `Sent admin invitation accepted notice (job ${job.id ?? 'unknown'})`,
               );
               break;
             case JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL:

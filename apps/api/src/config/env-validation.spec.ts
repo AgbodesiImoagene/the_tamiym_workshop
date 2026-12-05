@@ -81,6 +81,35 @@ describe('env-validation', () => {
       expect(validateEnv(config)).toEqual(config);
     });
 
+    describe('ADMIN_APP_URL (TTW-315)', () => {
+      beforeEach(() => {
+        process.env.NODE_ENV = 'development';
+      });
+
+      it('may be left unset: the link falls back to the first admin origin', () => {
+        expect(validateEnv(validBaseConfig)).toEqual(validBaseConfig);
+      });
+
+      it('accepts an http(s) URL', () => {
+        const config = {
+          ...validBaseConfig,
+          ADMIN_APP_URL: 'https://admin.example.com',
+        };
+        expect(validateEnv(config)).toEqual(config);
+      });
+
+      it.each(['nope', 'ftp://admin.example.com', '/auth'])(
+        'rejects %s',
+        (value) => {
+          expect(() =>
+            validateEnv({ ...validBaseConfig, ADMIN_APP_URL: value }),
+          ).toThrow(
+            'Environment variable ADMIN_APP_URL must be a valid http(s) absolute URL',
+          );
+        },
+      );
+    });
+
     describe('named environments such as staging (TTW-100)', () => {
       beforeEach(() => {
         process.env.NODE_ENV = 'staging';

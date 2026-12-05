@@ -22,6 +22,25 @@ export interface SendPasswordResetEmailPayload {
   resetUrl: string;
 }
 
+export interface SendAdminInvitationEmailPayload {
+  to: string;
+  /** Link to the admin app's acceptance page; the token is in the URL fragment. */
+  inviteUrl: string;
+  inviterName: string;
+  firstName: string;
+  /** Used by the mail processor to skip a revoked or replaced invitation; not rendered. */
+  invitationId: string;
+  /** ISO time after which the link no longer works. */
+  expiresAt: string;
+}
+
+export interface SendAdminInvitationAcceptedEmailPayload {
+  to: string;
+  inviterFirstName: string;
+  inviteeName: string;
+  inviteeEmail: string;
+}
+
 export interface SendGoogleLinkedPasswordRemovedEmailPayload {
   to: string;
   settingsUrl: string;
@@ -105,6 +124,30 @@ export class MailService {
       subject: 'Reset your password',
       template: 'password-reset',
       context: { resetUrl },
+    });
+  }
+
+  async sendAdminInvitationEmail(
+    payload: SendAdminInvitationEmailPayload,
+  ): Promise<void> {
+    const { to, inviteUrl, inviterName, firstName } = payload;
+    await this.sendTemplatedEmail({
+      to,
+      subject: 'You have been invited to the Tamiym Workshop admin console',
+      template: 'admin-invitation',
+      context: { inviteUrl, inviterName, firstName },
+    });
+  }
+
+  async sendAdminInvitationAcceptedEmail(
+    payload: SendAdminInvitationAcceptedEmailPayload,
+  ): Promise<void> {
+    const { to, inviterFirstName, inviteeName, inviteeEmail } = payload;
+    await this.sendTemplatedEmail({
+      to,
+      subject: 'Your admin invitation was accepted',
+      template: 'admin-invitation-accepted',
+      context: { inviterFirstName, inviteeName, inviteeEmail },
     });
   }
 

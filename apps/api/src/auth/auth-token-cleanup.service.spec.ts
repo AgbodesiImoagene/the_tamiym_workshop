@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthTokenCleanupService } from './auth-token-cleanup.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +17,9 @@ describe('AuthTokenCleanupService', () => {
         deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
       },
       pendingSignup: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      adminInvitation: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
     };
@@ -48,6 +52,29 @@ describe('AuthTokenCleanupService', () => {
   });
 
   describe('handleExpiredTokensCleanup', () => {
+    it('logs how many expired admin invitations it removed (TTW-315)', async () => {
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      (prisma.adminInvitation.deleteMany as jest.Mock).mockResolvedValue({
+        count: 2,
+      });
+
+      await service.handleExpiredTokensCleanup();
+
+      expect(log).toHaveBeenCalledWith('Deleted 2 expired admin invitation(s)');
+      log.mockRestore();
+    });
+
+    it('deletes expired admin invitations only (TTW-315)', async () => {
+      await service.handleExpiredTokensCleanup();
+
+      expect(prisma.adminInvitation.deleteMany).toHaveBeenCalledTimes(1);
+      expect(prisma.adminInvitation.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: expect.any(Date) } },
+      });
+    });
+
     it('should delete expired auth tokens and stale sessions', async () => {
       await service.handleExpiredTokensCleanup();
 

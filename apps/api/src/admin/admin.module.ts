@@ -28,6 +28,7 @@ import { AdminNotificationsModule } from '../admin-notifications/admin-notificat
 import { AdminNotificationsController } from './admin-notifications.controller';
 import { AdminEmailBroadcastService } from './admin-email-broadcast.service';
 import { AdminUsersController } from './admin-users.controller';
+import { AdminInvitationsController } from './admin-invitations.controller';
 import { AdminUsersService } from './admin-users.service';
 import { AdminMediaController } from './admin-media.controller';
 import { AdminModerationAppealsController } from './admin-moderation-appeals.controller';
@@ -89,6 +90,7 @@ import { AdminNotificationDeadLettersController } from './admin-notification-dea
     AdminNotificationDeadLettersController,
     AdminReconciliationController,
     AdminUsersController,
+    AdminInvitationsController,
   ],
 })
 export class AdminModule {}

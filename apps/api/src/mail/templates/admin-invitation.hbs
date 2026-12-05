@@ -1,0 +1,11 @@
+{{> header}}
+<h1 style="margin:0 0 16px 0;font-size:22px;font-weight:600;color:#004385;">You have been invited to the admin console</h1>
+<p style="margin:0 0 16px 0;">Hello {{firstName}},</p>
+<p style="margin:0 0 16px 0;">{{inviterName}} invited you to join the Tamiym Workshop admin console. Use the button below to choose a password for your new admin account. You will then sign in and set up two-factor authentication.</p>
+<p style="margin:24px 0;">
+  <a href="{{inviteUrl}}" style="display:inline-block;background-color:#45ff70;color:#091f33;font-weight:600;text-decoration:none;padding:12px 24px;border-radius:8px;">Set up my admin account</a>
+</p>
+<p style="margin:0 0 8px 0;font-size:14px;color:#4b5563;">Or copy this link into your browser:</p>
+<p style="margin:0;word-break:break-all;font-size:13px;color:#1d99ff;"><a href="{{inviteUrl}}" style="color:#1d99ff;">{{inviteUrl}}</a></p>
+<p style="margin:24px 0 0 0;font-size:14px;color:#6b7280;">This link works once and expires in 3 days. It gives access to a privileged account, so do not forward it. If you did not expect this invitation, you can ignore this email.</p>
+{{> footer}}

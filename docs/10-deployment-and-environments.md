@@ -27,7 +27,7 @@ Startup validation in `apps/api/src/app.module.ts` rejects missing values and kn
 - `CORS_ORIGIN`
 - `FRONTEND_URL`
 - `WEB_APP_URL` (public web site origin; password-reset and email-verification links in emails use it, then fall back to `FRONTEND_URL`)
-- `ADMIN_APP_URL`
+- `ADMIN_APP_URL` (admin app origin; the admin-invitation link in the email is built from it, then from the first `AUTH_ADMIN_ORIGINS` entry, never from a request header. When set it must be an http(s) URL. TTW-315)
 - `JWT_ACCESS_EXPIRES_IN`
 - `JWT_REFRESH_EXPIRES_IN`
 

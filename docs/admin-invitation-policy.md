@@ -1,0 +1,64 @@
+# Admin invitation policy (TTW-315)
+
+**Status:** implemented (backend and acceptance page). The admin screen to send, list and revoke invitations, and the removal of "Make admin", are TTW-316.
+
+A new admin is added by **inviting a new email address**. Nothing is promoted: no existing account ever becomes an admin through this flow.
+
+## How it works
+
+1. An admin calls `POST /admin/admin-invitations` with `{ email, firstName, lastName, reason }` (reason 10–500 characters, kept in the audit log).
+2. No account exists yet. A row in `admin_invitations` holds the invitation: the address (trimmed, lower-cased, unique), the names, the reason, the SHA-256 digest of the token, the expiry and who invited.
+3. The invitee gets an email with the link `<admin app>/auth/accept-invite#token=…`. The token is in the **URL fragment**, which a browser never sends to a server, so it is absent from server, proxy and CDN logs and from a `Referer` header.
+4. The page `/auth/accept-invite` (public, outside the admin shell) reads the token, removes it from the address bar, and asks for a password. It calls the public `POST /auth/admin/accept-invitation`.
+5. In one transaction the API consumes the invitation (a conditional delete) and creates the `User`: role `ADMIN`, status `ACTIVE`, email verified (only the mailbox holder has the link). No session is issued.
+6. The new admin signs in at `/auth/admin/login` and is sent to TOTP enrolment, exactly like every admin. Sign-in still needs a verified email and TOTP.
+7. The inviter receives an email: "your invitation was accepted".
+
+## Rules
+
+| Rule                                                          | Value                                                                                                                                                                                                                                                       | Where                                                    |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Lifetime of a link                                            | **3 days** (owner decision)                                                                                                                                                                                                                                 | `ADMIN_INVITATION_TTL_MS`                                |
+| One pending invitation per address                            | enforced by a unique constraint; a second invitation **replaces** the first, so the older link dies at once ("resend")                                                                                                                                      | `admin_invitations.email`                                |
+| Address already has an account (any status, deleted included) | refused with 409; an existing account is never modified                                                                                                                                                                                                     | `AdminInvitationsService.create`                         |
+| Resend cooldown                                               | 60 seconds per address                                                                                                                                                                                                                                      | `ADMIN_INVITATION_RESEND_COOLDOWN_MS`                    |
+| Pending cap                                                   | 20 unexpired invitations in total                                                                                                                                                                                                                           | `ADMIN_INVITATION_MAX_PENDING`                           |
+| Throttle                                                      | 10 invitations per hour **per admin** (not per IP)                                                                                                                                                                                                          | `ADMIN_INVITATION_THROTTLE_*`, `AdminUserThrottlerGuard` |
+| Acceptance rate limit                                         | own Redis bucket `admin_invitation_accept`: 5 per token and 20 per IP, per 15 minutes                                                                                                                                                                       | `AUTH_RATE_LIMIT_BUCKETS`                                |
+| Unusable link                                                 | unknown, expired, used, revoked, replaced and address-taken links all answer the same 400, code `INVALID_ADMIN_INVITATION`                                                                                                                                  | `AdminInvitationsService.accept`                         |
+| Inviter still eligible                                        | the inviter must still be an **ACTIVE ADMIN** when the link is used; if they were demoted, suspended or deleted, the link is refused with the same generic 400 and removed. The link of a compromised or rogue admin therefore dies with their admin rights | `isInviterStillEligible`                                 |
+| Link base URL                                                 | `ADMIN_APP_URL`, else the first `AUTH_ADMIN_ORIGINS` entry, else `http://localhost:3003`. Never taken from a request header                                                                                                                                 | `resolveAdminAppUrl`                                     |
+
+Concurrency is settled in PostgreSQL: creation is serialised by an advisory lock (so the cap and the cooldown are exact), acceptance and revocation are conditional deletes (so of two simultaneous requests exactly one wins), and `users.email` and `admin_invitations.email` are unique. Integration tests: `apps/api/test/admin-invitations.e2e-spec.ts`.
+
+Notes: the generic answer hides _why_ a link is dead, but a valid link takes longer to answer (a password hash is computed) than an unknown one; only someone already holding a valid 256-bit token could notice, so this is accepted. The "accepted" notice job carries the invitee's address (no token) and, like other mail jobs, can stay in Redis if it fails.
+
+Known narrow windows (accepted): the inviter check at acceptance is not atomic with the commit, so a demotion made within milliseconds of an accept may not be seen; and an accept that commits exactly while a resend for the same address is being created can leave one stale invitation and email for an address that now has an account. It can never create or overwrite an account; the stale link answers the generic 400 and is removed.
+
+## Who may invite (interim)
+
+`canInviteAdmins(actor)` (`apps/api/src/auth/admin-invitation.policy.ts`) returns true for **any ADMIN**. This is an **interim rule**: the owner has said that, in the long run, not every admin should be able to invite. A future roles-and-permissions ticket replaces the body of that one function with a permission check; every invitation entry point already calls it.
+
+Mitigations that ship with the interim rule: the inviter is emailed when the invitation is accepted; every step is audited (`admin.invitation.created`, `.revoked`, `.accepted`; never the token, its digest, the link or the full address); the new account is visible and removable in the admins list.
+
+## Risk accepted: a 3-day link on a privileged account
+
+If the invitee's mailbox is compromised during those 3 days, whoever reads the mail can set the password. Mitigations: the link is single-use; a resend or a revocation kills it at once; the inviter is told on acceptance; the account still needs TOTP enrolment at first sign-in, and an unwanted account is visible and removable in the admins list. An admin who suspects a leak should revoke the invitation (`DELETE /admin/admin-invitations/:id`).
+
+## What is not supported
+
+- **A removed admin cannot be re-invited.** Removing an admin keeps their `User` row, so their address "already has an account" and the invitation is refused with 409. The way back is the break-glass CLI `pnpm --filter api admin:create`. _Pending final owner confirmation_; the alternative (a follow-up ticket to re-activate such an account) is not built.
+- Inviting an ORGANIZER or a CUSTOMER.
+- Promoting an existing account by invitation. (Promotion through `PATCH /admin/users/:id/role` still exists until TTW-316.)
+- Plus-addressing and Gmail dots cannot be policed: `a+1@x.com` and `a@x.com` are different addresses to the API.
+
+## Break-glass
+
+`pnpm --filter api admin:create` is unchanged: it creates an admin from the command line, with no email, for the first admin of an environment or when no admin can sign in.
+
+## Operations
+
+- Migration `…_ttw315_admin_invitations` adds one table. Rollout: deploy the migration, then the API. Rollback: the API ignores the table, so roll the code back first; `DROP TABLE "admin_invitations"` is safe once no code uses it (pending invitations are lost, which only means asking for new ones). No backfill, no change to existing tables.
+- The mail job `admin-invitation-email` is in `AUTH_LINK_JOB_NAMES` and queued with `AUTH_LINK_JOB_OPTIONS` (`removeOnFail: true`): at its final failure the job, and so the link, leaves Redis, and a warning names the job id only. The processor skips the job if the invitation expired, was revoked or was replaced.
+- The daily `AuthTokenCleanupService` run deletes expired invitations.
+- `ADMIN_APP_URL` must be set (or `AUTH_ADMIN_ORIGINS`, required in production) to the public origin of the admin app, or invitation links point at the wrong place. `validateEnv` rejects a value that is not an http(s) URL.

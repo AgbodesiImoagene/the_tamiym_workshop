@@ -49,6 +49,7 @@ docs/      Architecture, backend, deployment, and readiness docs
   - Swagger at `/docs`
   - health endpoint at `/v1/health`
 - Domain folders present in `src/` include `addresses`, `admin`, `analytics`, `auth`, `bulk-pricing`, `designs`, `discounts`, `fundraising`, `inventory`, `mail`, `media`, `orders`, `payouts`, `pricing`, `products`, `storage`, and `users`.
+- Admin invitations (TTW-315): `AdminInvitation` table, `POST/GET /admin/admin-invitations`, `DELETE /admin/admin-invitations/:id`, public `POST /auth/admin/accept-invitation` (**Implemented-unverified**: integration tests pass on throwaway Postgres/Redis; independent review pending). "Make admin" (`PATCH /admin/users/:id/role`) still exists until TTW-316.
 - Test coverage exists across many modules plus e2e specs in `apps/api/test`.
 - Important caveat:
   - `AppModule` imports a subset of modules directly; other domain modules are reachable through `AdminModule` imports or remain partially wired rather than mounted as first-class top-level modules.
@@ -66,6 +67,7 @@ docs/      Architecture, backend, deployment, and readiness docs
 ### `apps/admin`
 
 - Next.js 16 admin app with routes for catalog, pricing, orders, campaigns, moderation, payouts, notifications, shipping zones, users, admin team, and site settings.
+- Public page `/auth/accept-invite` (TTW-315): an invited admin chooses a password from an emailed link (token in the URL fragment). The screens to send, list and revoke invitations are TTW-316 and are **not built yet**; until then invitations are created through `POST /admin/admin-invitations`. See `docs/admin-invitation-policy.md`.
 - **Partial** — substantial admin surface exists; release proof and remaining policy tickets are tracked separately.
 
 ## Shared package status

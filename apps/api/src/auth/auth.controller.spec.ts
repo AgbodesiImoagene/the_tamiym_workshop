@@ -5,6 +5,9 @@ import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { SignupCodeService } from './signup-code.service';
+import { AdminInvitationsService } from './admin-invitations.service';
+import { AUTH_RATE_LIMIT_BUCKET_KEY } from './auth-rate-limit';
+import { IS_PUBLIC_KEY } from './decorators/public.decorator';
 import { surfaceCookieNames } from './auth-cookies';
 import { AuthSurface } from '../generated/prisma/enums';
 
@@ -60,6 +63,7 @@ describe('AuthController', () => {
     verify: jest.Mock;
     resend: jest.Mock;
   };
+  let adminInvitations: { accept: jest.Mock };
   let mockRes: jest.Mocked<Pick<Response, 'cookie'>>;
 
   beforeEach(async () => {
@@ -93,6 +97,10 @@ describe('AuthController', () => {
       providers: [
         { provide: AuthService, useValue: mockAuthService },
         { provide: SignupCodeService, useValue: mockSignupCodeService },
+        {
+          provide: AdminInvitationsService,
+          useValue: { accept: jest.fn() },
+        },
       ],
     })
       .overrideGuard(AuthRateLimitGuard)
@@ -102,6 +110,31 @@ describe('AuthController', () => {
     controller = module.get<AuthController>(AuthController);
     authService = module.get(AuthService);
     signupCode = module.get(SignupCodeService);
+    adminInvitations = module.get(AdminInvitationsService);
+  });
+
+  describe('accept admin invitation (TTW-315)', () => {
+    it('hands the token and password to the service and sets no cookie', async () => {
+      adminInvitations.accept.mockResolvedValue({ message: 'ok' });
+      const result = await controller.acceptAdminInvitation({
+        token: 'tok',
+        password: 'Str0ng!Passw0rd',
+      });
+      expect(adminInvitations.accept).toHaveBeenCalledWith(
+        'tok',
+        'Str0ng!Passw0rd',
+      );
+      expect(result).toEqual({ message: 'ok' });
+      expect(mockRes.cookie).not.toHaveBeenCalled();
+    });
+
+    it('is public and rate-limited in its own bucket', () => {
+      const handler = AuthController.prototype.acceptAdminInvitation;
+      expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBe(true);
+      expect(Reflect.getMetadata(AUTH_RATE_LIMIT_BUCKET_KEY, handler)).toBe(
+        'admin_invitation_accept',
+      );
+    });
   });
 
   it('should be defined', () => {

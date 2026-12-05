@@ -599,6 +599,7 @@ model User {
   productLikes         ProductLike[]
   organizerApplications OrganizerApplication[] @relation("OrganizerApplicationApplicant")
   organizerApplicationsReviewed OrganizerApplication[] @relation("OrganizerApplicationReviewer")
+  adminInvitationsSent          AdminInvitation[]      @relation("AdminInvitationInviter")
 
   @@index([email])
   @@index([role])
@@ -645,6 +646,29 @@ model AuthToken {
   @@index([expiresAt])
   @@index([authSurface])
   @@map("auth_tokens")
+}
+
+/// TTW-315: a pending invitation to become an ADMIN. No `User` exists until it is accepted.
+/// One row per address (`email` is unique, stored trimmed and lower-cased): a second invitation
+/// replaces the first, so the older link dies at once. The row is deleted on acceptance and on
+/// revocation; the audit log is the history. The raw token only ever lives in the emailed link
+/// (URL fragment); here only its SHA-256 digest. `createdAt` is the time of the latest send and
+/// drives the resend cooldown. `invitedById` is nulled if the inviter is deleted.
+model AdminInvitation {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  firstName   String
+  lastName    String
+  reason      String
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  invitedById String?
+  invitedBy   User?    @relation("AdminInvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([invitedById])
+  @@map("admin_invitations")
 }
 
 /// Sign-up waiting for its emailed code (TTW-254). No user exists until the code is entered.

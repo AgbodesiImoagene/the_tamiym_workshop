@@ -4,6 +4,7 @@ import {
   normalizeAuthThrottleIdentity,
   resolveAuthThrottleIp,
 } from './auth-rate-limit';
+import { AUTH_RATE_LIMIT_BUCKETS } from '../constants';
 
 describe('auth-rate-limit helpers', () => {
   it('normalizes identity emails', () => {
@@ -25,6 +26,18 @@ describe('auth-rate-limit helpers', () => {
     );
     expect(authRateLimitIpKey('admin_mfa', '10.0.0.1')).toBe(
       'ttw:auth:rl:ip:admin_mfa:10.0.0.1',
+    );
+  });
+});
+
+describe('admin_invitation_accept bucket (TTW-315)', () => {
+  it('is its own small bucket, so password-reset traffic cannot spend it', () => {
+    const bucket = AUTH_RATE_LIMIT_BUCKETS.admin_invitation_accept;
+    expect(bucket).toBeDefined();
+    expect(bucket.identityLimit).toBeLessThanOrEqual(5);
+    expect(bucket.ipLimit).toBeLessThanOrEqual(20);
+    expect(authRateLimitIdentityKey('admin_invitation_accept', 'x')).not.toBe(
+      authRateLimitIdentityKey('password_reset', 'x'),
     );
   });
 });

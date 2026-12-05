@@ -167,6 +167,8 @@ describe('CsrfGuard', () => {
       '/v1/auth/google/callback',
       '/v1/auth/forgot-password',
       '/v1/auth/reset-password',
+      // TTW-315: the invitee may hold an admin cookie of their own while accepting.
+      '/v1/auth/admin/accept-invitation',
       '/v1/auth/verify-email',
       '/v1/auth/resend-verification',
       '/v1/webhooks/paystack',

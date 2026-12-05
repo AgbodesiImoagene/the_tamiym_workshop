@@ -25,7 +25,7 @@ const E2E_QUEUE_NAMES = [
  * that logs in a lot made a later one answer 429. Identity counters are left alone: suites
  * use unique e-mails and the rate-limit suite checks them on purpose.
  */
-async function resetAuthIpRateLimits(): Promise<void> {
+export async function resetAuthIpRateLimits(): Promise<void> {
   const redis = new Redis({
     host: process.env.REDIS_HOST || '127.0.0.1',
     port: Number(process.env.REDIS_PORT || 6379),
