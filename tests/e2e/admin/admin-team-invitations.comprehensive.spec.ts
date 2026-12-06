@@ -40,7 +40,12 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await adminPage.getByRole('tab', { name: /Invitations/ }).click();
       await expect(pending).toBeVisible();
 
-      await pending.getByRole('button', { name: `Revoke invitation for ${email}` }).click();
+      // TTW-319: Revoke is in the details drawer of the row.
+      await pending.getByRole('button', { name: `View details for ${email}` }).click();
+      await adminPage
+        .getByRole('dialog', { name: 'Invitation details' })
+        .getByRole('button', { name: 'Revoke invitation' })
+        .click();
       await expect(adminPage.getByRole('row').filter({ hasText: email })).toHaveCount(0);
     } finally {
       const admin = await createAdminApi();

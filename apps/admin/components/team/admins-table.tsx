@@ -2,6 +2,7 @@
 
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
+import { AdminDetailsDrawer } from '@/components/team/admin-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
 import { TeamPager } from '@/components/team/team-pager';
 import { getAdminsPage, updateAdminUserRole, type AdminTeamMember } from '@/lib/dashboard';
@@ -19,7 +20,7 @@ import {
   TableRow,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'All statuses' },
@@ -38,10 +39,23 @@ function formatJoined(value: string) {
 interface AdminsTableProps {
   view: TeamView;
   onViewChange: (next: Partial<TeamView>, replace?: boolean) => void;
+  /** Id of the admin whose drawer is open (`?detail=`), or ''. */
+  detail: string;
+  onOpenDetail: (id: string) => void;
+  onCloseDetail: () => void;
+  /** The "Invite an admin" button, shown in the toolbar. */
+  toolbarAction?: ReactNode;
 }
 
 /** TTW-318: the Admins tab. The pager is the table footer: nothing is rendered below it. */
-export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
+export function AdminsTable({
+  view,
+  onViewChange,
+  detail,
+  onOpenDetail,
+  onCloseDetail,
+  toolbarAction,
+}: AdminsTableProps) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<AdminTeamMember | null>(null);
@@ -80,16 +94,20 @@ export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
   });
 
   const items = data?.items ?? [];
+  // The drawer shows only a row of the loaded page: an id from another page shows nothing, and the
+  // drawer closes by itself when its admin disappears (removed here or elsewhere).
+  const detailAdmin = detail ? (items.find((u) => u.id === detail) ?? null) : null;
   const filtered = view.q !== '' || view.status !== 'ALL';
 
   return (
     <div className="space-y-4">
-      {error ? (
+      {error && !detailAdmin ? (
         <p role="alert" className="text-sm text-red-700">
           {error}
         </p>
       ) : null}
       <TeamToolbar
+        action={toolbarAction}
         idPrefix="admin-list"
         searchLabel="Search admins"
         appliedQuery={view.q}
@@ -163,7 +181,11 @@ export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
                   items.map((u) => {
                     const isSelf = currentUserId === u.id;
                     return (
-                      <TableRow key={u.id} className="border-b border-black/6 last:border-0">
+                      <TableRow
+                        key={u.id}
+                        className="cursor-pointer border-b border-black/6 last:border-0"
+                        onClick={() => onOpenDetail(u.id)}
+                      >
                         <TableCell className="px-4 py-3">
                           <div
                             className="max-w-[18rem] truncate font-medium text-tamiym-blue"
@@ -193,22 +215,20 @@ export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
                           {formatJoined(u.createdAt)}
                         </TableCell>
                         <TableCell className="px-4 py-3 text-right">
-                          {isSelf || !canRemoveAdmins ? null : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="rounded-lg"
-                              disabled={removeMutation.isPending}
-                              onClick={() => {
-                                setError(null);
-                                setRemoveTarget(u);
-                                setConfirmOpen(true);
-                              }}
-                            >
-                              Remove admin access
-                            </Button>
-                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            data-detail-trigger={u.id}
+                            aria-label={`View details for ${u.email}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenDetail(u.id);
+                            }}
+                          >
+                            View details
+                          </Button>
                         </TableCell>
                       </TableRow>
                     );
@@ -234,6 +254,20 @@ export function AdminsTable({ view, onViewChange }: AdminsTableProps) {
           </>
         )}
       </div>
+
+      <AdminDetailsDrawer
+        admin={detailAdmin}
+        onClose={onCloseDetail}
+        isSelf={detailAdmin !== null && currentUserId === detailAdmin.id}
+        canRemove={canRemoveAdmins}
+        busy={removeMutation.isPending}
+        error={error}
+        onRemove={(admin) => {
+          setError(null);
+          setRemoveTarget(admin);
+          setConfirmOpen(true);
+        }}
+      />
 
       <ConfirmDialog
         open={confirmOpen}

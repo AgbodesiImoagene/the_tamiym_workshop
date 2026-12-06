@@ -13,7 +13,7 @@ import {
   TableCell,
   TableRow,
 } from '@tamiym/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface TeamToolbarProps {
   idPrefix: string;
@@ -26,6 +26,12 @@ interface TeamToolbarProps {
   status: string;
   statusOptions: ReadonlyArray<{ value: string; label: string }>;
   onStatusChange: (status: string) => void;
+  /**
+   * TTW-319: a button on the right of the toolbar ("Invite an admin"). It is a sibling of the
+   * search form, not a child: a dialog it opens is rendered in a portal, and its events would
+   * otherwise bubble up to the search form.
+   */
+  action?: ReactNode;
 }
 
 /** TTW-318: search (applied with Enter or the button, as before) and one status filter. */
@@ -38,6 +44,7 @@ export function TeamToolbar({
   status,
   statusOptions,
   onStatusChange,
+  action,
 }: TeamToolbarProps) {
   // The draft follows the applied search when it changes from outside (Clear, Back button). The
   // form is never remounted, so the search box keeps focus after Enter.
@@ -48,44 +55,51 @@ export function TeamToolbar({
     setDraft(appliedQuery);
   }
   return (
-    <form
-      role="search"
-      className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSearch(draft.trim());
-      }}
+    <div
+      role="group"
+      aria-label="Table tools"
+      className="flex flex-col gap-3 sm:flex-row sm:items-end"
     >
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-search`}>{searchLabel}</Label>
-        <Input
-          id={`${idPrefix}-search`}
-          value={draft}
-          maxLength={100}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="email or name"
-          className="rounded-xl"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-status`}>{statusLabel}</Label>
-        <Select value={status} onValueChange={onStatusChange}>
-          <SelectTrigger id={`${idPrefix}-status`} className="w-full rounded-xl">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {statusOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <Button type="submit" variant="outline" className="rounded-xl" aria-label={searchLabel}>
-        Search
-      </Button>
-    </form>
+      <form
+        role="search"
+        className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSearch(draft.trim());
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-search`}>{searchLabel}</Label>
+          <Input
+            id={`${idPrefix}-search`}
+            value={draft}
+            maxLength={100}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="email or name"
+            className="rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-status`}>{statusLabel}</Label>
+          <Select value={status} onValueChange={onStatusChange}>
+            <SelectTrigger id={`${idPrefix}-status`} className="w-full rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" variant="outline" className="rounded-xl" aria-label={searchLabel}>
+          Search
+        </Button>
+      </form>
+      {action ? <div className="sm:ml-auto">{action}</div> : null}
+    </div>
   );
 }
 

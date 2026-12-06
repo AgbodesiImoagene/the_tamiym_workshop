@@ -5,7 +5,13 @@ import { AdminsTable } from '@/components/team/admins-table';
 import { InvitationsTable } from '@/components/team/invitations-table';
 import { InviteAdminDialog } from '@/components/team/invite-admin-dialog';
 import { getAdminInvitationsPage } from '@/lib/dashboard';
-import { buildTeamSearch, defaultStatus, parseTeamView, type TeamView } from '@/lib/team-view';
+import {
+  buildTeamSearch,
+  defaultStatus,
+  parseTeamDetail,
+  parseTeamView,
+  type TeamView,
+} from '@/lib/team-view';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@tamiym/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -21,10 +27,13 @@ function AdminTeamPageContent() {
   // The view (tab, search, filter, page) is the URL: shareable, and it survives a refresh.
   const paramString = searchParams.toString();
   const view = useMemo(() => parseTeamView(new URLSearchParams(paramString)), [paramString]);
+  // The open details drawer (`?detail=<id>`).
+  const detail = useMemo(() => parseTeamDetail(new URLSearchParams(paramString)), [paramString]);
 
   const setView = useCallback(
     (next: Partial<TeamView>, replace = false) => {
       const merged = { ...parseTeamView(new URLSearchParams(paramString)), ...next };
+      // Changing the tab, the search, the filter or the page closes the drawer.
       const qs = buildTeamSearch(merged);
       // Each change is a history step, so Back undoes it; only a forced correction replaces.
       const url = qs ? `${pathname}?${qs}` : pathname;
@@ -33,6 +42,20 @@ function AdminTeamPageContent() {
     },
     [paramString, pathname, router]
   );
+
+  // Opening the drawer is a history step (Back closes it); closing replaces the entry, so Back
+  // does not reopen it.
+  const openDetail = useCallback(
+    (id: string) => {
+      const qs = buildTeamSearch(parseTeamView(new URLSearchParams(paramString)), id);
+      router.push(`${pathname}?${qs}`, { scroll: false });
+    },
+    [paramString, pathname, router]
+  );
+  const closeDetail = useCallback(() => {
+    const qs = buildTeamSearch(parseTeamView(new URLSearchParams(paramString)));
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [paramString, pathname, router]);
 
   const changeTab = useCallback(
     (tab: string) => {
@@ -51,21 +74,23 @@ function AdminTeamPageContent() {
   });
   const pendingCount = pendingQuery.data?.total;
 
+  // TTW-319: the button sits in the toolbar of both tables, not in the page header.
+  const inviteAction = (
+    <InviteAdminDialog
+      onInvited={(email) => {
+        setInviteSent(email);
+        void queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+        // Show the new pending invitation right away.
+        setView({ tab: 'invitations', q: '', status: 'PENDING', page: 1 });
+      }}
+    />
+  );
+
   return (
     <AdminShell
       activeNav="team"
       title="Admin team"
       description="Staff who can sign in to this console. New admins are invited by email and set their own password. Removing admin access signs that person out of their other sessions. The last admin cannot be removed."
-      actions={
-        <InviteAdminDialog
-          onInvited={(email) => {
-            setInviteSent(email);
-            void queryClient.invalidateQueries({ queryKey: ['admin-team'] });
-            // Show the new pending invitation right away.
-            setView({ tab: 'invitations', q: '', status: 'PENDING', page: 1 });
-          }}
-        />
-      }
     >
       <div className="space-y-4">
         {inviteSent ? (
@@ -102,11 +127,27 @@ function AdminTeamPageContent() {
           </TabsList>
           <TabsContent value="admins">
             {/* A tab that is leaving stays mounted for a moment: it must not query with the other tab's filter. */}
-            {view.tab === 'admins' ? <AdminsTable view={view} onViewChange={setView} /> : null}
+            {view.tab === 'admins' ? (
+              <AdminsTable
+                view={view}
+                onViewChange={setView}
+                detail={detail}
+                onOpenDetail={openDetail}
+                onCloseDetail={closeDetail}
+                toolbarAction={inviteAction}
+              />
+            ) : null}
           </TabsContent>
           <TabsContent value="invitations">
             {view.tab === 'invitations' ? (
-              <InvitationsTable view={view} onViewChange={setView} />
+              <InvitationsTable
+                view={view}
+                onViewChange={setView}
+                detail={detail}
+                onOpenDetail={openDetail}
+                onCloseDetail={closeDetail}
+                toolbarAction={inviteAction}
+              />
             ) : null}
           </TabsContent>
         </Tabs>

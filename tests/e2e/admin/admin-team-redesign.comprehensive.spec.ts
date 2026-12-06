@@ -151,20 +151,31 @@ test.describe('Admin team: layout @comprehensive @admin', () => {
   test('removing admin access asks in a dialog, and Cancel changes nothing', async ({
     adminPage,
   }) => {
-    await adminPage.goto('/admin/team');
+    await adminPage.goto(SEEDED_ADMINS);
+    // TTW-319: the removal is offered in the details drawer of a row (never for the own row).
+    await expect(adminPage.getByText('(you)')).toBeVisible();
     const others = adminPage
       .getByRole('table')
       .getByRole('row')
-      .filter({ has: adminPage.getByRole('button', { name: 'Remove admin access' }) });
+      .filter({ has: adminPage.getByRole('button', { name: /^View details for / }) })
+      .filter({ hasNotText: '(you)' });
     await expect(others.first()).toBeVisible();
     const email = (await others.first().getByRole('cell').first().innerText()).split('\n')[0];
 
-    await others.first().getByRole('button', { name: 'Remove admin access' }).click();
+    await others
+      .first()
+      .getByRole('button', { name: `View details for ${email}` })
+      .click();
+    await adminPage
+      .getByRole('dialog', { name: 'Admin details' })
+      .getByRole('button', { name: 'Remove admin access' })
+      .click();
     const dialog = adminPage.getByRole('alertdialog');
     await expect(dialog).toContainText(`Remove admin access for ${email}?`);
     await expect(dialog).toContainText('signed out of their other sessions');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
+    await adminPage.keyboard.press('Escape');
     await expect(adminPage.getByRole('table').getByText(email)).toBeVisible();
   });
 });

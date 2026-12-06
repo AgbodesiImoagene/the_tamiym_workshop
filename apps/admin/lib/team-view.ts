@@ -41,12 +41,25 @@ export function parseTeamView(params: URLSearchParams): TeamView {
   };
 }
 
+/**
+ * TTW-319: the open details drawer is `?detail=<id>`. The id is only kept when it looks like a
+ * plain id (UUID or cuid): it is used in a CSS selector to return focus, and anything else is a
+ * hand-edited link.
+ */
+const DETAIL_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function parseTeamDetail(params: URLSearchParams): string {
+  const raw = params.get('detail') ?? '';
+  return DETAIL_ID.test(raw) ? raw : '';
+}
+
 /** Query string (without `?`) that reproduces `view`; defaults are left out. */
-export function buildTeamSearch(view: TeamView): string {
+export function buildTeamSearch(view: TeamView, detail = ''): string {
   const sp = new URLSearchParams();
   if (view.tab !== 'admins') sp.set('tab', view.tab);
   if (view.q.trim()) sp.set('q', view.q.trim());
   if (view.status !== defaultStatus(view.tab)) sp.set('status', view.status);
   if (view.page > 1) sp.set('page', String(view.page));
+  if (detail) sp.set('detail', detail);
   return sp.toString();
 }

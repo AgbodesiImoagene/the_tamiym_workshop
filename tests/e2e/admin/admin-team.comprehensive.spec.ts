@@ -23,7 +23,14 @@ test.describe('Admin team @comprehensive @admin', () => {
 
     const ownRow = adminsTable.getByRole('row').filter({ hasText: e2eUsers.admin.email });
     await expect(ownRow.getByText('(you)')).toBeVisible();
+    // TTW-319: no row carries a removal button any more; the drawer of the own row never has one.
     await expect(ownRow.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    await ownRow.getByRole('button', { name: /^View details for / }).click();
+    await expect(
+      adminPage
+        .getByRole('dialog', { name: 'Admin details' })
+        .getByRole('button', { name: 'Remove admin access' })
+    ).toHaveCount(0);
   });
 });
 
@@ -36,9 +43,16 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       await new Promise((resolve) => setTimeout(resolve, 2500));
       await route.continue();
     });
+    // TTW-319: "Remove admin access" now lives in the details drawer of a row. The seeded admins
+    // are found by search: the shared test database holds hundreds of admins.
     await adminPage.goto(SEEDED_ADMINS);
 
-    const removeButtons = adminPage.getByRole('button', { name: 'Remove admin access' });
+    // Open a drawer while the signed-in admin is still unknown.
+    const firstDetails = adminPage.getByRole('button', { name: /^View details for / }).first();
+    await firstDetails.click();
+    const drawer = adminPage.getByRole('dialog', { name: 'Admin details' });
+    await expect(drawer).toBeVisible();
+
     let violations = 0;
     await expect
       .poll(
@@ -58,12 +72,25 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       )
       .toBe('known');
     expect(violations).toBe(0);
+    await adminPage.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
 
+    // The signed-in admin's drawer never offers the removal.
     const adminsTable = adminPage.getByRole('table');
-    const ownRow = adminsTable.getByRole('row').filter({ hasText: e2eUsers.admin.email });
-    await expect(ownRow.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    const ownRow = adminsTable.getByRole('row').filter({ hasText: '(you)' });
+    await ownRow.getByRole('button', { name: /^View details for / }).click();
+    await expect(drawer.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    await adminPage.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+
     // Other admins become removable once we know who "you" are.
-    await expect(removeButtons.first()).toBeVisible();
+    const otherRow = adminsTable
+      .getByRole('row')
+      .filter({ has: adminPage.getByRole('button', { name: /^View details for / }) })
+      .filter({ hasNotText: '(you)' })
+      .first();
+    await otherRow.getByRole('button', { name: /^View details for / }).click();
+    await expect(drawer.getByRole('button', { name: 'Remove admin access' })).toBeVisible();
   });
 });
 

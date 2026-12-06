@@ -2,6 +2,7 @@
 
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
+import { InvitationDetailsDrawer } from '@/components/team/invitation-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
 import { TeamPager } from '@/components/team/team-pager';
 import {
@@ -13,7 +14,7 @@ import {
 import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
@@ -26,6 +27,12 @@ const COLUMN_COUNT = 6;
 interface InvitationsTableProps {
   view: TeamView;
   onViewChange: (next: Partial<TeamView>, replace?: boolean) => void;
+  /** Id of the invitation whose drawer is open (`?detail=`), or ''. */
+  detail: string;
+  onOpenDetail: (id: string) => void;
+  onCloseDetail: () => void;
+  /** The "Invite an admin" button, shown in the toolbar. */
+  toolbarAction?: ReactNode;
 }
 
 function inviterName(inv: AdminInvitationRow) {
@@ -33,7 +40,14 @@ function inviterName(inv: AdminInvitationRow) {
 }
 
 /** TTW-318: the Invitations tab. Pending and expired; the pager is the table footer. */
-export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) {
+export function InvitationsTable({
+  view,
+  onViewChange,
+  detail,
+  onOpenDetail,
+  onCloseDetail,
+  toolbarAction,
+}: InvitationsTableProps) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -93,11 +107,13 @@ export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) 
   });
 
   const items = data?.items ?? [];
+  // Revoking or re-inviting makes the row disappear: the drawer then closes by itself.
+  const detailInvitation = detail ? (items.find((i) => i.id === detail) ?? null) : null;
   const filtered = view.q !== '' || view.status !== 'PENDING';
 
   return (
     <div className="space-y-4">
-      {error ? (
+      {error && !detailInvitation ? (
         <p role="alert" className="text-sm text-red-700">
           {error}
         </p>
@@ -108,6 +124,7 @@ export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) 
         </p>
       ) : null}
       <TeamToolbar
+        action={toolbarAction}
         idPrefix="invitation-list"
         searchLabel="Search invitations"
         appliedQuery={view.q}
@@ -183,9 +200,12 @@ export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) 
                   </TableRow>
                 ) : (
                   items.map((inv) => {
-                    const busy = busyIds.includes(inv.id);
                     return (
-                      <TableRow key={inv.id} className="border-b border-black/6 last:border-0">
+                      <TableRow
+                        key={inv.id}
+                        className="cursor-pointer border-b border-black/6 last:border-0"
+                        onClick={() => onOpenDetail(inv.id)}
+                      >
                         <TableCell className="px-4 py-3">
                           <div
                             className="max-w-[18rem] truncate font-medium text-tamiym-blue"
@@ -211,39 +231,20 @@ export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) 
                           {formatAdminDate(inv.expiresAt)}
                         </TableCell>
                         <TableCell className="px-4 py-3 text-right">
-                          <div className="flex justify-end gap-2">
-                            {inv.status === 'EXPIRED' ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="rounded-lg"
-                                aria-label={`Invite ${inv.email} again`}
-                                disabled={busy}
-                                onClick={() => {
-                                  setError(null);
-                                  setMessage(null);
-                                  reinviteMutation.mutate(inv);
-                                }}
-                              >
-                                Re-invite
-                              </Button>
-                            ) : null}
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="rounded-lg"
-                              aria-label={`Revoke invitation for ${inv.email}`}
-                              disabled={busy}
-                              onClick={() => {
-                                setError(null);
-                                setMessage(null);
-                                revokeMutation.mutate(inv.id);
-                              }}
-                            >
-                              Revoke
-                            </Button>
-                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            data-detail-trigger={inv.id}
+                            aria-label={`View details for ${inv.email}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenDetail(inv.id);
+                            }}
+                          >
+                            View details
+                          </Button>
                         </TableCell>
                       </TableRow>
                     );
@@ -270,6 +271,23 @@ export function InvitationsTable({ view, onViewChange }: InvitationsTableProps) 
           </>
         )}
       </div>
+
+      <InvitationDetailsDrawer
+        invitation={detailInvitation}
+        onClose={onCloseDetail}
+        busy={detailInvitation !== null && busyIds.includes(detailInvitation.id)}
+        error={error}
+        onRevoke={(inv) => {
+          setError(null);
+          setMessage(null);
+          revokeMutation.mutate(inv.id);
+        }}
+        onReinvite={(inv) => {
+          setError(null);
+          setMessage(null);
+          reinviteMutation.mutate(inv);
+        }}
+      />
     </div>
   );
 }
