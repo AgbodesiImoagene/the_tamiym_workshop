@@ -595,6 +595,8 @@ export interface AdminDirectoryUser {
   status: string;
   createdAt: string;
   emailVerifiedAt: string | null;
+  /** TTW-317: the admin role of an ADMIN account (null = no permission). */
+  adminRole?: { id: string; name: string } | null;
 }
 
 export async function searchAdminUsers(params?: {
@@ -656,6 +658,7 @@ export interface AdminInvitation {
   expiresAt: string;
   createdAt: string;
   invitedBy: { id: string; firstName: string; lastName: string } | null;
+  adminRole: { id: string; name: string } | null;
 }
 
 export interface CreateAdminInvitationInput {
@@ -663,6 +666,7 @@ export interface CreateAdminInvitationInput {
   firstName: string;
   lastName: string;
   reason: string;
+  adminRoleId: string;
 }
 
 export async function createAdminInvitation(input: CreateAdminInvitationInput) {
@@ -675,4 +679,56 @@ export async function getAdminInvitations() {
 
 export async function revokeAdminInvitation(id: string) {
   return apiClient.delete<void>(`/admin/admin-invitations/${encodeURIComponent(id)}`);
+}
+
+/** TTW-317: admin roles and permissions. The API enforces them; the UI only hides. */
+export interface AdminRole {
+  id: string;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  permissions: string[];
+  adminCount: number;
+}
+
+export interface AdminPermissionInfo {
+  code: string;
+  description: string;
+}
+
+export async function getMyAdminPermissions() {
+  return apiClient.get<{ permissions: string[] }>('/admin/me/permissions');
+}
+
+export async function getAdminRoles() {
+  return apiClient.get<AdminRole[]>('/admin/roles');
+}
+
+export async function getAdminPermissionCatalogue() {
+  return apiClient.get<AdminPermissionInfo[]>('/admin/roles/permissions');
+}
+
+export interface AdminRoleInput {
+  name: string;
+  description?: string;
+  permissions: string[];
+}
+
+export async function createAdminRole(input: AdminRoleInput) {
+  return apiClient.post<AdminRole>('/admin/roles', input);
+}
+
+export async function updateAdminRole(id: string, input: Partial<AdminRoleInput>) {
+  return apiClient.patch<AdminRole>(`/admin/roles/${encodeURIComponent(id)}`, input);
+}
+
+export async function deleteAdminRole(id: string) {
+  return apiClient.delete<void>(`/admin/roles/${encodeURIComponent(id)}`);
+}
+
+export async function assignAdminRole(adminId: string, roleId: string) {
+  return apiClient.put<{ id: string; adminRole: { id: string; name: string } }>(
+    `/admin/admins/${encodeURIComponent(adminId)}/role`,
+    { roleId }
+  );
 }

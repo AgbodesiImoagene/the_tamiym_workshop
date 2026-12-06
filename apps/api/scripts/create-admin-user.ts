@@ -15,6 +15,7 @@
  */
 import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { UserRole, UserStatus } from '../src/generated/prisma/client';
 import {
   closePrismaScriptContext,
@@ -70,6 +71,7 @@ async function main() {
         where: { id: existingUser.id },
         data: {
           role: UserRole.ADMIN,
+          adminRoleId: SUPER_ADMIN_ROLE_ID,
           status: UserStatus.ACTIVE,
           firstName: firstName || existingUser.firstName,
           lastName: lastName || existingUser.lastName,
@@ -117,6 +119,7 @@ async function main() {
         lastName,
         phone,
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
       },

@@ -21,6 +21,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
@@ -74,6 +75,7 @@ export class AdminUsersController {
   }
 
   @Patch(':id/role')
+  @RequirePermission('users.manage')
   @ApiOperation({ summary: 'Change a user role (admin)' })
   @ApiParam({ name: 'id', description: 'User id' })
   @ApiBearerAuth('JWT-auth')
@@ -102,6 +104,7 @@ export class AdminUsersController {
   }
 
   @Post(':id/mfa/reset')
+  @RequirePermission('admins.reset_mfa')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:

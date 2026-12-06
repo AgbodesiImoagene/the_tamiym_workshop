@@ -10,6 +10,7 @@ const valid = {
   firstName: ' New ',
   lastName: ' Admin ',
   reason: '  Joins the support team  ',
+  adminRoleId: 'role-1',
 };
 
 describe('validateInvitationForm', () => {
@@ -21,6 +22,7 @@ describe('validateInvitationForm', () => {
         firstName: 'New',
         lastName: 'Admin',
         reason: 'Joins the support team',
+        adminRoleId: 'role-1',
       },
     });
   });
@@ -57,6 +59,7 @@ describe('validateInvitationForm: which field is wrong', () => {
     firstName: 'New',
     lastName: 'Admin',
     reason: 'Joins the support team',
+    adminRoleId: 'role-1',
   };
 
   it('names the first invalid field so the page can mark it', () => {
@@ -75,6 +78,10 @@ describe('validateInvitationForm: which field is wrong', () => {
     expect(validateInvitationForm({ ...valid, reason: 'short' })).toMatchObject({
       ok: false,
       field: 'reason',
+    });
+    expect(validateInvitationForm({ ...valid, adminRoleId: '' })).toMatchObject({
+      ok: false,
+      field: 'adminRoleId',
     });
   });
 });

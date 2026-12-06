@@ -14,11 +14,21 @@ const valid = {
   firstName: 'Nia',
   lastName: 'Okoro',
   reason: 'Joins the support rota',
+  adminRoleId: 'role-1',
 };
 
 describe('CreateAdminInvitationDto (TTW-315)', () => {
   it('accepts a complete invitation', async () => {
     expect(await invalidFields(valid)).toEqual([]);
+  });
+
+  it('requires an admin role (TTW-317)', async () => {
+    expect(await invalidFields({ ...valid, adminRoleId: undefined })).toContain(
+      'adminRoleId',
+    );
+    expect(await invalidFields({ ...valid, adminRoleId: '' })).toContain(
+      'adminRoleId',
+    );
   });
 
   it('requires a valid email', async () => {

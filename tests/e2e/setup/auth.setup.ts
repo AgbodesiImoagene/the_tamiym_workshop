@@ -25,12 +25,13 @@ async function saveRoleState(
     | 'customer-design-order'
     | 'customer-order-cancel'
     | 'organiser'
-    | 'admin',
+    | 'admin'
+    | 'admin-manager',
   email: string,
   password: string,
   totpSecret?: string
 ): Promise<void> {
-  const surface: AuthSurface = role === 'admin' ? 'ADMIN' : 'CUSTOMER';
+  const surface: AuthSurface = role.startsWith('admin') ? 'ADMIN' : 'CUSTOMER';
   const api = await createApiContext(surface);
   const { csrfToken } = await apiLogin(api, email, password, surface, totpSecret);
   const me = await api.get('auth/me');
@@ -84,5 +85,14 @@ setup('authenticate admin @smoke', async () => {
     e2eUsers.admin.email,
     e2eUsers.admin.password,
     e2eUsers.admin.totpSecret
+  );
+});
+
+setup('authenticate admin manager (TTW-317)', async () => {
+  await saveRoleState(
+    'admin-manager',
+    e2eUsers.adminManager.email,
+    e2eUsers.adminManager.password,
+    e2eUsers.adminManager.totpSecret
   );
 });

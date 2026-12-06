@@ -49,6 +49,7 @@ docs/      Architecture, backend, deployment, and readiness docs
   - Swagger at `/docs`
   - health endpoint at `/v1/health`
 - Domain folders present in `src/` include `addresses`, `admin`, `analytics`, `auth`, `bulk-pricing`, `designs`, `discounts`, `fundraising`, `inventory`, `mail`, `media`, `orders`, `payouts`, `pricing`, `products`, `storage`, and `users`.
+- Admin roles and permissions (TTW-317, **Implemented-unverified**: unit tests and API integration tests pass; the Playwright journeys are written but not yet run; independent design and implementation reviews pending): `AdminRole`, `AdminRolePermission`, `User.adminRoleId`; system roles Super admin and Admin manager; custom roles; `@RequirePermission` + `PermissionsGuard`; `GET /admin/me/permissions`, `GET/POST /admin/roles`, `PATCH/DELETE /admin/roles/:id`, `PUT /admin/admins/:id/role`. Only the admin-management routes use permissions so far; every other admin route is "any admin". See `docs/admin-roles-and-permissions-policy.md`.
 - Admin invitations (TTW-315): `AdminInvitation` table, `POST/GET /admin/admin-invitations`, `DELETE /admin/admin-invitations/:id`, public `POST /auth/admin/accept-invitation` (**Implemented-unverified**: integration tests pass on throwaway Postgres/Redis; independent review pending). "Make admin" (`PATCH /admin/users/:id/role`) still exists until TTW-316.
 - Test coverage exists across many modules plus e2e specs in `apps/api/test`.
 - Important caveat:

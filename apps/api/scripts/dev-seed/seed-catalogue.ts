@@ -6,6 +6,7 @@
 import * as bcrypt from 'bcrypt';
 import { isStrongPassword } from 'class-validator';
 import { createHash } from 'node:crypto';
+import { SUPER_ADMIN_ROLE_ID } from '../../src/auth/admin-permissions';
 import {
   CurrencyCode,
   ImageRole,
@@ -76,6 +77,7 @@ export const DEV_ACCOUNTS = [
     id: 'seed-dev-user-admin',
     email: 'admin@dev.tamiym.test',
     role: UserRole.ADMIN,
+    adminRoleId: SUPER_ADMIN_ROLE_ID,
     firstName: 'Dev',
     lastName: 'Admin',
   },

@@ -406,6 +406,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-ROLES-PERMISSIONS",
+      "surface": "admin",
+      "feature": "A Super admin creates, edits and deletes custom admin roles; system roles are read-only; each admin shows a role that can be changed; an Admin manager can invite only with roles they fully hold and cannot edit roles; a role change applies to a signed-in admin without signing in again",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-roles.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-ZONES-PAGINATION",
       "surface": "admin",
       "feature": "Admin browses the shipping zone list one page at a time with Previous and Next",

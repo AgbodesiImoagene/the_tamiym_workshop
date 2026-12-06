@@ -22,9 +22,11 @@ import {
   PayoutStatus,
   PrivacyRequestStatus,
   PrivacyRequestType,
+  UserRole,
   UserStatus,
 } from '../generated/prisma/enums';
 import {
+  PRIVACY_ADMIN_ACCOUNT,
   PRIVACY_EXPORT_TTL_MS,
   PRIVACY_OPEN_OBLIGATIONS,
   PRIVACY_PASSWORD_REQUIRED,
@@ -372,8 +374,18 @@ export class PrivacyService {
 
       const avatarRow = await tx.user.findUnique({
         where: { id: userId },
-        select: { avatarKey: true },
+        select: { avatarKey: true, role: true },
       });
+      // TTW-317: an admin account keeps its role and could be the last holder of
+      // `roles.manage`. Admin access is removed first (PATCH /admin/users/:id/role, which
+      // enforces the last-holder rule), then the account can be erased.
+      if (avatarRow?.role === UserRole.ADMIN) {
+        throw new ForbiddenException({
+          code: PRIVACY_ADMIN_ACCOUNT,
+          message:
+            'An admin account cannot be erased. Ask another admin to remove its admin access first.',
+        });
+      }
       erasedAvatarKey = avatarRow?.avatarKey ?? null;
 
       // Disable login first so a mid-flight failure cannot leave an ACTIVE

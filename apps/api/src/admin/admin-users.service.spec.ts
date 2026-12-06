@@ -1,4 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { AdminUsersService } from './admin-users.service';
 import { TokenType, UserRole } from '../generated/prisma/enums';
 import { UserStatus } from '../generated/prisma/client';
@@ -9,14 +14,17 @@ describe('AdminUsersService', () => {
     user: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
+      findUnique: jest.Mock;
       count: jest.Mock;
       update: jest.Mock;
     };
+    $executeRaw: jest.Mock;
     authToken: { deleteMany: jest.Mock };
     authSession: { updateMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let audit: { log: jest.Mock };
+  let permissions: { forUser: jest.Mock };
   let organizerApplications: {
     ensureApprovedApplicationForOverride: jest.Mock;
   };
@@ -26,9 +34,13 @@ describe('AdminUsersService', () => {
       user: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue({
+          adminRole: { permissions: [{ permission: 'admins.manage' }] },
+        }),
         count: jest.fn(),
         update: jest.fn(),
       },
+      $executeRaw: jest.fn().mockResolvedValue(1),
       authToken: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       authSession: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
       $transaction: jest.fn((fn: (tx: typeof prisma) => Promise<unknown>) =>
@@ -36,6 +48,11 @@ describe('AdminUsersService', () => {
       ),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
+    permissions = {
+      forUser: jest
+        .fn()
+        .mockResolvedValue(new Set(['admins.manage', 'roles.manage'])),
+    };
     organizerApplications = {
       ensureApprovedApplicationForOverride: jest
         .fn()
@@ -48,6 +65,7 @@ describe('AdminUsersService', () => {
         resetMfaForUser: jest.fn().mockResolvedValue({ reset: true }),
       } as never,
       organizerApplications as never,
+      permissions as never,
     );
   });
 
@@ -297,6 +315,68 @@ describe('AdminUsersService', () => {
       );
       expect(result.role).toBe(UserRole.CUSTOMER);
     });
+
+    describe('demoting an admin (TTW-317)', () => {
+      const admin = {
+        ...customer,
+        role: UserRole.ADMIN,
+        emailVerifiedAt: null,
+      };
+      beforeEach(() => {
+        prisma.user.findFirst.mockResolvedValue(admin);
+        prisma.user.count.mockResolvedValue(2);
+        prisma.user.update.mockResolvedValue({
+          ...customer,
+          role: UserRole.CUSTOMER,
+        });
+      });
+
+      it('needs admins.manage, not only users.manage', async () => {
+        permissions.forUser.mockResolvedValue(new Set(['users.manage']));
+        await expect(
+          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses to demote an admin whose role holds permissions the actor lacks', async () => {
+        permissions.forUser.mockResolvedValue(new Set(['admins.manage']));
+        prisma.user.findUnique.mockResolvedValue({
+          adminRole: { permissions: [{ permission: 'roles.manage' }] },
+        });
+        await expect(
+          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses to demote the last holder of roles.manage', async () => {
+        prisma.user.findUnique.mockResolvedValue({
+          adminRole: { permissions: [{ permission: 'roles.manage' }] },
+        });
+        // 2 admins in total, but nobody else holds roles.manage.
+        prisma.user.count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+        await expect(
+          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('takes the role-change lock and clears the admin role', async () => {
+        await service.setUserRole(
+          'a1',
+          UserRole.ADMIN,
+          'u3',
+          UserRole.CUSTOMER,
+        );
+        expect(prisma.$executeRaw).toHaveBeenCalled();
+        expect(prisma.user.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: { role: UserRole.CUSTOMER, adminRoleId: null },
+          }),
+        );
+      });
+    });
   });
 
   it('setUserRole updates role, clears refresh tokens and sessions, audits', async () => {
@@ -340,6 +420,47 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('resetUserMfa hierarchy (TTW-317)', () => {
+    it('refuses to reset the MFA of an admin whose role has permissions the actor lacks', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.reset_mfa']));
+      prisma.user.findFirst.mockResolvedValue({
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      const reset = jest.fn();
+      const svc = new AdminUsersService(
+        prisma as never,
+        audit as never,
+        { resetMfaForUser: reset } as never,
+        organizerApplications as never,
+        permissions as never,
+      );
+      await expect(
+        svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(reset).not.toHaveBeenCalled();
+    });
+
+    it('allows it when the actor holds every permission of the target role', async () => {
+      permissions.forUser.mockResolvedValue(
+        new Set(['admins.reset_mfa', 'admins.invite']),
+      );
+      prisma.user.findFirst.mockResolvedValue({
+        adminRole: { permissions: [{ permission: 'admins.invite' }] },
+      });
+      const reset = jest.fn().mockResolvedValue({ reset: true });
+      const svc = new AdminUsersService(
+        prisma as never,
+        audit as never,
+        { resetMfaForUser: reset } as never,
+        organizerApplications as never,
+        permissions as never,
+      );
+      await expect(
+        svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
+      ).resolves.toEqual({ reset: true });
+    });
+  });
+
   it('resetUserMfa delegates to AdminMfaService', async () => {
     const adminMfa = {
       resetMfaForUser: jest.fn().mockResolvedValue({ reset: true }),
@@ -349,6 +470,7 @@ describe('AdminUsersService', () => {
       audit as never,
       adminMfa as never,
       organizerApplications as never,
+      { forUser: jest.fn().mockResolvedValue(new Set()) } as never,
     );
     await expect(
       svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),

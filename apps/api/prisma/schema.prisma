@@ -574,6 +574,10 @@ model User {
   /// Key of the profile picture in the PRIVATE bucket (TTW-263). Never returned by an API.
   avatarKey       String?
 
+  /// TTW-317: the single admin role of an ADMIN user (null = no permission, deny by default).
+  adminRoleId String?
+  adminRole   AdminRole? @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -604,6 +608,7 @@ model User {
   @@index([email])
   @@index([role])
   @@index([status])
+  @@index([adminRoleId])
   @@map("users")
 }
 
@@ -664,11 +669,41 @@ model AdminInvitation {
   expiresAt   DateTime
   invitedById String?
   invitedBy   User?    @relation("AdminInvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  /// TTW-317: the admin role the invitee receives on acceptance. Null only on invitations sent before roles existed: those are refused on acceptance.
+  adminRoleId String?
+  adminRole   AdminRole? @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
   createdAt   DateTime @default(now())
 
   @@index([expiresAt])
   @@index([invitedById])
+  @@index([adminRoleId])
   @@map("admin_invitations")
+}
+
+/// TTW-317: a named set of admin permissions. System roles (`isSystem`) are read-only.
+model AdminRole {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions AdminRolePermission[]
+  users       User[]
+  invitations AdminInvitation[]
+
+  @@map("admin_roles")
+}
+
+/// TTW-317: one permission code (see src/auth/admin-permissions.ts) held by a role.
+model AdminRolePermission {
+  roleId     String
+  role       AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission String
+
+  @@id([roleId, permission])
+  @@map("admin_role_permissions")
 }
 
 /// Sign-up waiting for its emailed code (TTW-254). No user exists until the code is entered.

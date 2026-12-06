@@ -27,9 +27,11 @@ import {
 } from '../constants';
 import { hashAuthToken, mintAuthToken } from './auth-token.crypto';
 import {
-  canInviteAdmins,
+  canGrantRole,
   isInviterStillEligible,
 } from './admin-invitation.policy';
+import { AdminPermissionsService } from './admin-permissions.service';
+import { lockAdminRoleChanges } from '../admin/admin-roles.service';
 import { resolveAdminAppUrl } from './admin-app-url';
 import type { RequestUser } from './strategies/jwt.strategy';
 
@@ -59,6 +61,8 @@ export interface CreateAdminInvitationInput {
   firstName: string;
   lastName: string;
   reason: string;
+  /** TTW-317: the admin role the invitee receives on acceptance. */
+  adminRoleId: string;
 }
 
 /** What the admin app may see of an invitation. Never the token, never its digest. */
@@ -71,6 +75,7 @@ export interface AdminInvitationView {
   expiresAt: Date;
   createdAt: Date;
   invitedBy: { id: string; firstName: string; lastName: string } | null;
+  adminRole: { id: string; name: string } | null;
 }
 
 interface InvitationRow {
@@ -82,6 +87,7 @@ interface InvitationRow {
   expiresAt: Date;
   createdAt: Date;
   invitedBy?: { id: string; firstName: string; lastName: string } | null;
+  adminRole?: { id: string; name: string } | null;
 }
 
 function toView(row: InvitationRow): AdminInvitationView {
@@ -93,6 +99,9 @@ function toView(row: InvitationRow): AdminInvitationView {
     reason: row.reason,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
+    adminRole: row.adminRole
+      ? { id: row.adminRole.id, name: row.adminRole.name }
+      : null,
     invitedBy: row.invitedBy
       ? {
           id: row.invitedBy.id,
@@ -107,6 +116,13 @@ function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
+  );
+}
+
+function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2003'
   );
 }
 
@@ -130,13 +146,23 @@ export class AdminInvitationsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly permissions: AdminPermissionsService,
     @InjectQueue(MAIL_QUEUE_NAME) private readonly mailQueue: Queue,
   ) {}
 
-  private assertCanInvite(actor: Pick<RequestUser, 'role'>): void {
-    if (!canInviteAdmins(actor)) {
+  /**
+   * TTW-317: the permission check that replaced the interim `canInviteAdmins`. The routes carry
+   * `@RequirePermission('admins.invite')` too; this is the second line of defence. Returns what
+   * the actor holds, for the anti-escalation check.
+   */
+  private async assertCanInvite(
+    actor: Pick<RequestUser, 'id' | 'role'>,
+  ): Promise<Set<string>> {
+    const held = await this.permissions.forUser(actor.id);
+    if (actor.role !== UserRole.ADMIN || !held.has('admins.invite')) {
       throw new ForbiddenException('You may not manage admin invitations');
     }
+    return held;
   }
 
   /**
@@ -150,8 +176,25 @@ export class AdminInvitationsService {
     actor: RequestUser,
     input: CreateAdminInvitationInput,
   ): Promise<AdminInvitationView> {
-    this.assertCanInvite(actor);
+    const held = await this.assertCanInvite(actor);
     const email = input.email.trim().toLowerCase();
+
+    // TTW-317: the role must exist and the inviter must hold every permission it carries.
+    const role = await this.prisma.adminRole.findUnique({
+      where: { id: input.adminRoleId },
+      select: { id: true, permissions: { select: { permission: true } } },
+    });
+    if (!role) throw new BadRequestException('Unknown admin role');
+    if (
+      !canGrantRole(
+        held,
+        role.permissions.map((p) => p.permission),
+      )
+    ) {
+      throw new ForbiddenException(
+        'You cannot invite someone with a role that has permissions you do not hold',
+      );
+    }
 
     // No status filter: a DELETED or SUSPENDED account still owns its address (User.email is
     // unique), and an invitation must never modify an existing account.
@@ -168,6 +211,8 @@ export class AdminInvitationsService {
     let invitation: InvitationRow;
     try {
       invitation = await this.prisma.$transaction(async (tx) => {
+        // Role lock first (same order everywhere), then the invitation lock.
+        await lockAdminRoleChanges(tx);
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_INVITATION_CREATE_LOCK_KEY})`;
 
         // Re-check under the lock: an accept (which does not take it) may have created this
@@ -222,8 +267,10 @@ export class AdminInvitationsService {
             tokenHash: hashAuthToken(token),
             expiresAt,
             invitedById: actor.id,
+            adminRoleId: role.id,
             createdAt: now,
           },
+          include: { adminRole: { select: { id: true, name: true } } },
         });
         await this.audit.log(
           {
@@ -238,6 +285,7 @@ export class AdminInvitationsService {
               invitationId: created.id,
               emailDomain: emailDomain(email),
               reason: created.reason,
+              adminRoleId: role.id,
             },
             note: 'Admin invitation sent',
           },
@@ -248,6 +296,10 @@ export class AdminInvitationsService {
     } catch (error) {
       // A customer registered this address between the check above and the insert.
       if (isUniqueViolation(error)) throw this.emailTaken();
+      // The role was deleted between the check above and the insert.
+      if (isForeignKeyViolation(error)) {
+        throw new BadRequestException('Unknown admin role');
+      }
       throw error;
     }
 
@@ -278,7 +330,7 @@ export class AdminInvitationsService {
 
   /** Pending (unexpired) invitations, newest first. */
   async list(actor: RequestUser): Promise<AdminInvitationView[]> {
-    this.assertCanInvite(actor);
+    await this.assertCanInvite(actor);
     const rows = await this.prisma.adminInvitation.findMany({
       where: { expiresAt: { gt: new Date() } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -291,6 +343,7 @@ export class AdminInvitationsService {
         expiresAt: true,
         createdAt: true,
         invitedBy: { select: { id: true, firstName: true, lastName: true } },
+        adminRole: { select: { id: true, name: true } },
       },
     });
     return rows.map(toView);
@@ -301,7 +354,7 @@ export class AdminInvitationsService {
    * @throws NotFoundException when it is already gone (used, revoked or replaced)
    */
   async revoke(actor: RequestUser, id: string): Promise<void> {
-    this.assertCanInvite(actor);
+    await this.assertCanInvite(actor);
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.adminInvitation.findUnique({ where: { id } });
       const removed = await tx.adminInvitation.deleteMany({ where: { id } });
@@ -367,6 +420,33 @@ export class AdminInvitationsService {
           : null;
         if (!isInviterStillEligible(inviter)) throw new InvitationUnusable();
 
+        // TTW-317: every admin has a role. An invitation without one (sent before roles
+        // existed) is refused like any dead link: nobody becomes an admin without a role.
+        if (!invitation.adminRoleId || !invitation.invitedById) {
+          throw new InvitationUnusable();
+        }
+        // Serialise with role edits and deletions, then check the inviter may still grant it.
+        await lockAdminRoleChanges(tx);
+        {
+          const inviterHeld = await this.permissions.forUser(
+            invitation.invitedById,
+          );
+          const role = await tx.adminRole.findUnique({
+            where: { id: invitation.adminRoleId },
+            select: { permissions: { select: { permission: true } } },
+          });
+          if (
+            !role ||
+            !inviterHeld.has('admins.invite') ||
+            !canGrantRole(
+              inviterHeld,
+              role.permissions.map((p) => p.permission),
+            )
+          ) {
+            throw new InvitationUnusable();
+          }
+        }
+
         let created: { id: string; email: string };
         try {
           created = await tx.user.create({
@@ -376,6 +456,7 @@ export class AdminInvitationsService {
               firstName: invitation.firstName,
               lastName: invitation.lastName,
               role: UserRole.ADMIN,
+              adminRoleId: invitation.adminRoleId,
               status: UserStatus.ACTIVE,
               // Only the holder of the mailbox has the link.
               emailVerifiedAt: new Date(),

@@ -61,6 +61,7 @@ describe('AdminInvitationsController (TTW-315)', () => {
       firstName: 'A',
       lastName: 'B',
       reason: 'Joins support',
+      adminRoleId: 'role-1',
     };
     service.create.mockResolvedValue({ id: 'inv-1' });
     await expect(controller.create(actor, body)).resolves.toEqual({

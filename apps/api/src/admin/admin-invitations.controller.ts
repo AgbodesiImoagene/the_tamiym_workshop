@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { AdminUserThrottlerGuard } from '../auth/guards/admin-user-throttler.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { AdminInvitationsService } from '../auth/admin-invitations.service';
@@ -44,6 +45,7 @@ const INVITATION_SCHEMA = {
     'expiresAt',
     'createdAt',
     'invitedBy',
+    'adminRole',
   ] as string[],
   properties: {
     id: { type: 'string' },
@@ -56,6 +58,12 @@ const INVITATION_SCHEMA = {
       type: 'string',
       format: 'date-time',
       description: 'When the latest invitation to this address was sent.',
+    },
+    adminRole: {
+      type: 'object',
+      nullable: true,
+      description: 'Role the invitee receives on acceptance',
+      properties: { id: { type: 'string' }, name: { type: 'string' } },
     },
     invitedBy: {
       type: 'object',
@@ -72,12 +80,13 @@ const INVITATION_SCHEMA = {
 /**
  * TTW-315: invite a new admin by email. The invitee has no account until they accept (the
  * public `POST /auth/admin/accept-invitation`). Who may call these routes is decided in one
- * place, `canInviteAdmins` (interim: any ADMIN). See docs/admin-invitation-policy.md.
+ * place, the permission `admins.invite` (TTW-317). See docs/admin-invitation-policy.md.
  */
 @ApiTags('Admin')
 @Controller('admin/admin-invitations')
 @UseGuards(JwtAuthGuard, RolesGuard, AdminUserThrottlerGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('admins.invite')
 export class AdminInvitationsController {
   constructor(private readonly invitations: AdminInvitationsService) {}
 

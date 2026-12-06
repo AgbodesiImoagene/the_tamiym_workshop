@@ -35,11 +35,11 @@ Notes: the generic answer hides _why_ a link is dead, but a valid link takes lon
 
 Known narrow windows (accepted): the inviter check at acceptance is not atomic with the commit, so a demotion made within milliseconds of an accept may not be seen; and an accept that commits exactly while a resend for the same address is being created can leave one stale invitation and email for an address that now has an account. It can never create or overwrite an account; the stale link answers the generic 400 and is removed.
 
-## Who may invite (interim)
+## Who may invite (TTW-317)
 
-`canInviteAdmins(actor)` (`apps/api/src/auth/admin-invitation.policy.ts`) returns true for **any ADMIN**. This is an **interim rule**: the owner has said that, in the long run, not every admin should be able to invite. A future roles-and-permissions ticket replaces the body of that one function with a permission check; every invitation entry point already calls it.
+Inviting, listing and revoking invitations needs the permission `admins.invite`, held through the admin's role (see `docs/admin-roles-and-permissions-policy.md`). The routes carry `@RequirePermission('admins.invite')` and `AdminInvitationsService` checks it again. The invitation carries an admin role (`adminRoleId`, required): the invitee receives it on acceptance. The inviter can only choose a role whose permissions they **all** hold (no escalation), and the same check runs again when the link is used: if the inviter has since lost `admins.invite` or a permission of that role, or is no longer an active admin, the link answers like any dead link. Invitations created before TTW-317 have no role and are refused on acceptance like any dead link (no admin is ever created without a role); send a new invitation. Acceptance also takes the role-change lock so a role cannot be edited or deleted halfway.
 
-Mitigations that ship with the interim rule: the inviter is emailed when the invitation is accepted; every step is audited (`admin.invitation.created`, `.revoked`, `.accepted`; never the token, its digest, the link or the full address); the new account is visible and removable in the admins list.
+Safeguards that stay: the inviter is emailed when the invitation is accepted; every step is audited (`admin.invitation.created`, `.revoked`, `.accepted`; never the token, its digest, the link or the full address); the new account is visible in the admins list.
 
 ## Risk accepted: a 3-day link on a privileged account
 

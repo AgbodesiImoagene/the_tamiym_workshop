@@ -8,6 +8,7 @@ import {
 import type { Request, Response } from 'express';
 import { trace } from '@opentelemetry/api';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { PermissionsGuard } from './auth/guards/permissions/permissions.guard';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -190,6 +191,11 @@ import { redactPublicDesignShareUrl } from './designs/design-share.redact';
     {
       provide: APP_GUARD,
       useClass: CsrfGuard,
+    },
+    // TTW-317: runs after JwtAuthGuard; enforces @RequirePermission (database read per request).
+    {
+      provide: APP_GUARD,
+      useClass: PermissionsGuard,
     },
     {
       provide: APP_INTERCEPTOR,

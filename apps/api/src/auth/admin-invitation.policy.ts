@@ -1,16 +1,17 @@
 import { UserRole, UserStatus } from '../generated/prisma/enums';
+import { missingPermissions } from './admin-permissions';
 
 /**
- * TTW-315: who may invite, list and revoke admin invitations.
+ * TTW-317: replaces the interim `canInviteAdmins` (any ADMIN). Who may invite is the permission
+ * `admins.invite`, checked by `@RequirePermission` on the routes and again in the service.
  *
- * INTERIM RULE: any ADMIN may. The owner has said that, in the long run, not every admin should
- * be able to; a roles-and-permissions ticket will replace this body with a permission check.
- * Every invitation entry point calls this function, so that change happens in one place. Until
- * then the mitigations are: the inviter is emailed when the invitation is accepted, every step is
- * audited, and the new account is visible and removable in the admins list.
+ * Anti-escalation: an invitation can only carry a role whose permissions the inviter holds in full.
  */
-export function canInviteAdmins(actor: { role: UserRole }): boolean {
-  return actor.role === UserRole.ADMIN;
+export function canGrantRole(
+  inviterHeld: ReadonlySet<string>,
+  rolePermissions: readonly string[],
+): boolean {
+  return missingPermissions(inviterHeld, rolePermissions).length === 0;
 }
 
 /**

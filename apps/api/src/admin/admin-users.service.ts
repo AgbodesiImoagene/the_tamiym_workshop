@@ -1,11 +1,21 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AdminMfaService } from '../auth/admin-mfa.service';
+import { AdminPermissionsService } from '../auth/admin-permissions.service';
+import {
+  ROLE_MANAGEMENT_PERMISSION,
+  missingPermissions,
+} from '../auth/admin-permissions';
+import {
+  assertAnotherRoleManagerRemains,
+  lockAdminRoleChanges,
+} from './admin-roles.service';
 import { OrganizerApplicationsService } from '../organizer/organizer-applications.service';
 import {
   AuditAction,
@@ -24,6 +34,7 @@ const ADMIN_USER_LIST_SELECT = {
   status: true,
   createdAt: true,
   emailVerifiedAt: true,
+  adminRole: { select: { id: true, name: true } },
 } as const;
 
 export type AdminUserListRow = {
@@ -35,6 +46,8 @@ export type AdminUserListRow = {
   status: UserStatus;
   createdAt: Date;
   emailVerifiedAt: Date | null;
+  /** TTW-317: only meaningful for ADMIN accounts. */
+  adminRole: { id: string; name: string } | null;
 };
 
 @Injectable()
@@ -44,6 +57,7 @@ export class AdminUsersService {
     private readonly audit: AuditService,
     private readonly adminMfa: AdminMfaService,
     private readonly organizerApplications: OrganizerApplicationsService,
+    private readonly permissions: AdminPermissionsService,
   ) {}
 
   /** TTW-313: one page of customers and organisers (never ADMIN, never DELETED). */
@@ -177,7 +191,39 @@ export class AdminUsersService {
       }
     }
 
+    // TTW-317: removing admin access is admin management, not user management.
+    const actorHeld =
+      target.role === UserRole.ADMIN
+        ? await this.permissions.forUser(actorUserId)
+        : null;
+    if (actorHeld && !actorHeld.has('admins.manage')) {
+      throw new ForbiddenException('You may not change the role of an admin');
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (target.role === UserRole.ADMIN && actorHeld) {
+        await lockAdminRoleChanges(tx);
+        const targetRole = await tx.user.findUnique({
+          where: { id: targetUserId },
+          select: {
+            adminRole: {
+              select: { permissions: { select: { permission: true } } },
+            },
+          },
+        });
+        const codes =
+          targetRole?.adminRole?.permissions.map((p) => p.permission) ?? [];
+        if (missingPermissions(actorHeld, codes).length > 0) {
+          throw new ForbiddenException(
+            'You cannot demote an admin whose role has permissions you do not hold',
+          );
+        }
+        if (codes.includes(ROLE_MANAGEMENT_PERMISSION)) {
+          await assertAnotherRoleManagerRemains(tx, {
+            exceptUserId: targetUserId,
+          });
+        }
+      }
       if (target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER) {
         await this.organizerApplications.ensureApprovedApplicationForOverride(
           tx,
@@ -191,7 +237,10 @@ export class AdminUsersService {
 
       const row = await tx.user.update({
         where: { id: targetUserId },
-        data: { role: newRole },
+        data: {
+          role: newRole,
+          ...(target.role === UserRole.ADMIN ? { adminRoleId: null } : {}),
+        },
         select: ADMIN_USER_LIST_SELECT,
       });
       await tx.authToken.deleteMany({
@@ -234,6 +283,31 @@ export class AdminUsersService {
     actorRole: UserRole,
     targetUserId: string,
   ): Promise<{ reset: true }> {
+    // TTW-317: nobody weakens the sign-in of an admin more powerful than themself.
+    const target = await this.prisma.user.findFirst({
+      where: {
+        id: targetUserId,
+        role: UserRole.ADMIN,
+        status: { not: UserStatus.DELETED },
+      },
+      select: {
+        adminRole: {
+          select: { permissions: { select: { permission: true } } },
+        },
+      },
+    });
+    if (target) {
+      const held = await this.permissions.forUser(actorUserId);
+      const missing = missingPermissions(
+        held,
+        target.adminRole?.permissions.map((p) => p.permission) ?? [],
+      );
+      if (missing.length > 0) {
+        throw new ForbiddenException(
+          'You cannot reset the two-factor authentication of an admin whose role has permissions you do not hold',
+        );
+      }
+    }
     return this.adminMfa.resetMfaForUser(actorUserId, actorRole, targetUserId);
   }
 }

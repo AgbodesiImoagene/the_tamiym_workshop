@@ -196,6 +196,7 @@ describe('Failed reset and verification jobs leave no working link in Redis (TTW
         firstName: 'Inv',
         lastName: 'Iter',
         role: UserRole.ADMIN,
+        adminRoleId: 'admin_role_super_admin',
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
       },
@@ -209,6 +210,7 @@ describe('Failed reset and verification jobs leave no working link in Redis (TTW
         firstName: 'Nia',
         lastName: 'Okoro',
         reason: 'Retention check for the link',
+        adminRoleId: 'admin_role_admin_manager',
       });
     try {
       const index = mailAdd.mock.calls.findIndex(

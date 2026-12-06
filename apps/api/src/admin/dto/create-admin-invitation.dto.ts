@@ -47,4 +47,13 @@ export class CreateAdminInvitationDto {
   @IsString()
   @Length(10, 500)
   reason!: string;
+
+  @ApiProperty({
+    description:
+      'Id of the admin role the invitee receives. You can only choose a role whose permissions you all hold.',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  adminRoleId!: string;
 }

@@ -7,6 +7,7 @@ export interface InvitationFormInput {
   firstName: string;
   lastName: string;
   reason: string;
+  adminRoleId: string;
 }
 
 export type InvitationFormResult =
@@ -21,6 +22,7 @@ export function validateInvitationForm(input: InvitationFormInput): InvitationFo
     firstName: input.firstName.trim(),
     lastName: input.lastName.trim(),
     reason: input.reason.trim(),
+    adminRoleId: input.adminRoleId,
   };
   if (!EMAIL_SHAPE.test(value.email))
     return { ok: false, field: 'email', message: 'Enter a valid email address.' };
@@ -33,5 +35,6 @@ export function validateInvitationForm(input: InvitationFormInput): InvitationFo
       message: `The reason must be ${INVITATION_REASON_MIN}–${INVITATION_REASON_MAX} characters.`,
     };
   }
+  if (!value.adminRoleId) return { ok: false, field: 'adminRoleId', message: 'Choose a role.' };
   return { ok: true, value };
 }

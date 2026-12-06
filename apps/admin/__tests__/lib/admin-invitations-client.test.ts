@@ -20,13 +20,14 @@ const api = apiClient as unknown as {
 beforeEach(() => jest.clearAllMocks());
 
 describe('admin invitation client', () => {
-  it('creates an invitation with POST /admin/admin-invitations and the four fields', async () => {
+  it('creates an invitation with POST /admin/admin-invitations and the five fields', async () => {
     api.post.mockResolvedValue({ id: 'inv_1' });
     const input = {
       email: 'new.admin@example.com',
       firstName: 'New',
       lastName: 'Admin',
       reason: 'Joins the support team',
+      adminRoleId: 'role-1',
     };
     await createAdminInvitation(input);
     expect(api.post).toHaveBeenCalledWith('/admin/admin-invitations', input);
