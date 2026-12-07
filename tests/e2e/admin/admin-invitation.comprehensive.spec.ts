@@ -70,11 +70,11 @@ test.describe('Admin invitation @comprehensive @admin', () => {
       await page.getByRole('button', { name: 'Create my account' }).click();
       await expect(page.getByText('Link not valid', { exact: true })).toBeVisible();
     } finally {
-      // Leave the shared e2e data as a harmless customer, like a sign-up (best effort).
+      // TTW-320: the throw-away admin is deleted (never left behind as a customer), best effort.
       try {
         const found = await admin.get(`admin/users?q=${encodeURIComponent(email)}&role=ADMIN`);
         const [user] = (await found.json()) as Array<{ id: string }>;
-        if (user) await admin.patch(`admin/users/${user.id}/role`, { data: { role: 'CUSTOMER' } });
+        if (user) await admin.delete(`admin/users/admins/${user.id}`);
       } catch {
         // Cleanup must not hide the test result.
       }

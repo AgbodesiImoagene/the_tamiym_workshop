@@ -18,7 +18,7 @@ interface AdminDetailsDrawerProps {
   onRemove: (admin: AdminTeamMember) => void;
 }
 
-/** TTW-319: details of one admin, and the only place to remove their admin access. */
+/** TTW-319: details of one admin, and the only place to delete their account (removing an admin deletes the account). */
 export function AdminDetailsDrawer({
   admin,
   onClose,
@@ -39,7 +39,7 @@ export function AdminDetailsDrawer({
       actions={
         admin && isSelf ? (
           <p className="text-sm text-black/60">
-            This is your own account, so you cannot remove your admin access here.
+            This is your own account, so you cannot delete it here.
           </p>
         ) : admin && canRemove ? (
           <Button
@@ -49,7 +49,7 @@ export function AdminDetailsDrawer({
             disabled={busy}
             onClick={() => onRemove(admin)}
           >
-            Remove admin access
+            Delete admin account
           </Button>
         ) : null
       }

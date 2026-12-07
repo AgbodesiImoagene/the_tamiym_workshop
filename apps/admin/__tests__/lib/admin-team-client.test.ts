@@ -3,13 +3,13 @@
  * method and query string the page sends. The routes are covered by the API tests.
  */
 import { apiClient } from '@/lib/api';
-import { getAdminInvitationsPage, getAdminsPage } from '@/lib/dashboard';
+import { deleteAdminAccount, getAdminInvitationsPage, getAdminsPage } from '@/lib/dashboard';
 
 jest.mock('@/lib/api', () => ({
-  apiClient: { get: jest.fn() },
+  apiClient: { get: jest.fn(), delete: jest.fn() },
 }));
 
-const api = apiClient as unknown as { get: jest.Mock };
+const api = apiClient as unknown as { get: jest.Mock; delete: jest.Mock };
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -54,5 +54,13 @@ describe('getAdminInvitationsPage', () => {
     expect(api.get).toHaveBeenCalledWith(
       '/admin/admin-invitations/page?page=1&limit=1&status=PENDING'
     );
+  });
+});
+
+describe('deleteAdminAccount (TTW-320)', () => {
+  it('asks DELETE /admin/users/admins/:id, never the role route', async () => {
+    api.delete.mockResolvedValue({ deleted: true });
+    await expect(deleteAdminAccount('adm 2')).resolves.toEqual({ deleted: true });
+    expect(api.delete).toHaveBeenCalledWith('/admin/users/admins/adm%202');
   });
 });

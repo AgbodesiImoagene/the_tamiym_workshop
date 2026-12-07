@@ -620,6 +620,14 @@ export async function updateAdminUserRole(userId: string, role: UserRole, reason
   });
 }
 
+/**
+ * TTW-320: removing an admin deletes their account (the API frees the email address and signs the
+ * person out everywhere). It never turns an admin into another role.
+ */
+export async function deleteAdminAccount(userId: string) {
+  return apiClient.delete<{ deleted: true }>(`/admin/users/admins/${encodeURIComponent(userId)}`);
+}
+
 export interface AdminUsersPage {
   items: AdminDirectoryUser[];
   total: number;

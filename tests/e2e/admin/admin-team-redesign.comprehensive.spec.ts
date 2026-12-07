@@ -148,7 +148,7 @@ test.describe('Admin team: layout @comprehensive @admin', () => {
     await expect(ownRow).not.toContainText('Never');
   });
 
-  test('removing admin access asks in a dialog, and Cancel changes nothing', async ({
+  test('deleting an admin account asks in a dialog, and Cancel changes nothing', async ({
     adminPage,
   }) => {
     await adminPage.goto(SEEDED_ADMINS);
@@ -168,11 +168,11 @@ test.describe('Admin team: layout @comprehensive @admin', () => {
       .click();
     await adminPage
       .getByRole('dialog', { name: 'Admin details' })
-      .getByRole('button', { name: 'Remove admin access' })
+      .getByRole('button', { name: 'Delete admin account' })
       .click();
     const dialog = adminPage.getByRole('alertdialog');
-    await expect(dialog).toContainText(`Remove admin access for ${email}?`);
-    await expect(dialog).toContainText('signed out of their other sessions');
+    await expect(dialog).toContainText(`Delete the admin account of ${email}?`);
+    await expect(dialog).toContainText('signed out everywhere');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     await adminPage.keyboard.press('Escape');

@@ -94,4 +94,27 @@ describe('AdminUsersController', () => {
       'target',
     );
   });
+
+  it('deleteAdmin delegates to the service with the signed-in admin as actor (TTW-320)', async () => {
+    const adminUsers = {
+      deleteAdmin: jest.fn().mockResolvedValue({ deleted: true }),
+    };
+    const module = await Test.createTestingModule({
+      controllers: [AdminUsersController],
+      providers: [{ provide: AdminUsersService, useValue: adminUsers }],
+    }).compile();
+    const controller = module.get(AdminUsersController);
+    const result = await controller.deleteAdmin(
+      'target',
+      { reason: 'Left the company.' },
+      { id: 'actor', role: UserRole.ADMIN } as never,
+    );
+    expect(result).toEqual({ deleted: true });
+    expect(adminUsers.deleteAdmin).toHaveBeenCalledWith(
+      'actor',
+      UserRole.ADMIN,
+      'target',
+      'Left the company.',
+    );
+  });
 });

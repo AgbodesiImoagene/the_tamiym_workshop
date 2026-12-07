@@ -1,7 +1,7 @@
 # TTW-320 — Removing an admin deletes their account (no leftover customer account)
 
 **Epic:** Admin console
-**Status:** Not started (ticket written; nobody has designed or coded it yet)
+**Status:** Implemented-unverified (code, API tests and the admin team Playwright specs pass; `pnpm verify`, the rest of Playwright and CI have not run)
 **Risk:** High (it deletes an account and frees an email address; it touches sessions, audit rows and invitations)
 **Blocked by:** None. Coordinate with TTW-317 (roles and permissions), which changes `AdminUsersService` and the Admin team page too.
 **Blocks:** None
@@ -62,12 +62,12 @@ To be confirmed in a design review before any code:
 
 ## Acceptance criteria
 
-- [ ] Removing an admin deletes their account; they do not appear on the Users page.
-- [ ] The same email address can be invited again afterwards.
-- [ ] The signed-in admin and the last admin cannot be removed; the API enforces it.
-- [ ] The person is signed out everywhere and cannot sign in.
-- [ ] Audit rows and invitation history stay readable.
-- [ ] The confirmation says the account will be deleted.
+- [x] Removing an admin deletes their account; they do not appear on the Users page.
+- [x] The same email address can be invited again afterwards.
+- [x] The signed-in admin and the last admin cannot be removed; the API enforces it.
+- [x] The person is signed out everywhere and cannot sign in.
+- [x] Audit rows and invitation history stay readable.
+- [x] The confirmation says the account will be deleted.
 - [ ] Quality gates pass with evidence recorded below.
 
 ## Out of scope
@@ -78,16 +78,60 @@ To be confirmed in a design review before any code:
 
 ## Design review
 
-To do before implementation (High risk): independent reviewer, blast radius, edge cases above, verdict.
+**Not independent, and written after the code.** AGENTS.md asks for a design review before implementation on a High-risk ticket. What happened: the plan was approved by the owner before coding, and the notes below were written by the implementer afterwards. No independent design reviewer has looked at it.
+
+- **Reuse of the privacy erasure.** `PrivacyService.executeErasure` is private, tied to a `PrivacyRequest`, and blocks on open orders, campaigns and payouts. Reusing it as is was not possible. The reusable core (tombstone row, then credentials) is extracted to `apps/api/src/privacy/user-tombstone.ts` and used by both paths; the privacy specs (24 tests) pass before and after.
+- **Address freed by the tombstone itself.** The tombstone email changes `User.email`, so `AdminInvitationsService.create` no longer finds an account for the real address: no change to the invitation rule, only its comment.
+- **Correction to the ticket.** The ticket says the last-admin rule is checked "under the same lock as today". On `main` there was no lock (`setUserRole` did `count` then `update`). The new `deleteAdmin` takes a Postgres advisory lock (key 3200001). TTW-317 (not merged) has its own `lockAdminRoleChanges`: both must take the same key when it lands.
+- **Dedicated route** `DELETE /admin/users/admins/:id`; `PATCH :id/role` now refuses to move an `ADMIN` to any role (400).
+- **`reason` is optional, in the query string** (deviation from the proposal "a required reason"): the approved UI confirms with a plain dialog and adding a reason field would change an approved design. The audit entry always has actor and target; the reason is stored when given (10 to 500 characters).
+- **Edge cases decided:** an admin with customer data (orders, campaigns, payouts, designs) is refused with 409 and nothing changes (not anonymised in silence); invitations they sent are kept, and their pending links die by themselves (the inviter must still be an ACTIVE ADMIN); MFA credential, recovery codes, OAuth accounts and one-time tokens are deleted; the profile picture is deleted from the store after the commit (a failure is logged, never undoes the deletion).
+- **Verdict:** proceed. Open risks: see "Not verified".
 
 ## Implementation reviews
 
-None yet.
+**2026-12-06, `/code-review high`** run in the implementing session (not a fresh, independent one). Five findings, handled on 2026-12-07:
 
-## Verification evidence
+| #   | Finding                                                                                      | Handling                                                                                                            |
+| --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | The payout scheduler could sign a run with a deleted admin (a tombstone keeps `role: ADMIN`) | Fixed: `getSystemUserId` takes ACTIVE accounts only; new `payout-run-scheduler.service.spec.ts`, red before the fix |
+| 2   | Nothing proved that deletions are serialised                                                 | Fixed: real-Postgres test holds the advisory lock and reads `pg_locks`; it fails when the lock is removed           |
+| 3   | The Playwright journey had never run                                                         | Run (below). It found an outdated page header and a race in the new test, both fixed                                |
+| 4   | `reason` travelled in a DELETE body                                                          | Fixed: query parameter; OpenAPI regenerated                                                                         |
+| 5   | Design review not independent, no test of the dialog words                                   | Said plainly above; `lib/admin-delete-copy.ts` with a Jest test                                                     |
 
-None yet.
+An independent review in a fresh session is still recommended before merging.
+
+## Verification evidence (2026-12-07)
+
+| Command                                                                                                                                                                                      | Result                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter api test:coverage`                                                                                                                                                            | 225 suites, 3504 tests passed                                                                                              |
+| `pnpm coverage:ratchet`, `pnpm coverage:diff`                                                                                                                                                | passed (diff 81.65% of changed lines, floor 80%)                                                                           |
+| `pnpm --filter api test:e2e -- privacy-lifecycle admin-invitations admin-team-lists admin-delete-admin auth-role`                                                                            | 5 suites, 52 tests passed (`admin-delete-admin`: 14)                                                                       |
+| `pnpm --filter admin test`                                                                                                                                                                   | 9 suites, 110 tests passed                                                                                                 |
+| `pnpm typecheck`, `pnpm lint`                                                                                                                                                                | passed                                                                                                                     |
+| `pnpm openapi:check`, `pnpm docs:validate`, `pnpm playwright:validate`                                                                                                                       | passed                                                                                                                     |
+| `pnpm format:check`                                                                                                                                                                          | only `apps/app/__tests__/lib/products.test.ts` and the local `ROADMAP.md`, untouched here                                  |
+| `pnpm exec playwright test tests/e2e/admin/admin-team tests/e2e/admin/admin-invitation.comprehensive --project=setup --project=chromium-admin` on a throw-away database (dropped afterwards) | **34 passed** (last run, after the fix of the flaky test below), including the TTW-320 journey (delete, then invite again) |
+
+Local trap met on the way: the generated Prisma Client on this machine came from the TTW-317 branch, so the built API answered 500 at sign-in on a database migrated from this branch. `pnpm db:generate` fixed it; all results above are from after that.
+
+Existing tests changed on purpose, because the behaviour changed by design: in `admin-users.service.spec.ts`, "does not ask for a reason when removing admin access" became "refuses to demote an admin to any role", and the audit test now moves an ORGANIZER to CUSTOMER instead of an ADMIN. The admin Playwright specs have the new button and dialog words.
+
+### Flaky test from TTW-319, fixed with the owner's approval
+
+`admin-team.comprehensive.spec.ts`, "no remove action is shown while the signed-in admin is still unknown", failed 2 times out of 4: it pressed Escape before the own-row drawer had opened, so the drawer appeared afterwards and covered the table. One `await expect(drawer).toBeVisible()` was added after that click; no assertion changed. Then 8 passes out of 8 (`--repeat-each=8 --workers=1`).
+
+Local trap: `pnpm build` can restore from the Turbo cache an API `dist/` built with another branch's generated Prisma Client (the cache does not see the gitignored client). `rm -rf apps/api/dist && pnpm --filter api build` fixed it.
+
+### Open
+
+- In the same spec, "lists admins only and protects the signed-in admin row" asserts that the drawer has no delete button right after the click, without waiting for the drawer: it can pass before the drawer opens. Noted, not changed.
+
+- "Only two admins left, removing each other" cannot be set up on the shared test database: covered by the lock test plus the unit tests of the count.
+- The full `pnpm verify`, the rest of the Playwright suite and CI have not run.
 
 ## Completion summary
 
-None yet.
+Removing an admin now deletes their account (`DELETE /admin/users/admins/:id`): tombstone shared with the privacy erasure, address freed, sessions and credentials removed, role route no longer demotes admins. Committed and merged into the local `main` on 2026-12-07 at the owner's request. Left: an independent review, and the push (only when asked).

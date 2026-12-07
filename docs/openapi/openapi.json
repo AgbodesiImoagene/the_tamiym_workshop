@@ -15320,6 +15320,82 @@
         ]
       }
     },
+    "/v1/admin/users/admins/{id}": {
+      "delete": {
+        "description": "TTW-320: removing an admin deletes their account. The row stays as an anonymised tombstone (audit rows keep working), the email address is freed so the person can be invited again, every session is revoked and every credential removed. Never deletes a customer or an organiser.",
+        "operationId": "AdminUsersController_deleteAdmin",
+        "parameters": [
+          {
+            "description": "Id of the ADMIN account to delete",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why this admin account is deleted (kept in the audit log). Optional; 10 to 500 characters when given.",
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 10,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "deleted": {
+                      "example": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Account deleted"
+          },
+          "400": {
+            "description": "Invalid reason (shorter than 10 characters); your own account; not an admin account; or the last admin who can sign in"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Account not found or already deleted"
+          },
+          "409": {
+            "description": "The account also holds customer data (orders, campaigns, payouts or designs)"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete an admin account (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/users/page": {
       "get": {
         "operationId": "AdminUsersController_listPage",
@@ -15511,7 +15587,7 @@
             "description": "Updated user"
           },
           "400": {
-            "description": "Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations)"
+            "description": "Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), or an admin account (refused: delete it with DELETE /admin/users/admins/{id})"
           },
           "401": {
             "description": "Unauthorized"

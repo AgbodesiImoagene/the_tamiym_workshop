@@ -5,10 +5,10 @@ import { formatAdminDate } from '@/components/admin-shell';
 import { AdminDetailsDrawer } from '@/components/team/admin-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
 import { TeamPager } from '@/components/team/team-pager';
-import { getAdminsPage, updateAdminUserRole, type AdminTeamMember } from '@/lib/dashboard';
+import { deleteAdminAccount, getAdminsPage, type AdminTeamMember } from '@/lib/dashboard';
+import { deleteAdminConfirmation } from '@/lib/admin-delete-copy';
 import { authApi } from '@/lib/auth';
 import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
-import { UserRole } from '@tamiym/types';
 import {
   Button,
   ConfirmDialog,
@@ -84,13 +84,13 @@ export function AdminsTable({
   }, [data, view.page, onViewChange]);
 
   const removeMutation = useMutation({
-    mutationFn: (id: string) => updateAdminUserRole(id, UserRole.CUSTOMER),
+    mutationFn: (id: string) => deleteAdminAccount(id),
     onSuccess: () => {
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['admin-team'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (err: Error) => setError(err.message || 'Update failed'),
+    onError: (err: Error) => setError(err.message || 'Could not delete the account'),
   });
 
   const items = data?.items ?? [];
@@ -273,9 +273,7 @@ export function AdminsTable({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         destructive
-        title={`Remove admin access for ${removeTarget?.email ?? 'this person'}?`}
-        description="They are signed out of their other sessions and can no longer use this console. Their account stays, as a customer account. The last admin cannot be removed."
-        confirmLabel="Remove admin access"
+        {...deleteAdminConfirmation(removeTarget?.email)}
         onConfirm={() => {
           if (removeTarget) removeMutation.mutate(removeTarget.id);
         }}

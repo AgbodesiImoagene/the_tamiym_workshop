@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Patch,
   Post,
@@ -26,6 +27,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { AdminUsersService } from './admin-users.service';
 import { UpdateAdminUserRoleDto } from './dto/update-admin-user-role.dto';
+import { DeleteAdminUserQueryDto } from './dto/delete-admin-user.dto';
 import { ListAdminUsersQueryDto } from './dto/list-admin-users-query.dto';
 import { ListAdminUsersPageQueryDto } from './dto/list-admin-users-page-query.dto';
 import { ListAdminsPageQueryDto } from './dto/list-admins-page-query.dto';
@@ -151,7 +153,7 @@ export class AdminUsersController {
   @ApiResponse({
     status: 400,
     description:
-      'Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations)',
+      'Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), or an admin account (refused: delete it with DELETE /admin/users/admins/{id})',
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -168,6 +170,48 @@ export class AdminUsersController {
       dto.role,
       dto.reason,
     );
+  }
+
+  @Delete('admins/:id')
+  @ApiOperation({
+    summary: 'Delete an admin account (admin)',
+    description:
+      'TTW-320: removing an admin deletes their account. The row stays as an anonymised tombstone (audit rows keep working), the email address is freed so the person can be invited again, every session is revoked and every credential removed. Never deletes a customer or an organiser.',
+  })
+  @ApiParam({ name: 'id', description: 'Id of the ADMIN account to delete' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description: 'Account deleted',
+    schema: {
+      type: 'object',
+      required: ['deleted'],
+      properties: { deleted: { type: 'boolean', example: true } },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid reason (shorter than 10 characters); your own account; not an admin account; or the last admin who can sign in',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 404,
+    description: 'Account not found or already deleted',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'The account also holds customer data (orders, campaigns, payouts or designs)',
+  })
+  async deleteAdmin(
+    @Param('id') id: string,
+    @Query() query: DeleteAdminUserQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.adminUsers.deleteAdmin(user.id, user.role, id, query.reason);
   }
 
   @Post(':id/mfa/reset')

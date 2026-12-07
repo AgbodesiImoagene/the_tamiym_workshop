@@ -2074,6 +2074,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/admins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an admin account (admin)
+         * @description TTW-320: removing an admin deletes their account. The row stays as an anonymised tombstone (audit rows keep working), the email address is freed so the person can be invited again, every session is revoked and every credential removed. Never deletes a customer or an organiser.
+         */
+        delete: operations["AdminUsersController_deleteAdmin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/page": {
         parameters: {
             query?: never;
@@ -12117,6 +12137,70 @@ export interface operations {
             };
         };
     };
+    AdminUsersController_deleteAdmin: {
+        parameters: {
+            query?: {
+                /** @description Why this admin account is deleted (kept in the audit log). Optional; 10 to 500 characters when given. */
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Id of the ADMIN account to delete */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        deleted: boolean;
+                    };
+                };
+            };
+            /** @description Invalid reason (shorter than 10 characters); your own account; not an admin account; or the last admin who can sign in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found or already deleted */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account also holds customer data (orders, campaigns, payouts or designs) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminUsersController_listPage: {
         parameters: {
             query?: {
@@ -12238,7 +12322,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations) */
+            /** @description Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), or an admin account (refused: delete it with DELETE /admin/users/admins/{id}) */
             400: {
                 headers: {
                     [name: string]: unknown;

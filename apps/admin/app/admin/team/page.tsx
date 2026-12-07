@@ -90,7 +90,7 @@ function AdminTeamPageContent() {
     <AdminShell
       activeNav="team"
       title="Admin team"
-      description="Staff who can sign in to this console. New admins are invited by email and set their own password. Removing admin access signs that person out of their other sessions. The last admin cannot be removed."
+      description="Staff who can sign in to this console. New admins are invited by email and set their own password. Removing an admin deletes their account and signs them out everywhere. The last admin cannot be removed."
     >
       <div className="space-y-4">
         {inviteSent ? (

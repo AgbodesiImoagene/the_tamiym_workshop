@@ -24,12 +24,12 @@ test.describe('Admin team @comprehensive @admin', () => {
     const ownRow = adminsTable.getByRole('row').filter({ hasText: e2eUsers.admin.email });
     await expect(ownRow.getByText('(you)')).toBeVisible();
     // TTW-319: no row carries a removal button any more; the drawer of the own row never has one.
-    await expect(ownRow.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    await expect(ownRow.getByRole('button', { name: 'Delete admin account' })).toHaveCount(0);
     await ownRow.getByRole('button', { name: /^View details for / }).click();
     await expect(
       adminPage
         .getByRole('dialog', { name: 'Admin details' })
-        .getByRole('button', { name: 'Remove admin access' })
+        .getByRole('button', { name: 'Delete admin account' })
     ).toHaveCount(0);
   });
 });
@@ -61,7 +61,7 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
           const snapshot = await adminPage.evaluate(() => ({
             known: document.body.innerText.includes('(you)'),
             removes: Array.from(document.querySelectorAll('button')).filter((b) =>
-              (b.textContent ?? '').includes('Remove admin access')
+              (b.textContent ?? '').includes('Delete admin account')
             ).length,
           }));
           if (snapshot.known) return 'known';
@@ -79,7 +79,9 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
     const adminsTable = adminPage.getByRole('table');
     const ownRow = adminsTable.getByRole('row').filter({ hasText: '(you)' });
     await ownRow.getByRole('button', { name: /^View details for / }).click();
-    await expect(drawer.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    // Wait for the drawer: an Escape sent before it opens is lost, and it then covers the table.
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Delete admin account' })).toHaveCount(0);
     await adminPage.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
 
@@ -90,7 +92,7 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       .filter({ hasNotText: '(you)' })
       .first();
     await otherRow.getByRole('button', { name: /^View details for / }).click();
-    await expect(drawer.getByRole('button', { name: 'Remove admin access' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Delete admin account' })).toBeVisible();
   });
 });
 

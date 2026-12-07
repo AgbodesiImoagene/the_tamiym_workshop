@@ -148,7 +148,7 @@ export class AdminInvitationsService {
    * Invite `input.email`, or replace the pending invitation for it ("resend"): the older link
    * dies at once because its row is deleted in the same transaction that creates the new one.
    *
-   * @throws ConflictException (409) when the address already has an account, whatever its status
+   * @throws ConflictException (409) when the address already has an account (a deleted one no longer owns its address)
    * @throws HttpException (429) inside the resend cooldown, or when the pending cap is reached
    */
   async create(
@@ -158,8 +158,9 @@ export class AdminInvitationsService {
     this.assertCanInvite(actor);
     const email = input.email.trim().toLowerCase();
 
-    // No status filter: a DELETED or SUSPENDED account still owns its address (User.email is
-    // unique), and an invitation must never modify an existing account.
+    // No status filter: a SUSPENDED account still owns its address (User.email is unique), and an
+    // invitation must never modify an existing account. A DELETED account (TTW-320) was renamed
+    // to a tombstone email, so its real address is free and no longer matches here.
     const existing = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true },

@@ -31,6 +31,7 @@ import {
   PRIVACY_POLICY_VERSION,
 } from './privacy.constants';
 import { Prisma } from '../generated/prisma/client';
+import { deleteLoginCredentialsTx, tombstoneUserRowTx } from './user-tombstone';
 
 /** Orders still requiring customer/fulfilment activity before closure. */
 const OPEN_ORDER_STATUSES: OrderStatus[] = [
@@ -336,7 +337,6 @@ export class PrivacyService {
       return;
     }
 
-    const tombstoneEmail = `deleted_${userId}@privacy.invalid`;
     // TTW-263: the profile picture is personal data. The row stops referencing it inside
     // the transaction; the object is deleted once the erasure is committed.
     let erasedAvatarKey: string | null = null;
@@ -370,27 +370,9 @@ export class PrivacyService {
         });
       }
 
-      const avatarRow = await tx.user.findUnique({
-        where: { id: userId },
-        select: { avatarKey: true },
-      });
-      erasedAvatarKey = avatarRow?.avatarKey ?? null;
-
       // Disable login first so a mid-flight failure cannot leave an ACTIVE
       // password-authenticated account after sessions were revoked.
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          status: UserStatus.DELETED,
-          email: tombstoneEmail,
-          passwordHash: null,
-          firstName: 'Deleted',
-          lastName: 'User',
-          phone: null,
-          emailVerifiedAt: null,
-          avatarKey: null,
-        },
-      });
+      erasedAvatarKey = await tombstoneUserRowTx(tx, userId);
       await this.recordActionTx(tx, requestId, 'postgres.user', 'OK', {
         tombstone: true,
       });
@@ -400,10 +382,7 @@ export class PrivacyService {
         revoked,
       });
 
-      await tx.authToken.deleteMany({ where: { userId } });
-      await tx.adminMfaRecoveryCode.deleteMany({ where: { userId } });
-      await tx.adminMfaCredential.deleteMany({ where: { userId } });
-      await tx.userOAuthAccount.deleteMany({ where: { userId } });
+      await deleteLoginCredentialsTx(tx, userId);
       await this.recordActionTx(
         tx,
         requestId,

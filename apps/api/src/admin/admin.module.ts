@@ -39,6 +39,7 @@ import { AdminReconciliationController } from './admin-reconciliation.controller
 import { MediaModule } from '../media/media.module';
 import { ModerationModule } from '../moderation/moderation.module';
 import { OrganizerModule } from '../organizer/organizer.module';
+import { UsersModule } from '../users/users.module';
 import { ShipmentsModule } from '../shipments/shipments.module';
 import { AdminShipmentsController } from './admin-shipments.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -63,6 +64,7 @@ import { AdminNotificationDeadLettersController } from './admin-notification-dea
     MediaModule,
     ModerationModule,
     OrganizerModule,
+    UsersModule,
     ShipmentsModule,
     NotificationsModule,
   ],
