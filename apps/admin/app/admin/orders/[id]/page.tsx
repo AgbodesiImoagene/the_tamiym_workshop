@@ -5,6 +5,8 @@ import { AdminOrderShipments } from '@/components/admin-order-shipments';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { ItemPhoto, OrderPrintFiles } from '@/components/order-print-files';
 import { createAdminRefund, getAdminOrder, updateAdminOrderStatus } from '@/lib/dashboard';
+import type { ApiError } from '@/lib/api';
+import { refundErrorMessage, refundReasonLabel, shouldRenewRefundKey } from '@/lib/refunds';
 import { OrderStatus } from '@tamiym/types';
 import {
   Button,
@@ -31,8 +33,10 @@ export default function AdminOrderDetailPage() {
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState(OrderStatus.PROCESSING);
   const [refundAmount, setRefundAmount] = useState('');
-  const [refundReason, setRefundReason] = useState('');
-  const [refundIdempotencyKey] = useState(() => `admin-refund:${orderId}:${crypto.randomUUID()}`);
+  const [refundReasonCode, setRefundReasonCode] = useState('');
+  const [refundNote, setRefundNote] = useState('');
+  const newRefundKey = () => `admin-refund:${orderId}:${crypto.randomUUID()}`;
+  const [refundIdempotencyKey, setRefundIdempotencyKey] = useState(newRefundKey);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,10 +61,11 @@ export default function AdminOrderDetailPage() {
   });
 
   const refundMutation = useMutation({
-    mutationFn: (input: { amount: number; reason?: string }) =>
-      createAdminRefund(orderId, input.amount, input.reason, refundIdempotencyKey),
+    mutationFn: (input: { amount: number; reasonCode: string; reason?: string }) =>
+      createAdminRefund(orderId, { ...input, idempotencyKey: refundIdempotencyKey }),
     onSuccess: async (result) => {
       const status = result?.status ?? 'INITIATED';
+      if (shouldRenewRefundKey({ status })) setRefundIdempotencyKey(newRefundKey());
       setMessage(
         status === 'SUCCEEDED'
           ? 'Refund confirmed by provider.'
@@ -68,17 +73,27 @@ export default function AdminOrderDetailPage() {
       );
       setError(null);
       setRefundAmount('');
-      setRefundReason('');
+      setRefundReasonCode('');
+      setRefundNote('');
       await queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
       await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
     },
-    onError: (mutationError: Error) => {
-      setError(mutationError.message || 'Refund could not be initiated.');
+    onError: async (mutationError: ApiError) => {
+      if (shouldRenewRefundKey({ errorStatusCode: mutationError.statusCode })) {
+        setRefundIdempotencyKey(newRefundKey());
+      }
+      setError(refundErrorMessage(mutationError));
       setMessage(null);
+      await queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
     },
   });
 
   const order = orderQuery.data;
+  const allowedReasonCodes = order?.refundOptions?.allowedReasonCodes ?? [];
+  const refundBlockedMessage = order?.refundOptions?.blockedMessage ?? null;
+  const refundBlocked = allowedReasonCodes.length === 0;
+  // A refetch can withdraw the chosen reason (the order moved on).
+  const reasonCode = allowedReasonCodes.includes(refundReasonCode) ? refundReasonCode : '';
 
   return (
     <AdminShell
@@ -329,6 +344,11 @@ export default function AdminOrderDetailPage() {
                   </Button>
                 </div>
 
+                {refundBlockedMessage ? (
+                  <p className="text-sm text-muted-foreground" data-testid="refund-blocked">
+                    {refundBlockedMessage}
+                  </p>
+                ) : null}
                 <div className="space-y-2">
                   <Label htmlFor="refundAmount">Refund amount</Label>
                   <Input
@@ -339,15 +359,37 @@ export default function AdminOrderDetailPage() {
                     value={refundAmount}
                     onChange={(event) => setRefundAmount(event.target.value)}
                     placeholder="Amount in major currency"
+                    disabled={refundBlocked}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="refundReason">Refund reason</Label>
-                  <Textarea
+                  <select
                     id="refundReason"
-                    value={refundReason}
-                    onChange={(event) => setRefundReason(event.target.value)}
+                    value={reasonCode}
+                    onChange={(event) => setRefundReasonCode(event.target.value)}
+                    required
+                    disabled={refundBlocked}
+                    className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-50"
+                  >
+                    <option value="" disabled>
+                      Select a reason
+                    </option>
+                    {allowedReasonCodes.map((code) => (
+                      <option key={code} value={code}>
+                        {refundReasonLabel(code)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="refundNote">Note</Label>
+                  <Textarea
+                    id="refundNote"
+                    value={refundNote}
+                    onChange={(event) => setRefundNote(event.target.value)}
                     placeholder="Optional context for this refund"
+                    disabled={refundBlocked}
                   />
                 </div>
                 <Button
@@ -358,10 +400,11 @@ export default function AdminOrderDetailPage() {
                     setError(null);
                     refundMutation.mutate({
                       amount: Number(refundAmount),
-                      reason: refundReason || undefined,
+                      reasonCode,
+                      reason: refundNote || undefined,
                     });
                   }}
-                  disabled={refundMutation.isPending || !refundAmount}
+                  disabled={refundMutation.isPending || !refundAmount || !reasonCode}
                 >
                   {refundMutation.isPending ? 'Submitting...' : 'Initiate refund'}
                 </Button>

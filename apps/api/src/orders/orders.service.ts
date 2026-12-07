@@ -51,6 +51,7 @@ import { isPaymentRetryEligible as computePaymentRetryEligible } from './payment
 import {
   evaluateCancellationEligibility,
   evaluateResolutionEligibility,
+  listRefundReasonOptions,
 } from './resolution-policy';
 import { assertResolutionAllowed } from './resolution-policy.assert';
 import type { CustomerOrderDetailDto } from './dto/customer-order-detail.dto';
@@ -1148,7 +1149,27 @@ export class OrdersService {
       throw new NotFoundException('Order not found');
     }
     const previews = await this.productPreviewsFor(order.items);
-    return this.withPrintFiles(order, previews);
+    // TTW-329: same facts as RefundsService.assertRefundPolicy. Only a CANCELLED
+    // order depends on whether money was captured (TTW-088).
+    const hasCapturedPayment =
+      order.status === OrderStatus.CANCELLED
+        ? (await this.prisma.payment.findFirst({
+            where: {
+              orderId: id,
+              status: PaymentStatus.SUCCEEDED,
+              providerRef: { not: null },
+            },
+            select: { id: true },
+          })) != null
+        : undefined;
+    return {
+      ...(await this.withPrintFiles(order, previews)),
+      refundOptions: listRefundReasonOptions({
+        orderStatus: order.status,
+        hasCustomizedLine: order.items.some((item) => item.designId != null),
+        hasCapturedPayment,
+      }),
+    };
   }
 
   /**
