@@ -175,6 +175,47 @@ describe('Refund from the admin order (e2e)', () => {
     expect(createRefund).toHaveBeenCalledTimes(1);
   });
 
+  it('replays one refund for a repeated key and makes a second one for a new key', async () => {
+    let calls = 0;
+    const createRefund = jest
+      .spyOn(app.get(PaystackRefundClient), 'createRefund')
+      .mockImplementation((params) => {
+        calls += 1;
+        return Promise.resolve({
+          providerRefundId: String(Date.now() * 1000 + calls),
+          providerStatus: 'pending',
+          amountKobo: params.amountKobo,
+          currency: 'NGN',
+          transactionReference: params.transactionReference,
+        } as Awaited<ReturnType<PaystackRefundClient['createRefund']>>);
+      });
+    const order = await makeOrder(
+      'twice',
+      OrderStatus.PAID,
+      PaymentStatus.SUCCEEDED,
+    );
+    const body = { amount: 2500, reasonCode: 'ADMIN_GOODWILL' };
+
+    const first = await postRefund(order.id, {
+      ...body,
+      idempotencyKey: `first-${suffix}`,
+    }).expect(200);
+    const replay = await postRefund(order.id, {
+      ...body,
+      idempotencyKey: `first-${suffix}`,
+    }).expect(200);
+    await postRefund(order.id, {
+      ...body,
+      idempotencyKey: `second-${suffix}`,
+    }).expect(200);
+
+    expect((replay.body as { id: string }).id).toBe(
+      (first.body as { id: string }).id,
+    );
+    expect(createRefund).toHaveBeenCalledTimes(2);
+    expect(await prisma.refund.count({ where: { orderId: order.id } })).toBe(2);
+  });
+
   it('refuses with a readable message a reason the order does not offer', async () => {
     const createRefund = jest.spyOn(
       app.get(PaystackRefundClient),
@@ -206,6 +247,7 @@ describe('Refund from the admin order (e2e)', () => {
     expect(await refundOptionsOf(order.id)).toEqual({
       allowedReasonCodes: ['LATE_PAYMENT_AFTER_CANCELLATION'],
       blockedMessage: null,
+      requiredAmount: TOTAL,
     });
   });
 
@@ -218,6 +260,7 @@ describe('Refund from the admin order (e2e)', () => {
     expect(await refundOptionsOf(order.id)).toEqual({
       allowedReasonCodes: [],
       blockedMessage: 'Order is terminal and cannot receive a new refund.',
+      requiredAmount: null,
     });
   });
 });

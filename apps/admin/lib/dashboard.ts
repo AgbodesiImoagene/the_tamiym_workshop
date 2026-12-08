@@ -130,6 +130,8 @@ export interface AdminOrderDetail extends AdminOrder {
   refundOptions?: {
     allowedReasonCodes: string[];
     blockedMessage: string | null;
+    /** Set for a late payment: it can only be refunded in full. */
+    requiredAmount: number | null;
   };
   refunds?: Array<{
     id: string;
@@ -409,7 +411,7 @@ export async function createAdminRefund(
   id: string,
   input: { amount: number; reasonCode: string; reason?: string; idempotencyKey: string }
 ) {
-  // The caller keeps the same key until the API gives a definitive answer, so a retry
+  // The caller keeps the same key until the outcome is known, so a retry
   // reuses the same reservation (see shouldRenewRefundKey).
   return apiClient.post<{
     id: string;

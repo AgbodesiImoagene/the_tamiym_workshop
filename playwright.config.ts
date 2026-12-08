@@ -186,7 +186,16 @@ export default defineConfig({
       url: `${API_URL}/v1/health`,
       reuseExistingServer,
       timeout: 180_000,
-      env: serverEnv,
+      // TTW-329: refunds started by a browser journey never reach Paystack.
+      env: {
+        ...serverEnv,
+        NODE_OPTIONS: [
+          process.env.NODE_OPTIONS,
+          `--require "${path.join(rootDir, 'tests/e2e/setup/paystack-refund-stub.cjs')}"`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      },
     },
     {
       command: 'pnpm --filter web exec next start -H localhost -p 3000',

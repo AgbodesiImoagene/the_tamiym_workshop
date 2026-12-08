@@ -19,21 +19,93 @@ export function refundReasonLabel(code: string): string {
   return REFUND_REASON_LABELS[code] ?? code;
 }
 
-/** Statuses after which a further click on the button means another refund. */
-const FINAL_FOR_THIS_REQUEST = new Set(['PROCESSING', 'SUCCEEDED', 'FAILED']);
+type RefundAnswer = { status?: string; providerRef?: string | null; errorStatusCode?: number };
+
+/** Statuses that already tell what Paystack did with the request. */
+const SETTLED_STATUSES = new Set(['PROCESSING', 'SUCCEEDED', 'FAILED']);
+
+/** A refund id issued by Paystack; `driving:` is the API's own in-flight placeholder. */
+function heldByProvider(providerRef: string | null | undefined): boolean {
+  return Boolean(providerRef) && !providerRef!.startsWith('driving:');
+}
 
 /**
- * Whether the next submit needs a new idempotency key. The API replays the same refund for
- * a known key, so the key is kept whenever the outcome is uncertain (409, 5xx, network) or
- * the refund still waits to be driven again (INITIATED, NEEDS_ATTENTION). A 400 is a
- * refusal: nothing is pending under that key.
+ * Whether the next submit needs a new idempotency key, i.e. the outcome of this one is known.
+ *
+ * The API replays the refund of a known key, and sends a NEEDS_ATTENTION one to Paystack
+ * again. So once Paystack holds the refund the key is dropped. It is kept only while the
+ * outcome is unknown (409, 5xx, network, or not yet received by Paystack). A 400 is a
+ * refusal.
  */
-export function shouldRenewRefundKey(answer: {
-  status?: string;
-  errorStatusCode?: number;
-}): boolean {
-  if (answer.status !== undefined) return FINAL_FOR_THIS_REQUEST.has(answer.status);
-  return answer.errorStatusCode === 400;
+export function shouldRenewRefundKey(answer: RefundAnswer): boolean {
+  if (answer.status === undefined) return answer.errorStatusCode === 400;
+  return SETTLED_STATUSES.has(answer.status) || heldByProvider(answer.providerRef);
+}
+
+/** What to tell the admin about an answered refund; null while the outcome is unknown. */
+export function refundOutcomeNotice(result: {
+  status: string;
+  providerRef?: string | null;
+}): { tone: 'success' | 'error'; text: string } | null {
+  if (!shouldRenewRefundKey(result)) return null;
+  if (result.status === 'SUCCEEDED') {
+    return { tone: 'success', text: 'Refund confirmed by provider.' };
+  }
+  if (result.status === 'FAILED') {
+    return {
+      tone: 'error',
+      text: 'Refund failed at Paystack. Check the Paystack dashboard before trying again.',
+    };
+  }
+  if (result.status === 'NEEDS_ATTENTION') {
+    return {
+      tone: 'error',
+      text: 'Paystack needs more information to complete this refund. Check the Paystack dashboard.',
+    };
+  }
+  return { tone: 'success', text: 'Refund processing. Money settles when Paystack confirms.' };
+}
+
+/** A refund sent whose outcome is not known yet: it may only be retried exactly as it was. */
+export type RefundAttempt = {
+  key: string;
+  amount: number;
+  reasonCode: string;
+  reason?: string;
+};
+
+const attemptStorageKey = (orderId: string) => `ttw_admin_refund_attempt:${orderId}`;
+
+/** Kept in the tab, so a reload cannot turn a retry into a second refund. */
+export function saveRefundAttempt(orderId: string, attempt: RefundAttempt): void {
+  try {
+    window.sessionStorage.setItem(attemptStorageKey(orderId), JSON.stringify(attempt));
+  } catch {
+    // Storage blocked: the page still holds the attempt until it is closed or reloaded.
+  }
+}
+
+export function loadRefundAttempt(orderId: string): RefundAttempt | null {
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(attemptStorageKey(orderId)) ?? 'null');
+    return typeof stored?.key === 'string' &&
+      typeof stored.amount === 'number' &&
+      typeof stored.reasonCode === 'string'
+      ? (stored as RefundAttempt)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only the attempt that was answered: a late answer must not erase a newer one. */
+export function clearRefundAttempt(orderId: string, key: string): void {
+  try {
+    if (loadRefundAttempt(orderId)?.key !== key) return;
+    window.sessionStorage.removeItem(attemptStorageKey(orderId));
+  } catch {
+    // See saveRefundAttempt.
+  }
 }
 
 /** The API's refusal, as a sentence. Validation errors arrive as a list. */

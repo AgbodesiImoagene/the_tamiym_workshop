@@ -1696,6 +1696,52 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('refund options on the admin order (TTW-329)', () => {
+    const payment = { findFirst: jest.fn() };
+
+    beforeEach(() => {
+      payment.findFirst.mockReset();
+      Object.assign(prisma, { payment });
+    });
+
+    it('does not offer change of mind on a customized order in production', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+        id: 'order-1',
+        status: 'PROCESSING',
+        items: [{ id: 'oi-1', designId: 'design-1', designSnapshot: null }],
+        refunds: [],
+      });
+
+      const order = await service.findOneForAdmin('order-1');
+
+      expect(order.refundOptions.allowedReasonCodes).not.toContain(
+        'CHANGE_OF_MIND',
+      );
+      expect(order.refundOptions.requiredAmount).toBeNull();
+    });
+
+    it.each([
+      ['no refund yet', [], 8500],
+      ['only a failed refund', [{ status: 'FAILED' }], 8500],
+      ['a refund in progress', [{ status: 'PROCESSING' }], null],
+    ])(
+      'gives the amount of a late payment with %s',
+      async (_label, refunds, requiredAmount) => {
+        (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+          id: 'order-1',
+          status: 'CANCELLED',
+          items: [],
+          refunds,
+        });
+        payment.findFirst.mockResolvedValue({ amount: 8500 });
+
+        const order = await service.findOneForAdmin('order-1');
+
+        expect(order.refundOptions.requiredAmount).toBe(requiredAmount);
+      },
+    );
+  });
+
   describe('findAll', () => {
     it('should return customer-safe list projection for user', async () => {
       (prisma.order.findMany as jest.Mock).mockResolvedValue([
