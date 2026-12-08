@@ -1,0 +1,158 @@
+# TTW-328 — Keep checkout reservations intact when an admin edits stock
+
+**Epic:** Inventory integrity  
+**Status:** Not started (design written 2026-12-07; owner answers and design review pending)  
+**Risk:** Critical (inventory concurrency, payment settlement)  
+**Blocked by:** Owner answers Q1 to Q3 below; design review  
+**Blocks:** Any production use of tracked stock
+
+## Background
+
+`PATCH /admin/inventory/variant/:variantId` calls `InventoryService.updateVariantInventory`. Checkout, cancellation and payment change the same counters through `InventoryLifecycleService`, which uses conditional updates inside a transaction. The admin path does not.
+
+Everything below comes from reading the code on 2026-12-07. **None of it has been reproduced yet**: no test was written or run. The failing tests are the first implementation step.
+
+| #   | Finding                                                                                                                                                                                                                                                                                                               | Evidence (`apps/api/src/`)                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| F1  | The method reads the row, checks `reserved <= stockOnHand` on that copy, then writes without condition or transaction. A reservation committed in between is not seen: `reserved` can end above `stockOnHand`.                                                                                                        | `inventory/inventory.service.ts:75-114`                                                                              |
+| F2  | The admin may set `reserved` to any value, which erases the reservations of orders awaiting payment. The same units can then be sold twice, and the later release or consume of the first order can fail on "reserved counter insufficient".                                                                          | `inventory/dto/update-inventory.dto.ts` (`reserved`); `inventory/inventory-lifecycle.service.ts:127-140`, `:189-207` |
+| F3  | **No timing needed.** The admin form always sends `stockOnHand` and `reserved` as loaded with the page, even to change only the threshold. A page opened before a sale puts the sold units back on hand and removes newer reservations.                                                                               | `apps/admin/components/admin-product-merchandising.tsx:1159-1160`, `:1207-1215`                                      |
+| F4  | `isAvailable` is written by a second statement: one write can succeed and the other fail.                                                                                                                                                                                                                             | `inventory/inventory.service.ts:127-132`                                                                             |
+| F5  | Two first-time updates of a variant with no stock row both try to create it; one fails on the unique `variantId` (unhandled).                                                                                                                                                                                         | `inventory/inventory.service.ts:110-124`                                                                             |
+| F6  | `trackInventory` can be switched while orders are open. Release and consume look at the **current** flag, not at whether the line was reserved. Off then on: the reservation stays held for ever. On after an untracked order: its payment takes another order's reservation, or fails and rolls back the settlement. | `inventory/inventory-lifecycle.service.ts:106-110`, `:166-170`                                                       |
+| F7  | The database has no constraint on these counters.                                                                                                                                                                                                                                                                     | `prisma/migrations/20260819100000_baseline/migration.sql:374`                                                        |
+
+Reconciliation reports `reserved` that differs from the sum of movements as a CRITICAL finding (`reconciliation/reconciliation-runs.service.ts:777-820`), so a manual edit of `reserved` raises one on any variant that has been ordered.
+
+## Proposal
+
+One rule: **only the order lifecycle changes `reserved`; an admin stock write is one conditional update, in one transaction with the rest of the save.**
+
+The choices marked Qn are recommendations until the owner answers.
+
+### `reserved` (Q1)
+
+| Option                                                              | Effect                                                                                                                                  | Verdict                          |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| A. Remove it from the admin request; show it read-only              | F2 closed. Sending it answers 400 (`forbidNonWhitelisted`). A wrong counter is repaired by a developer, after a reconciliation finding. | **Recommended**                  |
+| B. Keep a separate "correct reserved" action, with reason and audit | Self-service repair, but a new screen, route, permission and record.                                                                    | Later ticket if the need appears |
+| C. Keep it editable, refused if changed since loading               | Stops stale writes, still lets an admin detach the counter from open orders.                                                            | Rejected                         |
+
+### `stockOnHand` (Q2)
+
+An atomic update alone does not fix F3: an old absolute value is still a valid value. The request must say what the admin saw.
+
+| Option                                                          | Effect                                                                                                              | Verdict          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| A. New total plus `expectedStockOnHand`; 409 if the stock moved | Same screen. The admin reloads and retypes after a sale.                                                            | **Recommended**  |
+| B. Adjustment (`+20`, `-3`) applied with `stockOnHand + delta`  | Never conflicts with sales, but changes the screen, and a retried request applies twice without an idempotency key. | Alternative      |
+| C. Both                                                         | Most flexible, most code and tests.                                                                                 | Rejected for now |
+
+Under option A:
+
+- `stockOnHand` requires `expectedStockOnHand` when a stock row exists (400 otherwise).
+- The write is `updateMany` with `where { variantId, stockOnHand: expected, reserved: { lte: next } }`. Postgres re-checks the condition after waiting for a concurrent reservation.
+- Zero rows: re-read to choose the answer, 409 "stock changed" or 400 "below reserved" (Q3), with current values. Nothing is written.
+- The admin app sends `stockOnHand` only when the field was edited, and other fields likewise.
+
+### Structure of the write (all options)
+
+- One `$transaction` for the stock row and `ProductVariant.isAvailable` (F4). No network call inside; the low-stock notifier stays after commit and takes its "before" value from the values the update was conditioned on.
+- Missing row: `createMany({ skipDuplicates: true })` with zeros, then the same conditional update (F5).
+- Migration: `CHECK ("stockOnHand" >= 0 AND reserved >= 0 AND reserved <= "stockOnHand")`, generated with `prisma migrate dev --create-only`, then the SQL added, and the object listed in `docs/database-only-objects.md`. The migration fails on rows that already break it: list them first (development data only).
+- Rejected: serializable isolation (needs retry handling) and a version column (every reservation would invalidate the admin's page).
+
+### Tracking switch (F6)
+
+Release and consume act when the line **has a `RESERVE` movement**, whatever the current flag, and do nothing when it has none. No business choice: the counters then always match the open orders. With the `CHECK` above, a reserved line can always be consumed.
+
+## Invariants
+
+- `0 <= reserved <= stockOnHand`, enforced by the database.
+- `reserved` equals the sum of `reservedDelta` of the variant's movements; only the lifecycle service changes it.
+- An admin save never cancels a sale or reservation committed before it.
+- An admin save applies entirely or not at all.
+- A valid payment is never refused because an admin changed stock settings.
+
+## Implementation plan
+
+Two slices, each a reviewable diff.
+
+**Slice 1 — admin write (F1 to F5, F7)**
+
+1. Write the failing tests T1 to T5 and record their output.
+2. Service and DTO changes, transaction, 400/409 answers with Swagger, `pnpm openapi:generate`.
+3. `CHECK` migration and `docs/database-only-objects.md`.
+4. Admin form: `Reserved` read-only (Q1), send edited fields only, show the 409/400 message and reload. English copy.
+
+**Slice 2 — tracking switch (F6)**
+
+5. Write T6 and T7, then change release and consume. Check first that no fixture or seed sets `reserved` without a movement and then releases or consumes it.
+
+**Regression risks.** Existing callers sending `reserved` now get 400 (admin app only, updated in the same slice); unit tests of `inventory.service.spec.ts` assert the current `update` call and must be rewritten for the new interface: ask before changing any assertion. TTW-323 edits the same controller and form (permissions): implement one after the other.
+
+## Test and observability plan
+
+**API e2e, new `apps/api/test/inventory-admin-update.e2e-spec.ts`, real Postgres, HTTP route and production lifecycle service, no sleeps.** Concurrency is forced with a held row lock, then waited on through `pg_stat_activity` / `pg_locks` (as in `order-inactive-product.e2e-spec.ts` and `admin-roles.e2e-spec.ts`).
+
+| Test | Scenario                                                                                                                        | Today (expected failure)                                         | After                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| T1   | A transaction reserves 5 of 10 and stays open; the admin sets stock to 2; once the admin write is waiting on the lock, commit.  | 200, stock 2, reserved 5                                         | Refused, stock 10, reserved 5        |
+| T2   | Page loaded at 10; 3 units reserved and consumed; admin saves with the old values.                                              | Stock back to 10                                                 | 409, stock 7                         |
+| T3   | Page loaded; 3 units reserved; admin saves only the threshold as the form does.                                                 | `reserved` 0                                                     | `reserved` 3                         |
+| T4   | Variant row locked elsewhere; admin saves stock and `isAvailable`; read the stock from a third connection while the save waits. | New stock already visible                                        | Old stock until both commit          |
+| T5   | Two simultaneous first saves of a variant without a stock row.                                                                  | One 500 (timing dependent; T1 to T4 are the deterministic proof) | No 500, one row                      |
+| T6   | Reserve, switch tracking off, cancel, switch on.                                                                                | Reservation stuck                                                | `reserved` 0                         |
+| T7   | Order created untracked, switch on, pay, with another order reserved.                                                           | Takes the other reservation or fails                             | Other reservation intact, order paid |
+
+Also: two admins saving at once from the same value (one 200, one 409); admin save concurrent with a payment consume and with a cancel release; `reserved` in the body answers 400; reconciliation reports no inventory finding after each scenario.
+
+- **Unit:** DTO rules (`expectedStockOnHand` required with `stockOnHand`, `reserved` refused).
+- **Playwright:** admin edits stock and sees `Reserved` read-only; a stale page shows the conflict message. Update `docs/playwright/prd-test-manifest.json`.
+- **Observability:** count refused admin stock writes by reason through `ObservabilityService` (no PII).
+- **Gates:** `pnpm lint`, `typecheck`, `test`, `format:check`, `openapi:check`, `docs:validate`, `playwright:validate`, `coverage:ratchet`, `coverage:diff`, `pnpm --filter api test:e2e`.
+
+## Owner questions (pending)
+
+- **Q1 — Le nombre « réservé » doit-il rester modifiable par un admin ?** Ce sont les articles bloqués pour des commandes en attente de paiement. _Recommandation : non_, le système le calcule seul et l'écran l'affiche sans permettre de le changer.
+- **Q2 — Que faire si le stock a bougé (vente) pendant que l'admin avait la page ouverte ?** _Recommandation : refuser l'enregistrement, afficher le nouveau chiffre et laisser l'admin ressaisir._ L'autre choix est de saisir des ajouts et retraits (« +20 », « -3 ») au lieu d'un total, ce qui change l'écran.
+- **Q3 — L'admin peut-il déclarer moins d'articles qu'il n'y en a de réservés** (par exemple des articles abîmés) ? _Recommandation : non, comme aujourd'hui._ Il faut d'abord annuler les commandes concernées ou attendre l'expiration de leur paiement. L'autre choix demande de signaler les commandes impossibles à honorer : un développement à part.
+
+## References
+
+- `apps/api/src/inventory/inventory.service.ts:75-141` — admin write.
+- `apps/api/src/inventory/inventory-lifecycle.service.ts` — reserve, release, consume.
+- `apps/api/src/admin/admin-inventory.controller.ts` — route.
+- `.cursor/rules/financial-integrity.mdc` — conditional transitions, concurrency tests.
+- `docs/tickets/ttw-323-permissions-catalog-pricing.md` — where this was found.
+
+## Acceptance criteria
+
+- [ ] T1 to T7 fail on the current code and pass after the change.
+- [ ] An admin cannot change `reserved`, and a stale or too-low stock value is refused without any write (subject to Q1 to Q3).
+- [ ] The database refuses counters that break the invariant.
+- [ ] Required quality gates pass with evidence recorded below.
+- [ ] OpenAPI, migration, `database-only-objects.md` and Playwright manifest updated.
+
+## Out of scope
+
+- Who changed the stock and when: separate audit ticket (TTW-323, owner decision 7).
+- A repair action for `reserved` (option B).
+- Restocking after refunds (TTW-041 policy).
+- Variant deletion by option changes removing stock rows (TTW-323 follow-up).
+
+## Design review
+
+_Pending (independent reviewer, charter: inventory concurrency and payment settlement)._
+
+## Implementation reviews
+
+_Pending._
+
+## Verification evidence
+
+_Pending._
+
+## Completion summary
+
+_Pending._
