@@ -162,3 +162,16 @@ Phase 1 foundation built: tables and CLI migration, typed permission list, globa
 - Since TTW-320, an admin is removed by deleting the account; `admins.manage` (plus every permission of the removed admin) is enough, `users.manage` is not needed.
 - `GET /admin/roles`, `GET /admin/roles/permissions` and `GET /admin/me/permissions` are "any admin" (role names are not sensitive and the UI needs them).
 - The sidebar is not gated: every admin-management action is gated in the page; "Admin team" stays visible because viewing admins is still open to any admin.
+
+## Merge into local `main` (2026-12-08)
+
+Done at the owner's request. Not pushed, so CI has not run on this work.
+
+- `main` with TTW-329 merged into the branch first: no conflict, `openapi:generate` produced no change.
+- `pnpm typecheck` OK; `pnpm lint` 0 errors; `pnpm test` OK (api 3573, admin 139, app 885, web 108).
+- `pnpm --filter api test:e2e -- 'admin-|privacy|auth|payout'`: 195/196. The failure is in
+  `auth-session-renewal.e2e-spec.ts` (`GET /auth/csrf` answered 404). Run alone: one other test of the
+  same file failed the same way once, then 18/18 twice. Intermittent, cause not identified.
+- `openapi:check`, `docs:validate`, `playwright:validate` OK.
+- Still not done: Playwright journeys, browser walkthrough, a passing independent review,
+  `coverage:diff`, CI.

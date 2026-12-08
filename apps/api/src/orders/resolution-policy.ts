@@ -419,6 +419,31 @@ export function evaluateRefundStatusGate(
   );
 }
 
+export type RefundReasonOptions = {
+  allowedReasonCodes: RefundReasonCode[];
+  /** Why there is nothing to offer; null when at least one reason is allowed. */
+  blockedMessage: string | null;
+};
+
+/**
+ * TTW-329: reasons the admin refund form may offer for an order. A projection of
+ * `evaluateRefundEligibility`, which still checks every refund request.
+ */
+export function listRefundReasonOptions(
+  input: ResolutionPolicyInput,
+): RefundReasonOptions {
+  const allowedReasonCodes = REFUND_REASON_CODES.filter(
+    (reasonCode) => evaluateRefundEligibility({ ...input, reasonCode }).allowed,
+  );
+  return {
+    allowedReasonCodes,
+    blockedMessage:
+      allowedReasonCodes.length > 0
+        ? null
+        : evaluateRefundStatusGate(input).message,
+  };
+}
+
 export function evaluateReturnEligibility(
   input: ResolutionPolicyInput & {
     reasonCode?: string | null;

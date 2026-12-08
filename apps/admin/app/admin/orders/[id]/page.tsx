@@ -5,6 +5,17 @@ import { AdminOrderShipments } from '@/components/admin-order-shipments';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { ItemPhoto, OrderPrintFiles } from '@/components/order-print-files';
 import { createAdminRefund, getAdminOrder, updateAdminOrderStatus } from '@/lib/dashboard';
+import type { ApiError } from '@/lib/api';
+import {
+  clearRefundAttempt,
+  loadRefundAttempt,
+  refundErrorMessage,
+  refundOutcomeNotice,
+  refundReasonLabel,
+  saveRefundAttempt,
+  shouldRenewRefundKey,
+  type RefundAttempt,
+} from '@/lib/refunds';
 import { OrderStatus } from '@tamiym/types';
 import {
   Button,
@@ -30,9 +41,12 @@ export default function AdminOrderDetailPage() {
   const orderId = params.id;
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState(OrderStatus.PROCESSING);
-  const [refundAmount, setRefundAmount] = useState('');
-  const [refundReason, setRefundReason] = useState('');
-  const [refundIdempotencyKey] = useState(() => `admin-refund:${orderId}:${crypto.randomUUID()}`);
+  // null until the admin types, so a late payment can be prefilled.
+  const [typedRefundAmount, setRefundAmount] = useState<string | null>(null);
+  const [refundReasonCode, setRefundReasonCode] = useState('');
+  const [refundNote, setRefundNote] = useState('');
+  const [attempt, setAttempt] = useState<RefundAttempt | null>(() => loadRefundAttempt(orderId));
+  const [attemptError, setAttemptError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,29 +70,71 @@ export default function AdminOrderDetailPage() {
     },
   });
 
+  const forgetAttempt = (key: string) => {
+    clearRefundAttempt(orderId, key);
+    setAttempt(null);
+    setAttemptError(null);
+  };
+
+  const resetRefundForm = () => {
+    setRefundAmount(null);
+    setRefundReasonCode('');
+    setRefundNote('');
+  };
+
+  const refreshOrder = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
+    await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+  };
+
   const refundMutation = useMutation({
-    mutationFn: (input: { amount: number; reason?: string }) =>
-      createAdminRefund(orderId, input.amount, input.reason, refundIdempotencyKey),
-    onSuccess: async (result) => {
-      const status = result?.status ?? 'INITIATED';
-      setMessage(
-        status === 'SUCCEEDED'
-          ? 'Refund confirmed by provider.'
-          : `Refund ${status.toLowerCase().replaceAll('_', ' ')}. Money settles when Paystack confirms.`
-      );
-      setError(null);
-      setRefundAmount('');
-      setRefundReason('');
-      await queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
-      await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+    mutationFn: ({ key, ...input }: RefundAttempt) =>
+      createAdminRefund(orderId, { ...input, idempotencyKey: key }),
+    onSuccess: async (result, sent) => {
+      const notice = refundOutcomeNotice(result);
+      if (notice) {
+        forgetAttempt(sent.key);
+        resetRefundForm();
+        setMessage(notice.tone === 'success' ? notice.text : null);
+        setError(notice.tone === 'error' ? notice.text : null);
+      }
+      await refreshOrder();
     },
-    onError: (mutationError: Error) => {
-      setError(mutationError.message || 'Refund could not be initiated.');
-      setMessage(null);
+    onError: async (mutationError: ApiError, sent) => {
+      if (shouldRenewRefundKey({ errorStatusCode: mutationError.statusCode })) {
+        forgetAttempt(sent.key);
+        setError(refundErrorMessage(mutationError));
+      } else {
+        // Without a status the API did not answer: there is nothing of its own to show.
+        setAttemptError(mutationError.statusCode ? refundErrorMessage(mutationError) : null);
+      }
+      await refreshOrder();
     },
   });
 
+  const sendRefund = (next: RefundAttempt) => {
+    setMessage(null);
+    setError(null);
+    setAttemptError(null);
+    // Saved before sending: a reload during the request must not lose the key.
+    saveRefundAttempt(orderId, next);
+    setAttempt(next);
+    refundMutation.mutate(next);
+  };
+
   const order = orderQuery.data;
+  const allowedReasonCodes = order?.refundOptions?.allowedReasonCodes ?? [];
+  const refundBlockedMessage = order?.refundOptions?.blockedMessage ?? null;
+  const requiredAmount = order?.refundOptions?.requiredAmount ?? null;
+  const unresolved = attempt !== null && !refundMutation.isPending;
+  const refundBlocked = allowedReasonCodes.length === 0 || unresolved;
+  const refundAmount = typedRefundAmount ?? (requiredAmount === null ? '' : String(requiredAmount));
+  // A refetch can withdraw the chosen reason (the order moved on).
+  const reasonCode = allowedReasonCodes.includes(refundReasonCode)
+    ? refundReasonCode
+    : requiredAmount === null
+      ? ''
+      : allowedReasonCodes[0];
 
   return (
     <AdminShell
@@ -88,7 +144,7 @@ export default function AdminOrderDetailPage() {
     >
       {orderQuery.isLoading ? (
         <p className="text-sm text-black/55">Loading order detail...</p>
-      ) : orderQuery.isError || !order ? (
+      ) : !order ? (
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardContent className="space-y-4 p-8">
             <h2 className="text-xl font-semibold text-tamiym-blue">Order unavailable</h2>
@@ -329,6 +385,11 @@ export default function AdminOrderDetailPage() {
                   </Button>
                 </div>
 
+                {refundBlockedMessage ? (
+                  <p className="text-sm text-muted-foreground" data-testid="refund-blocked">
+                    {refundBlockedMessage}
+                  </p>
+                ) : null}
                 <div className="space-y-2">
                   <Label htmlFor="refundAmount">Refund amount</Label>
                   <Input
@@ -339,32 +400,87 @@ export default function AdminOrderDetailPage() {
                     value={refundAmount}
                     onChange={(event) => setRefundAmount(event.target.value)}
                     placeholder="Amount in major currency"
+                    disabled={refundBlocked}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="refundReason">Refund reason</Label>
-                  <Textarea
+                  <select
                     id="refundReason"
-                    value={refundReason}
-                    onChange={(event) => setRefundReason(event.target.value)}
+                    value={reasonCode}
+                    onChange={(event) => setRefundReasonCode(event.target.value)}
+                    required
+                    disabled={refundBlocked}
+                    className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-50"
+                  >
+                    <option value="" disabled>
+                      Select a reason
+                    </option>
+                    {allowedReasonCodes.map((code) => (
+                      <option key={code} value={code}>
+                        {refundReasonLabel(code)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="refundNote">Note (visible to the customer)</Label>
+                  <Textarea
+                    id="refundNote"
+                    value={refundNote}
+                    onChange={(event) => setRefundNote(event.target.value)}
                     placeholder="Optional context for this refund"
+                    disabled={refundBlocked}
                   />
                 </div>
                 <Button
                   variant="secondary"
                   className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    refundMutation.mutate({
+                  onClick={() =>
+                    sendRefund({
+                      key: `admin-refund:${orderId}:${crypto.randomUUID()}`,
                       amount: Number(refundAmount),
-                      reason: refundReason || undefined,
-                    });
-                  }}
-                  disabled={refundMutation.isPending || !refundAmount}
+                      reasonCode,
+                      reason: refundNote || undefined,
+                    })
+                  }
+                  disabled={
+                    refundMutation.isPending || refundBlocked || !refundAmount || !reasonCode
+                  }
                 >
                   {refundMutation.isPending ? 'Submitting...' : 'Initiate refund'}
                 </Button>
+
+                {unresolved ? (
+                  <div
+                    role="alert"
+                    data-testid="refund-unresolved"
+                    className="space-y-3 rounded-2xl border border-destructive/40 p-4 text-sm"
+                  >
+                    <p className="font-semibold text-destructive">
+                      We do not know if this refund went through. Check the Refunds list before
+                      retrying.
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatAdminCurrency(attempt.amount, order.currency)} ·{' '}
+                      {refundReasonLabel(attempt.reasonCode)}
+                    </p>
+                    {attemptError ? <p className="text-muted-foreground">{attemptError}</p> : null}
+                    <Button className="w-full" onClick={() => sendRefund(attempt)}>
+                      Retry this refund
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        forgetAttempt(attempt.key);
+                        resetRefundForm();
+                      }}
+                    >
+                      Start a different refund
+                    </Button>
+                  </div>
+                ) : null}
 
                 {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
                 {error ? <p className="text-sm text-red-700">{error}</p> : null}

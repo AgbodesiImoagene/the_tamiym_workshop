@@ -1,7 +1,7 @@
 # TTW-244 — Send the refund reason from the admin order screen
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** Delivered by TTW-329 (not yet merged)\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None
@@ -98,4 +98,4 @@ Pending implementation.
 
 ## Completion summary
 
-Pending implementation.
+Done in TTW-329 (owner decision, 2026-12-08): required reason, refusal messages, late payment preselected and prefilled, browser journey with only Paystack replaced, policy and client message updated. Not done: the stable refusal code is not shown, and the reason labels are not a shared generated type. Evidence and reviews are in `ttw-329-admin-refund-reason-code.md`.

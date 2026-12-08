@@ -11,6 +11,7 @@ import {
   evaluateResolutionEligibility,
   evaluateReturnEligibility,
   evaluateShipmentExceptionRemedyGrant,
+  listRefundReasonOptions,
   isWithinCalendarDaysFrom,
   calendarDateInTimeZone,
 } from './resolution-policy';
@@ -340,5 +341,64 @@ describe('late payment on a cancelled order (TTW-088)', () => {
     });
     expect(d.allowed).toBe(false);
     expect(d.code).toBe(ResolutionCode.REFUND_NOT_ALLOWED_TERMINAL);
+  });
+});
+
+describe('listRefundReasonOptions (TTW-329)', () => {
+  const R = RefundReasonCode;
+  const anytime = [
+    R.DEFECT_OR_NOT_AS_DESCRIBED,
+    R.PRODUCTION_FAILURE,
+    R.DUPLICATE_OR_PRICING_ERROR,
+    R.ADMIN_GOODWILL,
+  ];
+  const postDispatch = [R.CARRIER_LOSS_OR_DAMAGE, R.ADDRESS_FAILURE_PLATFORM];
+
+  it.each([
+    [OrderStatus.PAID, false, [R.CHANGE_OF_MIND, ...anytime]],
+    [OrderStatus.PAID, true, [R.CHANGE_OF_MIND, ...anytime]],
+    [OrderStatus.PROCESSING, false, [R.CHANGE_OF_MIND, ...anytime]],
+    [OrderStatus.PROCESSING, true, anytime],
+    [OrderStatus.FULFILLED, false, [...anytime, ...postDispatch]],
+    [OrderStatus.DELIVERED, false, [...anytime, ...postDispatch]],
+    [OrderStatus.PARTIALLY_REFUNDED, false, [...anytime, ...postDispatch]],
+  ])(
+    'lists the policy reasons of a %s order (customized: %s)',
+    (orderStatus, hasCustomizedLine, expected) => {
+      const options = listRefundReasonOptions({
+        orderStatus,
+        hasCustomizedLine,
+      });
+      expect([...options.allowedReasonCodes].sort()).toEqual(
+        [...expected].sort(),
+      );
+      expect(options.blockedMessage).toBeNull();
+    },
+  );
+
+  it('offers only the late-payment reason on a cancelled order with captured money', () => {
+    expect(
+      listRefundReasonOptions({
+        orderStatus: OrderStatus.CANCELLED,
+        hasCustomizedLine: false,
+        hasCapturedPayment: true,
+      }),
+    ).toEqual({
+      allowedReasonCodes: [R.LATE_PAYMENT_AFTER_CANCELLATION],
+      blockedMessage: null,
+    });
+  });
+
+  it.each([
+    [OrderStatus.PENDING_PAYMENT, 'Unpaid orders are not refundable'],
+    [OrderStatus.CANCELLED, 'Order is terminal'],
+    [OrderStatus.REFUNDED, 'Order is terminal'],
+  ])('says why a %s order has no reason to offer', (orderStatus, message) => {
+    const options = listRefundReasonOptions({
+      orderStatus,
+      hasCustomizedLine: false,
+    });
+    expect(options.allowedReasonCodes).toEqual([]);
+    expect(options.blockedMessage).toContain(message);
   });
 });

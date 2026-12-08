@@ -51,6 +51,7 @@ import { isPaymentRetryEligible as computePaymentRetryEligible } from './payment
 import {
   evaluateCancellationEligibility,
   evaluateResolutionEligibility,
+  listRefundReasonOptions,
 } from './resolution-policy';
 import { assertResolutionAllowed } from './resolution-policy.assert';
 import type { CustomerOrderDetailDto } from './dto/customer-order-detail.dto';
@@ -1148,7 +1149,37 @@ export class OrdersService {
       throw new NotFoundException('Order not found');
     }
     const previews = await this.productPreviewsFor(order.items);
-    return this.withPrintFiles(order, previews);
+    // TTW-329: same facts as RefundsService.assertRefundPolicy. Only a CANCELLED
+    // order depends on whether money was captured (TTW-088). Same payment as the
+    // one the refund reservation takes.
+    const latePayment =
+      order.status === OrderStatus.CANCELLED
+        ? await this.prisma.payment.findFirst({
+            where: {
+              orderId: id,
+              status: PaymentStatus.SUCCEEDED,
+              providerRef: { not: null },
+            },
+            orderBy: { createdAt: 'asc' },
+            select: { amount: true },
+          })
+        : null;
+    const refundOptions = listRefundReasonOptions({
+      orderStatus: order.status,
+      hasCustomizedLine: order.items.some((item) => item.designId != null),
+      hasCapturedPayment: latePayment != null,
+    });
+    // A late payment is refunded in full, once: nothing to prefill when a refund
+    // already holds the money.
+    const requiredAmount =
+      latePayment &&
+      !order.refunds.some((refund) => refund.status !== RefundStatus.FAILED)
+        ? Number(latePayment.amount)
+        : null;
+    return {
+      ...(await this.withPrintFiles(order, previews)),
+      refundOptions: { ...refundOptions, requiredAmount },
+    };
   }
 
   /**

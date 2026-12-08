@@ -126,6 +126,13 @@ export interface AdminOrderDetail extends AdminOrder {
     /** TTW-305: the product photo and the template of each side, in the ordered colour. */
     productPreview?: ProductPreview | null;
   }>;
+  /** TTW-329: refund reasons the policy allows for this order, computed by the API. */
+  refundOptions?: {
+    allowedReasonCodes: string[];
+    blockedMessage: string | null;
+    /** Set for a late payment: it can only be refunded in full. */
+    requiredAmount: number | null;
+  };
   refunds?: Array<{
     id: string;
     amount: number;
@@ -402,24 +409,17 @@ export async function updateAdminShipmentStatus(
 
 export async function createAdminRefund(
   id: string,
-  amount: number,
-  reason?: string,
-  idempotencyKey?: string
+  input: { amount: number; reasonCode: string; reason?: string; idempotencyKey: string }
 ) {
-  // Callers should pass a page-session-stable key so transient retries reuse
-  // the same reservation without collapsing distinct partial refunds.
-  const key = idempotencyKey ?? `admin-refund:${id}:${crypto.randomUUID()}`;
+  // The caller keeps the same key until the outcome is known, so a retry
+  // reuses the same reservation (see shouldRenewRefundKey).
   return apiClient.post<{
     id: string;
     orderId: string;
     status: string;
     amount: number;
     providerRef?: string | null;
-  }>(`/admin/orders/${id}/refund`, {
-    amount,
-    reason,
-    idempotencyKey: key,
-  });
+  }>(`/admin/orders/${id}/refund`, input);
 }
 
 export async function getAdminCampaigns() {
