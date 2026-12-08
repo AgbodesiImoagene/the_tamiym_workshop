@@ -99,4 +99,43 @@ describe('PaystackRefundClient', () => {
       }),
     ).rejects.toBeInstanceOf(PaystackRefundTransientError);
   });
+
+  // TTW-330: only an explicit refusal may be recorded as a failure.
+  function answerWith(status: number, json: () => Promise<unknown>) {
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: status < 300, status, json });
+    return client.createRefund({
+      transactionReference: 'txn',
+      amountKobo: 100,
+    });
+  }
+
+  it.each<[string, number, () => Promise<unknown>]>([
+    [
+      'a 2xx whose body cannot be read',
+      200,
+      () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+    ],
+    ['a 2xx with a null body', 200, () => Promise.resolve(null)],
+    ['a 2xx without a verdict', 201, () => Promise.resolve({})],
+    [
+      'an accepted refund without an id',
+      200,
+      () => Promise.resolve({ status: true, data: {} }),
+    ],
+    ['a request timeout answer', 408, () => Promise.resolve({})],
+  ])('treats %s as an uncertain outcome', async (_name, status, json) => {
+    await expect(answerWith(status, json)).rejects.toBeInstanceOf(
+      PaystackRefundTransientError,
+    );
+  });
+
+  it('throws BadRequestException when a 2xx explicitly refuses', async () => {
+    await expect(
+      answerWith(200, () =>
+        Promise.resolve({ status: false, message: 'refused' }),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

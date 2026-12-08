@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { ConflictException, INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
@@ -402,7 +402,7 @@ describe('Late payment on a cancelled order (e2e)', () => {
     expect(await prisma.refund.count({ where: { orderId: order.id } })).toBe(0);
   });
 
-  it('keeps the refund retryable when Paystack times out, then settles once on retry', async () => {
+  it('never sends again after a Paystack timeout, then settles once when Paystack confirms', async () => {
     const suffix = `retry-${Date.now()}`;
     const { order, providerRef } = await createCancelledCampaignOrder(suffix);
     await webhooks.processChargeSuccess(lateChargeEvent(providerRef));
@@ -438,9 +438,20 @@ describe('Late payment on a cancelled order (e2e)', () => {
     expect(afterTimeout).toHaveLength(1);
     expect(afterTimeout[0].status).toBe(RefundStatus.INITIATED);
 
-    const retried = await call();
-    expect(retried.status).toBe(RefundStatus.PROCESSING);
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(await prisma.refund.count({ where: { orderId: order.id } })).toBe(1);
+    // TTW-330: it may have reached Paystack, so the retry must not send it again.
+    await expect(call()).rejects.toBeInstanceOf(ConflictException);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    await refunds.applyRefundWebhookEvent({
+      event: 'refund.processed',
+      data: {
+        id: Number(providerRefundId),
+        amount: TOTAL * 100,
+        currency: 'NGN',
+        transaction_reference: providerRef,
+      },
+    });
+    const rows = await prisma.refund.findMany({ where: { orderId: order.id } });
+    expect(rows.map((r) => r.status)).toEqual([RefundStatus.SUCCEEDED]);
   });
 });

@@ -8616,7 +8616,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Provider transient failure — retry with same idempotency key */
+            /** @description Paystack did not confirm the refund; it is never sent a second time (check the Paystack dashboard) */
             409: {
                 headers: {
                     [name: string]: unknown;

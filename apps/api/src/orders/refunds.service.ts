@@ -64,8 +64,26 @@ const IN_FLIGHT: ReadonlySet<RefundStatus> = new Set([
 /** Audit event when a provider refund id already belongs to another refund (TTW-081). */
 const PROVIDER_REF_CONFLICT_EVENT = 'refund.provider_ref_conflict';
 
-/** Stale INITIATED without providerRef may be re-driven (TTW-013). */
+/** Age after which a drive claim is considered abandoned (TTW-013). */
 const STALE_INITIATED_MS = 45_000;
+
+/** A refund id issued by Paystack; `driving:` is our own in-flight placeholder. */
+function hasProviderId(providerRef: string | null | undefined): boolean {
+  return providerRef != null && !providerRef.startsWith('driving:');
+}
+
+/** Sent to Paystack, still in flight, and Paystack never gave it an id (TTW-330). */
+function isUnconfirmed(refund: {
+  status: RefundStatus;
+  providerRef: string | null;
+  providerRequestedAt: Date | null;
+}): boolean {
+  return (
+    IN_FLIGHT.has(refund.status) &&
+    refund.providerRequestedAt != null &&
+    !hasProviderId(refund.providerRef)
+  );
+}
 
 export type PaystackRefundWebhookPayload = {
   event: string;
@@ -228,7 +246,8 @@ export class RefundsService {
    * cap before calling Paystack. Financial effects apply only on
    * provider-confirmed `refund.processed` settlement (TTW-013).
    * Eligibility is server-authoritative (TTW-041); clients must not invent it.
-   * Idempotent re-drive of an already-reserved row skips live matrix checks.
+   * A retry of the same key skips live matrix checks. A refund is sent to
+   * Paystack at most once (TTW-330): a retry only sends one that never left.
    */
   async initiateRefund(
     orderId: string,
@@ -268,22 +287,22 @@ export class RefundsService {
                 'Idempotency key already used with a different amount',
               );
             }
-            // Re-drive when still INITIATED (null / driving) or NEEDS_ATTENTION.
+            // The drive claim decides whether anything may still be sent.
             // Skip live policy: the row already reserved under the captured-value cap.
             if (
               existing.status === RefundStatus.INITIATED ||
               existing.status === RefundStatus.NEEDS_ATTENTION
             ) {
               if (existing.status === RefundStatus.NEEDS_ATTENTION) {
+                // Escalated by the stale sweep before it was ever sent.
                 await this.prisma.refund.updateMany({
                   where: {
                     id: existing.id,
                     status: RefundStatus.NEEDS_ATTENTION,
-                  },
-                  data: {
-                    status: RefundStatus.INITIATED,
                     providerRef: null,
+                    providerRequestedAt: null,
                   },
+                  data: { status: RefundStatus.INITIATED },
                 });
               }
               return this.driveProviderForReservedRefund(
@@ -444,17 +463,62 @@ export class RefundsService {
         );
       }
 
-      const prior = await tx.refund.findMany({
+      let prior = await tx.refund.findMany({
         where: {
           orderId,
           status: { in: [...IN_FLIGHT_OR_SUCCEEDED] },
         },
-        select: { amount: true },
+        select: {
+          id: true,
+          amount: true,
+          status: true,
+          providerRef: true,
+          providerRequestedAt: true,
+          createdAt: true,
+        },
       });
+      // TTW-330: a reservation abandoned before its send is retired, so that it
+      // can never leave after the refund that replaces it. The condition is
+      // re-checked under the row lock, so a send claimed meanwhile wins.
+      const abandoned = prior.filter(
+        (r) =>
+          IN_FLIGHT.has(r.status) &&
+          r.providerRef == null &&
+          r.providerRequestedAt == null &&
+          r.createdAt.getTime() < Date.now() - STALE_INITIATED_MS,
+      );
+      if (abandoned.length > 0) {
+        const ids = abandoned.map((r) => r.id);
+        const retired = await tx.refund.updateMany({
+          where: {
+            id: { in: ids },
+            status: { in: [...IN_FLIGHT] },
+            providerRef: null,
+            providerRequestedAt: null,
+          },
+          data: { status: RefundStatus.FAILED },
+        });
+        this.logger.warn(
+          `Retired ${retired.count} refund reservations never sent: ${ids.join(', ')}`,
+        );
+        prior = await tx.refund.findMany({
+          where: { orderId, status: { in: [...IN_FLIGHT_OR_SUCCEEDED] } },
+        });
+      }
       const committed = prior.reduce((sum, r) => sum + money(r.amount), 0);
       if (committed + amount > captured + 1e-9) {
         throw new BadRequestException(
           `Refund would exceed captured value: committed=${committed}, request=${amount}, captured=${captured}`,
+        );
+      }
+      // TTW-330: a new key could otherwise send the same intended refund again.
+      if (
+        prior.some(
+          (r) => IN_FLIGHT.has(r.status) && !hasProviderId(r.providerRef),
+        )
+      ) {
+        throw new BadRequestException(
+          'A refund on this order is not confirmed yet. Check the Paystack dashboard before starting another one.',
         );
       }
 
@@ -510,29 +574,45 @@ export class RefundsService {
         where: { id: refundId },
         include: { payment: true },
       });
+      const skip = { outcome: 'skip' as const, refund: row };
+      if (!IN_FLIGHT.has(row.status) || hasProviderId(row.providerRef)) {
+        return skip;
+      }
+      // Another request is calling Paystack right now.
       if (
-        row.status !== RefundStatus.INITIATED ||
-        (row.providerRef != null && !row.providerRef.startsWith('driving:'))
+        row.providerRef != null &&
+        row.updatedAt.getTime() >= Date.now() - STALE_INITIATED_MS
       ) {
-        return { skip: true as const, refund: row };
+        return skip;
       }
-      const staleDriving =
-        row.providerRef?.startsWith('driving:') &&
-        row.updatedAt.getTime() < Date.now() - STALE_INITIATED_MS;
-      if (row.providerRef?.startsWith('driving:') && !staleDriving) {
-        return { skip: true as const, refund: row };
+      if (row.providerRequestedAt != null) {
+        return { outcome: 'unconfirmed' as const, refund: row };
       }
+      if (row.status !== RefundStatus.INITIATED) {
+        return skip;
+      }
+      // Committed before the call, so even a crash cannot lead to a second send.
       await tx.refund.update({
         where: { id: refundId },
-        data: { providerRef: `driving:${refundId}` },
+        data: {
+          providerRef: `driving:${refundId}`,
+          providerRequestedAt: new Date(),
+        },
       });
       return {
-        skip: false as const,
+        outcome: 'send' as const,
         refund: { ...row, providerRef: `driving:${refundId}` },
       };
     });
 
-    if (claim.skip) {
+    if (claim.outcome === 'unconfirmed') {
+      this.observability.recordRefundSettlement('reused');
+      throw new ConflictException(
+        'This refund was already sent to Paystack and is not confirmed yet. It will not be sent again. Check the Paystack dashboard.',
+      );
+    }
+
+    if (claim.outcome === 'skip') {
       this.observability.recordRefundSettlement('reused');
       this.observability.recordRefund({
         outcome:
@@ -581,7 +661,7 @@ export class RefundsService {
                 ? RefundStatus.FAILED
                 : nextStatus,
         },
-        // Release the in-flight placeholder; the same idempotency key can re-drive.
+        // Release the in-flight placeholder; an operator resolves the refund.
         onConflictData: { providerRef: null },
         actorUserId,
       });
@@ -593,6 +673,18 @@ export class RefundsService {
         });
       }
       if (updated.count !== 1) {
+        // A webhook without the id moved the status during the call: keep the id.
+        await this.updateRefundOrFlagConflict({
+          refund,
+          providerRef: providerResult.providerRefundId,
+          guard: {
+            providerRef: drivingGuard.providerRef,
+            status: { in: [...IN_FLIGHT] },
+          },
+          data: { providerRef: providerResult.providerRefundId },
+          onConflictData: { providerRef: null },
+          actorUserId,
+        });
         return this.prisma.refund.findUniqueOrThrow({
           where: { id: refund.id },
         });
@@ -656,12 +748,12 @@ export class RefundsService {
           data: { providerRef: null },
         });
         this.logger.warn(
-          `Paystack refund transient failure for ${refund.id}: ${error.message}`,
+          `Paystack refund outcome unknown for ${refund.id}: ${error.message}`,
         );
         this.observability.recordRefund({ outcome: 'failure' });
         this.observability.recordRefundSettlement('provider_transient');
         throw new ConflictException(
-          'Refund provider is temporarily unavailable; retry the same request',
+          'Paystack did not confirm this refund. It may have gone through and will not be sent again. Check the Paystack dashboard.',
         );
       }
 
@@ -758,6 +850,17 @@ export class RefundsService {
       },
     });
     if (matches.length === 1) return matches[0];
+    // TTW-330: an event that carries an id no refund holds does not belong to a
+    // failed one: it goes to the refund sent and still waiting for its Paystack
+    // id. Without an id, or with any other mix, the match stays ambiguous.
+    const notRefused = matches.filter((r) => r.status !== RefundStatus.FAILED);
+    if (
+      data.id != null &&
+      notRefused.length === 1 &&
+      isUnconfirmed(notRefused[0])
+    ) {
+      return notRefused[0];
+    }
     if (matches.length > 1) {
       this.logger.error(
         `Ambiguous refund webhook match for txn=${txnRef} amount=${amountMajor}: ${matches.length} candidates`,
@@ -799,6 +902,8 @@ export class RefundsService {
       data: {
         status: next,
         providerRef,
+        // Paystack knows this refund, so it must never be sent (TTW-330).
+        providerRequestedAt: refund.providerRequestedAt ?? new Date(),
         transactionReference: payload.data.transaction_reference ?? undefined,
       },
       source: AuditSource.WEBHOOK,
@@ -1205,10 +1310,10 @@ export class RefundsService {
   }
 
   /**
-   * Clear stale driving: claims so retries can re-drive without releasing the
-   * captured-value cap. Ambiguous INITIATED (null providerRef) rows escalate to
-   * NEEDS_ATTENTION and remain in-flight for the cap until an operator or
-   * provider webhook resolves them (TTW-013 review 2).
+   * Clear stale driving: claims without releasing the captured-value cap.
+   * Ambiguous INITIATED (null providerRef) rows escalate to NEEDS_ATTENTION and
+   * remain in-flight for the cap until an operator or provider webhook resolves
+   * them (TTW-013 review 2).
    */
   async clearStaleDriveClaims(now = new Date()): Promise<number> {
     const cutoff = new Date(now.getTime() - STALE_INITIATED_MS);

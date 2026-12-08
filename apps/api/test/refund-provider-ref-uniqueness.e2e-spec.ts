@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { ConflictException, INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
@@ -322,22 +322,28 @@ describe('Refund provider id uniqueness (e2e)', () => {
         undefined,
         idempotencyKey,
       );
-      const retry = await refunds.initiateRefund(
-        other.order.id,
-        other.totalAmount,
-        RefundReasonCode.ADMIN_GOODWILL,
-        'retry',
-        undefined,
-        idempotencyKey,
-      );
+      // TTW-330: already sent to Paystack, so the retry must not send it again.
+      await expect(
+        refunds.initiateRefund(
+          other.order.id,
+          other.totalAmount,
+          RefundReasonCode.ADMIN_GOODWILL,
+          'retry',
+          undefined,
+          idempotencyKey,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      const retry = await prisma.refund.findUniqueOrThrow({
+        where: { idempotencyKey },
+      });
 
       expect(retry.id).toBe(first.id);
       expect(retry.status).toBe(RefundStatus.NEEDS_ATTENTION);
       expect(retry.providerRef).toBeNull();
-      expect(providerCall).toHaveBeenCalledTimes(2);
+      expect(providerCall).toHaveBeenCalledTimes(1);
       expect(
         providerCall.mock.calls.map(([input]) => input.idempotencyKey),
-      ).toEqual([idempotencyKey, idempotencyKey]);
+      ).toEqual([idempotencyKey]);
       expect(
         await prisma.refund.count({ where: { orderId: other.order.id } }),
       ).toBe(1);
@@ -361,7 +367,7 @@ describe('Refund provider id uniqueness (e2e)', () => {
       expect(ownerAfter).toEqual(owner.refund);
       expect(await ledgerRowsFor(owner.refund.id)).toBe(ownerLedgerBefore);
 
-      // One audit entry per conflicting attempt.
+      // One audit entry for the single conflicting attempt.
       const audits = await prisma.auditLog.findMany({
         where: {
           entityType: 'Refund',
@@ -369,7 +375,7 @@ describe('Refund provider id uniqueness (e2e)', () => {
           eventName: CONFLICT_EVENT,
         },
       });
-      expect(audits).toHaveLength(2);
+      expect(audits).toHaveLength(1);
     });
 
     it('lets exactly one of two concurrent initiations keep the id, then settles only that one', async () => {

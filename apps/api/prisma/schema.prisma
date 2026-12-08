@@ -2149,6 +2149,9 @@ model Refund {
   /// Original charge/transaction reference used when creating the refund.
   transactionReference String?
   status               RefundStatus @default(INITIATED)
+  /// Written just before the refund request leaves for Paystack. A refund that has
+  /// it is never sent again (TTW-330).
+  providerRequestedAt DateTime?
 
   currency CurrencyCode @default(NGN)
   amount   Decimal      @db.Decimal(10, 2)

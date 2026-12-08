@@ -63,6 +63,19 @@ Paystack sent a signed `charge.success` without `amount` or `currency`. Nothing 
 
 The order stays `PENDING_PAYMENT` with stock reserved only when it had not expired. The expiry job skips orders that still have an `INITIATED` payment, so an incomplete event on such an order stays stuck until step 3 or 4. This is an accepted risk of TTW-248; an automatic follow-up is proposed as a separate ticket. The e-mail and SMS alert is only sent once an admin has configured a notification route for the event `admin.payment.captured_on_cancelled_order`; none is seeded, so check that one exists.
 
+## Unconfirmed refund (TTW-330)
+
+A refund is sent to Paystack once. If no readable answer came back (timeout, 5xx, unreadable body, crash), it stays `INITIATED` or `NEEDS_ATTENTION` with no `providerRef`, counts as `tamiym_refund_settlement_total{outcome="provider_transient"}`, and no other refund is accepted on that order. It may or may not have reached Paystack.
+
+1. Open the transaction in the Paystack dashboard and look at its refunds.
+2. Paystack has the refund: nothing to send. Its `refund.*` webhook records the id and settles it; resend the event from the dashboard if it was missed.
+3. Paystack has no refund: make it **in the dashboard**, for the same amount. Its webhook settles the waiting row.
+4. No refund is wanted after all: there is no release action in the console yet; ask an engineer.
+
+Steps 2 and 3 do not work, and an engineer is needed, when: two refunds of the same amount on the transaction are waiting (old data), or the row was flagged `refund.provider_ref_conflict` in the audit log (the webhook goes to the refund that owns the id). The same applies to a webhook without `data.id` when a `FAILED` refund of the same amount exists on the transaction: the match is ambiguous and nothing is written.
+
+A reservation that never left (no `providerRequestedAt`) is retired as `FAILED` when the next refund is started on the order, 45 seconds or more after it.
+
 ## Verification
 
 - Settlement counters show expected `settled` / `duplicate` outcomes; `rejected`, `malformed` and `failed` at zero rate. A `malformed` outcome is a signed `charge.success` without amount or currency: the order stays `PENDING_PAYMENT` with stock reserved (the expiry job skips orders with an in-flight payment), so follow "Incomplete `charge.success`" above.

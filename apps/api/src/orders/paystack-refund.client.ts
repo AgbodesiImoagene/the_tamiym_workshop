@@ -12,7 +12,10 @@ export type PaystackCreateRefundResult = {
   currency: string;
 };
 
-/** Transient provider/network failure — keep INITIATED and let the admin retry. */
+/**
+ * Uncertain outcome: Paystack may or may not have accepted the refund. The row
+ * stays in flight and the request is never sent again (TTW-330).
+ */
 export class PaystackRefundTransientError extends Error {
   constructor(message: string) {
     super(message);
@@ -69,7 +72,7 @@ export class PaystackRefundClient {
       );
     }
 
-    if (response.status >= 500) {
+    if (response.status >= 500 || response.status === 408) {
       const err = (await response.json().catch(() => ({}))) as {
         message?: string;
       };
@@ -78,7 +81,7 @@ export class PaystackRefundClient {
       );
     }
 
-    const data = (await response.json().catch(() => ({}))) as {
+    const data = ((await response.json().catch(() => null)) ?? {}) as {
       status?: boolean;
       message?: string;
       data?: {
@@ -92,9 +95,15 @@ export class PaystackRefundClient {
       };
     };
 
-    if (!response.ok || !data.status || data.data?.id == null) {
+    // Only an explicit refusal is a failure (TTW-330).
+    if (!response.ok || data.status === false) {
       throw new BadRequestException(
         data.message ?? 'Paystack refund request failed',
+      );
+    }
+    if (data.status !== true || data.data?.id == null) {
+      throw new PaystackRefundTransientError(
+        `Unreadable Paystack refund answer (${response.status})`,
       );
     }
 

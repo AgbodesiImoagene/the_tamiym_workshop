@@ -113,7 +113,8 @@ export class AdminOrdersController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Provider transient failure — retry with same idempotency key',
+    description:
+      'Paystack did not confirm the refund; it is never sent a second time (check the Paystack dashboard)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
