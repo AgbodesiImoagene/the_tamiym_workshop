@@ -4,9 +4,16 @@ import { expect, e2eUsers, test } from '../fixtures/test';
  * TTW-312: the Admin team page lists admins only. These checks never change a role:
  * a role change revokes the target's sessions, which would break specs sharing seeded accounts.
  */
+/**
+ * TTW-318: the list is paged, newest first, and the shared test database holds hundreds of admins
+ * created by other suites. These checks therefore open the seeded e2e admins through the search
+ * instead of relying on where they fall in the list.
+ */
+const SEEDED_ADMINS = '/admin/team?q=e2e%40tamiym.test';
+
 test.describe('Admin team @comprehensive @admin', () => {
   test('lists admins only and protects the signed-in admin row', async ({ adminPage }) => {
-    await adminPage.goto('/admin/team');
+    await adminPage.goto(SEEDED_ADMINS);
     await expect(adminPage.getByRole('heading', { name: 'Admin team', level: 1 })).toBeVisible();
 
     const adminsTable = adminPage.getByRole('table');
@@ -16,7 +23,14 @@ test.describe('Admin team @comprehensive @admin', () => {
 
     const ownRow = adminsTable.getByRole('row').filter({ hasText: e2eUsers.admin.email });
     await expect(ownRow.getByText('(you)')).toBeVisible();
-    await expect(ownRow.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    // TTW-319: no row carries a removal button any more; the drawer of the own row never has one.
+    await expect(ownRow.getByRole('button', { name: 'Delete admin account' })).toHaveCount(0);
+    await ownRow.getByRole('button', { name: /^View details for / }).click();
+    await expect(
+      adminPage
+        .getByRole('dialog', { name: 'Admin details' })
+        .getByRole('button', { name: 'Delete admin account' })
+    ).toHaveCount(0);
   });
 });
 
@@ -29,9 +43,16 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       await new Promise((resolve) => setTimeout(resolve, 2500));
       await route.continue();
     });
-    await adminPage.goto('/admin/team');
+    // TTW-319: "Remove admin access" now lives in the details drawer of a row. The seeded admins
+    // are found by search: the shared test database holds hundreds of admins.
+    await adminPage.goto(SEEDED_ADMINS);
 
-    const removeButtons = adminPage.getByRole('button', { name: 'Remove admin access' });
+    // Open a drawer while the signed-in admin is still unknown.
+    const firstDetails = adminPage.getByRole('button', { name: /^View details for / }).first();
+    await firstDetails.click();
+    const drawer = adminPage.getByRole('dialog', { name: 'Admin details' });
+    await expect(drawer).toBeVisible();
+
     let violations = 0;
     await expect
       .poll(
@@ -40,7 +61,7 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
           const snapshot = await adminPage.evaluate(() => ({
             known: document.body.innerText.includes('(you)'),
             removes: Array.from(document.querySelectorAll('button')).filter((b) =>
-              (b.textContent ?? '').includes('Remove admin access')
+              (b.textContent ?? '').includes('Delete admin account')
             ).length,
           }));
           if (snapshot.known) return 'known';
@@ -51,12 +72,27 @@ test.describe('Admin team own-row protection @comprehensive @admin', () => {
       )
       .toBe('known');
     expect(violations).toBe(0);
+    await adminPage.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
 
+    // The signed-in admin's drawer never offers the removal.
     const adminsTable = adminPage.getByRole('table');
-    const ownRow = adminsTable.getByRole('row').filter({ hasText: e2eUsers.admin.email });
-    await expect(ownRow.getByRole('button', { name: 'Remove admin access' })).toHaveCount(0);
+    const ownRow = adminsTable.getByRole('row').filter({ hasText: '(you)' });
+    await ownRow.getByRole('button', { name: /^View details for / }).click();
+    // Wait for the drawer: an Escape sent before it opens is lost, and it then covers the table.
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Delete admin account' })).toHaveCount(0);
+    await adminPage.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+
     // Other admins become removable once we know who "you" are.
-    await expect(removeButtons.first()).toBeVisible();
+    const otherRow = adminsTable
+      .getByRole('row')
+      .filter({ has: adminPage.getByRole('button', { name: /^View details for / }) })
+      .filter({ hasNotText: '(you)' })
+      .first();
+    await otherRow.getByRole('button', { name: /^View details for / }).click();
+    await expect(drawer.getByRole('button', { name: 'Delete admin account' })).toBeVisible();
   });
 });
 
@@ -72,6 +108,6 @@ test.describe('Admin team: search @comprehensive @admin', () => {
 
     await box.fill('nobody-matches-this@tamiym.test');
     await adminPage.getByRole('button', { name: 'Search admins' }).click();
-    await expect(adminPage.getByText('No admin matches this search.')).toBeVisible();
+    await expect(adminPage.getByText('No admin matches these filters.')).toBeVisible();
   });
 });

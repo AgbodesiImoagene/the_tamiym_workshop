@@ -14,7 +14,7 @@ Status: **Implemented-unverified** (see `docs/00-package-state.md`).
 | Code               | Allows                                                      |
 | ------------------ | ----------------------------------------------------------- |
 | `admins.invite`    | Invite admins by email, list and revoke pending invitations |
-| `admins.manage`    | Change an admin's role; remove an admin's admin access      |
+| `admins.manage`    | Change an admin's role; delete an admin account (TTW-320)   |
 | `admins.reset_mfa` | Reset an admin's two-factor authentication                  |
 | `users.manage`     | Change the role of customers and organisers                 |
 | `roles.manage`     | Create, edit and delete custom roles                        |
@@ -26,13 +26,14 @@ Every other admin route (orders, refunds, payouts, catalogue, moderation, settin
 ## Rules (invariants)
 
 1. **Read per request.** Permissions come from the database on every request (no cache, not in the JWT): a role change applies to open sessions at once.
-2. **No escalation.** Nobody grants or assigns what they do not hold: creating or adding a permission to a role, inviting with a role, assigning a role. To change or demote an admin, the actor must also hold every permission of that admin's current role (nobody edits a more powerful admin).
-3. **Last role manager.** A change that would leave no active admin holding `roles.manage` is refused with 409 (editing a role, assigning another role, demoting an admin). All such changes take one Postgres advisory lock (`ADMIN_ROLE_CHANGE_LOCK_KEY`) before counting, so two concurrent changes cannot both pass.
-4. **Admin accounts cannot be erased** through the privacy flow (`PRIVACY_ADMIN_ACCOUNT`, 403): admin access is removed first through the role-change route, which enforces rule 3. Otherwise the last role manager could erase themself.
-5. **System roles** cannot be edited or deleted. A role in use (by an admin or a pending invitation) cannot be deleted.
-6. **Audit.** `admin.role.created|updated|deleted` and `admin.user.admin_role_assigned` record actor, target, before and after. Permission refusals log the permission code only (no PII).
-7. **The API is the authority.** The admin app hides what the admin cannot do, but never relies on it.
-8. **Route coverage.** `admin-route-permissions.spec.ts` lists every `@Roles(ADMIN)` route with its permission or `ANY_ADMIN`; it fails when a route has no decision or the decorator and the list disagree.
+2. **No escalation.** Nobody grants or assigns what they do not hold: creating or adding a permission to a role, inviting with a role, assigning a role. Nor does anyone act on something more powerful than themself: changing or deleting an admin, resetting their two-factor authentication, editing or deleting a role, revoking or replacing a pending invitation all require every permission of the role concerned.
+3. **Last role manager.** A change that would leave no active admin holding `roles.manage` is refused with 409 (editing a role, assigning another role, deleting an admin account). All such changes take one Postgres advisory lock (`ADMIN_ROLE_CHANGE_LOCK_KEY`) before counting, so two concurrent changes cannot both pass. Invitation creation, revocation and acceptance take the same lock, always before touching the invitation row.
+4. **Admin accounts cannot be erased** through the privacy flow (`PRIVACY_ADMIN_ACCOUNT`, 403): another admin deletes the account from the Admin team page, where rules 2 and 3 apply. A deleted account keeps no admin role.
+5. **Role names** are unique whatever their case.
+6. **System roles** cannot be edited or deleted. A role in use (by an admin or a pending invitation) cannot be deleted.
+7. **Audit.** `admin.role.created|updated|deleted` and `admin.user.admin_role_assigned` record actor, target, before and after. Permission refusals log the permission code only (no PII).
+8. **The API is the authority.** The admin app hides what the admin cannot do, but never relies on it.
+9. **Route coverage.** `admin-route-permissions.spec.ts` lists every `@Roles(ADMIN)` route with its permission or `ANY_ADMIN`; it fails when a route has no decision or the decorator and the list disagree.
 
 ## Adding a permission
 

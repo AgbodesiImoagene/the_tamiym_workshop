@@ -8,6 +8,7 @@ import {
   UserRole,
 } from '@tamiym/types';
 import { apiClient } from './api';
+import { TEAM_PAGE_SIZE } from './team-view';
 import type { PrintFiles, ProductPreview } from './print-files';
 
 export type AdminCampaignStatus = CampaignStatus | 'REVIEW';
@@ -621,6 +622,14 @@ export async function updateAdminUserRole(userId: string, role: UserRole, reason
   });
 }
 
+/**
+ * TTW-320: removing an admin deletes their account (the API frees the email address and signs the
+ * person out everywhere). It never turns an admin into another role.
+ */
+export async function deleteAdminAccount(userId: string) {
+  return apiClient.delete<{ deleted: true }>(`/admin/users/admins/${encodeURIComponent(userId)}`);
+}
+
 export interface AdminUsersPage {
   items: AdminDirectoryUser[];
   total: number;
@@ -645,6 +654,55 @@ export async function getAdminUsersPage(params: {
   return apiClient.get<AdminUsersPage>(`/admin/users/page?${sp.toString()}`);
 }
 
+/** TTW-318: row of the Admin team table (`GET /admin/users/admins`). */
+export interface AdminTeamMember {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  status: string;
+  createdAt: string;
+  emailVerifiedAt: string | null;
+  lastLoginAt: string | null;
+  /** True once the admin has set up two-factor authentication. */
+  mfaEnabled: boolean;
+  /** TTW-317: what the admin may do. */
+  adminRole: { id: string; name: string } | null;
+}
+
+export interface AdminTeamPage {
+  items: AdminTeamMember[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+function teamPageQuery(params: {
+  page: number;
+  limit?: number;
+  q?: string;
+  status?: string;
+}): string {
+  const sp = new URLSearchParams({
+    page: String(params.page),
+    limit: String(params.limit ?? TEAM_PAGE_SIZE),
+  });
+  if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.status) sp.set('status', params.status);
+  return sp.toString();
+}
+
+/** TTW-318: one page of admins (the Admins tab). */
+export async function getAdminsPage(params: {
+  page: number;
+  q?: string;
+  status?: 'ACTIVE' | 'SUSPENDED';
+}) {
+  return apiClient.get<AdminTeamPage>(`/admin/users/admins?${teamPageQuery(params)}`);
+}
+
 /**
  * TTW-316: admin invitations (API: TTW-315). Row of `GET /admin/admin-invitations`: pending,
  * unexpired invitations, newest first. The token and its digest are never returned.
@@ -667,6 +725,31 @@ export interface CreateAdminInvitationInput {
   lastName: string;
   reason: string;
   adminRoleId: string;
+}
+
+/** TTW-318: row of `GET /admin/admin-invitations/page`: an invitation plus whether its link still works. */
+export interface AdminInvitationRow extends AdminInvitation {
+  status: 'PENDING' | 'EXPIRED';
+}
+
+export interface AdminInvitationsPage {
+  items: AdminInvitationRow[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+/** TTW-318: one page of invitations (the Invitations tab), pending and expired. */
+export async function getAdminInvitationsPage(params: {
+  page: number;
+  limit?: number;
+  q?: string;
+  status?: 'PENDING' | 'EXPIRED';
+}) {
+  return apiClient.get<AdminInvitationsPage>(
+    `/admin/admin-invitations/page?${teamPageQuery(params)}`
+  );
 }
 
 export async function createAdminInvitation(input: CreateAdminInvitationInput) {

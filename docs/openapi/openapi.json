@@ -5670,6 +5670,191 @@
         ]
       }
     },
+    "/v1/admin/admin-invitations/page": {
+      "get": {
+        "description": "The Invitations tab of the Admin team page: pending and expired invitations, newest first (ties broken by id). Searchable by email or name; `status=PENDING` or `EXPIRED` narrows it. An expired invitation can be re-sent with `POST /admin/admin-invitations` for the same address. No tokens.",
+        "operationId": "AdminInvitationsController_listPage",
+        "parameters": [
+          {
+            "description": "Email or name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "PENDING: the link still works. EXPIRED: the 3-day link has run out. Omit for both.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "EXPIRED",
+                "PENDING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "adminRole": {
+                            "description": "Role the invitee receives on acceptance",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "createdAt": {
+                            "description": "When the latest invitation to this address was sent.",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "email": {
+                            "example": "new.admin@example.com",
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invitedBy": {
+                            "nullable": true,
+                            "properties": {
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "lastName": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "EXPIRED",
+                              "PENDING"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "adminRole",
+                          "createdAt",
+                          "email",
+                          "expiresAt",
+                          "firstName",
+                          "id",
+                          "invitedBy",
+                          "lastName",
+                          "reason",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page: `{ items, total, page, limit, totalPages }`. Items are the invitation view plus `status` (PENDING or EXPIRED)."
+          },
+          "400": {
+            "description": "Invalid status, page or limit"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List admin invitations, one page at a time",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/admin-invitations/{id}": {
       "delete": {
         "description": "Deletes the invitation. Its link stops working at once.",
@@ -15428,6 +15613,261 @@
         ]
       }
     },
+    "/v1/admin/users/admins": {
+      "get": {
+        "description": "The Admin team page. Only ADMIN accounts that are not deleted, newest first (ties broken by id). Searchable by email or name; filterable by ACTIVE or SUSPENDED.",
+        "operationId": "AdminUsersController_listAdmins",
+        "parameters": [
+          {
+            "description": "Email or name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "adminRole": {
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "emailVerifiedAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastLoginAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "type": "string"
+                          },
+                          "mfaEnabled": {
+                            "type": "boolean"
+                          },
+                          "role": {
+                            "enum": [
+                              "ADMIN"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "ACTIVE",
+                              "SUSPENDED"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "adminRole",
+                          "createdAt",
+                          "email",
+                          "emailVerifiedAt",
+                          "firstName",
+                          "id",
+                          "lastLoginAt",
+                          "lastName",
+                          "mfaEnabled",
+                          "role",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page: `{ items, total, page, limit, totalPages }`. Items have the fields of `GET /admin/users` plus `lastLoginAt` (null when the admin has never signed in) and `mfaEnabled` (true once two-factor authentication is set up). No secret is ever returned."
+          },
+          "400": {
+            "description": "Invalid status, page or limit"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List admin accounts, one page at a time (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/admins/{id}": {
+      "delete": {
+        "description": "TTW-320: removing an admin deletes their account. The row stays as an anonymised tombstone (audit rows keep working), the email address is freed so the person can be invited again, every session is revoked and every credential removed. Never deletes a customer or an organiser.",
+        "operationId": "AdminUsersController_deleteAdmin",
+        "parameters": [
+          {
+            "description": "Id of the ADMIN account to delete",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why this admin account is deleted (kept in the audit log). Optional; 10 to 500 characters when given.",
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 10,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "deleted": {
+                      "example": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Account deleted"
+          },
+          "400": {
+            "description": "Invalid reason (shorter than 10 characters); your own account; not an admin account; or the last admin who can sign in"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `admins.manage`, or the admin holds permissions you do not"
+          },
+          "404": {
+            "description": "Account not found or already deleted"
+          },
+          "409": {
+            "description": "The account also holds customer data (orders, campaigns, payouts or designs), or deleting it would leave nobody able to manage roles"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete an admin account (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/users/page": {
       "get": {
         "operationId": "AdminUsersController_listPage",
@@ -15619,7 +16059,7 @@
             "description": "Updated user"
           },
           "400": {
-            "description": "Bad request: last admin, missing or invalid reason, or the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations)"
+            "description": "Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), or an admin account (refused: delete it with DELETE /admin/users/admins/{id})"
           },
           "401": {
             "description": "Unauthorized"

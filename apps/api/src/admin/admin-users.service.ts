@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   ForbiddenException,
+  ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,6 +15,7 @@ import {
   missingPermissions,
 } from '../auth/admin-permissions';
 import {
+  ADMIN_ROLE_CHANGE_LOCK_KEY,
   assertAnotherRoleManagerRemains,
   lockAdminRoleChanges,
 } from './admin-roles.service';
@@ -24,6 +27,18 @@ import {
   UserRole,
 } from '../generated/prisma/enums';
 import { UserStatus } from '../generated/prisma/client';
+import { UserAvatarService } from '../users/user-avatar.service';
+import {
+  deleteLoginCredentialsTx,
+  tombstoneUserRowTx,
+} from '../privacy/user-tombstone';
+
+/**
+ * TTW-320: serialises every deletion of an admin account, so two admins removing each other at
+ * the same moment cannot both pass the "another active admin remains" check. It is the same lock
+ * as role changes (TTW-317), so a deletion and a role change cannot both pass the last-holder rule.
+ */
+export const ADMIN_ACCOUNT_DELETE_LOCK_KEY = ADMIN_ROLE_CHANGE_LOCK_KEY;
 
 const ADMIN_USER_LIST_SELECT = {
   id: true,
@@ -36,6 +51,12 @@ const ADMIN_USER_LIST_SELECT = {
   emailVerifiedAt: true,
   adminRole: { select: { id: true, name: true } },
 } as const;
+
+/** Row of the Admin team page: the usual list fields plus sign-in and two-factor state. */
+export type AdminTeamRow = AdminUserListRow & {
+  lastLoginAt: Date | null;
+  mfaEnabled: boolean;
+};
 
 export type AdminUserListRow = {
   id: string;
@@ -52,13 +73,82 @@ export type AdminUserListRow = {
 
 @Injectable()
 export class AdminUsersService {
+  private readonly logger = new Logger(AdminUsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly adminMfa: AdminMfaService,
     private readonly organizerApplications: OrganizerApplicationsService,
     private readonly permissions: AdminPermissionsService,
+    private readonly userAvatars: UserAvatarService,
   ) {}
+
+  /**
+   * TTW-318: one page of ADMIN accounts (never DELETED), for the Admin team page. Only the date
+   * the second factor was enabled is read from the MFA credential, never a secret.
+   */
+  async listAdminsPage(query: {
+    q?: string;
+    status?: UserStatus;
+    page?: number;
+    limit?: number;
+  }) {
+    const limit = Math.min(
+      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
+      50,
+    );
+    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
+    const trimmed = query.q?.trim();
+    const where = {
+      role: UserRole.ADMIN,
+      status:
+        query.status === UserStatus.ACTIVE ||
+        query.status === UserStatus.SUSPENDED
+          ? query.status
+          : { not: UserStatus.DELETED },
+      ...(trimmed
+        ? {
+            OR: [
+              { email: { contains: trimmed, mode: 'insensitive' as const } },
+              {
+                firstName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+              {
+                lastName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: {
+          ...ADMIN_USER_LIST_SELECT,
+          lastLoginAt: true,
+          adminMfaCredential: { select: { enabledAt: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    const items: AdminTeamRow[] = rows.map(
+      ({ adminMfaCredential, ...rest }) => ({
+        ...rest,
+        mfaEnabled: adminMfaCredential?.enabledAt != null,
+      }),
+    );
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
+  }
 
   /** TTW-313: one page of customers and organisers (never ADMIN, never DELETED). */
   async listUsersPage(query: {
@@ -177,53 +267,14 @@ export class AdminUsersService {
       return target;
     }
 
+    // TTW-320: an admin is never downgraded to a leftover customer account; the account is deleted.
     if (target.role === UserRole.ADMIN) {
-      const adminCount = await this.prisma.user.count({
-        where: {
-          role: UserRole.ADMIN,
-          status: { not: UserStatus.DELETED },
-        },
-      });
-      if (adminCount <= 1) {
-        throw new BadRequestException(
-          'Cannot change role: this is the only admin account. Invite another admin first.',
-        );
-      }
-    }
-
-    // TTW-317: removing admin access is admin management, not user management.
-    const actorHeld =
-      target.role === UserRole.ADMIN
-        ? await this.permissions.forUser(actorUserId)
-        : null;
-    if (actorHeld && !actorHeld.has('admins.manage')) {
-      throw new ForbiddenException('You may not change the role of an admin');
+      throw new BadRequestException(
+        'An admin account cannot be turned into another role. Delete the admin account from the Admin team page instead.',
+      );
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (target.role === UserRole.ADMIN && actorHeld) {
-        await lockAdminRoleChanges(tx);
-        const targetRole = await tx.user.findUnique({
-          where: { id: targetUserId },
-          select: {
-            adminRole: {
-              select: { permissions: { select: { permission: true } } },
-            },
-          },
-        });
-        const codes =
-          targetRole?.adminRole?.permissions.map((p) => p.permission) ?? [];
-        if (missingPermissions(actorHeld, codes).length > 0) {
-          throw new ForbiddenException(
-            'You cannot demote an admin whose role has permissions you do not hold',
-          );
-        }
-        if (codes.includes(ROLE_MANAGEMENT_PERMISSION)) {
-          await assertAnotherRoleManagerRemains(tx, {
-            exceptUserId: targetUserId,
-          });
-        }
-      }
       if (target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER) {
         await this.organizerApplications.ensureApprovedApplicationForOverride(
           tx,
@@ -237,10 +288,7 @@ export class AdminUsersService {
 
       const row = await tx.user.update({
         where: { id: targetUserId },
-        data: {
-          role: newRole,
-          ...(target.role === UserRole.ADMIN ? { adminRoleId: null } : {}),
-        },
+        data: { role: newRole },
         select: ADMIN_USER_LIST_SELECT,
       });
       await tx.authToken.deleteMany({
@@ -275,6 +323,149 @@ export class AdminUsersService {
     });
 
     return updated;
+  }
+
+  /**
+   * TTW-320: removes an admin by deleting their account (soft deletion: the row stays as a
+   * tombstone so audit entries and `invitedBy` links keep pointing at something). The real email
+   * address is freed, so the person can be invited again; every session is revoked and every
+   * credential removed, so they cannot sign in on either surface.
+   *
+   * Guards, all checked under one advisory lock so two simultaneous removals cannot empty the team:
+   * not yourself, only ADMIN accounts, only with `admins.manage` and never an admin more powerful
+   * than the actor, never the last active admin or last holder of `roles.manage`, and nothing that carries
+   * customer data (orders, campaigns, payouts, designs: admins promoted before TTW-316 may have some).
+   *
+   * @throws NotFoundException (404) when the account does not exist or is already deleted
+   * @throws BadRequestException (400) for yourself, a non-admin account, or the last active admin
+   * @throws ForbiddenException (403) when the actor may not remove this admin
+   * @throws ConflictException (409) when the account owns customer data, or nobody else could manage roles
+   */
+  async deleteAdmin(
+    actorUserId: string,
+    actorRole: UserRole,
+    targetUserId: string,
+    reason?: string,
+  ): Promise<{ deleted: true }> {
+    const erasedAvatarKey = await this.prisma.$transaction(async (tx) => {
+      await lockAdminRoleChanges(tx);
+
+      const target = await tx.user.findFirst({
+        where: { id: targetUserId, status: { not: UserStatus.DELETED } },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+          adminRole: {
+            select: { permissions: { select: { permission: true } } },
+          },
+        },
+      });
+      if (!target) throw new NotFoundException('User not found');
+      if (target.id === actorUserId) {
+        throw new BadRequestException(
+          'You cannot delete your own account here. Ask another admin to do it.',
+        );
+      }
+      if (target.role !== UserRole.ADMIN) {
+        throw new BadRequestException(
+          'Only admin accounts can be deleted from the Admin team page.',
+        );
+      }
+      // TTW-317: removing an admin is `admins.manage`, and never of someone more powerful.
+      // Read under the lock: the actor may have been demoted or removed while waiting for it.
+      const held = await this.permissions.forUser(actorUserId, tx);
+      const targetCodes =
+        target.adminRole?.permissions.map((p) => p.permission) ?? [];
+      if (
+        !held.has('admins.manage') ||
+        missingPermissions(held, targetCodes).length > 0
+      ) {
+        throw new ForbiddenException(
+          'You cannot remove an admin whose role has permissions you do not hold',
+        );
+      }
+      if (target.status === UserStatus.ACTIVE) {
+        const otherActiveAdmins = await tx.user.count({
+          where: {
+            role: UserRole.ADMIN,
+            status: UserStatus.ACTIVE,
+            id: { not: targetUserId },
+          },
+        });
+        if (otherActiveAdmins === 0) {
+          throw new BadRequestException(
+            'Cannot delete this account: this is the last admin who can sign in. Invite another admin first.',
+          );
+        }
+      }
+
+      if (targetCodes.includes(ROLE_MANAGEMENT_PERMISSION)) {
+        await assertAnotherRoleManagerRemains(tx, {
+          exceptUserId: targetUserId,
+        });
+      }
+
+      const [orders, campaigns, payouts, designs] = await Promise.all([
+        tx.order.count({ where: { userId: targetUserId } }),
+        tx.campaign.count({ where: { organizerId: targetUserId } }),
+        tx.payout.count({ where: { recipientUserId: targetUserId } }),
+        tx.design.count({ where: { userId: targetUserId } }),
+      ]);
+      if (orders + campaigns + payouts + designs > 0) {
+        throw new ConflictException({
+          message:
+            'This admin account also holds customer data (orders, campaigns, payouts or designs), so it is not deleted automatically.',
+          orders,
+          campaigns,
+          payouts,
+          designs,
+        });
+      }
+
+      // Same order as the privacy erasure: disable sign-in first, then close every way back in.
+      const avatarKey = await tombstoneUserRowTx(tx, targetUserId);
+      await tx.authSession.updateMany({
+        where: { userId: targetUserId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await deleteLoginCredentialsTx(tx, targetUserId);
+
+      await this.audit.log(
+        {
+          eventName: 'admin.user.deleted',
+          action: AuditAction.DELETE,
+          entityType: 'User',
+          entityId: targetUserId,
+          actorUserId,
+          actorRole,
+          targetType: 'User',
+          targetId: targetUserId,
+          before: { role: UserRole.ADMIN, status: target.status },
+          after: { status: UserStatus.DELETED },
+          // Never the email address: the audit trail keeps the id and the reason only.
+          metadata: { reason: reason ?? null },
+          note: 'Admin account deleted',
+          source: AuditSource.ADMIN_API,
+        },
+        tx,
+      );
+      return avatarKey;
+    });
+
+    // The object store is outside the transaction: a failure here must not undo the deletion.
+    if (erasedAvatarKey) {
+      try {
+        await this.userAvatars.purgeObject(erasedAvatarKey);
+      } catch (error) {
+        this.logger.warn(
+          `Could not delete the profile picture of deleted admin ${targetUserId}: ${
+            error instanceof Error ? error.message : 'unknown error'
+          }`,
+        );
+      }
+    }
+    return { deleted: true };
   }
 
   /** Clear MFA for an ADMIN user and revoke their sessions (audited). */

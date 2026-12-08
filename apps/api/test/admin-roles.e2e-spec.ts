@@ -1,6 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
 import {
@@ -18,7 +22,12 @@ import {
   SUPER_ADMIN_ROLE_ID,
   SYSTEM_ADMIN_ROLES,
 } from '../src/auth/admin-permissions';
-import { assertAnotherRoleManagerRemains } from '../src/admin/admin-roles.service';
+import {
+  ADMIN_ROLE_CHANGE_LOCK_KEY,
+  assertAnotherRoleManagerRemains,
+  lockAdminRoleChanges,
+} from '../src/admin/admin-roles.service';
+import { JOB_ADMIN_INVITATION_EMAIL, MAIL_QUEUE_NAME } from '../src/constants';
 
 const PASSWORD = 'Str0ng!Passw0rd';
 
@@ -34,11 +43,18 @@ describe('Admin roles and permissions (TTW-317)', () => {
   const roleIds: string[] = [];
   const emails: string[] = [];
   let counter = 0;
+  let mailAdd: jest.SpyInstance;
 
   beforeAll(async () => {
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     authService = app.get(AuthService);
+    mailAdd = jest
+      .spyOn(
+        app.get<Queue>(getQueueToken(MAIL_QUEUE_NAME), { strict: false }),
+        'add',
+      )
+      .mockResolvedValue({} as never);
   });
 
   // The accept route has a small per-IP budget shared with the other suites.
@@ -139,17 +155,47 @@ describe('Admin roles and permissions (TTW-317)', () => {
       }
     });
 
-    it('gave every admin that existed before it the Super admin role', async () => {
-      const seeded = await prisma.user.findMany({
-        where: {
-          role: UserRole.ADMIN,
-          email: { endsWith: '.e2e@tamiym.test' },
-        },
-        select: { email: true, adminRoleId: true },
+    it('gives an admin without a role the Super admin role, and nobody else', async () => {
+      const sql = readFileSync(
+        join(
+          __dirname,
+          '../prisma/migrations/20261205131513_ttw317_admin_roles/migration.sql',
+        ),
+        'utf8',
+      );
+      const backfill = /UPDATE "users" SET "adminRoleId"[^;]+;/.exec(sql)?.[0];
+      expect(backfill).toBeDefined();
+      const make = (role: UserRole, adminRoleId: string | null) => ({
+        email: freshEmail('backfill'),
+        role,
+        adminRoleId,
+        status: UserStatus.ACTIVE,
+        firstName: 'Back',
+        lastName: 'Fill',
       });
-      for (const admin of seeded) {
-        expect(admin.adminRoleId).toBe(SUPER_ADMIN_ROLE_ID);
-      }
+      const rollback = new Error('rollback');
+
+      // Replayed on the real tables, then rolled back: the shared database is left as it was.
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const old = await tx.user.create({
+            data: make(UserRole.ADMIN, null),
+          });
+          const manager = await tx.user.create({
+            data: make(UserRole.ADMIN, ADMIN_MANAGER_ROLE_ID),
+          });
+          const customer = await tx.user.create({
+            data: make(UserRole.CUSTOMER, null),
+          });
+          await tx.$executeRawUnsafe(backfill!);
+          const roleOf = async (id: string) =>
+            (await tx.user.findUniqueOrThrow({ where: { id } })).adminRoleId;
+          expect(await roleOf(old.id)).toBe(SUPER_ADMIN_ROLE_ID);
+          expect(await roleOf(manager.id)).toBe(ADMIN_MANAGER_ROLE_ID);
+          expect(await roleOf(customer.id)).toBeNull();
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
     });
   });
 
@@ -261,6 +307,25 @@ describe('Admin roles and permissions (TTW-317)', () => {
         where: { email },
       });
       expect(stored?.adminRoleId).toBe(ADMIN_MANAGER_ROLE_ID);
+
+      const calls = mailAdd.mock.calls as Array<
+        [string, { to: string; inviteUrl?: string }]
+      >;
+      const mail = calls.find(
+        ([job, data]) =>
+          job === JOB_ADMIN_INVITATION_EMAIL && data.to === email,
+      );
+      const token = new URL(mail![1].inviteUrl!).hash.replace('#token=', '');
+      await http()
+        .post('/v1/auth/admin/accept-invitation')
+        .set('Origin', 'http://localhost:3003')
+        .send({ token, password: PASSWORD })
+        .expect(200);
+      const created = await prisma.user.findUniqueOrThrow({
+        where: { email },
+      });
+      userIds.push(created.id);
+      expect(created.adminRoleId).toBe(ADMIN_MANAGER_ROLE_ID);
     });
 
     it("refuses to assign a role the actor does not fully hold, or to touch a more powerful admin's role", async () => {
@@ -511,6 +576,42 @@ describe('Admin roles and permissions (TTW-317)', () => {
           throw new Rollback();
         }),
       ).rejects.toBeInstanceOf(Rollback);
+    });
+
+    it('a role assignment waits for the role-change lock before checking the rule', async () => {
+      const actor = await createAdmin(SUPER_ADMIN_ROLE_ID);
+      const target = await createAdmin(SUPER_ADMIN_ROLE_ID);
+      let pending: Promise<{ status: number }> | undefined;
+
+      await prisma.$transaction(
+        async (tx) => {
+          await lockAdminRoleChanges(tx);
+          let settled = false;
+          pending = http()
+            .put(`/v1/admin/admins/${target.id}/role`)
+            .set(as(actor))
+            .send({ roleId: ADMIN_MANAGER_ROLE_ID })
+            .then((res) => {
+              settled = true;
+              return res;
+            });
+          // Ask Postgres itself whether the request is queued behind the lock we hold.
+          let waiting = 0;
+          for (let i = 0; i < 200 && waiting === 0 && !settled; i += 1) {
+            const [row] = await prisma.$queryRaw<Array<{ waiting: number }>>`
+              SELECT count(*)::int AS waiting FROM pg_locks
+              WHERE locktype = 'advisory' AND NOT granted
+                AND objid = ${ADMIN_ROLE_CHANGE_LOCK_KEY}::int::oid`;
+            waiting = row.waiting;
+            if (waiting === 0) await new Promise((r) => setTimeout(r, 25));
+          }
+          expect(settled).toBe(false);
+          expect(waiting).toBe(1);
+        },
+        { timeout: 20_000 },
+      );
+
+      expect((await pending!).status).toBe(200);
     });
 
     it('is satisfied while another active admin holds it', async () => {

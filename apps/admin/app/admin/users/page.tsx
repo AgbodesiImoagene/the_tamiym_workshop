@@ -1,6 +1,7 @@
 'use client';
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { getAdminUsersPage, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
 import { UserRole } from '@tamiym/types';
 import {
@@ -40,6 +41,7 @@ function roleLabel(role: UserRole) {
 
 export default function AdminUsersPage() {
   const queryClient = useQueryClient();
+  const permissions = useMyAdminPermissions();
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
@@ -280,7 +282,8 @@ export default function AdminUsersPage() {
                               {formatAdminDate(u.createdAt)}
                             </TableCell>
                             <TableCell className="px-4 py-3 text-right align-top">
-                              {u.role !== UserRole.CUSTOMER ? null : promoting ? (
+                              {u.role !== UserRole.CUSTOMER ||
+                              !permissions.can('users.manage') ? null : promoting ? (
                                 <div className="flex items-center justify-end gap-2">
                                   <Button
                                     type="button"

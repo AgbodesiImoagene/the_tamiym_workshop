@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -33,6 +34,7 @@ import {
   ADMIN_INVITATION_THROTTLE_TTL_MS,
 } from '../constants';
 import { CreateAdminInvitationDto } from './dto/create-admin-invitation.dto';
+import { ListAdminInvitationsPageQueryDto } from './dto/list-admin-invitations-page-query.dto';
 
 const INVITATION_SCHEMA = {
   type: 'object',
@@ -146,6 +148,50 @@ export class AdminInvitationsController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   list(@CurrentUser() actor: RequestUser) {
     return this.invitations.list(actor);
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'List admin invitations, one page at a time',
+    description:
+      'The Invitations tab of the Admin team page: pending and expired invitations, newest first (ties broken by id). Searchable by email or name; `status=PENDING` or `EXPIRED` narrows it. An expired invitation can be re-sent with `POST /admin/admin-invitations` for the same address. No tokens.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page: `{ items, total, page, limit, totalPages }`. Items are the invitation view plus `status` (PENDING or EXPIRED).',
+    schema: {
+      type: 'object',
+      required: ['items', 'total', 'page', 'limit', 'totalPages'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: [...INVITATION_SCHEMA.required, 'status'],
+            properties: {
+              ...INVITATION_SCHEMA.properties,
+              status: { type: 'string', enum: ['PENDING', 'EXPIRED'] },
+            },
+          },
+        },
+        total: { type: 'integer' },
+        page: { type: 'integer' },
+        limit: { type: 'integer' },
+        totalPages: { type: 'integer' },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'Invalid status, page or limit' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  listPage(
+    @CurrentUser() actor: RequestUser,
+    @Query() query: ListAdminInvitationsPageQueryDto,
+  ) {
+    return this.invitations.listPage(actor, query);
   }
 
   @Delete(':id')

@@ -133,12 +133,27 @@ export default function AdminRolesPage() {
           <CardHeader>
             <CardTitle>Roles</CardTitle>
             <CardDescription>
-              {canManageRoles
-                ? 'You can create roles with permissions you hold yourself.'
-                : "You don't have access to edit roles. You can see what each role allows."}
+              {permissions.isLoading
+                ? 'Checking what you may do…'
+                : permissions.isError
+                  ? 'Could not load your permissions, so editing is unavailable for now.'
+                  : canManageRoles
+                    ? 'You can create roles with permissions you hold yourself.'
+                    : "You don't have access to edit roles. You can see what each role allows."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {permissions.isError ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-lg"
+                onClick={() => void permissions.refetch()}
+              >
+                Retry permissions
+              </Button>
+            ) : null}
             {rolesQuery.isError ? (
               <div className="space-y-2">
                 <p className="text-sm text-red-600">Could not load roles.</p>
@@ -178,7 +193,9 @@ export default function AdminRolesPage() {
                         {role.adminCount === 1 ? 'admin' : 'admins'}
                       </div>
                     </div>
-                    {canManageRoles && !role.isSystem ? (
+                    {canManageRoles &&
+                    !role.isSystem &&
+                    canGiveRole(permissions.held, role.permissions) ? (
                       confirmDeleteId === role.id ? (
                         <div className="flex items-center gap-2">
                           <Button

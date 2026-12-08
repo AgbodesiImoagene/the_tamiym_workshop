@@ -36,6 +36,7 @@ describe('AdminRolesService (TTW-317)', () => {
     prisma = {
       adminRole: {
         findMany: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -127,6 +128,22 @@ describe('AdminRolesService (TTW-317)', () => {
     });
   });
 
+  it('treats role names as unique whatever their case', async () => {
+    prisma.adminRole.findFirst.mockResolvedValue({ id: 'other' });
+    prisma.adminRole.findUnique.mockResolvedValue(roleRow());
+    await expect(
+      service.create(actor, {
+        name: 'super ADMIN',
+        permissions: ['admins.invite'],
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.update(actor, 'r1', { name: 'super ADMIN' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.adminRole.create).not.toHaveBeenCalled();
+    expect(prisma.adminRole.update).not.toHaveBeenCalled();
+  });
+
   describe('update', () => {
     it('404s on an unknown role and refuses system roles', async () => {
       prisma.adminRole.findUnique.mockResolvedValueOnce(null);
@@ -215,6 +232,16 @@ describe('AdminRolesService (TTW-317)', () => {
   });
 
   describe('remove', () => {
+    it('refuses to delete a role carrying permissions the actor does not hold', async () => {
+      prisma.adminRole.findUnique.mockResolvedValue(
+        roleRow({ permissions: [{ permission: 'admins.manage' }] }),
+      );
+      await expect(service.remove(actor, 'r1')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.adminRole.delete).not.toHaveBeenCalled();
+    });
+
     it('refuses system roles, roles in use, and deletes an unused custom role with an audit', async () => {
       prisma.adminRole.findUnique.mockResolvedValueOnce(null);
       await expect(service.remove(actor, 'x')).rejects.toBeInstanceOf(

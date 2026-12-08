@@ -4,7 +4,11 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { AdminUsersService } from './admin-users.service';
+import {
+  ADMIN_ACCOUNT_DELETE_LOCK_KEY,
+  AdminUsersService,
+} from './admin-users.service';
+import { ADMIN_ROLE_CHANGE_LOCK_KEY } from './admin-roles.service';
 import { TokenType, UserRole } from '../generated/prisma/enums';
 import { UserStatus } from '../generated/prisma/client';
 
@@ -18,11 +22,19 @@ describe('AdminUsersService', () => {
       count: jest.Mock;
       update: jest.Mock;
     };
-    $executeRaw: jest.Mock;
     authToken: { deleteMany: jest.Mock };
     authSession: { updateMany: jest.Mock };
+    adminMfaRecoveryCode: { deleteMany: jest.Mock };
+    adminMfaCredential: { deleteMany: jest.Mock };
+    userOAuthAccount: { deleteMany: jest.Mock };
+    order: { count: jest.Mock };
+    campaign: { count: jest.Mock };
+    payout: { count: jest.Mock };
+    design: { count: jest.Mock };
+    $executeRaw: jest.Mock;
     $transaction: jest.Mock;
   };
+  let avatars: { purgeObject: jest.Mock };
   let audit: { log: jest.Mock };
   let permissions: { forUser: jest.Mock };
   let organizerApplications: {
@@ -34,15 +46,20 @@ describe('AdminUsersService', () => {
       user: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
-        findUnique: jest.fn().mockResolvedValue({
-          adminRole: { permissions: [{ permission: 'admins.manage' }] },
-        }),
+        findUnique: jest.fn().mockResolvedValue({ avatarKey: null }),
         count: jest.fn(),
         update: jest.fn(),
       },
-      $executeRaw: jest.fn().mockResolvedValue(1),
       authToken: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       authSession: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+      adminMfaRecoveryCode: { deleteMany: jest.fn().mockResolvedValue({}) },
+      adminMfaCredential: { deleteMany: jest.fn().mockResolvedValue({}) },
+      userOAuthAccount: { deleteMany: jest.fn().mockResolvedValue({}) },
+      order: { count: jest.fn().mockResolvedValue(0) },
+      campaign: { count: jest.fn().mockResolvedValue(0) },
+      payout: { count: jest.fn().mockResolvedValue(0) },
+      design: { count: jest.fn().mockResolvedValue(0) },
+      $executeRaw: jest.fn().mockResolvedValue(undefined),
       $transaction: jest.fn((fn: (tx: typeof prisma) => Promise<unknown>) =>
         fn(prisma),
       ),
@@ -53,6 +70,7 @@ describe('AdminUsersService', () => {
         .fn()
         .mockResolvedValue(new Set(['admins.manage', 'roles.manage'])),
     };
+    avatars = { purgeObject: jest.fn().mockResolvedValue(undefined) };
     organizerApplications = {
       ensureApprovedApplicationForOverride: jest
         .fn()
@@ -66,7 +84,130 @@ describe('AdminUsersService', () => {
       } as never,
       organizerApplications as never,
       permissions as never,
+      avatars as never,
     );
+  });
+
+  describe('listAdminsPage (TTW-318)', () => {
+    const adminRow = {
+      id: 'a1',
+      email: 'boss@x.com',
+      firstName: 'Ada',
+      lastName: 'Boss',
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+      lastLoginAt: new Date('2026-02-01T00:00:00Z'),
+      adminMfaCredential: { enabledAt: new Date('2026-01-02T00:00:00Z') },
+    };
+
+    it('lists only non-deleted ADMIN accounts and returns the page envelope', async () => {
+      prisma.user.findMany.mockResolvedValue([adminRow]);
+      prisma.user.count.mockResolvedValue(23);
+      const result = await service.listAdminsPage({});
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        role: UserRole.ADMIN,
+        status: { not: UserStatus.DELETED },
+      });
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+      expect(args.skip).toBe(0);
+      expect(args.take).toBe(10);
+      expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
+      expect(result).toMatchObject({
+        total: 23,
+        page: 1,
+        limit: 10,
+        totalPages: 3,
+      });
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('turns the MFA credential into a boolean and never returns it', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        adminRow,
+        {
+          ...adminRow,
+          id: 'a2',
+          lastLoginAt: null,
+          adminMfaCredential: { enabledAt: null },
+        },
+        { ...adminRow, id: 'a3', adminMfaCredential: null },
+      ]);
+      prisma.user.count.mockResolvedValue(3);
+      const { items } = await service.listAdminsPage({});
+      expect(items.map((i) => i.mfaEnabled)).toEqual([true, false, false]);
+      expect(items[1].lastLoginAt).toBeNull();
+      for (const item of items) {
+        expect(item).not.toHaveProperty('adminMfaCredential');
+        expect(item).not.toHaveProperty('passwordHash');
+        expect(item).not.toHaveProperty('avatarKey');
+      }
+    });
+
+    it('only selects the MFA enablement date, never a secret', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({});
+      const select = prisma.user.findMany.mock.calls[0][0].select;
+      expect(select.adminMfaCredential).toEqual({
+        select: { enabledAt: true },
+      });
+      expect(select).not.toHaveProperty('passwordHash');
+      expect(select).not.toHaveProperty('avatarKey');
+    });
+
+    it('skips earlier pages and clamps limit to 50', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      const result = await service.listAdminsPage({ page: 3, limit: 500 });
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(50);
+      expect(args.skip).toBe(100);
+      expect(result.totalPages).toBe(1);
+    });
+
+    it('filters by status and searches email or name', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({
+        q: '  ada ',
+        status: UserStatus.SUSPENDED,
+      });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toBe(UserRole.ADMIN);
+      expect(where.status).toBe(UserStatus.SUSPENDED);
+      expect(where.OR).toHaveLength(3);
+      expect(where.OR[0]).toEqual({
+        email: { contains: 'ada', mode: 'insensitive' },
+      });
+    });
+
+    it('ignores a DELETED status even if a caller bypasses the DTO', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ status: UserStatus.DELETED });
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.status).toEqual({ not: UserStatus.DELETED });
+    });
+
+    it('never lets a caller widen the list to other roles (TTW-318)', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ role: UserRole.CUSTOMER } as never);
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.role).toBe(UserRole.ADMIN);
+    });
+
+    it('ignores a blank search', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+      await service.listAdminsPage({ q: '   ' });
+      expect(prisma.user.findMany.mock.calls[0][0].where).not.toHaveProperty(
+        'OR',
+      );
+    });
   });
 
   describe('listUsersPage', () => {
@@ -296,86 +437,19 @@ describe('AdminUsersService', () => {
       expect(audit.log).not.toHaveBeenCalled();
     });
 
-    it('does not ask for a reason or verification when removing admin access', async () => {
+    it('refuses to demote an admin to any role and points to the deletion route (TTW-320)', async () => {
       prisma.user.findFirst.mockResolvedValue({
         ...customer,
         role: UserRole.ADMIN,
-        emailVerifiedAt: null,
       });
-      prisma.user.count.mockResolvedValue(2);
-      prisma.user.update.mockResolvedValue({
-        ...customer,
-        role: UserRole.CUSTOMER,
-      });
-      const result = await service.setUserRole(
-        'a1',
-        UserRole.ADMIN,
-        'u3',
-        UserRole.CUSTOMER,
-      );
-      expect(result.role).toBe(UserRole.CUSTOMER);
-    });
-
-    describe('demoting an admin (TTW-317)', () => {
-      const admin = {
-        ...customer,
-        role: UserRole.ADMIN,
-        emailVerifiedAt: null,
-      };
-      beforeEach(() => {
-        prisma.user.findFirst.mockResolvedValue(admin);
-        prisma.user.count.mockResolvedValue(2);
-        prisma.user.update.mockResolvedValue({
-          ...customer,
-          role: UserRole.CUSTOMER,
-        });
-      });
-
-      it('needs admins.manage, not only users.manage', async () => {
-        permissions.forUser.mockResolvedValue(new Set(['users.manage']));
-        await expect(
-          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
-        ).rejects.toBeInstanceOf(ForbiddenException);
-        expect(prisma.user.update).not.toHaveBeenCalled();
-      });
-
-      it('refuses to demote an admin whose role holds permissions the actor lacks', async () => {
-        permissions.forUser.mockResolvedValue(new Set(['admins.manage']));
-        prisma.user.findUnique.mockResolvedValue({
-          adminRole: { permissions: [{ permission: 'roles.manage' }] },
-        });
-        await expect(
-          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
-        ).rejects.toBeInstanceOf(ForbiddenException);
-        expect(prisma.user.update).not.toHaveBeenCalled();
-      });
-
-      it('refuses to demote the last holder of roles.manage', async () => {
-        prisma.user.findUnique.mockResolvedValue({
-          adminRole: { permissions: [{ permission: 'roles.manage' }] },
-        });
-        // 2 admins in total, but nobody else holds roles.manage.
-        prisma.user.count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
-        await expect(
-          service.setUserRole('a1', UserRole.ADMIN, 'u3', UserRole.CUSTOMER),
-        ).rejects.toBeInstanceOf(ConflictException);
-        expect(prisma.user.update).not.toHaveBeenCalled();
-      });
-
-      it('takes the role-change lock and clears the admin role', async () => {
-        await service.setUserRole(
-          'a1',
-          UserRole.ADMIN,
-          'u3',
-          UserRole.CUSTOMER,
-        );
-        expect(prisma.$executeRaw).toHaveBeenCalled();
-        expect(prisma.user.update).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: { role: UserRole.CUSTOMER, adminRoleId: null },
-          }),
-        );
-      });
+      for (const role of [UserRole.CUSTOMER, UserRole.ORGANIZER]) {
+        const attempt = service.setUserRole('a1', UserRole.ADMIN, 'u3', role);
+        await expect(attempt).rejects.toThrow(BadRequestException);
+        await expect(attempt).rejects.toThrow(/delete/i);
+      }
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
     });
   });
 
@@ -385,14 +459,13 @@ describe('AdminUsersService', () => {
       email: 'b@x.com',
       firstName: 'B',
       lastName: 'C',
-      role: UserRole.ADMIN,
+      role: UserRole.ORGANIZER,
       status: UserStatus.ACTIVE,
       createdAt: new Date(),
       emailVerifiedAt: new Date(),
     };
     const after = { ...before, role: UserRole.CUSTOMER };
     prisma.user.findFirst.mockResolvedValue(before);
-    prisma.user.count.mockResolvedValue(2);
     prisma.user.update.mockResolvedValue(after);
 
     const result = await service.setUserRole(
@@ -414,7 +487,7 @@ describe('AdminUsersService', () => {
       expect.objectContaining({
         eventName: 'admin.user.role_updated',
         entityId: 'u2',
-        before: { role: UserRole.ADMIN },
+        before: { role: UserRole.ORGANIZER },
         after: { role: UserRole.CUSTOMER },
       }),
     );
@@ -433,6 +506,7 @@ describe('AdminUsersService', () => {
         { resetMfaForUser: reset } as never,
         organizerApplications as never,
         permissions as never,
+        avatars as never,
       );
       await expect(
         svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
@@ -454,11 +528,214 @@ describe('AdminUsersService', () => {
         { resetMfaForUser: reset } as never,
         organizerApplications as never,
         permissions as never,
+        avatars as never,
       );
       await expect(
         svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
       ).resolves.toEqual({ reset: true });
     });
+  });
+
+  describe('deleteAdmin (TTW-320)', () => {
+    const reason = 'Left the company on 2026-12-06.';
+    const target = {
+      id: 'adm2',
+      email: 'second@x.com',
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      avatarKey: null as string | null,
+    };
+
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue(target);
+      prisma.user.count.mockResolvedValue(1); // another ACTIVE admin remains
+      prisma.user.update.mockResolvedValue({});
+    });
+
+    it('turns the account into a tombstone: DELETED, address freed, no password, no personal data', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'adm2' },
+        data: expect.objectContaining({
+          status: UserStatus.DELETED,
+          email: 'deleted_adm2@privacy.invalid',
+          passwordHash: null,
+          firstName: 'Deleted',
+          lastName: 'User',
+          phone: null,
+          emailVerifiedAt: null,
+          avatarKey: null,
+        }),
+      });
+    });
+
+    it('signs the person out everywhere and removes every way back in', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'adm2', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(prisma.authToken.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'adm2' },
+      });
+      expect(prisma.adminMfaRecoveryCode.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'adm2' },
+      });
+      expect(prisma.adminMfaCredential.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'adm2' },
+      });
+      expect(prisma.userOAuthAccount.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'adm2' },
+      });
+    });
+
+    it('takes the admin lock inside the transaction before checking anything', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.user.findFirst.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('audits once, with actor, target and reason, and never the email', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(audit.log).toHaveBeenCalledTimes(1);
+      const [entry, db] = audit.log.mock.calls[0];
+      expect(entry).toMatchObject({
+        eventName: 'admin.user.deleted',
+        action: 'DELETE',
+        entityType: 'User',
+        entityId: 'adm2',
+        actorUserId: 'adm1',
+        actorRole: UserRole.ADMIN,
+        targetId: 'adm2',
+      });
+      expect(JSON.stringify(entry)).not.toContain('second@x.com');
+      expect(JSON.stringify(entry)).toContain(reason);
+      expect(db).toBe(prisma); // written in the same transaction as the deletion
+    });
+
+    it('works without a reason and records none', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2');
+      expect(audit.log.mock.calls[0][0].metadata).toEqual({ reason: null });
+    });
+
+    it('deletes the profile picture from the store once the transaction is committed', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        avatarKey: 'avatars/adm2.png',
+      });
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(avatars.purgeObject).toHaveBeenCalledWith('avatars/adm2.png');
+      expect(avatars.purgeObject.mock.invocationCallOrder[0]).toBeGreaterThan(
+        prisma.$transaction.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('refuses to delete the signed-in admin', async () => {
+      await expect(
+        service.deleteAdmin('adm2', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete the last active admin', async () => {
+      prisma.user.count.mockResolvedValue(0);
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(/only admin|last admin/i);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('counts only ACTIVE admins other than the target when checking the last-admin rule', async () => {
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.user.count).toHaveBeenCalledWith({
+        where: {
+          role: UserRole.ADMIN,
+          status: UserStatus.ACTIVE,
+          id: { not: 'adm2' },
+        },
+      });
+    });
+
+    it('never deletes a customer or an organiser', async () => {
+      for (const role of [UserRole.CUSTOMER, UserRole.ORGANIZER]) {
+        prisma.user.findFirst.mockResolvedValue({ ...target, role });
+        await expect(
+          service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+        ).rejects.toThrow(BadRequestException);
+      }
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an actor who does not hold admins.manage (TTW-317)', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.invite']));
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete an admin whose role is more powerful than the actor (TTW-317)', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.manage']));
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete the last holder of roles.manage (TTW-317)', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      // another ACTIVE admin remains, but none of them can manage roles
+      prisma.user.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('takes the same lock as role changes and clears the admin role (TTW-317)', async () => {
+      expect(ADMIN_ACCOUNT_DELETE_LOCK_KEY).toBe(ADMIN_ROLE_CHANGE_LOCK_KEY);
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'adm2' },
+        data: expect.objectContaining({ adminRoleId: null }),
+      });
+    });
+
+    it('answers 404 for an unknown or already deleted account (a second removal)', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.user.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'adm2', status: { not: UserStatus.DELETED } },
+        }),
+      );
+    });
+
+    it.each(['order', 'campaign', 'payout', 'design'] as const)(
+      'blocks with 409 (and changes nothing) when the account owns %s data',
+      async (model) => {
+        prisma[model].count.mockResolvedValue(1);
+        await expect(
+          service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+        ).rejects.toThrow(ConflictException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(audit.log).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('resetUserMfa delegates to AdminMfaService', async () => {
@@ -471,6 +748,7 @@ describe('AdminUsersService', () => {
       adminMfa as never,
       organizerApplications as never,
       { forUser: jest.fn().mockResolvedValue(new Set()) } as never,
+      avatars as never,
     );
     await expect(
       svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),

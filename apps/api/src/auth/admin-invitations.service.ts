@@ -66,6 +66,11 @@ export interface CreateAdminInvitationInput {
 }
 
 /** What the admin app may see of an invitation. Never the token, never its digest. */
+export interface AdminInvitationPageItem extends AdminInvitationView {
+  /** PENDING while the link still works, EXPIRED once its 3 days have run out. */
+  status: 'PENDING' | 'EXPIRED';
+}
+
 export interface AdminInvitationView {
   id: string;
   email: string;
@@ -119,13 +124,6 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-function isForeignKeyViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2003'
-  );
-}
-
 function emailDomain(email: string): string {
   return email.slice(email.lastIndexOf('@') + 1);
 }
@@ -166,10 +164,32 @@ export class AdminInvitationsService {
   }
 
   /**
+   * TTW-317: a pending invitation carrying a role above the actor may be neither revoked nor
+   * replaced by them, as for an existing admin.
+   */
+  private async assertMayReplace(
+    db: Prisma.TransactionClient,
+    held: ReadonlySet<string>,
+    adminRoleId: string | null,
+  ): Promise<void> {
+    if (!adminRoleId) return;
+    const role = await db.adminRole.findUnique({
+      where: { id: adminRoleId },
+      select: { permissions: { select: { permission: true } } },
+    });
+    const codes = role?.permissions.map((p) => p.permission) ?? [];
+    if (!canGrantRole(held, codes)) {
+      throw new ForbiddenException(
+        'This invitation carries a role with permissions you do not hold',
+      );
+    }
+  }
+
+  /**
    * Invite `input.email`, or replace the pending invitation for it ("resend"): the older link
    * dies at once because its row is deleted in the same transaction that creates the new one.
    *
-   * @throws ConflictException (409) when the address already has an account, whatever its status
+   * @throws ConflictException (409) when the address already has an account (a deleted one no longer owns its address)
    * @throws HttpException (429) inside the resend cooldown, or when the pending cap is reached
    */
   async create(
@@ -179,25 +199,9 @@ export class AdminInvitationsService {
     const held = await this.assertCanInvite(actor);
     const email = input.email.trim().toLowerCase();
 
-    // TTW-317: the role must exist and the inviter must hold every permission it carries.
-    const role = await this.prisma.adminRole.findUnique({
-      where: { id: input.adminRoleId },
-      select: { id: true, permissions: { select: { permission: true } } },
-    });
-    if (!role) throw new BadRequestException('Unknown admin role');
-    if (
-      !canGrantRole(
-        held,
-        role.permissions.map((p) => p.permission),
-      )
-    ) {
-      throw new ForbiddenException(
-        'You cannot invite someone with a role that has permissions you do not hold',
-      );
-    }
-
-    // No status filter: a DELETED or SUSPENDED account still owns its address (User.email is
-    // unique), and an invitation must never modify an existing account.
+    // No status filter: a SUSPENDED account still owns its address (User.email is unique), and an
+    // invitation must never modify an existing account. A DELETED account (TTW-320) was renamed
+    // to a tombstone email, so its real address is free and no longer matches here.
     const existing = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true },
@@ -215,6 +219,24 @@ export class AdminInvitationsService {
         await lockAdminRoleChanges(tx);
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_INVITATION_CREATE_LOCK_KEY})`;
 
+        // TTW-317: the role must exist and the inviter must hold every permission it carries.
+        // Read under the role lock, so the role cannot be edited between the check and the insert.
+        const role = await tx.adminRole.findUnique({
+          where: { id: input.adminRoleId },
+          select: { id: true, permissions: { select: { permission: true } } },
+        });
+        if (!role) throw new BadRequestException('Unknown admin role');
+        if (
+          !canGrantRole(
+            held,
+            role.permissions.map((p) => p.permission),
+          )
+        ) {
+          throw new ForbiddenException(
+            'You cannot invite someone with a role that has permissions you do not hold',
+          );
+        }
+
         // Re-check under the lock: an accept (which does not take it) may have created this
         // account since the first check, and an address with an account is never invited.
         const accountNow = await tx.user.findUnique({
@@ -227,6 +249,7 @@ export class AdminInvitationsService {
           where: { email },
         });
         if (current) {
+          await this.assertMayReplace(tx, held, current.adminRoleId);
           if (
             now.getTime() - current.createdAt.getTime() <
             ADMIN_INVITATION_RESEND_COOLDOWN_MS
@@ -240,9 +263,10 @@ export class AdminInvitationsService {
               HttpStatus.TOO_MANY_REQUESTS,
             );
           }
-          // Replace: the old row (and so the old link) is gone before the new one exists.
-          await tx.adminInvitation.deleteMany({ where: { email } });
-        } else {
+        }
+        // A pending row is replaced in place (one pending address stays one pending address).
+        // A missing or EXPIRED row becomes a new pending invitation, so the cap applies (TTW-318).
+        if (!current || current.expiresAt.getTime() <= now.getTime()) {
           const pending = await tx.adminInvitation.count({
             where: { expiresAt: { gt: now } },
           });
@@ -256,6 +280,10 @@ export class AdminInvitationsService {
               HttpStatus.TOO_MANY_REQUESTS,
             );
           }
+        }
+        // Replace: the old row (and so the old link) is gone before the new one exists.
+        if (current) {
+          await tx.adminInvitation.deleteMany({ where: { email } });
         }
 
         const created = await tx.adminInvitation.create({
@@ -296,10 +324,6 @@ export class AdminInvitationsService {
     } catch (error) {
       // A customer registered this address between the check above and the insert.
       if (isUniqueViolation(error)) throw this.emailTaken();
-      // The role was deleted between the check above and the insert.
-      if (isForeignKeyViolation(error)) {
-        throw new BadRequestException('Unknown admin role');
-      }
       throw error;
     }
 
@@ -350,13 +374,90 @@ export class AdminInvitationsService {
   }
 
   /**
+   * TTW-318: one page of invitations, pending and expired, for the Admin team page. Same view as
+   * `list`, plus a `status`. Expired rows stay visible until the daily cleanup removes them, so an
+   * admin can see them and invite the address again. Never a token or its digest.
+   */
+  async listPage(
+    actor: RequestUser,
+    query: {
+      q?: string;
+      status?: 'PENDING' | 'EXPIRED';
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    await this.assertCanInvite(actor);
+    const limit = Math.min(
+      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
+      50,
+    );
+    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
+    const trimmed = query.q?.trim();
+    const now = new Date();
+    const where = {
+      ...(query.status === 'PENDING'
+        ? { expiresAt: { gt: now } }
+        : query.status === 'EXPIRED'
+          ? { expiresAt: { lte: now } }
+          : {}),
+      ...(trimmed
+        ? {
+            OR: [
+              { email: { contains: trimmed, mode: 'insensitive' as const } },
+              {
+                firstName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+              {
+                lastName: { contains: trimmed, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.adminInvitation.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          reason: true,
+          expiresAt: true,
+          createdAt: true,
+          invitedBy: { select: { id: true, firstName: true, lastName: true } },
+          adminRole: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.adminInvitation.count({ where }),
+    ]);
+    const items: AdminInvitationPageItem[] = rows.map((row) => ({
+      ...toView(row),
+      status: row.expiresAt.getTime() > now.getTime() ? 'PENDING' : 'EXPIRED',
+    }));
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
+  }
+
+  /**
    * Revoke (delete) a pending invitation. Its link stops working at once.
    * @throws NotFoundException when it is already gone (used, revoked or replaced)
    */
   async revoke(actor: RequestUser, id: string): Promise<void> {
-    await this.assertCanInvite(actor);
+    const held = await this.assertCanInvite(actor);
     await this.prisma.$transaction(async (tx) => {
+      await lockAdminRoleChanges(tx);
       const row = await tx.adminInvitation.findUnique({ where: { id } });
+      if (row) await this.assertMayReplace(tx, held, row.adminRoleId);
       const removed = await tx.adminInvitation.deleteMany({ where: { id } });
       if (!row || removed.count === 0) {
         throw new NotFoundException('Invitation not found');
@@ -403,6 +504,9 @@ export class AdminInvitationsService {
     let user: { id: string; email: string };
     try {
       user = await this.prisma.$transaction(async (tx) => {
+        // TTW-317: serialise with role edits and deletions. Taken before touching the invitation
+        // row, in the same order as `create`, so an accept and a resend cannot deadlock.
+        await lockAdminRoleChanges(tx);
         const consumed = await tx.adminInvitation.deleteMany({
           where: {
             id: invitation.id,
@@ -425,11 +529,11 @@ export class AdminInvitationsService {
         if (!invitation.adminRoleId || !invitation.invitedById) {
           throw new InvitationUnusable();
         }
-        // Serialise with role edits and deletions, then check the inviter may still grant it.
-        await lockAdminRoleChanges(tx);
+        // Then check the inviter may still grant it.
         {
           const inviterHeld = await this.permissions.forUser(
             invitation.invitedById,
+            tx,
           );
           const role = await tx.adminRole.findUnique({
             where: { id: invitation.adminRoleId },

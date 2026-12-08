@@ -533,7 +533,7 @@ async function main() {
           status: UserStatus.ACTIVE,
           firstName: 'Mara',
           lastName: 'Manager',
-          phone: '+2348000000006',
+          phone: '+2348000000012',
           emailVerifiedAt: daysAgo(14),
         },
         {

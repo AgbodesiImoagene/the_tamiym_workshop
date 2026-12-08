@@ -141,11 +141,24 @@ export class AdminRolesService {
     return this.toView(row);
   }
 
+  /** Names differing only by case ("super admin" / "Super admin") would be confused. */
+  private async assertNameFree(tx: Tx, name: string, exceptId?: string) {
+    const clash = await tx.adminRole.findFirst({
+      where: {
+        name: { equals: name, mode: 'insensitive' },
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (clash) throw this.nameTaken();
+  }
+
   private async assertHolds(
     actor: RequestUser,
     codes: string[],
+    db?: Tx,
   ): Promise<Set<string>> {
-    const held = await this.permissions.forUser(actor.id);
+    const held = await this.permissions.forUser(actor.id, db);
     const missing = missingPermissions(held, codes);
     if (missing.length > 0) {
       throw new ForbiddenException(
@@ -163,6 +176,8 @@ export class AdminRolesService {
     await this.assertHolds(actor, codes);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await lockAdminRoleChanges(tx);
+        await this.assertNameFree(tx, input.name.trim());
         const created = await tx.adminRole.create({
           data: {
             name: input.name.trim(),
@@ -216,17 +231,20 @@ export class AdminRolesService {
         const before = role.permissions.map((p) => p.permission).sort();
         // Nobody edits (renames, adds to or strips) a role more powerful than themself: they
         // must hold every permission it carries now, as for assigning it to an admin.
-        await this.assertHolds(actor, before);
+        await this.assertHolds(actor, before, tx);
         if (codes) {
           // Anti-escalation: and every permission being ADDED.
           const added = codes.filter((c) => !before.includes(c));
-          await this.assertHolds(actor, added);
+          await this.assertHolds(actor, added, tx);
           if (
             before.includes(ROLE_MANAGEMENT_PERMISSION) &&
             !codes.includes(ROLE_MANAGEMENT_PERMISSION)
           ) {
             await assertAnotherRoleManagerRemains(tx, { exceptRoleId: id });
           }
+        }
+        if (input.name !== undefined) {
+          await this.assertNameFree(tx, input.name.trim(), id);
         }
         await tx.adminRole.update({
           where: { id },
@@ -288,6 +306,11 @@ export class AdminRolesService {
       if (role.isSystem) {
         throw new ForbiddenException('System roles cannot be deleted');
       }
+      await this.assertHolds(
+        actor,
+        role.permissions.map((p) => p.permission),
+        tx,
+      );
       if (role._count.users > 0 || role._count.invitations > 0) {
         throw new ConflictException(
           'This role is still assigned to an admin or an invitation. Move them to another role first.',
@@ -353,7 +376,7 @@ export class AdminRolesService {
       });
       if (!next) throw new BadRequestException('Unknown admin role');
 
-      const held = await this.permissions.forUser(actor.id);
+      const held = await this.permissions.forUser(actor.id, tx);
       const nextCodes = next.permissions.map((p) => p.permission);
       const currentCodes =
         target.adminRole?.permissions.map((p) => p.permission) ?? [];

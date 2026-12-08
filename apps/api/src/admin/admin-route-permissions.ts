@@ -13,6 +13,7 @@ export type AdminRouteDecision = AdminPermission | 'ANY_ADMIN';
 
 export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'GET /admin/admin-invitations': 'admins.invite',
+  'GET /admin/admin-invitations/page': 'admins.invite',
   'POST /admin/admin-invitations': 'admins.invite',
   'DELETE /admin/admin-invitations/:id': 'admins.invite',
   'PUT /admin/admins/:id/role': 'admins.manage',
@@ -186,6 +187,8 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/users/:id/mfa/reset': 'admins.reset_mfa',
   'PATCH /admin/users/:id/role': 'users.manage',
   'GET /admin/users/page': 'ANY_ADMIN',
+  'GET /admin/users/admins': 'ANY_ADMIN',
+  'DELETE /admin/users/admins/:id': 'admins.manage',
   'GET /banks': 'ANY_ADMIN',
   'GET /banks/resolve': 'ANY_ADMIN',
   'POST /campaigns': 'ANY_ADMIN',

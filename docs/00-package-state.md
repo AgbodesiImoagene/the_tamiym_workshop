@@ -68,7 +68,7 @@ docs/      Architecture, backend, deployment, and readiness docs
 ### `apps/admin`
 
 - Next.js 16 admin app with routes for catalog, pricing, orders, campaigns, moderation, payouts, notifications, shipping zones, users, admin team, and site settings.
-- Public page `/auth/accept-invite` (TTW-315): an invited admin chooses a password from an emailed link (token in the URL fragment). The Admin team page (TTW-316) sends, lists and revokes invitations; "Make admin" is gone and `PATCH /admin/users/:id/role` refuses `ADMIN` with 400. See `docs/admin-invitation-policy.md`.
+- Public page `/auth/accept-invite` (TTW-315): an invited admin chooses a password from an emailed link (token in the URL fragment). The Admin team page (TTW-316, redesigned in TTW-318) sends invitations from a dialog opened by a button in the table toolbar (TTW-319), opens a details drawer from the right for each admin or invitation row (`?detail=<id>`; Delete admin account, Revoke and Re-invite are in the drawer), lists admins (paged, status filter and search, two-factor and last sign-in shown) and invitations (pending and expired, paged, search and filter, Revoke, Re-invite for expired ones) in two tabs, with the view kept in the URL; its API is `GET /admin/users/admins` and `GET /admin/admin-invitations/page`; "Make admin" is gone and `PATCH /admin/users/:id/role` refuses `ADMIN` with 400; removing an admin deletes their account (TTW-320: `DELETE /admin/users/admins/:id`, soft deletion, address freed, so the person can be invited again, and the role route no longer demotes an admin). See `docs/admin-invitation-policy.md`.
 - **Partial** — substantial admin surface exists; release proof and remaining policy tickets are tracked separately.
 
 ## Shared package status

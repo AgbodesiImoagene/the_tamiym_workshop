@@ -125,12 +125,16 @@ export class PayoutRunSchedulerService {
   }
 
   private async getSystemUserId(): Promise<string> {
+    // TTW-320: a deleted admin keeps `role: ADMIN`, so the status must be checked too.
     const admin = await this.prisma.user.findFirst({
-      where: { role: 'ADMIN' },
+      where: { role: 'ADMIN', status: 'ACTIVE' },
       select: { id: true },
     });
     if (admin) return admin.id;
-    const anyUser = await this.prisma.user.findFirst({ select: { id: true } });
+    const anyUser = await this.prisma.user.findFirst({
+      where: { status: 'ACTIVE' },
+      select: { id: true },
+    });
     if (anyUser) return anyUser.id;
     throw new Error('No user found for system-initiated payout run');
   }
