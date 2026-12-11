@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { ProductMerchandisingPanels } from '@/components/admin-product-merchandising';
+import { CatalogAccessNotice } from '@/components/catalog-access-notice';
+import { useCatalogAccess } from '@/lib/use-catalog-access';
 import { ProductSettingsPanel } from '@/components/admin-product-settings-panels';
 import { ProductSurchargesPanel } from '@/components/admin-product-surcharges-panel';
 import {
@@ -55,6 +57,7 @@ function ViewWorkshopPanel({
   options,
   images,
   viewCount,
+  canEdit,
   onRefresh,
   onViewDeleted,
 }: {
@@ -63,6 +66,8 @@ function ViewWorkshopPanel({
   options: ProductOption[];
   images: ProductImage[];
   viewCount: number;
+  /** `catalog.manage` (TTW-323): without it the view is shown, not editable. */
+  canEdit: boolean;
   onRefresh: () => void;
   onViewDeleted: () => void;
 }) {
@@ -246,22 +251,30 @@ function ViewWorkshopPanel({
                   No layers yet. Upload your first layer below.
                 </p>
               )}
-              {view.templateLayers.map((layer) => (
-                <LayerCard
-                  key={layer.id}
-                  layer={layer}
+              {canEdit
+                ? view.templateLayers.map((layer) => (
+                    <LayerCard
+                      key={layer.id}
+                      layer={layer}
+                      productId={productId}
+                      viewId={view.id}
+                      onUpdate={handleUpdateLayer}
+                      onDelete={handleDeleteLayer}
+                    />
+                  ))
+                : view.templateLayers.map((layer) => (
+                    <p key={layer.id} className="text-sm" data-testid="template-layer-readonly">
+                      {layer.displayName ?? layer.key}
+                    </p>
+                  ))}
+              {canEdit ? (
+                <NewLayerCard
                   productId={productId}
                   viewId={view.id}
-                  onUpdate={handleUpdateLayer}
-                  onDelete={handleDeleteLayer}
+                  existingCount={view.templateLayers.length}
+                  onUpload={handleNewLayer}
                 />
-              ))}
-              <NewLayerCard
-                productId={productId}
-                viewId={view.id}
-                existingCount={view.templateLayers.length}
-                onUpload={handleNewLayer}
-              />
+              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -278,7 +291,13 @@ function ViewWorkshopPanel({
               </div>
             </CardHeader>
             <CardContent>
-              {!view.isDesignable ? (
+              {!canEdit ? (
+                <p className="text-sm text-muted-foreground" data-testid="print-area-readonly">
+                  {printArea
+                    ? `Print area: ${printArea.width} × ${printArea.height} at ${printArea.x}, ${printArea.y}.`
+                    : 'No print area defined.'}
+                </p>
+              ) : !view.isDesignable ? (
                 <p className="text-sm text-muted-foreground">
                   This view is not designable. Turn on &quot;Designable&quot; in View settings
                   below, save, then configure the print area.
@@ -294,102 +313,106 @@ function ViewWorkshopPanel({
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>View settings</CardTitle>
-              <CardDescription>
-                Display name, ordering, and whether this view is the default workshop target.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div className="space-y-1">
-                <Label className="text-xs">View key</Label>
-                <Input
-                  className="h-9 font-mono text-sm"
-                  value={viewKey}
-                  onChange={(e) => setViewKey(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Unique per product; saved as lowercase with underscores.
-                </p>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Display name</Label>
-                <Input
-                  className="h-9"
-                  value={viewDisplayName}
-                  onChange={(e) => setViewDisplayName(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Sort order</Label>
-                <Input
-                  className="h-9 w-24"
-                  inputMode="numeric"
-                  value={viewSortOrder}
-                  onChange={(e) => setViewSortOrder(e.target.value)}
-                />
-              </div>
-              <label className="flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={viewDesignable}
-                  onCheckedChange={(checked) => setViewDesignable(checked as boolean)}
-                />
-                <span>Designable (workshop / print area)</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={viewDefault}
-                  onCheckedChange={(checked) => setViewDefault(checked as boolean)}
-                />
-                <span>Default view</span>
-              </label>
-              <Button
-                type="button"
-                size="sm"
-                disabled={saveViewMut.isPending}
-                onClick={() => saveViewMut.mutate()}
-              >
-                {saveViewMut.isPending ? 'Saving…' : 'Save view settings'}
-              </Button>
-              <div className="border-t border-border pt-4">
-                <p className="mb-2 text-xs font-medium text-red-700">Danger zone</p>
+          {canEdit ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>View settings</CardTitle>
+                <CardDescription>
+                  Display name, ordering, and whether this view is the default workshop target.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <div className="space-y-1">
+                  <Label className="text-xs">View key</Label>
+                  <Input
+                    className="h-9 font-mono text-sm"
+                    value={viewKey}
+                    onChange={(e) => setViewKey(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Unique per product; saved as lowercase with underscores.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Display name</Label>
+                  <Input
+                    className="h-9"
+                    value={viewDisplayName}
+                    onChange={(e) => setViewDisplayName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Sort order</Label>
+                  <Input
+                    className="h-9 w-24"
+                    inputMode="numeric"
+                    value={viewSortOrder}
+                    onChange={(e) => setViewSortOrder(e.target.value)}
+                  />
+                </div>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <Checkbox
+                    checked={viewDesignable}
+                    onCheckedChange={(checked) => setViewDesignable(checked as boolean)}
+                  />
+                  <span>Designable (workshop / print area)</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <Checkbox
+                    checked={viewDefault}
+                    onCheckedChange={(checked) => setViewDefault(checked as boolean)}
+                  />
+                  <span>Default view</span>
+                </label>
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                  disabled={deleteViewMut.isPending}
-                  onClick={() => setConfirmDeleteView(true)}
+                  disabled={saveViewMut.isPending}
+                  onClick={() => saveViewMut.mutate()}
                 >
-                  {deleteViewMut.isPending ? 'Deleting…' : 'Delete this view'}
+                  {saveViewMut.isPending ? 'Saving…' : 'Save view settings'}
                 </Button>
-                <ConfirmDialog
-                  open={confirmDeleteView}
-                  onOpenChange={setConfirmDeleteView}
-                  title="Delete this view?"
-                  description={
-                    viewCount <= 1
-                      ? 'This is the only view — the workshop section will be empty until you add views again. Layers, print area, and effects will be removed.'
-                      : 'Its template layers, print area, and effects will be removed.'
-                  }
-                  confirmLabel="Delete"
-                  destructive
-                  onConfirm={() => deleteViewMut.mutate()}
-                />
-              </div>
-            </CardContent>
-          </Card>
+                <div className="border-t border-border pt-4">
+                  <p className="mb-2 text-xs font-medium text-red-700">Danger zone</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                    disabled={deleteViewMut.isPending}
+                    onClick={() => setConfirmDeleteView(true)}
+                  >
+                    {deleteViewMut.isPending ? 'Deleting…' : 'Delete this view'}
+                  </Button>
+                  <ConfirmDialog
+                    open={confirmDeleteView}
+                    onOpenChange={setConfirmDeleteView}
+                    title="Delete this view?"
+                    description={
+                      viewCount <= 1
+                        ? 'This is the only view — the workshop section will be empty until you add views again. Layers, print area, and effects will be removed.'
+                        : 'Its template layers, print area, and effects will be removed.'
+                    }
+                    confirmLabel="Delete"
+                    destructive
+                    onConfirm={() => deleteViewMut.mutate()}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
 
-      <TemplateEffectsPanel
-        productId={productId}
-        view={view}
-        options={options}
-        images={images}
-        onRefresh={onRefresh}
-      />
+      {canEdit ? (
+        <TemplateEffectsPanel
+          productId={productId}
+          view={view}
+          options={options}
+          images={images}
+          onRefresh={onRefresh}
+        />
+      ) : null}
     </div>
   );
 }
@@ -403,6 +426,7 @@ export default function AdminCatalogProductDetailPage({
 }) {
   const { id: productId } = use(params);
   const queryClient = useQueryClient();
+  const access = useCatalogAccess();
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
 
   const {
@@ -487,18 +511,30 @@ export default function AdminCatalogProductDetailPage({
         </div>
       ) : (
         <div className="space-y-8">
-          <ProductSettingsPanel product={product} onUpdated={refresh} />
-          <ProductMerchandisingPanels product={product} onChanged={refresh} />
-          <ProductSurchargesPanel product={product} />
+          <CatalogAccessNotice
+            state={access.state}
+            canChange={access.canManageCatalog || access.canManagePricing || access.canManageStock}
+            subject="this product"
+            onRetry={access.retry}
+          />
+          <ProductSettingsPanel
+            product={product}
+            canEdit={access.canManageCatalog}
+            onUpdated={refresh}
+          />
+          <ProductMerchandisingPanels product={product} access={access} onChanged={refresh} />
+          <ProductSurchargesPanel product={product} canEdit={access.canManagePricing} />
 
           {product.views.length === 0 ? (
-            <CreateProductViewForm
-              productId={productId}
-              views={product.views}
-              variant="empty"
-              onCreated={handleViewCreated}
-              onBulkCreated={handleViewsBulkCreated}
-            />
+            access.canManageCatalog ? (
+              <CreateProductViewForm
+                productId={productId}
+                views={product.views}
+                variant="empty"
+                onCreated={handleViewCreated}
+                onBulkCreated={handleViewsBulkCreated}
+              />
+            ) : null
           ) : (
             <>
               <Tabs
@@ -532,21 +568,24 @@ export default function AdminCatalogProductDetailPage({
                     options={product.options}
                     images={product.images}
                     viewCount={product.views.length}
+                    canEdit={access.canManageCatalog}
                     onRefresh={refresh}
                     onViewDeleted={handleViewDeleted}
                   />
                 </div>
               )}
 
-              <div className="mt-6">
-                <CreateProductViewForm
-                  productId={productId}
-                  views={product.views}
-                  variant="inline"
-                  onCreated={handleViewCreated}
-                  onBulkCreated={handleViewsBulkCreated}
-                />
-              </div>
+              {access.canManageCatalog ? (
+                <div className="mt-6">
+                  <CreateProductViewForm
+                    productId={productId}
+                    views={product.views}
+                    variant="inline"
+                    onCreated={handleViewCreated}
+                    onBulkCreated={handleViewsBulkCreated}
+                  />
+                </div>
+              ) : null}
             </>
           )}
         </div>

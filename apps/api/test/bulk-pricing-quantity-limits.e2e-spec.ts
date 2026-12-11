@@ -1,3 +1,4 @@
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -46,6 +47,8 @@ describe('Bulk pricing quantity limits (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(password, 10),
         role: UserRole.ADMIN,
+        // TTW-323: catalog, price and stock writes need a permission.
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         firstName: 'Bulk',
         lastName: 'Admin',

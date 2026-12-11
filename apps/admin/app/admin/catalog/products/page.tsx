@@ -1,8 +1,10 @@
 'use client';
 
 import { AdminShell } from '@/components/admin-shell';
+import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { CatalogTabs } from '@/components/catalog-tabs';
 import { getAdminProductList, type AdminProductSummary } from '@/lib/products';
+import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
   Badge,
   Button,
@@ -85,6 +87,7 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
 }
 
 export default function AdminCatalogProductsPage() {
+  const access = useCatalogAccess();
   const productsQuery = useQuery({
     queryKey: ['admin-products-full'],
     queryFn: getAdminProductList,
@@ -136,6 +139,12 @@ export default function AdminCatalogProductsPage() {
       description="Manage the products customers can design and order."
     >
       <CatalogTabs active="products" />
+      <CatalogAccessNotice
+        state={access.state}
+        canChange={access.canManageCatalog}
+        subject="products"
+        onRetry={access.retry}
+      />
       <div
         role="toolbar"
         aria-label="Product list tools"
@@ -190,14 +199,16 @@ export default function AdminCatalogProductsPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex gap-3">
-          <Link href="/admin/catalog/categories">
-            <Button variant="secondary">New category</Button>
-          </Link>
-          <Link href="/admin/catalog/products/new">
-            <Button>New product</Button>
-          </Link>
-        </div>
+        {access.canManageCatalog ? (
+          <div className="flex gap-3">
+            <Link href="/admin/catalog/categories">
+              <Button variant="secondary">New category</Button>
+            </Link>
+            <Link href="/admin/catalog/products/new">
+              <Button>New product</Button>
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       <div className="space-y-3">
@@ -216,7 +227,11 @@ export default function AdminCatalogProductsPage() {
         ) : products.length === 0 ? (
           <EmptyState
             title="No products yet"
-            description="Use New product above to create the first one."
+            description={
+              access.canManageCatalog
+                ? 'Use New product above to create the first one.'
+                : 'No products have been created yet.'
+            }
           />
         ) : filtered.length === 0 ? (
           <EmptyState

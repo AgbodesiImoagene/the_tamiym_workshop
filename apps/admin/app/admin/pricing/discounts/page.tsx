@@ -3,6 +3,8 @@
 /* eslint-disable react-hooks/set-state-in-effect -- Selection changes intentionally reset the discount editor. */
 
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
+import { CatalogAccessNotice } from '@/components/catalog-access-notice';
+import { useCatalogAccess } from '@/lib/use-catalog-access';
 import { getAdminCampaigns } from '@/lib/dashboard';
 import {
   createAdminDiscount,
@@ -129,10 +131,13 @@ function getDiscountValueLabel(discount: AdminDiscount) {
 function DiscountRow({
   discount,
   selected,
+  canEdit,
   onSelect,
 }: {
   discount: AdminDiscount;
   selected: boolean;
+  /** `pricing.manage` (TTW-323): without it the row opens a read-only view. */
+  canEdit: boolean;
   onSelect: (discount: AdminDiscount) => void;
 }) {
   return (
@@ -159,7 +164,7 @@ function DiscountRow({
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => onSelect(discount)}>
-          Edit
+          {canEdit ? 'Edit' : 'View'}
         </Button>
       </div>
     </div>
@@ -168,6 +173,7 @@ function DiscountRow({
 
 export default function AdminPricingDiscountsPage() {
   const queryClient = useQueryClient();
+  const access = useCatalogAccess();
   const [selectedDiscountId, setSelectedDiscountId] = useState<string | null>(null);
   const [form, setForm] = useState<DiscountFormState>(emptyForm);
   const [message, setMessage] = useState<string | null>(null);
@@ -276,6 +282,12 @@ export default function AdminPricingDiscountsPage() {
       title="Discounts"
       description="Manage sitewide, campaign, product, and variant discounts with the same active-subject guardrails enforced by the API."
     >
+      <CatalogAccessNotice
+        state={access.state}
+        canChange={access.canManagePricing}
+        subject="discounts"
+        onRetry={access.retry}
+      />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Card className="rounded-[1.75rem] border-border shadow-none">
           <CardHeader>
@@ -296,6 +308,7 @@ export default function AdminPricingDiscountsPage() {
                   key={discount.id}
                   discount={discount}
                   selected={discount.id === selectedDiscountId}
+                  canEdit={access.canManagePricing}
                   onSelect={(item) => {
                     setSelectedDiscountId(item.id);
                     setMessage(null);
@@ -313,309 +326,328 @@ export default function AdminPricingDiscountsPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card className="rounded-[1.75rem] border-border shadow-none">
-            <CardHeader>
-              <CardTitle>{selectedDiscount ? 'Edit discount' : 'Create discount'}</CardTitle>
-              <CardDescription>
-                Scope and type are fixed once created, so editing focuses on status, values, and
-                schedule.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="discountCode">Code</Label>
-                <Input
-                  id="discountCode"
-                  value={form.code}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, code: event.target.value }))
-                  }
-                  placeholder="e.g. SAVE10"
-                />
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="discountType">Type</Label>
-                  <Select
-                    value={form.type}
-                    disabled={Boolean(selectedDiscount)}
-                    onValueChange={(val) =>
-                      setForm((current) => ({
-                        ...current,
-                        type: val as DiscountType,
-                        valuePercent: '',
-                        valueAmount: '',
-                      }))
-                    }
-                  >
-                    <SelectTrigger id="discountType" className="h-11 w-full rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={DiscountType.PERCENTAGE}>Percentage</SelectItem>
-                      <SelectItem value={DiscountType.FIXED}>Fixed amount</SelectItem>
-                      <SelectItem value={DiscountType.BULK}>Bulk</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="discountScope">Scope</Label>
-                  <Select
-                    value={form.scope}
-                    disabled={Boolean(selectedDiscount)}
-                    onValueChange={(val) =>
-                      setForm((current) => ({
-                        ...current,
-                        scope: val as DiscountScope,
-                        campaignId: '',
-                        productId: '',
-                        variantId: '',
-                      }))
-                    }
-                  >
-                    <SelectTrigger id="discountScope" className="h-11 w-full rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={DiscountScope.ORDER}>Order</SelectItem>
-                      <SelectItem value={DiscountScope.CAMPAIGN}>Campaign</SelectItem>
-                      <SelectItem value={DiscountScope.PRODUCT}>Product</SelectItem>
-                      <SelectItem value={DiscountScope.VARIANT}>Variant</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="discountStatus">Status</Label>
-                <Select
-                  value={form.status}
-                  onValueChange={(val) =>
-                    setForm((current) => ({
-                      ...current,
-                      status: val as DiscountStatus,
-                    }))
-                  }
+          {access.canManagePricing || selectedDiscount ? (
+            <Card className="rounded-[1.75rem] border-border shadow-none">
+              <CardHeader>
+                <CardTitle>
+                  {access.canManagePricing
+                    ? selectedDiscount
+                      ? 'Edit discount'
+                      : 'Create discount'
+                    : 'Discount details'}
+                </CardTitle>
+                <CardDescription>
+                  Scope and type are fixed once created, so editing focuses on status, values, and
+                  schedule.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <fieldset
+                  disabled={!access.canManagePricing}
+                  className="min-w-0 space-y-4 border-0 p-0"
                 >
-                  <SelectTrigger id="discountStatus" className="h-11 w-full rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DiscountStatus.ACTIVE}>Active</SelectItem>
-                    <SelectItem value={DiscountStatus.INACTIVE}>Inactive</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {form.type === DiscountType.PERCENTAGE ? (
-                <div className="space-y-2">
-                  <Label htmlFor="valuePercent">Percent off</Label>
-                  <Input
-                    id="valuePercent"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={form.valuePercent}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, valuePercent: event.target.value }))
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <Label htmlFor="valueAmount">Amount off (NGN)</Label>
-                  <Input
-                    id="valueAmount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.valueAmount}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, valueAmount: event.target.value }))
-                    }
-                  />
-                </div>
-              )}
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="minOrderAmount">Minimum order amount</Label>
-                  <Input
-                    id="minOrderAmount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.minOrderAmount}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, minOrderAmount: event.target.value }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="maxRedemptions">Max redemptions</Label>
-                  <Input
-                    id="maxRedemptions"
-                    type="number"
-                    min="0"
-                    value={form.maxRedemptions}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, maxRedemptions: event.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="startAt">Starts at</Label>
-                  <Input
-                    id="startAt"
-                    type="datetime-local"
-                    value={form.startAt}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, startAt: event.target.value }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endAt">Ends at</Label>
-                  <Input
-                    id="endAt"
-                    type="datetime-local"
-                    value={form.endAt}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, endAt: event.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-
-              {selectedDiscount ? (
-                <div className="rounded-2xl border border-border bg-muted/30 p-4">
-                  <p className="text-sm font-semibold text-foreground">Linked subject</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {getSubjectSummary(selectedDiscount)}
-                  </p>
-                </div>
-              ) : form.scope === DiscountScope.CAMPAIGN ? (
-                <div className="space-y-2">
-                  <Label htmlFor="campaignId">Campaign</Label>
-                  <Select
-                    value={form.campaignId}
-                    onValueChange={(val) => setForm((current) => ({ ...current, campaignId: val }))}
-                  >
-                    <SelectTrigger id="campaignId" className="h-11 w-full rounded-xl">
-                      <SelectValue placeholder="Select campaign" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(campaignsQuery.data ?? []).map((campaign) => (
-                        <SelectItem key={campaign.id} value={campaign.id}>
-                          {campaign.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : form.scope === DiscountScope.PRODUCT || form.scope === DiscountScope.VARIANT ? (
-                <>
                   <div className="space-y-2">
-                    <Label htmlFor="productId">Product</Label>
+                    <Label htmlFor="discountCode">Code</Label>
+                    <Input
+                      id="discountCode"
+                      value={form.code}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, code: event.target.value }))
+                      }
+                      placeholder="e.g. SAVE10"
+                    />
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="discountType">Type</Label>
+                      <Select
+                        value={form.type}
+                        disabled={Boolean(selectedDiscount)}
+                        onValueChange={(val) =>
+                          setForm((current) => ({
+                            ...current,
+                            type: val as DiscountType,
+                            valuePercent: '',
+                            valueAmount: '',
+                          }))
+                        }
+                      >
+                        <SelectTrigger id="discountType" className="h-11 w-full rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={DiscountType.PERCENTAGE}>Percentage</SelectItem>
+                          <SelectItem value={DiscountType.FIXED}>Fixed amount</SelectItem>
+                          <SelectItem value={DiscountType.BULK}>Bulk</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="discountScope">Scope</Label>
+                      <Select
+                        value={form.scope}
+                        disabled={Boolean(selectedDiscount)}
+                        onValueChange={(val) =>
+                          setForm((current) => ({
+                            ...current,
+                            scope: val as DiscountScope,
+                            campaignId: '',
+                            productId: '',
+                            variantId: '',
+                          }))
+                        }
+                      >
+                        <SelectTrigger id="discountScope" className="h-11 w-full rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={DiscountScope.ORDER}>Order</SelectItem>
+                          <SelectItem value={DiscountScope.CAMPAIGN}>Campaign</SelectItem>
+                          <SelectItem value={DiscountScope.PRODUCT}>Product</SelectItem>
+                          <SelectItem value={DiscountScope.VARIANT}>Variant</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="discountStatus">Status</Label>
                     <Select
-                      value={form.productId}
+                      value={form.status}
                       onValueChange={(val) =>
                         setForm((current) => ({
                           ...current,
-                          productId: val,
-                          variantId: '',
+                          status: val as DiscountStatus,
                         }))
                       }
                     >
-                      <SelectTrigger id="productId" className="h-11 w-full rounded-xl">
-                        <SelectValue placeholder="Select product" />
+                      <SelectTrigger id="discountStatus" className="h-11 w-full rounded-xl">
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(productsQuery.data ?? []).map((product) => (
-                          <SelectItem key={product.id} value={product.id}>
-                            {product.name}
-                          </SelectItem>
-                        ))}
+                        <SelectItem value={DiscountStatus.ACTIVE}>Active</SelectItem>
+                        <SelectItem value={DiscountStatus.INACTIVE}>Inactive</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {form.scope === DiscountScope.VARIANT ? (
+                  {form.type === DiscountType.PERCENTAGE ? (
                     <div className="space-y-2">
-                      <Label htmlFor="variantId">Variant</Label>
-                      <Select
-                        value={form.variantId}
-                        onValueChange={(val) =>
-                          setForm((current) => ({ ...current, variantId: val }))
+                      <Label htmlFor="valuePercent">Percent off</Label>
+                      <Input
+                        id="valuePercent"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={form.valuePercent}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, valuePercent: event.target.value }))
                         }
-                        disabled={!form.productId}
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="valueAmount">Amount off (NGN)</Label>
+                      <Input
+                        id="valueAmount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.valueAmount}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, valueAmount: event.target.value }))
+                        }
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="minOrderAmount">Minimum order amount</Label>
+                      <Input
+                        id="minOrderAmount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.minOrderAmount}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, minOrderAmount: event.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="maxRedemptions">Max redemptions</Label>
+                      <Input
+                        id="maxRedemptions"
+                        type="number"
+                        min="0"
+                        value={form.maxRedemptions}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, maxRedemptions: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="startAt">Starts at</Label>
+                      <Input
+                        id="startAt"
+                        type="datetime-local"
+                        value={form.startAt}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, startAt: event.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="endAt">Ends at</Label>
+                      <Input
+                        id="endAt"
+                        type="datetime-local"
+                        value={form.endAt}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, endAt: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {selectedDiscount ? (
+                    <div className="rounded-2xl border border-border bg-muted/30 p-4">
+                      <p className="text-sm font-semibold text-foreground">Linked subject</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {getSubjectSummary(selectedDiscount)}
+                      </p>
+                    </div>
+                  ) : form.scope === DiscountScope.CAMPAIGN ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="campaignId">Campaign</Label>
+                      <Select
+                        value={form.campaignId}
+                        onValueChange={(val) =>
+                          setForm((current) => ({ ...current, campaignId: val }))
+                        }
                       >
-                        <SelectTrigger id="variantId" className="h-11 w-full rounded-xl">
-                          <SelectValue placeholder="Select variant" />
+                        <SelectTrigger id="campaignId" className="h-11 w-full rounded-xl">
+                          <SelectValue placeholder="Select campaign" />
                         </SelectTrigger>
                         <SelectContent>
-                          {(variantsQuery.data ?? []).map((variant) => (
-                            <SelectItem key={variant.id} value={variant.id}>
-                              {variant.name} ({variant.sku})
+                          {(campaignsQuery.data ?? []).map((campaign) => (
+                            <SelectItem key={campaign.id} value={campaign.id}>
+                              {campaign.title}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
+                  ) : form.scope === DiscountScope.PRODUCT ||
+                    form.scope === DiscountScope.VARIANT ? (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="productId">Product</Label>
+                        <Select
+                          value={form.productId}
+                          onValueChange={(val) =>
+                            setForm((current) => ({
+                              ...current,
+                              productId: val,
+                              variantId: '',
+                            }))
+                          }
+                        >
+                          <SelectTrigger id="productId" className="h-11 w-full rounded-xl">
+                            <SelectValue placeholder="Select product" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(productsQuery.data ?? []).map((product) => (
+                              <SelectItem key={product.id} value={product.id}>
+                                {product.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {form.scope === DiscountScope.VARIANT ? (
+                        <div className="space-y-2">
+                          <Label htmlFor="variantId">Variant</Label>
+                          <Select
+                            value={form.variantId}
+                            onValueChange={(val) =>
+                              setForm((current) => ({ ...current, variantId: val }))
+                            }
+                            disabled={!form.productId}
+                          >
+                            <SelectTrigger id="variantId" className="h-11 w-full rounded-xl">
+                              <SelectValue placeholder="Select variant" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(variantsQuery.data ?? []).map((variant) => (
+                                <SelectItem key={variant.id} value={variant.id}>
+                                  {variant.name} ({variant.sku})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : null}
+                    </>
                   ) : null}
-                </>
-              ) : null}
 
-              {formDisabledForBulk ? (
-                <p className="text-sm text-muted-foreground">
-                  Bulk quantity tiers are managed on the bulk-pricing page. Use this form only if
-                  you need to inspect or change the status of an existing bulk-linked discount.
-                </p>
-              ) : null}
+                  {formDisabledForBulk ? (
+                    <p className="text-sm text-muted-foreground">
+                      Bulk quantity tiers are managed on the bulk-pricing page. Use this form only
+                      if you need to inspect or change the status of an existing bulk-linked
+                      discount.
+                    </p>
+                  ) : null}
+                </fieldset>
 
-              <div className="flex flex-col gap-3">
-                <Button
-                  className="w-full"
-                  disabled={
-                    saveMutation.isPending ||
-                    (form.type === DiscountType.PERCENTAGE && !form.valuePercent) ||
-                    (form.type !== DiscountType.PERCENTAGE && !form.valueAmount) ||
-                    (!selectedDiscount &&
-                      form.scope === DiscountScope.CAMPAIGN &&
-                      !form.campaignId) ||
-                    (!selectedDiscount &&
-                      form.scope === DiscountScope.PRODUCT &&
-                      !form.productId) ||
-                    (!selectedDiscount &&
-                      form.scope === DiscountScope.VARIANT &&
-                      (!form.productId || !form.variantId))
-                  }
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    saveMutation.mutate();
-                  }}
-                >
-                  {saveMutation.isPending
-                    ? 'Saving...'
-                    : selectedDiscount
-                      ? 'Save discount'
-                      : 'Create discount'}
-                </Button>
-                <Button variant="ghost" className="w-full" onClick={beginCreate}>
-                  Clear form
-                </Button>
-              </div>
+                {access.canManagePricing ? (
+                  <div className="flex flex-col gap-3">
+                    <Button
+                      className="w-full"
+                      disabled={
+                        saveMutation.isPending ||
+                        (form.type === DiscountType.PERCENTAGE && !form.valuePercent) ||
+                        (form.type !== DiscountType.PERCENTAGE && !form.valueAmount) ||
+                        (!selectedDiscount &&
+                          form.scope === DiscountScope.CAMPAIGN &&
+                          !form.campaignId) ||
+                        (!selectedDiscount &&
+                          form.scope === DiscountScope.PRODUCT &&
+                          !form.productId) ||
+                        (!selectedDiscount &&
+                          form.scope === DiscountScope.VARIANT &&
+                          (!form.productId || !form.variantId))
+                      }
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        saveMutation.mutate();
+                      }}
+                    >
+                      {saveMutation.isPending
+                        ? 'Saving...'
+                        : selectedDiscount
+                          ? 'Save discount'
+                          : 'Create discount'}
+                    </Button>
+                    <Button variant="ghost" className="w-full" onClick={beginCreate}>
+                      Clear form
+                    </Button>
+                  </div>
+                ) : null}
 
-              {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-              {error ? <p className="text-sm text-red-700">{error}</p> : null}
-            </CardContent>
-          </Card>
+                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                {error ? <p className="text-sm text-red-700">{error}</p> : null}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
     </AdminShell>

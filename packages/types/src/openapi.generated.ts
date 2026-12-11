@@ -6976,6 +6976,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the pricing.manage permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminBulkPricingController_remove: {
@@ -6992,6 +6999,13 @@ export interface operations {
         responses: {
             /** @description Tier deleted */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7052,6 +7066,13 @@ export interface operations {
             };
             /** @description Overlap, invalid range, or a quantity above the limit */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7570,7 +7591,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7605,7 +7626,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7658,7 +7679,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7883,7 +7904,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7982,6 +8003,13 @@ export interface operations {
             };
             /** @description Validation failed */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8086,7 +8114,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the inventory.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9560,7 +9588,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9650,7 +9678,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9745,7 +9773,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9772,7 +9800,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9802,7 +9831,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9837,7 +9867,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9866,7 +9897,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9885,7 +9917,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9917,7 +9950,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9951,7 +9985,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10012,6 +10047,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the catalog.manage permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The product already has an option with this code, or already has a color option */
             409: {
                 headers: {
@@ -10034,7 +10076,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10071,6 +10114,13 @@ export interface operations {
         responses: {
             /** @description Option updated */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10130,6 +10180,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the catalog.manage permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminProductsController_deleteOptionValue: {
@@ -10145,7 +10202,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10193,6 +10251,13 @@ export interface operations {
             };
             /** @description Invalid request, such as a bad `metadata.hex` on a color value */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10265,7 +10330,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10319,7 +10384,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10360,7 +10425,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10379,7 +10445,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10409,7 +10476,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10540,7 +10608,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10601,7 +10669,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the catalog.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10642,7 +10710,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10661,7 +10730,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10691,7 +10761,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the pricing.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10725,7 +10796,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10744,7 +10816,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10778,7 +10851,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10821,7 +10895,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10840,7 +10915,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10882,7 +10958,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10930,7 +11007,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10949,7 +11027,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10993,7 +11072,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11032,7 +11112,8 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11071,7 +11152,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Missing the catalog.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11140,7 +11222,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11192,7 +11274,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
                     [name: string]: unknown;

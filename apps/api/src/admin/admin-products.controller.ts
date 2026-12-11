@@ -25,10 +25,12 @@ import {
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
+  ApiForbiddenResponse,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { CurrencyCode, UserRole } from '../generated/prisma/enums';
@@ -129,6 +131,7 @@ export class AdminProductsController {
   }
 
   @Post()
+  @RequirePermission('catalog.manage')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create product (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -140,12 +143,16 @@ export class AdminProductsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid body' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the catalog.manage permission',
+  })
   async create(@Body() dto: CreateProductDto) {
     return this.productsService.create(dto);
   }
 
   @Patch(':id')
+  @RequirePermission('catalog.manage')
   @ApiOperation({ summary: 'Update product (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -157,13 +164,17 @@ export class AdminProductsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid body' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'Product not found' })
   async update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.productsService.update(id, dto);
   }
 
   @Delete(':id')
+  @RequirePermission('catalog.manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete product (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -171,7 +182,10 @@ export class AdminProductsController {
   @ApiParam({ name: 'id', description: 'Product ID' })
   @ApiResponse({ status: 204, description: 'Product deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'Product not found' })
   async remove(@Param('id') id: string) {
     await this.productsService.remove(id);
@@ -188,6 +202,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/options')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiResponse({ status: HttpStatus.CREATED, description: 'Option created' })
   @ApiResponse({
@@ -220,6 +238,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/options/:optionId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: HttpStatus.OK, description: 'Option updated' })
   @ApiResponse({
     status: HttpStatus.CONFLICT,
@@ -239,6 +261,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/options/:optionId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete product option (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -252,6 +278,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/options/:optionId/values')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -275,6 +305,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/options/:optionId/values/:valueId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: HttpStatus.OK, description: 'Option value updated' })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
@@ -294,6 +328,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/options/:optionId/values/:valueId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete option value (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -307,6 +345,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/images')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create product image from URL (admin, async)',
@@ -321,6 +363,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/images/upload')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upload product image (admin, async)' })
   @ApiBearerAuth('JWT-auth')
@@ -359,6 +405,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/images/:imageId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update product image (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -370,6 +420,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/images/:imageId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete product image (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -379,6 +433,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/images/:imageId/roles')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Assign image role (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -392,6 +450,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/image-roles/:roleId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update image role (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -403,6 +465,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/image-roles/:roleId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete image role (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -412,6 +478,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/views')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create product view (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -424,6 +494,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/views/:viewId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update product view (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -435,6 +509,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/views/:viewId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete product view (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -444,6 +522,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/views/:viewId/print-area')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upsert print area (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -457,6 +539,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/views/:viewId/print-area')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update print area (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -469,6 +555,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/views/:viewId/layers')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create template layer (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -482,6 +572,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/views/:viewId/layers/:layerId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update template layer (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -493,6 +587,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/views/:viewId/layers/:layerId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete template layer (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -502,6 +600,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/views/:viewId/effects')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create template effect (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -515,6 +617,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/views/:viewId/effects/:effectId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiOperation({ summary: 'Update template effect (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -526,6 +632,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/views/:viewId/effects/:effectId')
+  @RequirePermission('catalog.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the catalog.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete template effect (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -535,6 +645,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/prices')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upsert product price (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -547,6 +661,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/prices/:priceId')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({ summary: 'Update product price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -558,6 +676,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/prices/:priceId')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete product price (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -567,6 +689,10 @@ export class AdminProductsController {
   }
 
   @Post(':productId/variants/:variantId/prices')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upsert variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -579,6 +705,10 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/variants/:variantId/prices/:priceId')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({ summary: 'Update variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -590,6 +720,10 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/variants/:variantId/prices/:priceId')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -599,13 +733,17 @@ export class AdminProductsController {
   }
 
   @Patch(':productId/variants/:variantId')
+  @RequirePermission('catalog.manage')
   @ApiOperation({ summary: 'Update variant (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'variantId', description: 'Variant ID' })
   @ApiResponse({ status: 200, description: 'Variant updated' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'Variant not found' })
   async updateVariant(
     @Param('variantId') variantId: string,
@@ -615,6 +753,7 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/variants/:variantId')
+  @RequirePermission('catalog.manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete variant (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -622,7 +761,10 @@ export class AdminProductsController {
   @ApiParam({ name: 'variantId', description: 'Variant ID' })
   @ApiResponse({ status: 204, description: 'Variant deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the catalog.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'Variant not found' })
   async removeVariant(@Param('variantId') variantId: string) {
     await this.productsService.removeVariant(variantId);
@@ -652,6 +794,7 @@ export class AdminProductsController {
   }
 
   @Put(':productId/options/:optionId/values/:valueId/upcharges/:currency')
+  @RequirePermission('pricing.manage')
   @ApiOperation({
     summary: 'Set the size (option value) upcharge for a currency (admin)',
     description:
@@ -671,7 +814,10 @@ export class AdminProductsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid amount or currency' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiResponse({
     status: 404,
     description: 'Option value not found for this product',
@@ -693,6 +839,7 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/options/:optionId/values/:valueId/upcharges/:currency')
+  @RequirePermission('pricing.manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Remove the size (option value) upcharge for a currency (admin)',
@@ -707,7 +854,10 @@ export class AdminProductsController {
   @ApiResponse({ status: 204, description: 'Upcharge removed or absent' })
   @ApiResponse({ status: 400, description: 'Invalid currency' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiResponse({
     status: 404,
     description: 'Option value not found for this product',
@@ -727,6 +877,7 @@ export class AdminProductsController {
   }
 
   @Put(':productId/views/:viewId/surcharges/:currency')
+  @RequirePermission('pricing.manage')
   @ApiOperation({
     summary: 'Set the print-side surcharge of a view for a currency (admin)',
     description:
@@ -745,7 +896,10 @@ export class AdminProductsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid amount or currency' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'View not found for this product' })
   async setViewSurcharge(
     @Param('productId') productId: string,
@@ -762,6 +916,7 @@ export class AdminProductsController {
   }
 
   @Delete(':productId/views/:viewId/surcharges/:currency')
+  @RequirePermission('pricing.manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Remove the print-side surcharge of a view for a currency (admin)',
@@ -776,7 +931,10 @@ export class AdminProductsController {
   @ApiResponse({ status: 204, description: 'Surcharge removed or absent' })
   @ApiResponse({ status: 400, description: 'Invalid currency' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiResponse({ status: 404, description: 'View not found for this product' })
   async deleteViewSurcharge(
     @Param('productId') productId: string,
