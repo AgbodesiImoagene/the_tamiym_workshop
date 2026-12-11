@@ -212,4 +212,99 @@ test.describe('Admin roles and permissions @comprehensive @admin', () => {
       await admin.dispose();
     }
   });
+
+  // TTW-322 journeys live here for the same reason: they change the seeded Admin manager's role.
+  const sidebarPayouts = (page: Page) =>
+    page.locator('#admin-sidebar').getByRole('link', { name: /Payouts/ });
+
+  test('a Super admin keeps the Payouts entry and the run controls', async ({ adminPage }) => {
+    await adminPage.goto('/admin/payouts/runs');
+
+    await expect(sidebarPayouts(adminPage)).toBeVisible();
+    await expect(adminPage.getByText('Create payout run', { exact: true }).first()).toBeVisible();
+    await adminPage.goto('/admin/payouts/manual');
+    await expect(adminPage.getByText('Request manual adjustment', { exact: true })).toBeVisible();
+    await expect(adminPage.getByText('Approve manual adjustment', { exact: true })).toBeVisible();
+  });
+
+  test('an Admin manager has no Payouts entry and gets a no-access page on a direct address', async ({
+    adminManagerPage,
+  }) => {
+    await adminManagerPage.goto('/admin');
+    await expect(
+      adminManagerPage.getByRole('heading', { name: 'Operations overview' }).first()
+    ).toBeVisible();
+    await expect(sidebarPayouts(adminManagerPage)).toHaveCount(0);
+
+    for (const path of ['/admin/payouts/runs', '/admin/payouts/manual']) {
+      await adminManagerPage.goto(path);
+      await expect(adminManagerPage.getByTestId('payouts-no-access')).toBeVisible();
+    }
+    await expect(adminManagerPage.getByText('Run queue', { exact: true })).toHaveCount(0);
+  });
+
+  test('each payout right adds its own controls, without signing in again', async ({
+    adminManagerPage,
+  }) => {
+    const admin = await createAdminApi();
+    const roleName = `PW payouts ${Date.now()}`;
+    let roleId: string | undefined;
+    try {
+      const created = await admin.post('admin/roles', {
+        data: { name: roleName, permissions: ['payouts.view'] },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+      roleId = ((await created.json()) as { id: string }).id;
+      const assigned = await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId },
+      });
+      expect(assigned.status(), await assigned.text()).toBe(200);
+
+      const setPermissions = async (permissions: string[]) => {
+        const response = await admin.patch(`admin/roles/${roleId}`, { data: { permissions } });
+        expect(response.status(), await response.text()).toBe(200);
+      };
+      const create = adminManagerPage.getByRole('button', { name: 'Create payout run' });
+      const request = adminManagerPage.getByText('Request manual adjustment', { exact: true });
+      const approveManual = adminManagerPage.getByText('Approve manual adjustment', {
+        exact: true,
+      });
+
+      // See payouts: the queue is readable, nothing can be created or approved.
+      await adminManagerPage.goto('/admin/payouts/runs');
+      await expect(adminManagerPage.getByText('Run queue', { exact: true })).toBeVisible();
+      await expect(sidebarPayouts(adminManagerPage)).toBeVisible();
+      await expect(create).toHaveCount(0);
+      await adminManagerPage.goto('/admin/payouts/manual');
+      await expect(request).toHaveCount(0);
+      await expect(approveManual).toHaveCount(0);
+
+      // Prepare payments: the create form and the request card show, approval does not.
+      await setPermissions(['payouts.view', 'payouts.prepare']);
+      await adminManagerPage.reload();
+      await expect(request).toBeVisible();
+      await expect(approveManual).toHaveCount(0);
+      await adminManagerPage.goto('/admin/payouts/runs');
+      await expect(create).toBeVisible();
+
+      // Approve payments: the approval card shows, the create form does not.
+      await setPermissions(['payouts.view', 'payouts.approve']);
+      await adminManagerPage.goto('/admin/payouts/manual');
+      await expect(approveManual).toBeVisible();
+      await expect(request).toHaveCount(0);
+      await adminManagerPage.goto('/admin/payouts/runs');
+      await expect(create).toHaveCount(0);
+
+      // Without "See payouts" nothing is readable any more.
+      await setPermissions(['payouts.approve']);
+      await adminManagerPage.reload();
+      await expect(adminManagerPage.getByTestId('payouts-no-access')).toBeVisible();
+    } finally {
+      await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId: ADMIN_MANAGER_ROLE_ID },
+      });
+      if (roleId) await admin.delete(`admin/roles/${roleId}`);
+      await admin.dispose();
+    }
+  });
 });

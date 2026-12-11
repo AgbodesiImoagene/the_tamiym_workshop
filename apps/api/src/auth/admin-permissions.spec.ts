@@ -40,7 +40,7 @@ describe('admin permissions (TTW-317)', () => {
 
   it('only accepts known codes', () => {
     expect(isAdminPermission('admins.invite')).toBe(true);
-    expect(isAdminPermission('payouts.approve')).toBe(false);
+    expect(isAdminPermission('billing.delete')).toBe(false);
     expect(isAdminPermission('toString')).toBe(false);
     expect(isAdminPermission(42)).toBe(false);
   });

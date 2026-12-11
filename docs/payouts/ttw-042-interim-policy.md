@@ -26,6 +26,13 @@ Invoked at:
 4. Payout run **approve**
 5. Immediately before **provider initiation** (run execute + admin ad-hoc initiate)
 
+## Who may act on payouts (TTW-322)
+
+Payout routes need an admin permission: `payouts.view` (read), `payouts.prepare` (create a run, request a manual adjustment) and `payouts.approve` (approve, execute, retry, approve a manual adjustment, change a bank account status or a campaign payout policy). See `docs/admin-roles-and-permissions-policy.md`.
+
+- **Two people for a payout run:** the admin who created a run cannot approve it (403 `PAYOUT_RUN_SELF_APPROVAL`), whatever the amount. The approver may then execute or retry. A run with no requester (scheduled, or its requester account was deleted) needs one approver.
+- **Scheduled runs act as nobody:** the daily scheduler records no requester and no approver and an empty audit actor (source `CRON`), including in `AUTO_EXECUTE`. It no longer borrows an admin account.
+
 Submit readiness may surface a non-blocking warning when payout eligibility would fail; it does not block DRAFT→REVIEW.
 
 ## Organiser requirements

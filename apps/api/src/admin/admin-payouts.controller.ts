@@ -15,6 +15,7 @@ import {
   ApiCookieAuth,
   ApiParam,
   ApiBody,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { PayoutsService } from '../payouts/payouts.service';
 import { InitiatePayoutDto } from './dto/initiate-payout.dto';
@@ -22,6 +23,7 @@ import { RequestManualAdjustmentDto } from './dto/request-manual-adjustment.dto'
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
@@ -34,6 +36,10 @@ export class AdminPayoutsController {
   constructor(private readonly payoutsService: PayoutsService) {}
 
   @Post(':campaignId/payouts')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Initiate payout for a campaign (admin)' })
   @ApiBearerAuth('JWT-auth')
@@ -60,6 +66,10 @@ export class AdminPayoutsController {
   }
 
   @Post(':campaignId/payouts/manual-adjustment')
+  @RequirePermission('payouts.prepare')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.prepare permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary:

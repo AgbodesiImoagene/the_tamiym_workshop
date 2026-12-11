@@ -19,6 +19,7 @@ import {
   ApiParam,
   ApiBody,
   ApiQuery,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { CampaignsService } from '../fundraising/campaigns.service';
 import { UpdateCampaignStatusDto } from './dto/update-campaign-status.dto';
@@ -27,6 +28,7 @@ import { RejectCampaignDto } from './dto/reject-campaign.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole, CampaignStatus } from '../generated/prisma/enums';
@@ -200,6 +202,10 @@ export class AdminCampaignsController {
   }
 
   @Patch(':id/payout-policy')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Set or clear campaign payout mode override (admin only)',

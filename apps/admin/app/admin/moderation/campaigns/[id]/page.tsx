@@ -22,6 +22,8 @@ import {
   Skeleton,
   Textarea,
 } from '@tamiym/ui';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import {
   CampaignReviewContent,
@@ -56,6 +58,8 @@ export default function AdminModerationCampaignDetailPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const queryClient = useQueryClient();
+  const permissions = useMyAdminPermissions();
+  const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
 
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionNotes, setRejectionNotes] = useState('');
@@ -380,34 +384,38 @@ export default function AdminModerationCampaignDetailPage() {
                   {statusMutation.isPending ? 'Updating…' : 'Update status'}
                 </Button>
 
-                <div className="space-y-2">
-                  <Label htmlFor="payoutPolicy">Payout policy override</Label>
-                  <Select value={selectedPayoutPolicy} onValueChange={setSelectedPayoutPolicy}>
-                    <SelectTrigger id="payoutPolicy" className="h-11 w-full rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {payoutPolicyOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {access.canApprove ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="payoutPolicy">Payout policy override</Label>
+                      <Select value={selectedPayoutPolicy} onValueChange={setSelectedPayoutPolicy}>
+                        <SelectTrigger id="payoutPolicy" className="h-11 w-full rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {payoutPolicyOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    payoutPolicyMutation.mutate();
-                  }}
-                  disabled={payoutPolicyMutation.isPending}
-                >
-                  {payoutPolicyMutation.isPending ? 'Saving…' : 'Update payout policy'}
-                </Button>
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        payoutPolicyMutation.mutate();
+                      }}
+                      disabled={payoutPolicyMutation.isPending}
+                    >
+                      {payoutPolicyMutation.isPending ? 'Saving…' : 'Update payout policy'}
+                    </Button>
+                  </>
+                ) : null}
               </CardContent>
             </Card>
           </div>

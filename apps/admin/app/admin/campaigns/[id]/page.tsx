@@ -1,5 +1,7 @@
 'use client';
 
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import {
@@ -35,6 +37,8 @@ export default function AdminCampaignDetailPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const queryClient = useQueryClient();
+  const permissions = useMyAdminPermissions();
+  const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionNotes, setRejectionNotes] = useState('');
   const [selectedStatus, setSelectedStatus] = useState(CampaignStatus.PAUSED);
@@ -352,40 +356,46 @@ export default function AdminCampaignDetailPage() {
                   {statusMutation.isPending ? 'Updating...' : 'Update campaign status'}
                 </Button>
 
-                <div className="space-y-2">
-                  <Label htmlFor="payoutPolicy">Payout policy override</Label>
-                  <select
-                    id="payoutPolicy"
-                    value={selectedPayoutPolicy}
-                    onChange={(event) => setSelectedPayoutPolicy(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
-                  >
-                    {payoutPolicyOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    payoutPolicyMutation.mutate();
-                  }}
-                  disabled={payoutPolicyMutation.isPending}
-                >
-                  {payoutPolicyMutation.isPending ? 'Saving...' : 'Update payout policy'}
-                </Button>
+                {access.canApprove ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="payoutPolicy">Payout policy override</Label>
+                      <select
+                        id="payoutPolicy"
+                        value={selectedPayoutPolicy}
+                        onChange={(event) => setSelectedPayoutPolicy(event.target.value)}
+                        className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
+                      >
+                        {payoutPolicyOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        payoutPolicyMutation.mutate();
+                      }}
+                      disabled={payoutPolicyMutation.isPending}
+                    >
+                      {payoutPolicyMutation.isPending ? 'Saving...' : 'Update payout policy'}
+                    </Button>
+                  </>
+                ) : null}
 
-                <Link
-                  href="/admin/payouts/manual"
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-transparent px-5 text-sm font-medium text-foreground transition-colors hover:bg-primary-50"
-                >
-                  Open manual payout workspace
-                </Link>
+                {access.canView ? (
+                  <Link
+                    href="/admin/payouts/manual"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-transparent px-5 text-sm font-medium text-foreground transition-colors hover:bg-primary-50"
+                  >
+                    Open manual payout workspace
+                  </Link>
+                ) : null}
               </CardContent>
             </Card>
           </div>

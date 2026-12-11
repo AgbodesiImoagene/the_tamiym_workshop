@@ -9,24 +9,32 @@ Status: **Implemented-unverified** (see `docs/00-package-state.md`).
 - **System roles** (read-only, created by the migration): _Super admin_ (every permission; every pre-existing admin was given it) and _Admin manager_.
 - **Custom roles** can be created, edited and deleted in the admin app (Admin team > Roles) by an admin holding `roles.manage`.
 
-## Permissions (admin management, and orders from TTW-321)
+## Permissions (admin management, orders from TTW-321, payouts and reconciliation from TTW-322)
 
-| Code               | Allows                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `admins.invite`    | Invite admins by email, list and revoke pending invitations                                                                                      |
-| `admins.manage`    | Change an admin's role; delete an admin account (TTW-320)                                                                                        |
-| `admins.reset_mfa` | Reset an admin's two-factor authentication                                                                                                       |
-| `users.manage`     | Change the role of customers and organisers                                                                                                      |
-| `roles.manage`     | Create, edit and delete custom roles                                                                                                             |
-| `orders.view`      | See orders, their shipments and invoices (customer name, e-mail, address, phone, print files). Opening an invoice issues it when none exists yet |
-| `orders.manage`    | Change an order's status, cancel an unpaid order, create a shipment and add shipment events                                                      |
-| `orders.refund`    | Start a refund (money leaves the platform)                                                                                                       |
+| Code                     | Allows                                                                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admins.invite`          | Invite admins by email, list and revoke pending invitations                                                                                                    |
+| `admins.manage`          | Change an admin's role; delete an admin account (TTW-320)                                                                                                      |
+| `admins.reset_mfa`       | Reset an admin's two-factor authentication                                                                                                                     |
+| `users.manage`           | Change the role of customers and organisers                                                                                                                    |
+| `roles.manage`           | Create, edit and delete custom roles                                                                                                                           |
+| `orders.view`            | See orders, their shipments and invoices (customer name, e-mail, address, phone, print files). Opening an invoice issues it when none exists yet               |
+| `orders.manage`          | Change an order's status, cancel an unpaid order, create a shipment and add shipment events                                                                    |
+| `orders.refund`          | Start a refund (money leaves the platform)                                                                                                                     |
+| `payouts.view`           | See payout runs and the preview of eligible balances                                                                                                           |
+| `payouts.prepare`        | Prepare a payment without sending it: create a payout run, request a manual adjustment                                                                         |
+| `payouts.approve`        | Release or authorise money: approve, execute and retry payouts, approve a manual adjustment, verify or suspend a bank account, change a campaign payout policy |
+| `reconciliation.view`    | See and export reconciliation runs and findings                                                                                                                |
+| `reconciliation.manage`  | Start a reconciliation check, acknowledge a finding, request a repair                                                                                          |
+| `reconciliation.approve` | Approve (and so apply) a repair requested by someone else                                                                                                      |
 
-Default roles: Super admin = every permission (all eight). Admin manager = `admins.invite`, `admins.manage`, `admins.reset_mfa` (invites and assigns roles, cannot edit roles or users, touches no money).
+Default roles: Super admin = every permission (all fourteen). Admin manager = `admins.invite`, `admins.manage`, `admins.reset_mfa` (invites and assigns roles, cannot edit roles or users, touches no money).
 
 Each order route checks exactly one code and no code implies another: a role with `orders.manage` or `orders.refund` but without `orders.view` can call its route but cannot reach the screens, and the admin app says so on the Roles screen. Admin manager holds no order right, so (rule 2) it cannot invite, assign or manage an admin whose role holds one; only a holder, such as Super admin, can. Roles other than Super admin lose order access when TTW-321 ships until the rights are added to them.
 
-Every other admin route (payouts, catalogue, moderation, settings...) is still guarded by `@Roles(ADMIN)` alone and is declared `ANY_ADMIN` in `apps/api/src/admin/admin-route-permissions.ts`. Moving a domain to permissions is one ticket per domain; money-moving domains are **Critical** (a two-person rule was left to be decided by the owner at that point).
+**Money rules (TTW-322).** The six money codes do not imply each other (a useful finance role also holds `payouts.view`). Permission never replaces a two-person check: the admin who requested a manual adjustment or a reconciliation repair cannot approve it, and, since TTW-322, the admin who created a payout run cannot approve it (`PAYOUT_RUN_SELF_APPROVAL`, 403), even holding both codes. A run created by the scheduler, or whose requester account was deleted, has no requester and needs one approver. Scheduled payout runs record no admin as requester or approver (the audit actor is empty, source `CRON`). The routes `/banks` and `/payout-profiles` stay open to any admin: they are organiser self-service routes and the permission guard would refuse every organiser. Roles other than Super admin lose payout and reconciliation access when TTW-322 ships until the rights are added to them. Reversal: `DELETE FROM "admin_role_permissions" WHERE "permission" LIKE 'payouts.%' OR "permission" LIKE 'reconciliation.%'`.
+
+Every other admin route (catalogue, moderation, settings...) is still guarded by `@Roles(ADMIN)` alone and is declared `ANY_ADMIN` in `apps/api/src/admin/admin-route-permissions.ts`. Moving a domain to permissions is one ticket per domain; money-moving domains are **Critical** (a two-person rule was left to be decided by the owner at that point).
 
 ## Rules (invariants)
 
@@ -50,4 +58,4 @@ Add it to `ADMIN_PERMISSIONS`, add a CLI-generated migration that inserts it for
 
 ## Not supported yet
 
-Several roles per admin; per-resource permissions; two-person approval for money actions; permissions on routes outside admin management and orders (TTW-322 to TTW-326 move the rest).
+Several roles per admin; per-resource permissions; a two-person rule for money actions other than the manual adjustment, the reconciliation repair and the payout run; permissions on routes outside admin management, orders, payouts and reconciliation (TTW-323 to TTW-326 move the rest).

@@ -6,12 +6,14 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { PayoutsService } from '../payouts/payouts.service';
 import { ApproveManualAdjustmentDto } from './dto/approve-manual-adjustment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
@@ -24,6 +26,10 @@ export class AdminManualPayoutsController {
   constructor(private readonly payoutsService: PayoutsService) {}
 
   @Post(':id/approve-manual')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @ApiOperation({
     summary:
       'Approve and execute manual adjustment (second admin; requester cannot approve)',

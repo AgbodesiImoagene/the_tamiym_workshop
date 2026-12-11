@@ -8,10 +8,16 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiTags,
+  ApiForbiddenResponse,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import {
@@ -93,6 +99,10 @@ export class AdminReconciliationController {
   ) {}
 
   @Get('runs')
+  @RequirePermission('reconciliation.view')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.view permission',
+  })
   @ApiOperation({ summary: 'List reconciliation runs (TTW-015)' })
   async listRuns(
     @Query('kind') kind?: ReconciliationRunKind,
@@ -132,6 +142,10 @@ export class AdminReconciliationController {
   }
 
   @Get('runs/:id')
+  @RequirePermission('reconciliation.view')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.view permission',
+  })
   @ApiOperation({ summary: 'Get reconciliation run detail' })
   async getRun(@Param('id') id: string) {
     return this.prisma.reconciliationRun.findUniqueOrThrow({
@@ -155,6 +169,10 @@ export class AdminReconciliationController {
   }
 
   @Post('runs/internal')
+  @RequirePermission('reconciliation.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.manage permission',
+  })
   @ApiOperation({ summary: 'Trigger an internal reconciliation run now' })
   async triggerInternal(@CurrentUser() user: RequestUser) {
     const run = await this.runs.runInternal(new Date());
@@ -171,6 +189,10 @@ export class AdminReconciliationController {
   }
 
   @Post('runs/provider')
+  @RequirePermission('reconciliation.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.manage permission',
+  })
   @ApiOperation({ summary: 'Trigger a provider reconciliation run now' })
   async triggerProvider(
     @CurrentUser() user: RequestUser,
@@ -192,6 +214,10 @@ export class AdminReconciliationController {
   }
 
   @Get('findings')
+  @RequirePermission('reconciliation.view')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.view permission',
+  })
   @ApiOperation({ summary: 'List reconciliation findings (masked)' })
   async listFindings(
     @Query('status') status?: ReconciliationFindingStatus,
@@ -220,6 +246,10 @@ export class AdminReconciliationController {
   }
 
   @Get('findings/export')
+  @RequirePermission('reconciliation.view')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.view permission',
+  })
   @ApiOperation({ summary: 'CSV export of findings (formula-injection safe)' })
   async exportFindings(
     @Query('status') status?: ReconciliationFindingStatus,
@@ -277,6 +307,10 @@ export class AdminReconciliationController {
   }
 
   @Get('findings/:id')
+  @RequirePermission('reconciliation.view')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.view permission',
+  })
   @ApiOperation({ summary: 'Finding detail with masked evidence' })
   async getFinding(@Param('id') id: string) {
     const row = await this.prisma.reconciliationFinding.findUniqueOrThrow({
@@ -300,6 +334,10 @@ export class AdminReconciliationController {
   }
 
   @Post('findings/:id/acknowledge')
+  @RequirePermission('reconciliation.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.manage permission',
+  })
   @ApiOperation({ summary: 'Acknowledge a finding (single admin)' })
   async acknowledge(
     @Param('id') id: string,
@@ -328,6 +366,10 @@ export class AdminReconciliationController {
   }
 
   @Post('findings/:id/repair-request')
+  @RequirePermission('reconciliation.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.manage permission',
+  })
   @ApiOperation({ summary: 'Request a two-person repair for a finding' })
   async requestRepair(
     @Param('id') id: string,
@@ -343,6 +385,10 @@ export class AdminReconciliationController {
   }
 
   @Post('repairs/:id/approve')
+  @RequirePermission('reconciliation.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the reconciliation.approve permission',
+  })
   @ApiOperation({
     summary: 'Second admin approves and applies a repair (≠ requester)',
   })

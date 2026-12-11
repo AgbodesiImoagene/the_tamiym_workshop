@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayoutRunsService } from './payout-runs.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -271,5 +271,75 @@ describe('PayoutRunsService.createPayoutRun AUTO_EXECUTE gate', () => {
         'admin-1',
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('PayoutRunsService.approvePayoutRun: creator cannot approve (TTW-322 Q1)', () => {
+  async function build(requestedByUserId: string | null) {
+    const tx = {
+      payoutRun: { update: jest.fn() },
+      payout: { updateMany: jest.fn() },
+    };
+    const prisma = {
+      payoutRun: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'run-1',
+          status: 'DRAFT',
+          mode: 'AUTO_APPROVAL_REQUIRED',
+          requestedByUserId,
+          payouts: [],
+        }),
+      },
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    };
+    const audit = { log: jest.fn() };
+    const module = await Test.createTestingModule({
+      providers: [
+        PayoutRunsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: CampaignLedgerService, useValue: {} },
+        { provide: PayoutsService, useValue: {} },
+        { provide: AuditService, useValue: audit },
+        {
+          provide: ObservabilityService,
+          useValue: { recordPayoutRun: jest.fn(), startSpan: jest.fn() },
+        },
+        { provide: ConfigService, useValue: { get: () => undefined } },
+      ],
+    }).compile();
+    return { service: module.get(PayoutRunsService), prisma, tx, audit };
+  }
+
+  it('refuses the creator with a stable code and changes nothing', async () => {
+    const { service, prisma, audit } = await build('admin-1');
+    const attempt = service.approvePayoutRun('run-1', 'admin-1');
+    await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempt).rejects.toMatchObject({
+      response: { code: 'PAYOUT_RUN_SELF_APPROVAL' },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it('accepts another admin', async () => {
+    const { service, tx } = await build('admin-1');
+    await expect(
+      service.approvePayoutRun('run-1', 'admin-2'),
+    ).resolves.toMatchObject({ status: 'APPROVED' });
+    expect(tx.payoutRun.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a run with no requester (scheduled, or requester deleted) from one approver', async () => {
+    const { service } = await build(null);
+    await expect(
+      service.approvePayoutRun('run-1', 'admin-2'),
+    ).resolves.toMatchObject({ status: 'APPROVED' });
+  });
+
+  it('lets the scheduler approve its own run: null is not equal to null', async () => {
+    const { service } = await build(null);
+    await expect(
+      service.approvePayoutRun('run-1', null),
+    ).resolves.toMatchObject({ status: 'APPROVED' });
   });
 });
