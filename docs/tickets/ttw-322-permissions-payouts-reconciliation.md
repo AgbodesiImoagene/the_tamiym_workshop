@@ -1,9 +1,9 @@
 # TTW-322 — Require permissions on admin payouts and reconciliation
 
 **Epic:** Admin console
-**Status:** Not started (design written, owner decisions recorded 2026-12-07; design review pending)
+**Status:** Implemented-unverified (code, unit, API integration and Playwright runs pass; no independent implementation review yet; not pushed, CI not run)
 **Risk:** Critical (money moves)
-**Blocked by:** TTW-317 committed and merged into `main`; design review
+**Blocked by:** None (TTW-317 and TTW-321 are merged into `main`)
 **Blocks:** None
 
 ## Background
@@ -13,7 +13,7 @@ TTW-317 added admin roles and permissions, but only for managing admins. The 28 
 ## Routes in scope
 
 - `PATCH /admin/payout-profiles/:id/status`
-- `POST /admin/campaigns/:campaignId/payouts` (moved from TTW-325, Q6)
+- `POST /admin/campaigns/:campaignId/payouts` (moved from TTW-325, Q6). **To be deleted by TTW-327 slice S0** (owner decision 2026-12-11): guard it with `payouts.approve` only while it exists; if S0 lands first, drop it from the map, the e2e matrix and the Playwright checks. Do not implement TTW-322 and TTW-327 S0 at the same time (shared files `admin-route-permissions.ts`, `admin-payouts.controller.ts`).
 - `POST /admin/campaigns/:campaignId/payouts/manual-adjustment` (moved from TTW-325, Q6)
 - `PATCH /admin/campaigns/:id/payout-policy` (moved from TTW-325, Q6)
 - `GET /admin/payout-runs`
@@ -45,14 +45,14 @@ TTW-317 added admin roles and permissions, but only for managing admins. The 28 
 
 ### Permission codes (six new)
 
-| Code                     | Allows                                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| `payouts.view`           | See payout runs and the preview of eligible balances                                     |
-| `payouts.prepare`        | Prepare a payment without sending it: create a run, request a manual adjustment          |
-| `payouts.approve`        | Release or authorise money: approve, execute, retry, direct payout, verify bank accounts |
-| `reconciliation.view`    | See and export reconciliation runs and findings                                          |
-| `reconciliation.manage`  | Start a check, acknowledge a finding, request a repair                                   |
-| `reconciliation.approve` | Approve (and so apply) a repair requested by someone else                                |
+| Code                     | Allows                                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payouts.view`           | See payout runs and the preview of eligible balances                                                                                                             |
+| `payouts.prepare`        | Prepare a payment without sending it: create a run, request a manual adjustment                                                                                  |
+| `payouts.approve`        | Release or authorise money: approve, execute, retry, verify bank accounts, check a payment with Paystack (TTW-327 S0), direct payout until TTW-327 S0 removes it |
+| `reconciliation.view`    | See and export reconciliation runs and findings                                                                                                                  |
+| `reconciliation.manage`  | Start a check, acknowledge a finding, request a repair                                                                                                           |
+| `reconciliation.approve` | Approve (and so apply) a repair requested by someone else                                                                                                        |
 
 `prepare` and `approve` are separate so that a role can prepare payments without being able to send them. A code does not imply another one: a useful money role also holds the matching `.view` code (the admin app screens need it).
 
@@ -97,7 +97,13 @@ The direct payout (sends money in one call), the manual adjustment request (crea
 
 ### Neighbouring routes (TTW-326)
 
-For TTW-326: `PATCH /admin/site-settings` can change `payoutMode`, cadence and minimum amount. Recommended: changing any payout field also requires `payouts.approve`, whatever code guards the route. The payout and reconciliation analytics routes (`/admin/analytics/payouts`, `/drilldowns/payouts`, `/drilldowns/reconciliation`, `/export`) should not stay wider than `payouts.view` / `reconciliation.view`.
+For TTW-326: `PATCH /admin/site-settings` can change `payoutMode`, cadence and minimum amount. Recommended: changing any payout field also requires `payouts.approve`, whatever code guards the route. **Decided (Q7, 2026-12-11): changing any payout field also requires `payouts.approve`; TTW-326 must add this check.** TTW-326 had declined to require `payouts.approve` on those fields. Those fields drive the scheduler (`payout-run-scheduler.service.ts`): an admin with `settings.manage` but without `payouts.approve` could switch to `AUTO_EXECUTE` (when `PAYOUT_AUTO_EXECUTE_ENABLED`), and money would then move with nobody authorised. Until TTW-326 implements it this is a known gap. Required test: a role with `settings.manage` and no `payouts.approve` gets 403 when changing `payoutMode`.
+
+The payout and reconciliation analytics routes are guarded by TTW-326 with `analytics.view` (its decision, not duplicated here). The `/admin` dashboard payout cards take their figures from those analytics routes, so they depend on `analytics.view`, not on `payouts.view`; the sidebar entry and the `/admin/payouts/*` pages depend on `payouts.view`.
+
+### TTW-327 interaction
+
+TTW-327 slice S0 deletes the direct payout and adds a "check with Paystack" action on a stuck payment, reserved to `payouts.approve`. Whichever of the two tickets lands second adds or removes that route in `admin-route-permissions.ts`, in `admin-route-permissions.spec.ts` and in the e2e matrix. The matrix counts 21 guarded routes before S0 and 20 plus the new check route after it. Recommended order: TTW-322 first, the direct payout staying guarded by `payouts.approve` alone, a known and documented risk until S0.
 
 ### System roles
 
@@ -109,12 +115,12 @@ For TTW-326: `PATCH /admin/site-settings` can change `payoutMode`, cadence and m
 
 ### Two-person safeguards
 
-| Flow                  | Safeguard today                                                                | After this ticket                                      |
-| --------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| Manual adjustment     | Requester cannot approve (403, `payouts.service.ts` `approveManualAdjustment`) | Request `payouts.prepare`, approve `.approve`          |
-| Reconciliation repair | Requester cannot approve (403, `reconciliation-repair.service.ts`)             | Request `.manage`, approve `.approve`                  |
-| Payout run            | **None**: one admin can create, approve and execute                            | **New (Q1):** the creator cannot approve               |
-| Direct payout         | **None**, and no check against the campaign balance                            | `payouts.approve` only; rest in a separate ticket (Q2) |
+| Flow                  | Safeguard today                                                                | After this ticket                                                              |
+| --------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Manual adjustment     | Requester cannot approve (403, `payouts.service.ts` `approveManualAdjustment`) | Request `payouts.prepare`, approve `.approve`                                  |
+| Reconciliation repair | Requester cannot approve (403, `reconciliation-repair.service.ts`)             | Request `.manage`, approve `.approve`                                          |
+| Payout run            | **None**: one admin can create, approve and execute                            | **New (Q1):** the creator cannot approve                                       |
+| Direct payout         | **None**, and no check against the campaign balance                            | `payouts.approve` only until removed by TTW-327 S0 (owner decision 2026-12-11) |
 
 The identity check stays in the service and applies even to an admin who holds both codes. For runs, whatever the amount: the approver (or the creator, once someone else has approved) may execute and retry.
 
@@ -132,18 +138,19 @@ The identity check stays in the service and applies even to an admin who holds b
 
 ### Admin app: what to hide
 
-| Screen                             | Element                                                                 | Needs             |
-| ---------------------------------- | ----------------------------------------------------------------------- | ----------------- |
-| Sidebar (`admin-shell.tsx`)        | "Payouts" entry                                                         | `payouts.view`    |
-| `/admin/payouts/*` opened by URL   | Whole page: "You do not have access" state, no money query sent         | `payouts.view`    |
-| `/admin/payouts/runs`              | "Create payout run" card                                                | `payouts.prepare` |
-| `/admin/payouts/runs/[id]`         | "Approve run", "Execute run", row "Retry"                               | `payouts.approve` |
-| `/admin/payouts/manual`            | "Direct campaign payout" card, "Approve manual adjustment" card         | `payouts.approve` |
-| `/admin/payouts/manual`            | "Request manual adjustment" card                                        | `payouts.prepare` |
-| Dashboard (`/admin`)               | Two payout stat cards, two payout queue cards, payout summary           | `payouts.view`    |
-| `/admin/campaigns/[id]`            | "Open manual payout workspace" link                                     | `payouts.view`    |
-| `/admin/campaigns/[id]`            | Payout policy selector and "Update payout policy" (value stays visible) | `payouts.approve` |
-| `/admin/moderation/campaigns/[id]` | Same payout policy selector and button                                  | `payouts.approve` |
+| Screen                             | Element                                                                    | Needs                                 |
+| ---------------------------------- | -------------------------------------------------------------------------- | ------------------------------------- |
+| Sidebar (`admin-shell.tsx`)        | "Payouts" entry                                                            | `payouts.view`                        |
+| `/admin/payouts/*` opened by URL   | Whole page: "You do not have access" state, no money query sent            | `payouts.view`                        |
+| `/admin/payouts/runs`              | "Create payout run" card                                                   | `payouts.prepare`                     |
+| `/admin/payouts/runs/[id]`         | "Approve run", "Execute run", row "Retry"                                  | `payouts.approve`                     |
+| `/admin/payouts/manual`            | "Direct campaign payout" card, "Approve manual adjustment" card            | `payouts.approve`                     |
+| `/admin/payouts/manual`            | "Request manual adjustment" card                                           | `payouts.prepare`                     |
+| Dashboard (`/admin`)               | Two payout stat cards, two payout queue cards, payout summary              | `analytics.view` (TTW-326), see above |
+| Payout screens                     | Show "System" instead of an e-mail when requester or approver is null (Q5) | `payouts.view`                        |
+| `/admin/campaigns/[id]`            | "Open manual payout workspace" link                                        | `payouts.view`                        |
+| `/admin/campaigns/[id]`            | Payout policy selector and "Update payout policy" (value stays visible)    | `payouts.approve`                     |
+| `/admin/moderation/campaigns/[id]` | Same payout policy selector and button                                     | `payouts.approve`                     |
 
 - When a card holds no action (for example "Run actions" without `payouts.approve`), hide the card.
 - While permissions load or fail to load, offer nothing (`useMyAdminPermissions` already does this); show a retry on error, not "no access".
@@ -184,6 +191,8 @@ Established by reading the code; none of the races below was reproduced.
 
 Concurrency: this ticket adds only a per-request read before the handler and changes no transaction, lock or state transition. The Q1 creator check compares `requestedByUserId`, which never changes after creation, so it cannot be raced.
 
+Approving one repair twice at once (`reconciliation-repair.service.ts` `approveAndApply`, status read then unconditional write) is also unguarded; the repair command `campaign.recompute_current_amount` is idempotent, so the risk is low (Follow-up 7). The race of two approvers on one run belongs to TTW-327 (N3).
+
 Weaknesses that already exist in the money code are listed under Follow-ups. Permissions reduce who can trigger them and do not fix them.
 
 ## Follow-ups found while designing (not in this ticket; each needs its own Critical ticket)
@@ -194,6 +203,7 @@ Weaknesses that already exist in the money code are listed under Follow-ups. Per
 4. **Manual adjustment approval** runs no eligibility check and uses the live bank account, not the one seen at request time: a suspended account can be paid, and a changed account redirects the money.
 5. `PATCH /admin/payout-profiles/:id/status` writes no audit event and accepts any status change.
 6. Acknowledging a reconciliation finding does not check its current status (a resolved one can be reopened as acknowledged).
+7. `approveAndApply` reads the repair status then writes `APPROVED` without a condition: two approvers can apply the same repair twice (harmless today because the command is idempotent).
 
 ## Implementation plan
 
@@ -205,9 +215,9 @@ One ticket of TTW-321 to TTW-326 at a time: they all edit `admin-permissions.ts`
 4. `apps/api/src/auth/admin-permissions.ts`: add the six codes with English descriptions (Super admin takes all codes automatically).
 5. Generate the data migration; apply it to the test database.
 6. Add `@RequirePermission` per method on the `admin-payout-runs`, `admin-manual-payouts`, `admin-payouts`, `admin-payout-profiles` and `admin-reconciliation` controllers, and on the payout-policy handler of `admin-campaigns`. Add the 403 Swagger response on each.
-7. Update `admin-route-permissions.ts` (codes and the comment for the seven self-service routes).
-8. Q5: the scheduler passes `null`; remove `getSystemUserId`.
-9. Q1: in `approvePayoutRun`, refuse with 403 when the run has a requester and it is the approver; update the TTW-042 policy doc and, if needed, the e2e seed (the seeded pending run is requested by the primary admin). The admin app shows the API refusal message.
+7. Update `apps/api/src/admin/admin-route-permissions.ts` (codes and the comment for the seven self-service routes).
+8. Q5: the scheduler passes `null`; remove `getSystemUserId`. Check that the admin screens, DTOs and exports tolerate a null `requestedBy` / `approvedBy` (show "System"); unit test `createPayoutRun(..., null)` with a null audit actor.
+9. Q1: in `approvePayoutRun`, right after the `findUnique` and before the status and eligibility checks (so a refusal has no effect), throw `ForbiddenException` with a stable code (`PAYOUT_RUN_SELF_APPROVAL`) when the run has a requester and it is the approver; keep `requestedByUserId` untouched (a run whose requester was deleted, `SetNull` since TTW-320, becomes a one-approver run: documented edge case, not an escalation); update the TTW-042 policy doc and the e2e seed: Q1 breaks every API e2e or Playwright scenario where one admin creates then approves a run (`journeys/reconciliation.smoke` and the payout e2e specs). List them, add a second admin to the seed (the seeded pending run is requested by the primary admin) and adapt the scenario; never weaken a test. The admin app shows the API refusal message.
 10. Admin app: apply the hiding table with `useMyAdminPermissions`; nav filter.
 11. `pnpm openapi:generate`; policy doc (permission table, "Not supported yet"); Playwright manifest; `docs/tickets/README.md`.
 12. Quality gates, then independent implementation review (financial/security charter).
@@ -223,7 +233,10 @@ Write first, see them fail.
   - refused calls leave runs, payouts, ledger entries, findings and repairs unchanged, add no queue job and call no provider;
   - requester holding both codes still gets 403 on their own adjustment, repair and payout run; the scheduler can still approve its own run in `AUTO_EXECUTE`;
   - removing the permission from a role refuses the very next call of an open session;
-  - two admins approving the same run concurrently, one without the permission: only the permitted one has an effect;
+  - two admins approving the same run concurrently, one without the permission: only the permitted one has an effect (the race of two permitted approvers is TTW-327 N3);
+  - a creator holding `prepare` and `approve` gets 403 on `approve` of their own run, but can `execute` a run approved by someone else; a run whose requester was deleted can be approved by one admin;
+  - a role with `settings.manage` and no `payouts.approve` gets 403 on `payoutMode` (Q7);
+  - each guarded route of TTW-327 S0 (check with Paystack) is covered the same way when it exists;
   - an organiser still lists, creates, updates and deletes their own profiles and uses `/banks`;
   - scheduler creates a run with no user, when no admin holds payout codes (Q5);
   - migration: database codes match the code list (`admin-roles.e2e-spec.ts`), and re-running the insert changes nothing.
@@ -256,16 +269,22 @@ _Recommandation :_ inscrire « système » (aucun admin).
 Paiement direct, demande d'ajustement manuel, et choix du mode de paiement d'une campagne.
 _Recommandation :_ oui, les traiter ici pour que la demande et l'approbation soient protégées en même temps.
 
-The owner approved all six recommendations.
+**Q7. Qui peut changer le mode de paiement des cagnottes dans les réglages du site ?**
+Le mode (manuel ou automatique), le rythme et le montant minimum se règlent dans les réglages du site. Un admin qui a le droit « réglages » mais pas « approuver les paiements » pourrait passer en paiement automatique : l'argent partirait sans qu'aucune personne autorisée ne l'approuve.
+_Recommandation :_ exiger aussi le droit « approuver les paiements » pour modifier ces champs (le ticket des réglages TTW-326 devra l'ajouter).
 
-| Question | Decision                                                                                                | Date       |
-| -------- | ------------------------------------------------------------------------------------------------------- | ---------- |
-| Q1       | The creator of a payout run cannot approve it, whatever the amount; scheduled runs need one approver    | 2026-12-07 |
-| Q2       | `payouts.approve` here; before go-live a separate ticket caps it and requires two people, or removes it | 2026-12-07 |
-| Q3       | Super admin only; no new system role                                                                    | 2026-12-07 |
-| Q4       | Bank account verification uses `payouts.approve`                                                        | 2026-12-07 |
-| Q5       | Automatic runs record no admin                                                                          | 2026-12-07 |
-| Q6       | The three campaign payout routes move from TTW-325 to this ticket                                       | 2026-12-07 |
+The owner approved the first six recommendations (Q7 added after the design review, answered 2026-12-11).
+
+| Question | Decision                                                                                                    | Date       |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ---------- |
+| Q1       | The creator of a payout run cannot approve it, whatever the amount; scheduled runs need one approver        | 2026-12-07 |
+| Q2       | `payouts.approve` here; before go-live a separate ticket caps it and requires two people, or removes it     | 2026-12-07 |
+|          | Update 2026-12-11: the direct payout is removed by TTW-327 S0, so it needs no permission code once S0 lands | 2026-12-11 |
+| Q3       | Super admin only; no new system role                                                                        | 2026-12-07 |
+| Q4       | Bank account verification uses `payouts.approve`                                                            | 2026-12-07 |
+| Q5       | Automatic runs record no admin                                                                              | 2026-12-07 |
+| Q6       | The three campaign payout routes move from TTW-325 to this ticket                                           | 2026-12-07 |
+| Q7       | Changing the payout fields of the site settings also requires `payouts.approve` (TTW-326 must add it)       | 2026-12-11 |
 
 ## Acceptance criteria
 
@@ -288,16 +307,52 @@ The owner approved all six recommendations.
 
 ## Design review
 
-_Pending._
+Independent review on 2026-12-11 (read-only reviewer, charter: authorization, money safety, neighbouring tickets). Verdict: **PASS with changes**. Routes: the 28 routes exist and none is missing (21 guarded, 7 `ANY_ADMIN`); codes and the Q1 `null` rule are correct. Required changes, all applied to this ticket:
+
+1. Payout fields of `PATCH /admin/site-settings` can bypass `payouts.approve` through the scheduler: new Q7, test added.
+2. Analytics reads are TTW-326's (`analytics.view`); dashboard cards depend on it.
+3. TTW-327 check-with-Paystack route and direct payout removal: section "TTW-327 interaction", `payouts.approve` description, route count.
+4. Q1 placement and error code; deleted-requester edge case.
+5. Q5 effects on screens, DTOs, exports.
+6. Unguarded repair double approval: Follow-up 7.
+7. Stronger Q1 tests with both codes.
+8. Full file paths.
+9. Existing tests broken by Q1: listed, second seed admin.
+
+Status after review: design ready; Q7 answered. TTW-326 must be updated to require `payouts.approve` on the payout fields.
 
 ## Implementation reviews
 
-_Pending._
+_Pending: independent implementation review (financial/security charter) not done yet._
 
 ## Verification evidence
 
-_Pending._
+Run on branch `claude/ttw-322-permissions-payouts-reconciliation`, 2026-12-11.
+
+| Command                                                                  | Result                                                                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`, `pnpm lint`                                            | pass (0 errors; existing warnings)                                                                                                                   |
+| `pnpm build`                                                             | pass (5 tasks)                                                                                                                                       |
+| `pnpm --filter api test`                                                 | 229 suites, 3587 tests pass (after replacing the unknown-code example in `admin-roles.service.spec.ts`)                                              |
+| `pnpm --filter admin test`                                               | 13 suites, 151 tests pass (includes `payout-access.test.ts`)                                                                                         |
+| `pnpm --filter api test:e2e -- test/admin-money-permissions.e2e-spec.ts` | pass: 21 routes x 4 cases, refused calls change nothing, Q1 (creator refused, other admin and null-requester accepted), organiser routes, revocation |
+| `pnpm --filter api test:e2e` (full)                                      | 92 of 94 suites pass; `auth-session-renewal` and `user-avatar` failed with 404 in the full run and pass alone (28 tests); not related to this ticket |
+| `pnpm openapi:generate`, `openapi:check`, `playwright:validate`          | pass                                                                                                                                                 |
+| Playwright `admin-roles` (3 new payout journeys), `sidebar-navigation`   | 27 passed on a throwaway database, dropped afterwards                                                                                                |
+| Playwright `reconciliation.smoke`, `catalog-settings`                    | 42 passed                                                                                                                                            |
+| `pnpm format:check`                                                      | fails only on `apps/app/__tests__/lib/products.test.ts`, a file this ticket does not touch                                                           |
+
+Not verified: `pnpm docs:validate`, `coverage:ratchet`, `coverage:diff` (need `origin/main`), CI.
 
 ## Completion summary
 
-_Pending._
+Done: the six codes, the data migration (Super admin only), `@RequirePermission` and a 403 Swagger response on the 21 routes, Q1 (`PAYOUT_RUN_SELF_APPROVAL`, 403, checked before any status check), Q5 (the scheduler records no admin; `getSystemUserId` removed), the admin app (Payouts sidebar entry, no-access state on the three payout pages, create / approve / retry / manual-adjustment / policy controls shown by right), policy docs, Playwright manifest.
+
+Deviations from the plan:
+
+- Two tests that used `payouts.approve` as an example of an unknown code now use `billing.delete` (`admin-permissions.spec.ts`, `admin-roles.service.spec.ts`, `admin-roles.e2e-spec.ts`).
+- The two TTW-320 scheduler tests (an ACTIVE admin signs the run) are replaced by Q5 tests, as the owner decided.
+- Dashboard payout cards were not changed: they depend on `analytics.view` (TTW-326).
+- No second admin was needed in the seed: no existing e2e or Playwright scenario creates then approves a run.
+
+Left for others: TTW-326 must require `payouts.approve` for the payout fields of `PATCH /admin/site-settings` (Q7). TTW-327 S0 removes the direct payout route and adds the "check with Paystack" route: whichever lands second updates `admin-route-permissions.ts` and the matrix.

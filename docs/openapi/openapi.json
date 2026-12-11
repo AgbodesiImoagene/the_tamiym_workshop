@@ -7573,6 +7573,9 @@
           "400": {
             "description": "Invalid amount or no payout profile"
           },
+          "403": {
+            "description": "Missing the payouts.approve permission"
+          },
           "404": {
             "description": "Campaign not found"
           }
@@ -7636,6 +7639,9 @@
           },
           "400": {
             "description": "Invalid amount or no payout profile"
+          },
+          "403": {
+            "description": "Missing the payouts.prepare permission"
           },
           "404": {
             "description": "Campaign not found"
@@ -7780,6 +7786,9 @@
           },
           "400": {
             "description": "Invalid payoutModeOverride value (must be MANUAL, AUTO_APPROVAL_REQUIRED, AUTO_EXECUTE, or null)"
+          },
+          "403": {
+            "description": "Missing the payouts.approve permission"
           },
           "404": {
             "description": "Campaign not found"
@@ -10354,6 +10363,9 @@
           "200": {
             "description": "Updated payout profile"
           },
+          "403": {
+            "description": "Missing the payouts.approve permission"
+          },
           "404": {
             "description": "Profile not found"
           }
@@ -10410,8 +10422,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the payouts.view permission"
           }
         },
         "security": [
@@ -10472,6 +10484,9 @@
           },
           "400": {
             "description": "No eligible campaigns"
+          },
+          "403": {
+            "description": "Missing the payouts.prepare permission"
           }
         },
         "security": [
@@ -10508,6 +10523,9 @@
           "400": {
             "description": "Payout not failed or not in a run"
           },
+          "403": {
+            "description": "Missing the payouts.approve permission"
+          },
           "404": {
             "description": "Payout not found"
           }
@@ -10543,6 +10561,9 @@
         "responses": {
           "200": {
             "description": "Preview with line items and total"
+          },
+          "403": {
+            "description": "Missing the payouts.view permission"
           }
         },
         "security": [
@@ -10575,6 +10596,9 @@
         "responses": {
           "200": {
             "description": "Run approved"
+          },
+          "403": {
+            "description": "Missing the payouts.approve permission"
           },
           "404": {
             "description": "Run not found"
@@ -10610,6 +10634,9 @@
         "responses": {
           "200": {
             "description": "Execution started or completed"
+          },
+          "403": {
+            "description": "Missing the payouts.approve permission"
           },
           "404": {
             "description": "Run not found"
@@ -10667,7 +10694,7 @@
             "description": "Not a manual adjustment or wrong status"
           },
           "403": {
-            "description": "Requester cannot approve own request"
+            "description": "Missing the payouts.approve permission"
           },
           "404": {
             "description": "Payout not found"
@@ -13661,8 +13688,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.view permission"
           }
         },
         "security": [
@@ -13690,8 +13717,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.view permission"
           }
         },
         "security": [
@@ -13719,8 +13746,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.view permission"
           }
         },
         "security": [
@@ -13748,8 +13775,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.manage permission"
           }
         },
         "security": [
@@ -13777,8 +13804,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.manage permission"
           }
         },
         "security": [
@@ -13806,8 +13833,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.approve permission"
           }
         },
         "security": [
@@ -13859,8 +13886,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.view permission"
           }
         },
         "security": [
@@ -13879,8 +13906,8 @@
         "operationId": "AdminReconciliationController_triggerInternal",
         "parameters": [],
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.manage permission"
           }
         },
         "security": [
@@ -13899,8 +13926,8 @@
         "operationId": "AdminReconciliationController_triggerProvider",
         "parameters": [],
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.manage permission"
           }
         },
         "security": [
@@ -13928,8 +13955,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the reconciliation.view permission"
           }
         },
         "security": [

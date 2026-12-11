@@ -18,12 +18,14 @@ import {
   ApiCookieAuth,
   ApiParam,
   ApiQuery,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { PayoutRunsService } from '../payouts/payout-runs.service';
 import { CreatePayoutRunDto } from './dto/create-payout-run.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
@@ -36,6 +38,8 @@ export class AdminPayoutRunsController {
   constructor(private readonly payoutRunsService: PayoutRunsService) {}
 
   @Get('preview')
+  @RequirePermission('payouts.view')
+  @ApiForbiddenResponse({ description: 'Missing the payouts.view permission' })
   @ApiOperation({
     summary: 'Preview eligible campaigns and totals for a payout run',
   })
@@ -64,6 +68,10 @@ export class AdminPayoutRunsController {
   }
 
   @Post()
+  @RequirePermission('payouts.prepare')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.prepare permission',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create a payout run (DRAFT) from eligible balances',
@@ -85,6 +93,8 @@ export class AdminPayoutRunsController {
   }
 
   @Get()
+  @RequirePermission('payouts.view')
+  @ApiForbiddenResponse({ description: 'Missing the payouts.view permission' })
   @ApiOperation({ summary: 'List payout runs' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -126,6 +136,10 @@ export class AdminPayoutRunsController {
   }
 
   @Post(':id/approve')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @ApiOperation({ summary: 'Approve a payout run (DRAFT -> APPROVED)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -137,6 +151,10 @@ export class AdminPayoutRunsController {
   }
 
   @Post(':id/execute')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @ApiOperation({
     summary: 'Execute an approved payout run (call Paystack for each payout)',
   })
@@ -150,6 +168,10 @@ export class AdminPayoutRunsController {
   }
 
   @Post('payouts/:payoutId/retry')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @ApiOperation({
     summary:
       'Retry a failed payout in a run (creates a new payout row; TTW-011)',

@@ -15,12 +15,14 @@ import {
   ApiParam,
   ApiResponse,
   ApiTags,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { PayoutProfileStatus, UserRole } from '../generated/prisma/enums';
 import { PayoutProfilesService } from '../fundraising/payout-profiles.service';
 
@@ -42,6 +44,10 @@ export class AdminPayoutProfilesController {
   constructor(private readonly payoutProfiles: PayoutProfilesService) {}
 
   @Patch(':id/status')
+  @RequirePermission('payouts.approve')
+  @ApiForbiddenResponse({
+    description: 'Missing the payouts.approve permission',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:

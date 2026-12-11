@@ -60,7 +60,13 @@ const primaryNavItems: AdminNavItem[] = [
     permission: 'orders.view',
   },
   { key: 'campaigns', label: 'Campaigns', href: '/admin/campaigns', hint: 'Review queue' },
-  { key: 'payouts', label: 'Payouts', href: '/admin/payouts/runs', hint: 'Runs and adjustments' },
+  {
+    key: 'payouts',
+    label: 'Payouts',
+    href: '/admin/payouts/runs',
+    hint: 'Runs and adjustments',
+    permission: 'payouts.view',
+  },
 ];
 
 const secondaryNavItems: AdminNavItem[] = [

@@ -7,7 +7,7 @@ type Row = { id: string; role: UserRole; status: UserStatus };
  * TTW-320: a deleted admin keeps `role: ADMIN` (only the status changes), so the account that
  * signs a scheduled payout run must be picked by status as well as by role.
  */
-describe('PayoutRunSchedulerService: author of a scheduled run (TTW-320)', () => {
+describe('PayoutRunSchedulerService: author of a scheduled run (TTW-320, replaced by TTW-322 Q5)', () => {
   const deletedAdmin: Row = {
     id: 'deleted-admin',
     role: UserRole.ADMIN,
@@ -25,11 +25,14 @@ describe('PayoutRunSchedulerService: author of a scheduled run (TTW-320)', () =>
   };
 
   /** A `user.findFirst` that honours the role and status filters, in insertion order. */
-  function build(rows: Row[]) {
+  function build(
+    rows: Row[],
+    opts: { payoutMode?: PayoutMode; autoExecuteEnabled?: boolean } = {},
+  ) {
     const prisma = {
       siteSettings: {
         findUnique: jest.fn().mockResolvedValue({
-          payoutMode: PayoutMode.AUTO_APPROVAL_REQUIRED,
+          payoutMode: opts.payoutMode ?? PayoutMode.AUTO_APPROVAL_REQUIRED,
           payoutCadenceDays: 7,
         }),
       },
@@ -60,14 +63,18 @@ describe('PayoutRunSchedulerService: author of a scheduled run (TTW-320)', () =>
         startSpan: (_n: string, _a: object, fn: () => Promise<unknown>) => fn(),
         recordQueueJob: jest.fn(),
       } as never,
-      { get: jest.fn() } as never,
+      {
+        get: jest
+          .fn()
+          .mockReturnValue(opts.autoExecuteEnabled ? 'true' : undefined),
+      } as never,
       { add: jest.fn() } as never,
     );
-    return { service, payoutRuns };
+    return { service, payoutRuns, prisma };
   }
 
-  it('signs the run with an ACTIVE admin, never a deleted or suspended one', async () => {
-    const { service, payoutRuns } = build([
+  it('records no admin as requester or approver, whoever the accounts are (TTW-322 Q5)', async () => {
+    const { service, payoutRuns, prisma } = build([
       deletedAdmin,
       suspendedAdmin,
       activeAdmin,
@@ -77,15 +84,23 @@ describe('PayoutRunSchedulerService: author of a scheduled run (TTW-320)', () =>
       expect.any(Date),
       expect.any(Date),
       PayoutMode.AUTO_APPROVAL_REQUIRED,
-      'active-admin',
+      null,
     );
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
   });
 
-  it('creates no run when no ACTIVE account can sign it, rather than using a deleted one', async () => {
-    const { service, payoutRuns } = build([deletedAdmin]);
-    await expect(service.scheduleDuePayoutRuns()).rejects.toThrow(
-      /No user found/,
-    );
-    expect(payoutRuns.createPayoutRun).not.toHaveBeenCalled();
+  it('still creates the run when there is no account at all to sign it (TTW-322 Q5)', async () => {
+    const { service, payoutRuns } = build([]);
+    await service.scheduleDuePayoutRuns();
+    expect(payoutRuns.createPayoutRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('approves its own AUTO_EXECUTE run with no user (TTW-322 Q5)', async () => {
+    const { service, payoutRuns } = build([activeAdmin], {
+      payoutMode: PayoutMode.AUTO_EXECUTE,
+      autoExecuteEnabled: true,
+    });
+    await service.scheduleDuePayoutRuns();
+    expect(payoutRuns.approvePayoutRun).toHaveBeenCalledWith('run-1', null);
   });
 });

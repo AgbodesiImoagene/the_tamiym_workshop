@@ -89,7 +89,7 @@ describe('AdminRolesService (TTW-317)', () => {
   describe('create', () => {
     it('rejects unknown and empty permission sets', async () => {
       await expect(
-        service.create(actor, { name: 'X', permissions: ['payouts.approve'] }),
+        service.create(actor, { name: 'X', permissions: ['billing.delete'] }),
       ).rejects.toBeInstanceOf(BadRequestException);
       await expect(
         service.create(actor, { name: 'X', permissions: [] }),

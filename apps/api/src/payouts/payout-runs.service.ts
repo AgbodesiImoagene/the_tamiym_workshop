@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -228,7 +229,7 @@ export class PayoutRunsService {
     scheduledFor: Date,
     cutoffAt: Date,
     mode: PayoutMode,
-    requestedByUserId: string,
+    requestedByUserId: string | null,
   ): Promise<{ id: string; status: string; payoutCount: number }> {
     this.assertAutoExecuteAllowed(mode);
     const preview = await this.previewPayoutRun(cutoffAt);
@@ -457,13 +458,24 @@ export class PayoutRunsService {
    */
   async approvePayoutRun(
     runId: string,
-    approvedByUserId: string,
+    approvedByUserId: string | null,
   ): Promise<{ id: string; status: string }> {
     const run = await this.prisma.payoutRun.findUnique({
       where: { id: runId },
       include: { payouts: true },
     });
     if (!run) throw new NotFoundException('Payout run not found');
+    // TTW-322 Q1: whoever prepared a run cannot approve it. A run with no requester (scheduled, or
+    // its requester was deleted) needs one approver, so null never equals null.
+    if (
+      run.requestedByUserId !== null &&
+      run.requestedByUserId === approvedByUserId
+    ) {
+      throw new ForbiddenException({
+        message: 'The admin who prepared a payout run cannot approve it',
+        code: 'PAYOUT_RUN_SELF_APPROVAL',
+      });
+    }
     if (
       run.status !== PayoutRunStatus.DRAFT &&
       run.status !== PayoutRunStatus.PENDING_APPROVAL

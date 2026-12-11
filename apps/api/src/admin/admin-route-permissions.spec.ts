@@ -165,6 +165,60 @@ describe('admin route permissions (TTW-317)', () => {
     }
   });
 
+  it('guards the payout and reconciliation routes (TTW-322)', () => {
+    const expected: Record<string, string> = {
+      'GET /admin/payout-runs': 'payouts.view',
+      'GET /admin/payout-runs/preview': 'payouts.view',
+      'POST /admin/payout-runs': 'payouts.prepare',
+      'POST /admin/payout-runs/:id/approve': 'payouts.approve',
+      'POST /admin/payout-runs/:id/execute': 'payouts.approve',
+      'POST /admin/payout-runs/payouts/:payoutId/retry': 'payouts.approve',
+      'POST /admin/payouts/:id/approve-manual': 'payouts.approve',
+      'PATCH /admin/payout-profiles/:id/status': 'payouts.approve',
+      'POST /admin/campaigns/:campaignId/payouts': 'payouts.approve',
+      'POST /admin/campaigns/:campaignId/payouts/manual-adjustment':
+        'payouts.prepare',
+      'PATCH /admin/campaigns/:id/payout-policy': 'payouts.approve',
+      'GET /admin/reconciliation/runs': 'reconciliation.view',
+      'GET /admin/reconciliation/runs/:id': 'reconciliation.view',
+      'GET /admin/reconciliation/findings': 'reconciliation.view',
+      'GET /admin/reconciliation/findings/:id': 'reconciliation.view',
+      'GET /admin/reconciliation/findings/export': 'reconciliation.view',
+      'POST /admin/reconciliation/runs/internal': 'reconciliation.manage',
+      'POST /admin/reconciliation/runs/provider': 'reconciliation.manage',
+      'POST /admin/reconciliation/findings/:id/acknowledge':
+        'reconciliation.manage',
+      'POST /admin/reconciliation/findings/:id/repair-request':
+        'reconciliation.manage',
+      'POST /admin/reconciliation/repairs/:id/approve':
+        'reconciliation.approve',
+    };
+    for (const [route, code] of Object.entries(expected)) {
+      expect({ route, code: ADMIN_ROUTE_PERMISSIONS[route] }).toEqual({
+        route,
+        code,
+      });
+      expect({ route, code: discovered.get(route) }).toEqual({ route, code });
+    }
+  });
+
+  it('keeps the organiser self-service payout routes open to any admin (TTW-322)', () => {
+    for (const route of [
+      'GET /banks',
+      'GET /banks/resolve',
+      'GET /payout-profiles',
+      'POST /payout-profiles',
+      'GET /payout-profiles/:id',
+      'PATCH /payout-profiles/:id',
+      'DELETE /payout-profiles/:id',
+    ]) {
+      expect({ route, code: ADMIN_ROUTE_PERMISSIONS[route] }).toEqual({
+        route,
+        code: 'ANY_ADMIN',
+      });
+    }
+  });
+
   it('uses every permission on at least one route', () => {
     const used = new Set(Object.values(ADMIN_ROUTE_PERMISSIONS));
     for (const code of Object.keys(ADMIN_PERMISSIONS)) {

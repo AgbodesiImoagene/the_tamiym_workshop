@@ -454,7 +454,7 @@ describe('Admin roles and permissions (TTW-317)', () => {
       await http()
         .post('/v1/admin/roles')
         .set(as(superAdmin))
-        .send({ name: `${name} x`, permissions: ['payouts.approve'] })
+        .send({ name: `${name} x`, permissions: ['billing.delete'] })
         .expect(400);
 
       const updated = await http()

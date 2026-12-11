@@ -7134,6 +7134,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the payouts.approve permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Campaign not found */
             404: {
                 headers: {
@@ -7178,6 +7185,13 @@ export interface operations {
             };
             /** @description Invalid amount or no payout profile */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.prepare permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7300,6 +7314,13 @@ export interface operations {
             };
             /** @description Invalid payoutModeOverride value (must be MANUAL, AUTO_APPROVAL_REQUIRED, AUTO_EXECUTE, or null) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.approve permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9137,6 +9158,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the payouts.approve permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Profile not found */
             404: {
                 headers: {
@@ -9159,7 +9187,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the payouts.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9210,6 +9239,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the payouts.prepare permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminPayoutRunsController_retryPayout: {
@@ -9232,6 +9268,13 @@ export interface operations {
             };
             /** @description Payout not failed or not in a run */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.approve permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9265,6 +9308,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Missing the payouts.view permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminPayoutRunsController_approve: {
@@ -9280,6 +9330,13 @@ export interface operations {
         responses: {
             /** @description Run approved */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.approve permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9307,6 +9364,13 @@ export interface operations {
         responses: {
             /** @description Execution started or completed */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.approve permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9354,7 +9418,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Requester cannot approve own request */
+            /** @description Missing the payouts.approve permission */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11159,7 +11223,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the reconciliation.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11178,7 +11243,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the reconciliation.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11197,7 +11263,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the reconciliation.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11216,7 +11283,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            /** @description Missing the reconciliation.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11235,7 +11303,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            /** @description Missing the reconciliation.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11254,7 +11323,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            /** @description Missing the reconciliation.approve permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11276,7 +11346,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the reconciliation.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11293,7 +11364,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            /** @description Missing the reconciliation.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11310,7 +11382,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            /** @description Missing the reconciliation.manage permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11329,7 +11402,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Missing the reconciliation.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

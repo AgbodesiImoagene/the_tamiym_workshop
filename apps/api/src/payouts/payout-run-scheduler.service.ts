@@ -83,20 +83,20 @@ export class PayoutRunSchedulerService {
             }
 
             try {
-              const systemUserId = await this.getSystemUserId();
               const { id, payoutCount } =
                 await this.payoutRunsService.createPayoutRun(
                   scheduledFor,
                   cutoffAt,
                   runMode,
-                  systemUserId,
+                  // TTW-322 Q5: a scheduled run is not an admin's action: no requester recorded.
+                  null,
                 );
               this.logger.log(
                 `Created payout run ${id} (${payoutCount} payouts)`,
               );
 
               if (runMode === PayoutMode.AUTO_EXECUTE && autoExecuteEnabled) {
-                await this.payoutRunsService.approvePayoutRun(id, systemUserId);
+                await this.payoutRunsService.approvePayoutRun(id, null);
                 await this.payoutQueue.add(
                   JOB_EXECUTE_PAYOUT_RUN,
                   { runId: id },
@@ -122,20 +122,5 @@ export class PayoutRunSchedulerService {
           },
         ),
     );
-  }
-
-  private async getSystemUserId(): Promise<string> {
-    // TTW-320: a deleted admin keeps `role: ADMIN`, so the status must be checked too.
-    const admin = await this.prisma.user.findFirst({
-      where: { role: 'ADMIN', status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (admin) return admin.id;
-    const anyUser = await this.prisma.user.findFirst({
-      where: { status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (anyUser) return anyUser.id;
-    throw new Error('No user found for system-initiated payout run');
   }
 }
