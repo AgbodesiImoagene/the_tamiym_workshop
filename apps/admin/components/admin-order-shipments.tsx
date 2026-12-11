@@ -80,11 +80,14 @@ export function AdminOrderShipments({
   orderId,
   orderStatus,
   shipments,
+  canManage,
   onChanged,
 }: {
   orderId: string;
   orderStatus: string;
   shipments: AdminShipment[];
+  /** `orders.manage` (TTW-321): without it the panel is read-only. */
+  canManage: boolean;
   onChanged: () => Promise<void>;
 }) {
   const [message, setMessage] = useState<string | null>(null);
@@ -112,7 +115,7 @@ export function AdminOrderShipments({
   };
 
   const hasLiveShipment = shipments.some((s) => s.status !== ShipmentStatus.CANCELLED);
-  const canCreate = CAN_CREATE_FOR.has(orderStatus) && !hasLiveShipment;
+  const canCreate = canManage && CAN_CREATE_FOR.has(orderStatus) && !hasLiveShipment;
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -195,9 +198,11 @@ export function AdminOrderShipments({
       <CardContent className="space-y-5">
         {shipments.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {canCreate
-              ? 'No shipment yet. Create one when the order leaves the workshop.'
-              : `No shipment. A shipment can be created once the order is processing (current status: ${label(orderStatus)}).`}
+            {!canManage
+              ? 'No shipment yet.'
+              : canCreate
+                ? 'No shipment yet. Create one when the order leaves the workshop.'
+                : `No shipment. A shipment can be created once the order is processing (current status: ${label(orderStatus)}).`}
           </p>
         ) : null}
 
@@ -228,7 +233,7 @@ export function AdminOrderShipments({
                 </p>
               ) : null}
 
-              {next.length > 0 ? (
+              {!canManage ? null : next.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {next.map((status) => (
                     <Button
@@ -247,7 +252,7 @@ export function AdminOrderShipments({
                 <p className="text-xs text-muted-foreground">This shipment is closed.</p>
               )}
 
-              {active ? (
+              {canManage && active ? (
                 <form
                   className="space-y-3 rounded-xl border border-border bg-background p-4"
                   onSubmit={(event) => {

@@ -2,6 +2,8 @@
 
 import { AdminShell, formatAdminCurrency } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { orderAccess } from '@/lib/order-access';
 import {
   downloadAdminAnalyticsCsv,
   getAdminCampaigns,
@@ -58,6 +60,8 @@ function ActionQueueCard({
 }
 
 export default function AdminDashboardPage() {
+  const permissions = useMyAdminPermissions();
+  const orders = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
   const [rangeDraftFrom, setRangeDraftFrom] = useState('');
   const [rangeDraftTo, setRangeDraftTo] = useState('');
   const [appliedFrom, setAppliedFrom] = useState<string | undefined>();
@@ -82,6 +86,7 @@ export default function AdminDashboardPage() {
   const ordersQuery = useQuery({
     queryKey: ['admin-orders', 'overview'],
     queryFn: getAdminOrders,
+    enabled: orders.canView,
   });
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns', 'overview'],
@@ -154,20 +159,22 @@ export default function AdminDashboardPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  downloadAdminAnalyticsCsv({
-                    entity: 'orders',
-                    dateFrom: appliedFrom,
-                    dateTo: appliedTo,
-                  })
-                }
-              >
-                Download orders CSV
-              </Button>
+              {orders.canView && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    downloadAdminAnalyticsCsv({
+                      entity: 'orders',
+                      dateFrom: appliedFrom,
+                      dateTo: appliedTo,
+                    })
+                  }
+                >
+                  Download orders CSV
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -217,12 +224,14 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-4">
-          <ActionQueueCard
-            title="Orders needing intervention"
-            description="Jump into unpaid, cancelled, or otherwise blocked orders."
-            href="/admin/orders?payment=attention"
-            count={ordersNeedingIntervention.length}
-          />
+          {orders.canView ? (
+            <ActionQueueCard
+              title="Orders needing intervention"
+              description="Jump into unpaid, cancelled, or otherwise blocked orders."
+              href="/admin/orders?payment=attention"
+              count={ordersNeedingIntervention.length}
+            />
+          ) : null}
           <ActionQueueCard
             title="Campaign review queue"
             description="Open campaigns that are waiting for activation or rejection."
@@ -326,53 +335,55 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="grid gap-6 xl:grid-cols-2">
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Orders needing action</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {ordersQuery.isLoading ? (
-                <div className="space-y-3">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-14 w-full rounded-2xl" />
-                  ))}
-                </div>
-              ) : ordersQuery.isError ? (
-                <p className="text-sm text-red-700">We could not load orders right now.</p>
-              ) : ordersNeedingIntervention.length ? (
-                <div className="space-y-3">
-                  {ordersNeedingIntervention.slice(0, 5).map((order) => (
-                    <Link
-                      key={order.id}
-                      href={`/admin/orders/${order.id}`}
-                      className="block rounded-2xl border border-black/8 bg-[#f7f9fc] p-4 transition hover:border-primary/25"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <p className="text-sm font-semibold text-tamiym-blue">
-                            {order.user.firstName || order.user.email}
-                          </p>
-                          <p className="text-xs text-black/55">{order.id}</p>
+          {orders.canView ? (
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Orders needing action</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {ordersQuery.isLoading ? (
+                  <div className="space-y-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-14 w-full rounded-2xl" />
+                    ))}
+                  </div>
+                ) : ordersQuery.isError ? (
+                  <p className="text-sm text-red-700">We could not load orders right now.</p>
+                ) : ordersNeedingIntervention.length ? (
+                  <div className="space-y-3">
+                    {ordersNeedingIntervention.slice(0, 5).map((order) => (
+                      <Link
+                        key={order.id}
+                        href={`/admin/orders/${order.id}`}
+                        className="block rounded-2xl border border-black/8 bg-[#f7f9fc] p-4 transition hover:border-primary/25"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold text-tamiym-blue">
+                              {order.user.firstName || order.user.email}
+                            </p>
+                            <p className="text-xs text-black/55">{order.id}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <AdminStatusBadge value={order.status} />
+                            <AdminStatusBadge value={order.paymentStatus} />
+                          </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          <AdminStatusBadge value={order.status} />
-                          <AdminStatusBadge value={order.paymentStatus} />
-                        </div>
-                      </div>
-                      <p className="mt-3 text-sm font-medium text-black/75">
-                        {formatAdminCurrency(Number(order.totalAmount), order.currency)}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="No urgent orders"
-                  description="Once unpaid or cancelled orders appear, this queue will surface them here."
-                />
-              )}
-            </CardContent>
-          </Card>
+                        <p className="mt-3 text-sm font-medium text-black/75">
+                          {formatAdminCurrency(Number(order.totalAmount), order.currency)}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No urgent orders"
+                    description="Once unpaid or cancelled orders appear, this queue will surface them here."
+                  />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card className="rounded-[1.75rem] border-black/8 shadow-none">
             <CardHeader>

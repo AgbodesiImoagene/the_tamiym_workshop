@@ -7,6 +7,7 @@ import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { PaystackRefundClient } from '../src/orders/paystack-refund.client';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import {
   AuthSurface,
   OrderStatus,
@@ -71,6 +72,10 @@ describe('Refund from the admin order (e2e)', () => {
         email: `refund-ui-${label}-${suffix}@example.com`,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        // TTW-321: an admin needs a role holding the order rights.
+        ...(role === UserRole.ADMIN
+          ? { adminRoleId: SUPER_ADMIN_ROLE_ID }
+          : {}),
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Refund',

@@ -1,5 +1,6 @@
 'use client';
 
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { authApi, type ApiError, type User } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
 import {
@@ -45,11 +46,19 @@ interface AdminNavItem {
   label: string;
   href: string;
   hint: string;
+  /** Admin permission that shows this entry (TTW-321). No code: every admin sees it. */
+  permission?: string;
 }
 
 const primaryNavItems: AdminNavItem[] = [
   { key: 'overview', label: 'Overview', href: '/admin', hint: 'Triage' },
-  { key: 'orders', label: 'Orders', href: '/admin/orders', hint: 'Refunds and status' },
+  {
+    key: 'orders',
+    label: 'Orders',
+    href: '/admin/orders',
+    hint: 'Refunds and status',
+    permission: 'orders.view',
+  },
   { key: 'campaigns', label: 'Campaigns', href: '/admin/campaigns', hint: 'Review queue' },
   { key: 'payouts', label: 'Payouts', href: '/admin/payouts/runs', hint: 'Runs and adjustments' },
 ];
@@ -190,6 +199,14 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const permissions = useMyAdminPermissions();
+  // Nothing with a permission code shows while the permissions load or when they failed to load.
+  const visible = (items: AdminNavItem[]) =>
+    items.filter(
+      (item) =>
+        !item.permission ||
+        (!permissions.isLoading && !permissions.isError && permissions.can(item.permission))
+    );
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const breadcrumb = useMemo(() => {
@@ -375,8 +392,16 @@ export function AdminShell({ activeNav, title, description, actions, children }:
               </p>
             </Link>
 
-            <SidebarSection label="Core work" items={primaryNavItems} activeNav={activeNav} />
-            <SidebarSection label="Later domains" items={secondaryNavItems} activeNav={activeNav} />
+            <SidebarSection
+              label="Core work"
+              items={visible(primaryNavItems)}
+              activeNav={activeNav}
+            />
+            <SidebarSection
+              label="Later domains"
+              items={visible(secondaryNavItems)}
+              activeNav={activeNav}
+            />
           </div>
         </aside>
 

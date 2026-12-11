@@ -1,7 +1,9 @@
 import type { AdminPermission } from '../auth/admin-permissions';
 
 /**
- * TTW-317: the permission decision for every route behind `@Roles(ADMIN)`.
+ * TTW-317: the permission decision for every route behind `@Roles(ADMIN)`. Admin management
+ * (TTW-317) and orders, refunds, shipments and invoices (TTW-321) have codes; the other domains
+ * are moved by TTW-322 to TTW-326.
  *
  * - a permission code: the route carries `@RequirePermission(code)` (checked by admin-route-permissions.spec.ts);
  * - 'ANY_ADMIN': any ADMIN may call it today. Each domain ticket that adopts permissions moves its
@@ -73,13 +75,13 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'PATCH /admin/notification-routes/:id': 'ANY_ADMIN',
   'GET /admin/notification-routes/events': 'ANY_ADMIN',
   'POST /admin/notifications/email/broadcast': 'ANY_ADMIN',
-  'GET /admin/orders': 'ANY_ADMIN',
-  'GET /admin/orders/:id': 'ANY_ADMIN',
-  'PATCH /admin/orders/:id': 'ANY_ADMIN',
-  'GET /admin/orders/:id/invoice': 'ANY_ADMIN',
-  'POST /admin/orders/:id/refund': 'ANY_ADMIN',
-  'GET /admin/orders/:orderId/shipments': 'ANY_ADMIN',
-  'POST /admin/orders/:orderId/shipments': 'ANY_ADMIN',
+  'GET /admin/orders': 'orders.view',
+  'GET /admin/orders/:id': 'orders.view',
+  'PATCH /admin/orders/:id': 'orders.manage',
+  'GET /admin/orders/:id/invoice': 'orders.view',
+  'POST /admin/orders/:id/refund': 'orders.refund',
+  'GET /admin/orders/:orderId/shipments': 'orders.view',
+  'POST /admin/orders/:orderId/shipments': 'orders.manage',
   'GET /admin/organiser/applications': 'ANY_ADMIN',
   'GET /admin/organiser/applications/:id': 'ANY_ADMIN',
   'POST /admin/organiser/applications/:id/approve': 'ANY_ADMIN',
@@ -162,8 +164,8 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'DELETE /admin/roles/:id': 'roles.manage',
   'PATCH /admin/roles/:id': 'roles.manage',
   'GET /admin/roles/permissions': 'ANY_ADMIN',
-  'GET /admin/shipments/:id': 'ANY_ADMIN',
-  'PATCH /admin/shipments/:id': 'ANY_ADMIN',
+  'GET /admin/shipments/:id': 'orders.view',
+  'PATCH /admin/shipments/:id': 'orders.manage',
   'DELETE /admin/shipping-rates/:id': 'ANY_ADMIN',
   'PATCH /admin/shipping-rates/:id': 'ANY_ADMIN',
   'DELETE /admin/shipping-rules/:id': 'ANY_ADMIN',

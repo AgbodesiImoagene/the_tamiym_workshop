@@ -19,6 +19,7 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
@@ -82,6 +83,7 @@ export class AdminOrderInvoiceController {
   constructor(private readonly invoices: InvoicesService) {}
 
   @Get(':id/invoice')
+  @RequirePermission('orders.view')
   @ApiOperation({
     summary: 'Download the VAT invoice of any paid order (admin)',
     description:

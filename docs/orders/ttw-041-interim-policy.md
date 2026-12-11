@@ -18,6 +18,8 @@ This matrix is the working source of truth for cancel, refund and return **eligi
 
 ## Actors (slice 1)
 
+Since TTW-321 "Admin" below means an admin whose role holds the matching right: `orders.manage` for the unpaid cancel, `orders.refund` for a refund, `orders.view` to read. Only Super admin holds them at first (`docs/admin-roles-and-permissions-policy.md`).
+
 | Actor    | Cancel execute                                                       | Refund execute              | Return execute        |
 | -------- | -------------------------------------------------------------------- | --------------------------- | --------------------- |
 | Customer | Unpaid only, self-serve since TTW-107 (`POST /v1/orders/:id/cancel`) | No — admin initiates        | No — eligibility only |

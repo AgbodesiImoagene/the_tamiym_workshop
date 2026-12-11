@@ -1,4 +1,6 @@
+import type { Page } from '@playwright/test';
 import { createAdminApi } from '../fixtures/admin-api';
+import { E2E_ORDER_PAID_ID } from '../fixtures/seed-data';
 import { expect, test } from '../fixtures/test';
 
 /** Seed id of the Admin manager account (apps/api/scripts/seed-e2e-dummy-data.ts). */
@@ -105,6 +107,103 @@ test.describe('Admin roles and permissions @comprehensive @admin', () => {
       await expect(adminManagerPage.getByRole('button', { name: 'Invite an admin' })).toHaveCount(
         0
       );
+    } finally {
+      await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId: ADMIN_MANAGER_ROLE_ID },
+      });
+      if (roleId) await admin.delete(`admin/roles/${roleId}`);
+      await admin.dispose();
+    }
+  });
+
+  // TTW-321 journeys live here, not in their own file: they also change the seeded Admin
+  // manager's role, and Playwright only serialises tests inside one file.
+  const sidebarOrders = (page: Page) =>
+    page.locator('#admin-sidebar').getByRole('link', { name: /Orders/ });
+
+  test('a Super admin keeps the Orders entry, the status block and the refund form', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto(`/admin/orders/${E2E_ORDER_PAID_ID}`);
+
+    await expect(sidebarOrders(adminPage)).toBeVisible();
+    await expect(adminPage.getByRole('button', { name: 'Update order status' })).toBeVisible();
+    await expect(adminPage.getByRole('button', { name: 'Initiate refund' })).toBeVisible();
+  });
+
+  test('an Admin manager has no Orders entry and gets a no-access page on a direct address', async ({
+    adminManagerPage,
+  }) => {
+    await adminManagerPage.goto('/admin');
+    await expect(
+      adminManagerPage.getByRole('heading', { name: 'Operations overview' }).first()
+    ).toBeVisible();
+    await expect(sidebarOrders(adminManagerPage)).toHaveCount(0);
+    await expect(adminManagerPage.getByText('Orders needing intervention')).toHaveCount(0);
+    await expect(adminManagerPage.getByText('Orders needing action')).toHaveCount(0);
+
+    await adminManagerPage.goto('/admin/orders');
+    await expect(adminManagerPage.getByTestId('orders-no-access')).toBeVisible();
+    await expect(adminManagerPage.getByText('Order queue', { exact: true })).toHaveCount(0);
+
+    await adminManagerPage.goto(`/admin/orders/${E2E_ORDER_PAID_ID}`);
+    await expect(adminManagerPage.getByTestId('orders-no-access')).toBeVisible();
+    await expect(adminManagerPage.getByText('Order summary', { exact: true })).toHaveCount(0);
+  });
+
+  test('each right adds its own controls, without signing in again', async ({
+    adminManagerPage,
+  }) => {
+    const admin = await createAdminApi();
+    const roleName = `PW orders ${Date.now()}`;
+    let roleId: string | undefined;
+    try {
+      const created = await admin.post('admin/roles', {
+        data: { name: roleName, permissions: ['orders.view'] },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+      roleId = ((await created.json()) as { id: string }).id;
+      const assigned = await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId },
+      });
+      expect(assigned.status(), await assigned.text()).toBe(200);
+
+      const setPermissions = async (permissions: string[]) => {
+        const response = await admin.patch(`admin/roles/${roleId}`, { data: { permissions } });
+        expect(response.status(), await response.text()).toBe(200);
+      };
+      const status = adminManagerPage.getByRole('button', { name: 'Update order status' });
+      const refund = adminManagerPage.getByRole('button', { name: 'Initiate refund' });
+
+      // See orders: the order is readable, nothing can be changed.
+      await adminManagerPage.goto(`/admin/orders/${E2E_ORDER_PAID_ID}`);
+      await expect(adminManagerPage.getByText('Order summary', { exact: true })).toBeVisible();
+      await expect(sidebarOrders(adminManagerPage)).toBeVisible();
+      await expect(adminManagerPage.getByRole('heading', { name: 'Actions' })).toHaveCount(0);
+      await expect(status).toHaveCount(0);
+      await expect(refund).toHaveCount(0);
+      await expect(adminManagerPage.getByTestId('admin-shipments')).toBeVisible();
+      await expect(adminManagerPage.getByRole('button', { name: /Mark as shipped/ })).toHaveCount(
+        0
+      );
+
+      // Move orders forward: the status block shows, the refund does not.
+      await setPermissions(['orders.view', 'orders.manage']);
+      await adminManagerPage.reload();
+      await expect(status).toBeVisible();
+      await expect(refund).toHaveCount(0);
+
+      // Refund orders: the refund form shows, the status block does not.
+      await setPermissions(['orders.view', 'orders.refund']);
+      await adminManagerPage.reload();
+      await expect(refund).toBeVisible();
+      await expect(status).toHaveCount(0);
+
+      // Without "See orders" nothing is readable any more.
+      await setPermissions(['orders.refund']);
+      await adminManagerPage.reload();
+      await expect(adminManagerPage.getByTestId('orders-no-access')).toBeVisible();
+      await expect(refund).toHaveCount(0);
     } finally {
       await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
         data: { roleId: ADMIN_MANAGER_ROLE_ID },

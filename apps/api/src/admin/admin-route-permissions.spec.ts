@@ -144,6 +144,27 @@ describe('admin route permissions (TTW-317)', () => {
     }
   });
 
+  it('guards the order, refund, shipment and invoice routes (TTW-321)', () => {
+    const expected: Record<string, string> = {
+      'GET /admin/orders': 'orders.view',
+      'GET /admin/orders/:id': 'orders.view',
+      'GET /admin/orders/:id/invoice': 'orders.view',
+      'GET /admin/orders/:orderId/shipments': 'orders.view',
+      'GET /admin/shipments/:id': 'orders.view',
+      'PATCH /admin/orders/:id': 'orders.manage',
+      'POST /admin/orders/:orderId/shipments': 'orders.manage',
+      'PATCH /admin/shipments/:id': 'orders.manage',
+      'POST /admin/orders/:id/refund': 'orders.refund',
+    };
+    for (const [route, code] of Object.entries(expected)) {
+      expect({ route, code: ADMIN_ROUTE_PERMISSIONS[route] }).toEqual({
+        route,
+        code,
+      });
+      expect({ route, code: discovered.get(route) }).toEqual({ route, code });
+    }
+  });
+
   it('uses every permission on at least one route', () => {
     const used = new Set(Object.values(ADMIN_ROUTE_PERMISSIONS));
     for (const code of Object.keys(ADMIN_PERMISSIONS)) {

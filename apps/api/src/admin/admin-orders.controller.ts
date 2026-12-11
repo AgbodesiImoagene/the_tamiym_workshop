@@ -27,6 +27,7 @@ import { CreateRefundDto } from './dto/create-refund.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
@@ -42,6 +43,7 @@ export class AdminOrdersController {
   ) {}
 
   @Get()
+  @RequirePermission('orders.view')
   @ApiOperation({ summary: 'List all orders (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -58,6 +60,7 @@ export class AdminOrdersController {
   }
 
   @Get(':id')
+  @RequirePermission('orders.view')
   @ApiOperation({ summary: 'Get order by ID (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -75,6 +78,7 @@ export class AdminOrdersController {
   }
 
   @Patch(':id')
+  @RequirePermission('orders.manage')
   @ApiOperation({ summary: 'Update order status (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -92,6 +96,7 @@ export class AdminOrdersController {
   }
 
   @Post(':id/refund')
+  @RequirePermission('orders.refund')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:

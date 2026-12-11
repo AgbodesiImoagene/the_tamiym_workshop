@@ -430,6 +430,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-ORDER-PERMISSIONS",
+      "surface": "admin",
+      "feature": "An admin sees and uses orders, shipments and refunds only with the matching right: an Admin manager has no Orders entry and gets a no-access page; a role with only see-orders reads the order but cannot change it; adding move-orders or refund-orders shows the matching controls without signing in again",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-roles.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-ZONES-PAGINATION",
       "surface": "admin",
       "feature": "Admin browses the shipping zone list one page at a time with Previous and Next",

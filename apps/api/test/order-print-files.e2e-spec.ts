@@ -7,6 +7,7 @@ import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { ensureLga } from './utils/geo-fixtures';
 import {
   AuthSurface,
@@ -56,6 +57,10 @@ describe('Order print files (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        // TTW-321: an admin needs a role holding the order rights.
+        ...(role === UserRole.ADMIN
+          ? { adminRoleId: SUPER_ADMIN_ROLE_ID }
+          : {}),
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Print',

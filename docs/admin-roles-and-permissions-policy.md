@@ -9,19 +9,24 @@ Status: **Implemented-unverified** (see `docs/00-package-state.md`).
 - **System roles** (read-only, created by the migration): _Super admin_ (every permission; every pre-existing admin was given it) and _Admin manager_.
 - **Custom roles** can be created, edited and deleted in the admin app (Admin team > Roles) by an admin holding `roles.manage`.
 
-## Permissions (phase 1: admin management only)
+## Permissions (admin management, and orders from TTW-321)
 
-| Code               | Allows                                                      |
-| ------------------ | ----------------------------------------------------------- |
-| `admins.invite`    | Invite admins by email, list and revoke pending invitations |
-| `admins.manage`    | Change an admin's role; delete an admin account (TTW-320)   |
-| `admins.reset_mfa` | Reset an admin's two-factor authentication                  |
-| `users.manage`     | Change the role of customers and organisers                 |
-| `roles.manage`     | Create, edit and delete custom roles                        |
+| Code               | Allows                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admins.invite`    | Invite admins by email, list and revoke pending invitations                                                                                      |
+| `admins.manage`    | Change an admin's role; delete an admin account (TTW-320)                                                                                        |
+| `admins.reset_mfa` | Reset an admin's two-factor authentication                                                                                                       |
+| `users.manage`     | Change the role of customers and organisers                                                                                                      |
+| `roles.manage`     | Create, edit and delete custom roles                                                                                                             |
+| `orders.view`      | See orders, their shipments and invoices (customer name, e-mail, address, phone, print files). Opening an invoice issues it when none exists yet |
+| `orders.manage`    | Change an order's status, cancel an unpaid order, create a shipment and add shipment events                                                      |
+| `orders.refund`    | Start a refund (money leaves the platform)                                                                                                       |
 
-Default roles: Super admin = all five. Admin manager = `admins.invite`, `admins.manage`, `admins.reset_mfa` (invites and assigns roles, cannot edit roles or users, touches no money).
+Default roles: Super admin = every permission (all eight). Admin manager = `admins.invite`, `admins.manage`, `admins.reset_mfa` (invites and assigns roles, cannot edit roles or users, touches no money).
 
-Every other admin route (orders, refunds, payouts, catalogue, moderation, settings...) is still guarded by `@Roles(ADMIN)` alone and is declared `ANY_ADMIN` in `apps/api/src/admin/admin-route-permissions.ts`. Moving a domain to permissions is one ticket per domain; money-moving domains are **Critical** (a two-person rule was left to be decided by the owner at that point).
+Each order route checks exactly one code and no code implies another: a role with `orders.manage` or `orders.refund` but without `orders.view` can call its route but cannot reach the screens, and the admin app says so on the Roles screen. Admin manager holds no order right, so (rule 2) it cannot invite, assign or manage an admin whose role holds one; only a holder, such as Super admin, can. Roles other than Super admin lose order access when TTW-321 ships until the rights are added to them.
+
+Every other admin route (payouts, catalogue, moderation, settings...) is still guarded by `@Roles(ADMIN)` alone and is declared `ANY_ADMIN` in `apps/api/src/admin/admin-route-permissions.ts`. Moving a domain to permissions is one ticket per domain; money-moving domains are **Critical** (a two-person rule was left to be decided by the owner at that point).
 
 ## Rules (invariants)
 
@@ -41,8 +46,8 @@ Add it to `ADMIN_PERMISSIONS`, add a CLI-generated migration that inserts it for
 
 ## Operations
 
-`pnpm --filter api admin:create` creates (or re-promotes) a Super admin. Reversal of the migration: set `users."adminRoleId"` to NULL, delete the two system rows, then drop the three schema objects.
+`pnpm --filter api admin:create` creates (or re-promotes) a Super admin. Reversal of the migration: set `users."adminRoleId"` to NULL, delete the two system rows, then drop the three schema objects. Reversal of TTW-321: `DELETE FROM "admin_role_permissions" WHERE "permission" LIKE 'orders.%'` (custom roles included).
 
 ## Not supported yet
 
-Several roles per admin; per-resource permissions; two-person approval for money actions; permissions on non-admin-management routes.
+Several roles per admin; per-resource permissions; two-person approval for money actions; permissions on routes outside admin management and orders (TTW-322 to TTW-326 move the rest).

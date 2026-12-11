@@ -4,7 +4,9 @@ import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/a
 import { AdminOrderShipments } from '@/components/admin-order-shipments';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { ItemPhoto, OrderPrintFiles } from '@/components/order-print-files';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { createAdminRefund, getAdminOrder, updateAdminOrderStatus } from '@/lib/dashboard';
+import { orderAccess } from '@/lib/order-access';
 import type { ApiError } from '@/lib/api';
 import {
   clearRefundAttempt,
@@ -50,10 +52,13 @@ export default function AdminOrderDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const permissions = useMyAdminPermissions();
+  const access = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
+
   const orderQuery = useQuery({
     queryKey: ['admin-order', orderId],
     queryFn: () => getAdminOrder(orderId),
-    enabled: typeof orderId === 'string',
+    enabled: typeof orderId === 'string' && access.canView,
   });
 
   const statusMutation = useMutation({
@@ -142,7 +147,26 @@ export default function AdminOrderDetailPage() {
       title="Order detail"
       description="Review the full order context before moving status or initiating any refund flow."
     >
-      {orderQuery.isLoading ? (
+      {permissions.isLoading ? (
+        <p className="text-sm text-black/55">Loading order detail...</p>
+      ) : permissions.isError ? (
+        <p className="text-sm text-red-700" role="alert">
+          We could not check your access. Reload the page to try again.
+        </p>
+      ) : !access.canView ? (
+        <Card
+          className="rounded-[1.75rem] border-black/8 shadow-none"
+          data-testid="orders-no-access"
+        >
+          <CardContent className="space-y-2 p-8">
+            <h2 className="text-xl font-semibold text-tamiym-blue">You don&apos;t have access</h2>
+            <p className="text-sm text-black/65">
+              Seeing orders needs the &quot;See orders&quot; permission. Ask an admin who can edit
+              roles.
+            </p>
+          </CardContent>
+        </Card>
+      ) : orderQuery.isLoading ? (
         <p className="text-sm text-black/55">Loading order detail...</p>
       ) : !order ? (
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
@@ -353,144 +377,155 @@ export default function AdminOrderDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-              <CardHeader>
-                <CardTitle>Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="status">Update status</Label>
-                  <select
-                    id="status"
-                    value={selectedStatus}
-                    onChange={(event) => setSelectedStatus(event.target.value as OrderStatus)}
-                    className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
-                  >
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {status.replaceAll('_', ' ')}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    className="w-full"
-                    onClick={() => {
-                      setMessage(null);
-                      setError(null);
-                      statusMutation.mutate(selectedStatus);
-                    }}
-                    disabled={statusMutation.isPending}
-                  >
-                    {statusMutation.isPending ? 'Updating...' : 'Update order status'}
-                  </Button>
-                </div>
+            {access.showActions ? (
+              <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+                <CardHeader>
+                  <CardTitle>Actions</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {access.canManage ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="status">Update status</Label>
+                      <select
+                        id="status"
+                        value={selectedStatus}
+                        onChange={(event) => setSelectedStatus(event.target.value as OrderStatus)}
+                        className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
+                      >
+                        {statusOptions.map((status) => (
+                          <option key={status} value={status}>
+                            {status.replaceAll('_', ' ')}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        className="w-full"
+                        onClick={() => {
+                          setMessage(null);
+                          setError(null);
+                          statusMutation.mutate(selectedStatus);
+                        }}
+                        disabled={statusMutation.isPending}
+                      >
+                        {statusMutation.isPending ? 'Updating...' : 'Update order status'}
+                      </Button>
+                    </div>
+                  ) : null}
 
-                {refundBlockedMessage ? (
-                  <p className="text-sm text-muted-foreground" data-testid="refund-blocked">
-                    {refundBlockedMessage}
-                  </p>
-                ) : null}
-                <div className="space-y-2">
-                  <Label htmlFor="refundAmount">Refund amount</Label>
-                  <Input
-                    id="refundAmount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={refundAmount}
-                    onChange={(event) => setRefundAmount(event.target.value)}
-                    placeholder="Amount in major currency"
-                    disabled={refundBlocked}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="refundReason">Refund reason</Label>
-                  <select
-                    id="refundReason"
-                    value={reasonCode}
-                    onChange={(event) => setRefundReasonCode(event.target.value)}
-                    required
-                    disabled={refundBlocked}
-                    className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-50"
-                  >
-                    <option value="" disabled>
-                      Select a reason
-                    </option>
-                    {allowedReasonCodes.map((code) => (
-                      <option key={code} value={code}>
-                        {refundReasonLabel(code)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="refundNote">Note (visible to the customer)</Label>
-                  <Textarea
-                    id="refundNote"
-                    value={refundNote}
-                    onChange={(event) => setRefundNote(event.target.value)}
-                    placeholder="Optional context for this refund"
-                    disabled={refundBlocked}
-                  />
-                </div>
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() =>
-                    sendRefund({
-                      key: `admin-refund:${orderId}:${crypto.randomUUID()}`,
-                      amount: Number(refundAmount),
-                      reasonCode,
-                      reason: refundNote || undefined,
-                    })
-                  }
-                  disabled={
-                    refundMutation.isPending || refundBlocked || !refundAmount || !reasonCode
-                  }
-                >
-                  {refundMutation.isPending ? 'Submitting...' : 'Initiate refund'}
-                </Button>
+                  {access.canRefund ? (
+                    <>
+                      {refundBlockedMessage ? (
+                        <p className="text-sm text-muted-foreground" data-testid="refund-blocked">
+                          {refundBlockedMessage}
+                        </p>
+                      ) : null}
+                      <div className="space-y-2">
+                        <Label htmlFor="refundAmount">Refund amount</Label>
+                        <Input
+                          id="refundAmount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={refundAmount}
+                          onChange={(event) => setRefundAmount(event.target.value)}
+                          placeholder="Amount in major currency"
+                          disabled={refundBlocked}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="refundReason">Refund reason</Label>
+                        <select
+                          id="refundReason"
+                          value={reasonCode}
+                          onChange={(event) => setRefundReasonCode(event.target.value)}
+                          required
+                          disabled={refundBlocked}
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-50"
+                        >
+                          <option value="" disabled>
+                            Select a reason
+                          </option>
+                          {allowedReasonCodes.map((code) => (
+                            <option key={code} value={code}>
+                              {refundReasonLabel(code)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="refundNote">Note (visible to the customer)</Label>
+                        <Textarea
+                          id="refundNote"
+                          value={refundNote}
+                          onChange={(event) => setRefundNote(event.target.value)}
+                          placeholder="Optional context for this refund"
+                          disabled={refundBlocked}
+                        />
+                      </div>
+                      <Button
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() =>
+                          sendRefund({
+                            key: `admin-refund:${orderId}:${crypto.randomUUID()}`,
+                            amount: Number(refundAmount),
+                            reasonCode,
+                            reason: refundNote || undefined,
+                          })
+                        }
+                        disabled={
+                          refundMutation.isPending || refundBlocked || !refundAmount || !reasonCode
+                        }
+                      >
+                        {refundMutation.isPending ? 'Submitting...' : 'Initiate refund'}
+                      </Button>
 
-                {unresolved ? (
-                  <div
-                    role="alert"
-                    data-testid="refund-unresolved"
-                    className="space-y-3 rounded-2xl border border-destructive/40 p-4 text-sm"
-                  >
-                    <p className="font-semibold text-destructive">
-                      We do not know if this refund went through. Check the Refunds list before
-                      retrying.
-                    </p>
-                    <p className="text-muted-foreground">
-                      {formatAdminCurrency(attempt.amount, order.currency)} ·{' '}
-                      {refundReasonLabel(attempt.reasonCode)}
-                    </p>
-                    {attemptError ? <p className="text-muted-foreground">{attemptError}</p> : null}
-                    <Button className="w-full" onClick={() => sendRefund(attempt)}>
-                      Retry this refund
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => {
-                        forgetAttempt(attempt.key);
-                        resetRefundForm();
-                      }}
-                    >
-                      Start a different refund
-                    </Button>
-                  </div>
-                ) : null}
+                      {unresolved ? (
+                        <div
+                          role="alert"
+                          data-testid="refund-unresolved"
+                          className="space-y-3 rounded-2xl border border-destructive/40 p-4 text-sm"
+                        >
+                          <p className="font-semibold text-destructive">
+                            We do not know if this refund went through. Check the Refunds list
+                            before retrying.
+                          </p>
+                          <p className="text-muted-foreground">
+                            {formatAdminCurrency(attempt.amount, order.currency)} ·{' '}
+                            {refundReasonLabel(attempt.reasonCode)}
+                          </p>
+                          {attemptError ? (
+                            <p className="text-muted-foreground">{attemptError}</p>
+                          ) : null}
+                          <Button className="w-full" onClick={() => sendRefund(attempt)}>
+                            Retry this refund
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => {
+                              forgetAttempt(attempt.key);
+                              resetRefundForm();
+                            }}
+                          >
+                            Start a different refund
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
 
-                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-                {error ? <p className="text-sm text-red-700">{error}</p> : null}
-              </CardContent>
-            </Card>
+                  {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                  {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                </CardContent>
+              </Card>
+            ) : null}
 
             <AdminOrderShipments
               orderId={orderId}
               orderStatus={order.status}
               shipments={order.shipments ?? []}
+              canManage={access.canManage}
               onChanged={async () => {
                 await queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
                 await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
