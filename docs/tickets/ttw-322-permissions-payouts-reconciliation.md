@@ -1,7 +1,7 @@
 # TTW-322 — Require permissions on admin payouts and reconciliation
 
 **Epic:** Admin console
-**Status:** Implemented-unverified (code, unit, API integration and Playwright runs pass; no independent implementation review yet; not pushed, CI not run)
+**Status:** Implemented-unverified (code, unit, API integration and Playwright runs pass; independent implementation review PASS; not pushed, CI not run)
 **Risk:** Critical (money moves)
 **Blocked by:** None (TTW-317 and TTW-321 are merged into `main`)
 **Blocks:** None
@@ -323,7 +323,15 @@ Status after review: design ready; Q7 answered. TTW-326 must be updated to requi
 
 ## Implementation reviews
 
-_Pending: independent implementation review (financial/security charter) not done yet._
+Independent implementation review on 2026-12-11 (read-only reviewer, financial/security charter, commit 6afa81d). Verdict: **PASS**, no blocking finding. It re-ran 22 unit tests (green); it did not run integration or Playwright and did not re-read the 463-line `admin-money-permissions.e2e-spec.ts`.
+
+- **I1 (fixed):** the `payouts.approve` description claimed it protects "the payout settings", but `PATCH /admin/site-settings` is still `ANY_ADMIN` until TTW-326 (Q7). Wording removed. TTW-326 must land before any real use of `AUTO_EXECUTE`: the scheduler approves with `null`, so neither Q1 nor a permission applies to it.
+- **I2 (accepted, documented):** `requestedBy` is `onDelete: SetNull`, so a hard-deleted creator leaves a run any `payouts.approve` holder can approve. Admin deletion is a status change (TTW-320), so it does not happen today. To harden later: a `source` column on the run.
+- **M1:** the self-approval check runs before the status check (a creator re-approving a finished run gets 403, not 400). Not fixed, no security effect.
+- **M2:** unconditional `update` on approval lets two approvers race. Pre-existing, follow-up in TTW-327.
+- **M3:** "Approve run" stays visible to the creator, who gets a 403. Cosmetic.
+- **M4:** the permission-load error state has no retry button. No action is exposed in that state.
+- **M5:** no screen shows requester/approver, so no "System" label needed yet.
 
 ## Verification evidence
 

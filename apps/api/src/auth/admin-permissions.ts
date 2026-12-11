@@ -24,7 +24,7 @@ export const ADMIN_PERMISSIONS = {
   'payouts.prepare':
     'Prepare a payment without sending it: create a payout run, request a manual adjustment (needs "See payouts" to use the screens)',
   'payouts.approve':
-    'Release or authorise money: approve, execute and retry payouts, approve manual adjustments, verify or suspend bank accounts, change a campaign payout policy and the payout settings',
+    'Release or authorise money: approve, execute and retry payouts, approve manual adjustments, verify or suspend bank accounts, change a campaign payout policy',
   'reconciliation.view': 'See and export reconciliation runs and findings',
   'reconciliation.manage':
     'Start a reconciliation check, acknowledge a finding and request a repair',
