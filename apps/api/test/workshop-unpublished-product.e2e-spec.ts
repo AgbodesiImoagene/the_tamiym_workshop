@@ -1,3 +1,4 @@
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -40,6 +41,8 @@ describe('Workshop route and unpublished products (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        // TTW-323: catalog, price and stock writes need a permission.
+        adminRoleId: role === UserRole.ADMIN ? SUPER_ADMIN_ROLE_ID : null,
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Workshop',

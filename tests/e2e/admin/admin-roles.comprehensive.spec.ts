@@ -307,4 +307,61 @@ test.describe('Admin roles and permissions @comprehensive @admin', () => {
       await admin.dispose();
     }
   });
+
+  // TTW-323 journeys live here for the same reason: they change the seeded Admin manager's role.
+  const PRODUCT_PATH = '/admin/catalog/products/e2e-product-classic-tee';
+
+  test('a Super admin keeps the catalog and pricing controls', async ({ adminPage }) => {
+    await adminPage.goto(PRODUCT_PATH);
+    await expect(adminPage.getByRole('button', { name: 'Save product' })).toBeVisible();
+    await expect(adminPage.getByRole('button', { name: 'Upsert base price' })).toBeVisible();
+    await expect(adminPage.getByTestId('catalog-read-only')).toHaveCount(0);
+  });
+
+  test('an Admin manager can read the catalog but gets no editing controls', async ({
+    adminManagerPage,
+  }) => {
+    await adminManagerPage.goto(PRODUCT_PATH);
+    await expect(adminManagerPage.getByTestId('catalog-read-only').first()).toBeVisible();
+    await expect(adminManagerPage.getByRole('button', { name: 'Save product' })).toHaveCount(0);
+    await expect(adminManagerPage.getByRole('button', { name: 'Delete product' })).toHaveCount(0);
+    await expect(adminManagerPage.getByRole('button', { name: 'Upsert base price' })).toHaveCount(
+      0
+    );
+    await adminManagerPage.goto('/admin/catalog/products');
+    await expect(adminManagerPage.getByRole('button', { name: 'New product' })).toHaveCount(0);
+    await adminManagerPage.goto('/admin/pricing/discounts');
+    await expect(adminManagerPage.getByTestId('catalog-read-only').first()).toBeVisible();
+    await expect(adminManagerPage.getByRole('button', { name: 'Create discount' })).toHaveCount(0);
+  });
+
+  test('the pricing right adds price controls only, without signing in again', async ({
+    adminManagerPage,
+  }) => {
+    const admin = await createAdminApi();
+    let roleId: string | undefined;
+    try {
+      const created = await admin.post('admin/roles', {
+        data: { name: `PW pricing ${Date.now()}`, permissions: ['pricing.manage'] },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+      roleId = ((await created.json()) as { id: string }).id;
+      const assigned = await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId },
+      });
+      expect(assigned.status(), await assigned.text()).toBe(200);
+
+      await adminManagerPage.goto(PRODUCT_PATH);
+      await expect(
+        adminManagerPage.getByRole('button', { name: 'Upsert base price' })
+      ).toBeVisible();
+      await expect(adminManagerPage.getByRole('button', { name: 'Save product' })).toHaveCount(0);
+    } finally {
+      await admin.put(`admin/admins/${MANAGER_USER_ID}/role`, {
+        data: { roleId: ADMIN_MANAGER_ROLE_ID },
+      });
+      if (roleId) await admin.delete(`admin/roles/${roleId}`);
+      await admin.dispose();
+    }
+  });
 });

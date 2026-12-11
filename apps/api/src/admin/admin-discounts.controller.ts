@@ -11,6 +11,7 @@ import {
 import {
   ApiTags,
   ApiOperation,
+  ApiForbiddenResponse,
   ApiResponse,
   ApiBearerAuth,
   ApiCookieAuth,
@@ -19,6 +20,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { DiscountsService } from '../discounts/discounts.service';
 import { CreateDiscountDto } from './dto/create-discount.dto';
@@ -32,6 +34,7 @@ export class AdminDiscountsController {
   constructor(private readonly discountsService: DiscountsService) {}
 
   @Post()
+  @RequirePermission('pricing.manage')
   @ApiOperation({
     summary:
       'Create discount (enforces one active per subject, fixed/percentage mutual exclusion)',
@@ -45,7 +48,10 @@ export class AdminDiscountsController {
       'Validation failed (e.g. currency required for FIXED, or conflict)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description: 'Missing the pricing.manage permission',
+  })
   async create(@Body() dto: CreateDiscountDto) {
     const startAt = dto.startAt ? new Date(dto.startAt) : undefined;
     const endAt = dto.endAt ? new Date(dto.endAt) : undefined;
@@ -94,6 +100,10 @@ export class AdminDiscountsController {
   }
 
   @Patch(':id')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({ summary: 'Update discount (re-validates active rules)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')

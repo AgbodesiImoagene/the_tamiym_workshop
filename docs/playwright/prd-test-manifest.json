@@ -440,6 +440,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-CATALOG-PERMISSIONS",
+      "surface": "admin",
+      "feature": "An admin sees and changes products, prices, discounts and stock only with the matching right: an Admin manager reads the catalog and discounts with a read-only notice and no editing controls; the pricing right adds price controls only, without signing in again; a Super admin keeps every control",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-roles.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-PAYOUT-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin sees and uses payouts only with the matching right: an Admin manager has no Payouts entry and gets a no-access page; a role with only see-payouts reads the run queue but cannot create, request or approve; adding prepare-payments or approve-payments shows the matching controls without signing in again",

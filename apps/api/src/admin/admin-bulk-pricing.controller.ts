@@ -12,6 +12,7 @@ import {
 import {
   ApiTags,
   ApiOperation,
+  ApiForbiddenResponse,
   ApiResponse,
   ApiBearerAuth,
   ApiCookieAuth,
@@ -21,6 +22,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { BulkPricingService } from '../bulk-pricing/bulk-pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -38,6 +40,10 @@ export class AdminBulkPricingController {
   ) {}
 
   @Post()
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({ summary: 'Create bulk pricing tier (validates no overlap)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -83,6 +89,10 @@ export class AdminBulkPricingController {
   }
 
   @Patch(':id')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({
     summary: 'Update bulk pricing tier (re-validates no overlap)',
   })
@@ -104,6 +114,10 @@ export class AdminBulkPricingController {
   }
 
   @Delete(':id')
+  @RequirePermission('pricing.manage')
+  @ApiForbiddenResponse({
+    description: 'Missing the pricing.manage permission',
+  })
   @ApiOperation({ summary: 'Delete bulk pricing tier' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')

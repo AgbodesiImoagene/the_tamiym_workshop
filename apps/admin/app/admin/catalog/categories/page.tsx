@@ -1,7 +1,9 @@
 'use client';
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { CatalogTabs } from '@/components/catalog-tabs';
+import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
   createAdminCategory,
   deleteAdminCategory,
@@ -47,6 +49,7 @@ function toFormState(category: AdminCategory): CategoryFormState {
 
 export default function AdminCatalogCategoriesPage() {
   const queryClient = useQueryClient();
+  const access = useCatalogAccess();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [form, setForm] = useState<CategoryFormState>(emptyForm);
   const [message, setMessage] = useState<string | null>(null);
@@ -126,6 +129,12 @@ export default function AdminCatalogCategoriesPage() {
       description="Manage the catalog groupings that products roll up under in admin and storefront filtering."
     >
       <CatalogTabs active="categories" />
+      <CatalogAccessNotice
+        state={access.state}
+        canChange={access.canManageCatalog}
+        subject="categories"
+        onRetry={access.retry}
+      />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
@@ -164,9 +173,11 @@ export default function AdminCatalogCategoriesPage() {
                           Updated {formatAdminDate(category.updatedAt)}
                         </p>
                       </div>
-                      <Button variant="secondary" size="sm" onClick={() => beginEdit(category)}>
-                        Edit
-                      </Button>
+                      {access.canManageCatalog ? (
+                        <Button variant="secondary" size="sm" onClick={() => beginEdit(category)}>
+                          Edit
+                        </Button>
+                      ) : null}
                     </div>
                     <p className="mt-3 text-sm leading-6 text-black/65">
                       {category.description || 'No description yet.'}
@@ -184,88 +195,90 @@ export default function AdminCatalogCategoriesPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>{selectedCategory ? 'Edit category' : 'Create category'}</CardTitle>
-              <CardDescription>
-                Slugs are optional. If you leave one blank, the backend will generate it from the
-                name.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, name: event.target.value }))
-                  }
-                  placeholder="e.g. T-Shirts"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="slug">Slug</Label>
-                <Input
-                  id="slug"
-                  value={form.slug}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, slug: event.target.value }))
-                  }
-                  placeholder="e.g. t-shirts"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  value={form.description}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, description: event.target.value }))
-                  }
-                  placeholder="Short storefront-facing description"
-                />
-              </div>
+          {access.canManageCatalog ? (
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>{selectedCategory ? 'Edit category' : 'Create category'}</CardTitle>
+                <CardDescription>
+                  Slugs are optional. If you leave one blank, the backend will generate it from the
+                  name.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Name</Label>
+                  <Input
+                    id="name"
+                    value={form.name}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, name: event.target.value }))
+                    }
+                    placeholder="e.g. T-Shirts"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="slug">Slug</Label>
+                  <Input
+                    id="slug"
+                    value={form.slug}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, slug: event.target.value }))
+                    }
+                    placeholder="e.g. t-shirts"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    value={form.description}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, description: event.target.value }))
+                    }
+                    placeholder="Short storefront-facing description"
+                  />
+                </div>
 
-              <div className="flex flex-col gap-3">
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    upsertMutation.mutate();
-                  }}
-                  disabled={upsertMutation.isPending || !form.name.trim()}
-                >
-                  {upsertMutation.isPending
-                    ? 'Saving...'
-                    : selectedCategory
-                      ? 'Save category'
-                      : 'Create category'}
-                </Button>
-                <Button variant="ghost" className="w-full" onClick={beginCreate}>
-                  Clear form
-                </Button>
-                {selectedCategory ? (
+                <div className="flex flex-col gap-3">
                   <Button
-                    variant="destructive"
                     className="w-full"
                     onClick={() => {
                       setMessage(null);
                       setError(null);
-                      deleteMutation.mutate(selectedCategory.id);
+                      upsertMutation.mutate();
                     }}
-                    disabled={deleteMutation.isPending}
+                    disabled={upsertMutation.isPending || !form.name.trim()}
                   >
-                    {deleteMutation.isPending ? 'Deleting...' : 'Delete category'}
+                    {upsertMutation.isPending
+                      ? 'Saving...'
+                      : selectedCategory
+                        ? 'Save category'
+                        : 'Create category'}
                   </Button>
-                ) : null}
-              </div>
+                  <Button variant="ghost" className="w-full" onClick={beginCreate}>
+                    Clear form
+                  </Button>
+                  {selectedCategory ? (
+                    <Button
+                      variant="destructive"
+                      className="w-full"
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        deleteMutation.mutate(selectedCategory.id);
+                      }}
+                      disabled={deleteMutation.isPending}
+                    >
+                      {deleteMutation.isPending ? 'Deleting...' : 'Delete category'}
+                    </Button>
+                  ) : null}
+                </div>
 
-              {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-              {error ? <p className="text-sm text-red-700">{error}</p> : null}
-            </CardContent>
-          </Card>
+                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                {error ? <p className="text-sm text-red-700">{error}</p> : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card className="rounded-[1.75rem] border-black/8 shadow-none">
             <CardHeader>
