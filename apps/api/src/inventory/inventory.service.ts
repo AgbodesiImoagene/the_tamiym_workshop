@@ -81,6 +81,18 @@ export class InventoryService {
       throw new NotFoundException('Variant not found');
     }
 
+    // TTW-332: a retired variant (no option rows) is kept for order history only.
+    if (dto.isAvailable === true) {
+      const optionRows = await this.prisma.variantOptionValue.count({
+        where: { variantId },
+      });
+      if (optionRows === 0) {
+        throw new BadRequestException(
+          'This variant is retired (kept for order history) and cannot be enabled',
+        );
+      }
+    }
+
     const effectiveStock =
       dto.stockOnHand ?? variant.inventory?.stockOnHand ?? 0;
     const effectiveReserved = dto.reserved ?? variant.inventory?.reserved ?? 0;

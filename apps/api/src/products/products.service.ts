@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ConflictException,
   BadRequestException,
@@ -14,6 +15,7 @@ import { MediaService } from '../media/media.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateVariantDto } from './dto/update-variant.dto';
+import { EnableVariantsDto } from './dto/enable-variants.dto';
 import {
   ProductsQueryDto,
   ProductSort,
@@ -46,6 +48,7 @@ import {
   MAX_VARIANTS_PER_PRODUCT,
 } from '../constants';
 import {
+  AuditAction,
   BlendMode,
   ImageRole,
   MediaDerivativeType,
@@ -55,6 +58,18 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { summarizeProductCard } from './product-card-summary';
 import { BULK_TIER_SELECT, toBulkTiers } from './bulk-tiers';
+import { AuditService } from '../audit/audit.service';
+import {
+  buildPlanFingerprint,
+  hashFingerprint,
+  normaliseAmount,
+  planNeedsConfirmation,
+  planVariantChanges,
+  type OptionLevelData,
+  type PlanVariant,
+  type VariantDataSnapshot,
+  type VariantPlan,
+} from './variant-regeneration';
 import { resolveDerivativeUrl } from './derivative-url';
 
 type UploadedImageFile = {
@@ -67,9 +82,12 @@ const SECOND_COLOR_OPTION = 'This product already has a color option';
 
 @Injectable()
 export class ProductsService {
+  private readonly logger = new Logger(ProductsService.name);
+
   constructor(
     private prisma: PrismaService,
     private mediaService: MediaService,
+    private audit: AuditService,
   ) {}
 
   /**
@@ -109,37 +127,6 @@ export class ProductsService {
     preferred: MediaDerivativeType,
   ): string | null {
     return resolveDerivativeUrl(derivatives, preferred);
-  }
-
-  private buildVariantKey(
-    optionIds: string[],
-    optionValueMap: Map<string, string>,
-  ): string {
-    return optionIds
-      .map((optionId) => `${optionId}:${optionValueMap.get(optionId) ?? ''}`)
-      .join('|');
-  }
-
-  private cartesianProduct<T>(items: T[][]): T[][] {
-    if (items.length === 0) {
-      return [];
-    }
-    return items.reduce<T[][]>(
-      (acc, values) =>
-        acc.flatMap((prefix) => values.map((value) => [...prefix, value])),
-      [[]],
-    );
-  }
-
-  private generateUniqueSku(base: string, existing: Set<string>): string {
-    let candidate = base;
-    let suffix = 2;
-    while (existing.has(candidate)) {
-      candidate = `${base}-${suffix}`;
-      suffix += 1;
-    }
-    existing.add(candidate);
-    return candidate;
   }
 
   /**
@@ -887,6 +874,9 @@ export class ProductsService {
     if (!variant) {
       throw new NotFoundException('Variant not found');
     }
+    if (dto.isAvailable === true) {
+      await this.assertNotRetired(variantId);
+    }
     if (dto.sku) {
       const existing = await this.prisma.productVariant.findFirst({
         where: { sku: dto.sku, id: { not: variantId } },
@@ -918,6 +908,153 @@ export class ProductsService {
   }
 
   /**
+   * A retired variant (TTW-332) has no option rows: it is kept only for order
+   * history and must not become sellable again.
+   */
+  async assertNotRetired(variantId: string) {
+    const rows = await this.prisma.variantOptionValue.count({
+      where: { variantId },
+    });
+    if (rows === 0) {
+      throw new BadRequestException(
+        'This variant is retired (kept for order history) and cannot be enabled',
+      );
+    }
+  }
+
+  /**
+   * Enable several variants at once (admin, TTW-332). Meant for the variants a
+   * regeneration just created unavailable. The ids are revalidated here: each
+   * must belong to the product, be unavailable, have no order or stock history
+   * and still have option rows. Without `acknowledgeUnpriced`, variants that
+   * have no own price or no tracked stock row are not enabled: the request is
+   * refused with 409 VARIANTS_NOT_READY and nothing is written.
+   */
+  async enableVariants(productId: string, dto: EnableVariantsDto) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM products WHERE id = ${productId} FOR UPDATE`;
+        if (locked.length === 0) {
+          throw new NotFoundException('Product not found');
+        }
+        const variants = await tx.productVariant.findMany({
+          where: { id: { in: dto.variantIds }, productId },
+          select: {
+            id: true,
+            name: true,
+            isAvailable: true,
+            _count: { select: { optionValues: true } },
+          },
+        });
+        const found = new Map(variants.map((v) => [v.id, v]));
+        const [orders, movements, reserved] = await Promise.all([
+          tx.orderItem.findMany({
+            where: { variantId: { in: dto.variantIds } },
+            select: { variantId: true },
+            distinct: ['variantId'],
+          }),
+          tx.inventoryMovement.findMany({
+            where: { variantId: { in: dto.variantIds } },
+            select: { variantId: true },
+            distinct: ['variantId'],
+          }),
+          tx.inventoryItem.findMany({
+            where: { variantId: { in: dto.variantIds }, reserved: { gt: 0 } },
+            select: { variantId: true },
+          }),
+        ]);
+        const withHistory = new Set([
+          ...orders.map((r) => r.variantId),
+          ...movements.map((r) => r.variantId),
+          ...reserved.map((r) => r.variantId),
+        ]);
+        const invalid = dto.variantIds.filter((id) => {
+          const v = found.get(id);
+          return (
+            !v ||
+            v.isAvailable ||
+            v._count.optionValues === 0 ||
+            withHistory.has(id)
+          );
+        });
+        if (invalid.length > 0) {
+          throw new BadRequestException({
+            code: 'VARIANTS_NOT_ELIGIBLE',
+            message:
+              'Some variants cannot be enabled here: unknown, already available, retired, or with an order or stock history.',
+            variantIds: invalid,
+          });
+        }
+
+        const [prices, inventory] = await Promise.all([
+          tx.variantPrice.findMany({
+            where: { variantId: { in: dto.variantIds } },
+            select: { variantId: true },
+            distinct: ['variantId'],
+          }),
+          tx.inventoryItem.findMany({
+            where: { variantId: { in: dto.variantIds } },
+            select: { variantId: true, trackInventory: true },
+          }),
+        ]);
+        const hasPrice = new Set(prices.map((p) => p.variantId));
+        const hasTrackedStock = new Set(
+          inventory.filter((i) => i.trackInventory).map((i) => i.variantId),
+        );
+        const status = dto.variantIds.map((id) => ({
+          id,
+          name: found.get(id)?.name ?? '',
+          hasPrice: hasPrice.has(id),
+          hasTrackedStock: hasTrackedStock.has(id),
+        }));
+        const notReady = status.filter(
+          (v) => !v.hasPrice || !v.hasTrackedStock,
+        );
+        if (notReady.length > 0 && dto.acknowledgeUnpriced !== true) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'VARIANTS_NOT_READY',
+            message:
+              'Some variants have no own price (they would sell at the base price) or no tracked stock (unlimited). Enable only the ready ones, or acknowledge to enable them all.',
+            readyIds: status
+              .filter((v) => v.hasPrice && v.hasTrackedStock)
+              .map((v) => v.id),
+            notReady,
+          });
+        }
+
+        await tx.productVariant.updateMany({
+          where: { id: { in: dto.variantIds }, productId },
+          data: { isAvailable: true },
+        });
+        await this.audit.log(
+          {
+            eventName: 'catalog.variants.bulk-enabled',
+            action: AuditAction.ENABLE,
+            entityType: 'Product',
+            entityId: productId,
+            targetType: 'Product',
+            targetId: productId,
+            metadata: {
+              variantIds: dto.variantIds,
+              count: dto.variantIds.length,
+              acknowledgedUnpriced:
+                notReady.length > 0 && dto.acknowledgeUnpriced === true,
+              withoutPrice: notReady.filter((v) => !v.hasPrice).length,
+              withoutTrackedStock: notReady.filter((v) => !v.hasTrackedStock)
+                .length,
+            },
+          },
+          tx,
+        );
+        return { enabled: dto.variantIds.length, variantIds: dto.variantIds };
+      },
+      { timeout: 30_000, maxWait: 10_000 },
+    );
+  }
+
+  /**
    * Remove a variant (admin)
    */
   async removeVariant(variantId: string) {
@@ -939,38 +1076,49 @@ export class ProductsService {
   /**
    * Create a product option (admin)
    */
-  async createOption(productId: string, dto: CreateOptionDto) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-      include: { options: { select: { id: true, code: true } } },
+  async createOption(
+    productId: string,
+    dto: CreateOptionDto,
+    confirmPlanHash?: string,
+  ) {
+    return this.runOptionChange({
+      productId,
+      operation: 'createOption',
+      body: dto,
+      confirmPlanHash,
+      mutate: async (tx) => {
+        const product = await tx.product.findUnique({
+          where: { id: productId },
+          include: { options: { select: { id: true, code: true } } },
+        });
+        if (!product) {
+          throw new NotFoundException('Product not found');
+        }
+        const options = product.options;
+        if (options.length >= MAX_OPTIONS_PER_PRODUCT) {
+          throw new BadRequestException(
+            `Product cannot have more than ${MAX_OPTIONS_PER_PRODUCT} options`,
+          );
+        }
+        const code = normalizeOptionCode(dto.code);
+        if (
+          isColorOptionCode(code) &&
+          options.some((other) => isColorOptionCode(other.code))
+        ) {
+          throw new ConflictException(SECOND_COLOR_OPTION);
+        }
+        return this.writeOption(() =>
+          tx.productOption.create({
+            data: {
+              productId,
+              code,
+              name: dto.name,
+              sortOrder: dto.sortOrder ?? 0,
+            },
+          }),
+        );
+      },
     });
-    if (!product) {
-      throw new NotFoundException('Product not found');
-    }
-    if (product.options.length >= MAX_OPTIONS_PER_PRODUCT) {
-      throw new BadRequestException(
-        `Product cannot have more than ${MAX_OPTIONS_PER_PRODUCT} options`,
-      );
-    }
-    const code = normalizeOptionCode(dto.code);
-    if (
-      isColorOptionCode(code) &&
-      product.options.some((other) => isColorOptionCode(other.code))
-    ) {
-      throw new ConflictException(SECOND_COLOR_OPTION);
-    }
-    const option = await this.writeOption(() =>
-      this.prisma.productOption.create({
-        data: {
-          productId,
-          code,
-          name: dto.name,
-          sortOrder: dto.sortOrder ?? 0,
-        },
-      }),
-    );
-    await this.regenerateVariants(productId);
-    return option;
   }
 
   /**
@@ -980,52 +1128,73 @@ export class ProductsService {
     productId: string,
     optionId: string,
     dto: UpdateOptionDto,
+    confirmPlanHash?: string,
   ) {
-    const option = await this.prisma.productOption.findUnique({
-      where: { id: optionId },
+    return this.runOptionChange({
+      productId,
+      operation: `updateOption:${optionId}`,
+      body: dto,
+      confirmPlanHash,
+      mutate: async (tx) => {
+        const option = await tx.productOption.findUnique({
+          where: { id: optionId },
+        });
+        if (!option || option.productId !== productId) {
+          throw new NotFoundException('Option not found');
+        }
+        let code = dto.code ? normalizeOptionCode(dto.code) : undefined;
+        if (
+          code &&
+          isColorOptionCode(code) &&
+          (await this.hasOtherColorOption(productId, optionId, tx))
+        ) {
+          if (!isColorOptionCode(option.code)) {
+            throw new ConflictException(SECOND_COLOR_OPTION);
+          }
+          // Old data may hold two color options. Each keeps its stored code, so that
+          // its other fields can still be saved.
+          code = undefined;
+        }
+        return this.writeOption(() =>
+          tx.productOption.update({
+            where: { id: optionId },
+            data: {
+              ...(code && { code }),
+              ...(dto.name && { name: dto.name }),
+              ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+            },
+          }),
+        );
+      },
     });
-    if (!option || option.productId !== productId) {
-      throw new NotFoundException('Option not found');
-    }
-    let code = dto.code ? normalizeOptionCode(dto.code) : undefined;
-    if (
-      code &&
-      isColorOptionCode(code) &&
-      (await this.hasOtherColorOption(productId, optionId))
-    ) {
-      if (!isColorOptionCode(option.code)) {
-        throw new ConflictException(SECOND_COLOR_OPTION);
-      }
-      // Old data may hold two color options. Each keeps its stored code, so that
-      // its other fields can still be saved.
-      code = undefined;
-    }
-    const updated = await this.writeOption(() =>
-      this.prisma.productOption.update({
-        where: { id: optionId },
-        data: {
-          ...(code && { code }),
-          ...(dto.name && { name: dto.name }),
-          ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
-        },
-      }),
-    );
-    await this.regenerateVariants(option.productId);
-    return updated;
   }
 
   /**
    * Delete a product option (admin)
    */
-  async deleteOption(productId: string, optionId: string) {
-    const option = await this.prisma.productOption.findUnique({
-      where: { id: optionId },
+  async deleteOption(
+    productId: string,
+    optionId: string,
+    confirmPlanHash?: string,
+  ) {
+    await this.runOptionChange({
+      productId,
+      operation: `deleteOption:${optionId}`,
+      body: null,
+      confirmPlanHash,
+      optionLevel: async (tx) => {
+        const option = await tx.productOption.findUnique({
+          where: { id: optionId },
+        });
+        if (!option || option.productId !== productId) {
+          throw new NotFoundException('Option not found');
+        }
+        return this.loadOptionLevelData(tx, { optionId });
+      },
+      mutate: async (tx) => {
+        await tx.productOption.delete({ where: { id: optionId } });
+      },
     });
-    if (!option || option.productId !== productId) {
-      throw new NotFoundException('Option not found');
-    }
-    await this.prisma.productOption.delete({ where: { id: optionId } });
-    await this.regenerateVariants(option.productId);
   }
 
   /**
@@ -1035,27 +1204,34 @@ export class ProductsService {
     productId: string,
     optionId: string,
     dto: CreateOptionValueDto,
+    confirmPlanHash?: string,
   ) {
-    const option = await this.prisma.productOption.findUnique({
-      where: { id: optionId },
-    });
-    if (!option || option.productId !== productId) {
-      throw new NotFoundException('Option not found');
-    }
-    if (dto.metadata !== undefined && isColorOptionCode(option.code)) {
-      assertColorMetadata(dto.metadata);
-    }
-    const value = await this.prisma.productOptionValue.create({
-      data: {
-        optionId,
-        valueCode: dto.valueCode,
-        displayName: dto.displayName,
-        metadata: dto.metadata as Prisma.InputJsonValue | undefined,
-        sortOrder: dto.sortOrder ?? 0,
+    return this.runOptionChange({
+      productId,
+      operation: `createOptionValue:${optionId}`,
+      body: dto,
+      confirmPlanHash,
+      mutate: async (tx) => {
+        const option = await tx.productOption.findUnique({
+          where: { id: optionId },
+        });
+        if (!option || option.productId !== productId) {
+          throw new NotFoundException('Option not found');
+        }
+        if (dto.metadata !== undefined && isColorOptionCode(option.code)) {
+          assertColorMetadata(dto.metadata);
+        }
+        return tx.productOptionValue.create({
+          data: {
+            optionId,
+            valueCode: dto.valueCode,
+            displayName: dto.displayName,
+            metadata: dto.metadata as Prisma.InputJsonValue | undefined,
+            sortOrder: dto.sortOrder ?? 0,
+          },
+        });
       },
     });
-    await this.regenerateVariants(option.productId);
-    return value;
   }
 
   /**
@@ -1065,45 +1241,69 @@ export class ProductsService {
     productId: string,
     valueId: string,
     dto: UpdateOptionValueDto,
+    confirmPlanHash?: string,
   ) {
-    const value = await this.prisma.productOptionValue.findUnique({
-      where: { id: valueId },
-      include: { option: true },
-    });
-    if (!value || value.option.productId !== productId) {
-      throw new NotFoundException('Option value not found');
-    }
-    if (dto.metadata !== undefined && isColorOptionCode(value.option.code)) {
-      assertColorMetadata(dto.metadata);
-    }
-    const updated = await this.prisma.productOptionValue.update({
-      where: { id: valueId },
-      data: {
-        ...(dto.valueCode && { valueCode: dto.valueCode }),
-        ...(dto.displayName && { displayName: dto.displayName }),
-        ...(dto.metadata !== undefined && {
-          metadata: dto.metadata as Prisma.InputJsonValue,
-        }),
-        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+    return this.runOptionChange({
+      productId,
+      operation: `updateOptionValue:${valueId}`,
+      body: dto,
+      confirmPlanHash,
+      mutate: async (tx) => {
+        const value = await tx.productOptionValue.findUnique({
+          where: { id: valueId },
+          include: { option: true },
+        });
+        if (!value || value.option.productId !== productId) {
+          throw new NotFoundException('Option value not found');
+        }
+        if (
+          dto.metadata !== undefined &&
+          isColorOptionCode(value.option.code)
+        ) {
+          assertColorMetadata(dto.metadata);
+        }
+        return tx.productOptionValue.update({
+          where: { id: valueId },
+          data: {
+            ...(dto.valueCode && { valueCode: dto.valueCode }),
+            ...(dto.displayName && { displayName: dto.displayName }),
+            ...(dto.metadata !== undefined && {
+              metadata: dto.metadata as Prisma.InputJsonValue,
+            }),
+            ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+          },
+        });
       },
     });
-    await this.regenerateVariants(value.option.productId);
-    return updated;
   }
 
   /**
    * Delete an option value (admin)
    */
-  async deleteOptionValue(productId: string, valueId: string) {
-    const value = await this.prisma.productOptionValue.findUnique({
-      where: { id: valueId },
-      include: { option: true },
+  async deleteOptionValue(
+    productId: string,
+    valueId: string,
+    confirmPlanHash?: string,
+  ) {
+    await this.runOptionChange({
+      productId,
+      operation: `deleteOptionValue:${valueId}`,
+      body: null,
+      confirmPlanHash,
+      optionLevel: async (tx) => {
+        const value = await tx.productOptionValue.findUnique({
+          where: { id: valueId },
+          include: { option: true },
+        });
+        if (!value || value.option.productId !== productId) {
+          throw new NotFoundException('Option value not found');
+        }
+        return this.loadOptionLevelData(tx, { valueId });
+      },
+      mutate: async (tx) => {
+        await tx.productOptionValue.delete({ where: { id: valueId } });
+      },
     });
-    if (!value || value.option.productId !== productId) {
-      throw new NotFoundException('Option value not found');
-    }
-    await this.prisma.productOptionValue.delete({ where: { id: valueId } });
-    await this.regenerateVariants(value.option.productId);
   }
 
   /**
@@ -1698,114 +1898,173 @@ export class ProductsService {
     await this.prisma.variantPrice.delete({ where: { id: priceId } });
   }
 
-  // ─── Variant regeneration types ─────────────────────────────────────
-
-  private buildVariantName(combo: { displayName: string }[]): string {
-    return combo.map((v) => v.displayName).join(' / ');
-  }
-
-  private buildVariantSku(
-    slug: string,
-    combo: { valueCode: string }[],
-    existingSkus: Set<string>,
-  ): string {
-    const base = `${slug}-${combo.map((v) => v.valueCode.toLowerCase()).join('-')}`;
-    return this.generateUniqueSku(base, existingSkus);
-  }
+  // ─── Variant regeneration (TTW-332) ─────────────────────────────────
 
   /**
-   * Index existing variants by their option-value key.
-   * Variants that don't cover all current options (orphans) or
-   * collide on the same key (duplicates from option deletion) are
-   * collected separately for cleanup.
+   * Run an option or value change and the variant regeneration as ONE
+   * transaction, under a lock on the product row.
+   *
+   * If the change would lose data (prices, stock, tiers, discounts, images,
+   * upcharges, template effects, or disable ordered variants) and the caller
+   * has not confirmed the exact plan with `confirmPlanHash`, everything is
+   * rolled back and a 409 VARIANT_DATA_LOSS carries the plan and its hash.
    */
-  private indexExistingVariants(
-    variants: {
-      id: string;
-      name: string;
-      isAvailable: boolean;
-      optionValues: { optionId: string; optionValueId: string }[];
-    }[],
-    optionIds: string[],
-  ) {
-    const existingByKey = new Map<string, (typeof variants)[number]>();
-    const staleVariantIds: string[] = [];
-
-    for (const variant of variants) {
-      const map = new Map(
-        variant.optionValues.map((entry) => [
-          entry.optionId,
-          entry.optionValueId,
-        ]),
-      );
-      const hasAll = optionIds.every((id) => map.has(id));
-      if (!hasAll) {
-        // Orphan: missing entries for current options (e.g. after deleteOptionValue)
-        staleVariantIds.push(variant.id);
-        continue;
-      }
-      const key = this.buildVariantKey(optionIds, map);
-      if (existingByKey.has(key)) {
-        // Duplicate: multiple variants map to same key (e.g. after deleteOption)
-        staleVariantIds.push(variant.id);
-        continue;
-      }
-      existingByKey.set(key, variant);
-    }
-
-    return { existingByKey, staleVariantIds };
-  }
-
-  /**
-   * Clean up stale variants: delete if no orders, mark unavailable if orders exist.
-   * Uses a single batched query to determine which variants have order items.
-   */
-  private async cleanupStaleVariants(
-    tx: Prisma.TransactionClient,
-    variantIds: string[],
-    availableVariantIds: Set<string>,
-  ) {
-    if (variantIds.length === 0) return;
-
-    const orderItems = await tx.orderItem.findMany({
-      where: { variantId: { in: variantIds } },
-      select: { variantId: true },
-      distinct: ['variantId'],
-    });
-    const hasOrdersSet = new Set(orderItems.map((oi) => oi.variantId));
-
-    const toDelete = variantIds.filter((id) => !hasOrdersSet.has(id));
-    const toDisable = variantIds.filter(
-      (id) => hasOrdersSet.has(id) && availableVariantIds.has(id),
+  private async runOptionChange<T>(args: {
+    productId: string;
+    operation: string;
+    body: unknown;
+    confirmPlanHash?: string;
+    optionLevel?: (tx: Prisma.TransactionClient) => Promise<OptionLevelData>;
+    mutate: (tx: Prisma.TransactionClient) => Promise<T>;
+  }): Promise<T & { variantsCreated: { count: number; ids: string[] } }> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM products WHERE id = ${args.productId} FOR UPDATE`;
+        if (locked.length === 0) {
+          throw new NotFoundException('Product not found');
+        }
+        const optionLevel: OptionLevelData = args.optionLevel
+          ? await args.optionLevel(tx)
+          : { upcharges: [], templateEffectIds: [] };
+        const result = await args.mutate(tx);
+        const created = await this.regenerateVariants(tx, args.productId, {
+          operation: args.operation,
+          body: args.body,
+          confirmPlanHash: args.confirmPlanHash,
+          optionLevel,
+        });
+        return { ...(result ?? ({} as T)), variantsCreated: created } as T & {
+          variantsCreated: { count: number; ids: string[] };
+        };
+      },
+      { timeout: 60_000, maxWait: 10_000 },
     );
+  }
 
-    if (toDelete.length > 0) {
-      await tx.productVariant.deleteMany({
-        where: { id: { in: toDelete } },
+  /** What deleting an option or an option value also deletes by cascade. */
+  private async loadOptionLevelData(
+    tx: Prisma.TransactionClient,
+    target: { optionId?: string; valueId?: string },
+  ): Promise<OptionLevelData> {
+    const valueFilter = target.optionId
+      ? { optionValue: { optionId: target.optionId } }
+      : { optionValueId: target.valueId };
+    const effectFilter = target.optionId
+      ? { optionId: target.optionId }
+      : { optionValueId: target.valueId };
+    const [upcharges, effects] = await Promise.all([
+      tx.optionValueUpcharge.findMany({
+        where: valueFilter,
+        select: { optionValueId: true, currency: true, amount: true },
+      }),
+      tx.optionValueTemplateEffect.findMany({
+        where: effectFilter,
+        select: { id: true },
+      }),
+    ]);
+    return {
+      upcharges: upcharges.map((u) => ({
+        optionValueId: u.optionValueId,
+        currency: u.currency,
+        amount: normaliseAmount(u.amount),
+      })),
+      templateEffectIds: effects.map((e) => e.id),
+    };
+  }
+
+  /** Everything a variant holds that the plan would remove. */
+  private async loadVariantSnapshots(
+    tx: Prisma.TransactionClient,
+    variants: PlanVariant[],
+    ids: string[],
+  ): Promise<Map<string, VariantDataSnapshot>> {
+    const byId = new Map(variants.map((v) => [v.id, v]));
+    const [
+      prices,
+      inventory,
+      tiers,
+      discounts,
+      images,
+      viewPricings,
+      policies,
+    ] = await Promise.all([
+      tx.variantPrice.findMany({ where: { variantId: { in: ids } } }),
+      tx.inventoryItem.findMany({ where: { variantId: { in: ids } } }),
+      tx.bulkPricing.findMany({
+        where: { variantId: { in: ids } },
+        select: { id: true, variantId: true },
+      }),
+      tx.discountVariant.findMany({ where: { variantId: { in: ids } } }),
+      tx.productImage.findMany({
+        where: { variantId: { in: ids } },
+        select: { id: true, variantId: true },
+      }),
+      tx.productViewPricing.findMany({
+        where: { variantId: { in: ids } },
+        select: { id: true, variantId: true },
+      }),
+      tx.organizerPricingPolicy.findMany({
+        where: { variantId: { in: ids } },
+        select: { id: true, variantId: true },
+      }),
+    ]);
+    const snapshots = new Map<string, VariantDataSnapshot>();
+    for (const id of ids) {
+      const v = byId.get(id);
+      const inv = inventory.find((i) => i.variantId === id);
+      snapshots.set(id, {
+        variantId: id,
+        name: v?.name ?? '',
+        sku: v?.sku ?? '',
+        isAvailable: v?.isAvailable ?? false,
+        prices: prices
+          .filter((p) => p.variantId === id)
+          .map((p) => ({
+            currency: p.currency,
+            amount: normaliseAmount(p.amount),
+          })),
+        stockOnHand: inv ? inv.stockOnHand : null,
+        reserved: inv ? inv.reserved : null,
+        bulkTierIds: tiers.filter((t) => t.variantId === id).map((t) => t.id),
+        discountIds: discounts
+          .filter((d) => d.variantId === id)
+          .map((d) => d.discountId),
+        imageIds: images.filter((i) => i.variantId === id).map((i) => i.id),
+        viewPricingIds: viewPricings
+          .filter((p) => p.variantId === id)
+          .map((p) => p.id),
+        organizerPolicyIds: policies
+          .filter((p) => p.variantId === id)
+          .map((p) => p.id),
+        hasOrderOrHistory: v?.hasOrderOrHistory ?? false,
       });
     }
-    if (toDisable.length > 0) {
-      await tx.productVariant.updateMany({
-        where: { id: { in: toDisable } },
-        data: { isAvailable: false },
-      });
-    }
+    return snapshots;
   }
 
   /**
-   * Regenerate variants to match the current option × value matrix.
+   * Bring the variants in line with the option x value matrix. Runs inside
+   * the caller's transaction. Returns the variants it created.
    *
-   * Reads are performed outside the transaction to minimise lock duration.
-   * Writes (create, update, delete) run in a short transaction.
-   *
-   * Handles:
-   * - Orphaned variants (missing option entries after value deletion)
-   * - Key collisions (duplicate keys after option deletion)
-   * - Deterministic sort via tiebreakers on sortOrder + code/valueCode + id
+   * - Matching, survivor choice and stale handling come from the pure
+   *   `planVariantChanges`.
+   * - Variants with an order or stock history are never deleted: they are
+   *   retired (disabled, detached from the options).
+   * - New variants start unavailable: nothing is sold before the admin has
+   *   set a price and stock.
    */
-  private async regenerateVariants(productId: string) {
-    // ── Phase 1: read current state (outside transaction) ──────────
-    const product = await this.prisma.product.findUnique({
+  private async regenerateVariants(
+    tx: Prisma.TransactionClient,
+    productId: string,
+    ctx: {
+      operation: string;
+      body: unknown;
+      confirmPlanHash?: string;
+      optionLevel: OptionLevelData;
+    },
+  ): Promise<{ count: number; ids: string[] }> {
+    const product = await tx.product.findUnique({
       where: { id: productId },
       include: {
         options: {
@@ -1833,156 +2092,220 @@ export class ProductsService {
       throw new NotFoundException('Product not found');
     }
 
-    const options = product.options;
-    const optionIds = options.map((o) => o.id);
-
-    // Build lookup tables from already-loaded options (avoids redundant joins)
-    const optionValueLookup = new Map<
-      string,
-      { valueCode: string; displayName: string }
-    >();
-    for (const option of options) {
-      for (const value of option.values) {
-        optionValueLookup.set(value.id, {
-          valueCode: value.valueCode,
-          displayName: value.displayName,
-        });
-      }
-    }
-
-    // Track which variants are currently available (for cleanup decisions)
-    const availableVariantIds = new Set(
-      product.variants.filter((v) => v.isAvailable).map((v) => v.id),
-    );
-
-    // ── Phase 2: handle zero-options (all variants are stale) ──────
-    if (options.length === 0) {
-      const allVariantIds = product.variants.map((v) => v.id);
-      await this.prisma.$transaction(async (tx) => {
-        await this.cleanupStaleVariants(tx, allVariantIds, availableVariantIds);
-      });
-      return;
-    }
-
-    // ── Phase 3: guard against combinatorial explosion ─────────────
-    const optionValueGroups = options.map((o) => o.values);
-    const totalCombos = optionValueGroups.reduce(
-      (acc, values) => acc * values.length,
-      1,
-    );
+    const totalCombos = product.options.length
+      ? product.options.reduce((acc, o) => acc * o.values.length, 1)
+      : 0;
     if (totalCombos > MAX_VARIANTS_PER_PRODUCT) {
       throw new BadRequestException(
         `Variant combination count would exceed ${MAX_VARIANTS_PER_PRODUCT}. Reduce option values.`,
       );
     }
 
-    // ── Phase 4: compute target combos and index existing variants ─
-    const combos = this.cartesianProduct(optionValueGroups);
-    const { existingByKey, staleVariantIds } = this.indexExistingVariants(
-      product.variants,
-      optionIds,
+    const variantIds = product.variants.map((v) => v.id);
+    const [orderRows, movementRows, priceRows, inventoryRows] =
+      variantIds.length === 0
+        ? [[], [], [], []]
+        : await Promise.all([
+            tx.orderItem.findMany({
+              where: { variantId: { in: variantIds } },
+              select: { variantId: true },
+              distinct: ['variantId'],
+            }),
+            tx.inventoryMovement.findMany({
+              where: { variantId: { in: variantIds } },
+              select: { variantId: true },
+              distinct: ['variantId'],
+            }),
+            tx.variantPrice.findMany({
+              where: { variantId: { in: variantIds } },
+              select: { variantId: true },
+              distinct: ['variantId'],
+            }),
+            tx.inventoryItem.findMany({
+              where: { variantId: { in: variantIds } },
+              select: { variantId: true, stockOnHand: true, reserved: true },
+            }),
+          ]);
+    const withHistory = new Set([
+      ...orderRows.map((r) => r.variantId),
+      ...movementRows.map((r) => r.variantId),
+    ]);
+    const withPrice = new Set(priceRows.map((r) => r.variantId));
+    const withStock = new Set(
+      inventoryRows
+        .filter((r) => r.stockOnHand > 0 || r.reserved > 0)
+        .map((r) => r.variantId),
+    );
+    // A hand-edited reservation has no order behind it: still never delete it.
+    const withReservation = new Set(
+      inventoryRows.filter((r) => r.reserved > 0).map((r) => r.variantId),
     );
 
-    const existingSkus = new Set(product.variants.map((v) => v.sku));
-    const targetKeys = new Set<string>();
+    const planVariants: PlanVariant[] = product.variants.map((v) => ({
+      id: v.id,
+      name: v.name,
+      sku: v.sku,
+      isAvailable: v.isAvailable,
+      createdAt: v.createdAt,
+      hasOrderOrHistory: withHistory.has(v.id) || withReservation.has(v.id),
+      hasData: withPrice.has(v.id) || withStock.has(v.id),
+      optionValues: v.optionValues,
+    }));
 
-    // Collect batched operations
-    const namesToUpdate: { id: string; name: string }[] = [];
-    const variantsToCreate: {
-      name: string;
-      sku: string;
-      pairs: { optionId: string; optionValueId: string }[];
-    }[] = [];
-
-    for (const combo of combos) {
-      const map = new Map(combo.map((v) => [v.optionId, v.id]));
-      const key = this.buildVariantKey(optionIds, map);
-      targetKeys.add(key);
-
-      // Build display info from lookup (de-duplicated)
-      const comboInfo = combo.map((v) => {
-        const info = optionValueLookup.get(v.id);
-        return {
-          optionId: v.optionId,
-          optionValueId: v.id,
-          valueCode: info?.valueCode ?? v.valueCode,
-          displayName: info?.displayName ?? v.displayName,
-        };
-      });
-      const name = this.buildVariantName(comboInfo);
-
-      const existing = existingByKey.get(key);
-      if (existing) {
-        if (existing.name !== name) {
-          namesToUpdate.push({ id: existing.id, name });
-        }
-        continue;
-      }
-
-      const sku = this.buildVariantSku(product.slug, comboInfo, existingSkus);
-      variantsToCreate.push({
-        name,
-        sku,
-        pairs: comboInfo.map((c) => ({
-          optionId: c.optionId,
-          optionValueId: c.optionValueId,
+    const plan = planVariantChanges({
+      slug: product.slug,
+      options: product.options.map((o) => ({
+        id: o.id,
+        values: o.values.map((val) => ({
+          id: val.id,
+          valueCode: val.valueCode,
+          displayName: val.displayName,
         })),
+      })),
+      variants: planVariants,
+    });
+
+    // ── Confirmation gate ───────────────────────────────────────────
+    const affected = [...plan.delete, ...plan.retire];
+    const snapshots = await this.loadVariantSnapshots(
+      tx,
+      planVariants,
+      affected,
+    );
+    const needsConfirmation = planNeedsConfirmation({
+      plan,
+      snapshots,
+      optionLevel: ctx.optionLevel,
+    });
+    if (needsConfirmation) {
+      const planHash = hashFingerprint(
+        buildPlanFingerprint({
+          operation: `${productId}:${ctx.operation}`,
+          body: ctx.body,
+          plan,
+          snapshots,
+          optionLevel: ctx.optionLevel,
+        }),
+      );
+      if (ctx.confirmPlanHash !== planHash) {
+        throw new ConflictException(
+          this.buildDataLossResponse(
+            plan,
+            snapshots,
+            ctx.optionLevel,
+            planHash,
+          ),
+        );
+      }
+    }
+
+    // ── Write ────────────────────────────────────────────────────────
+    for (const { id, name } of plan.rename) {
+      await tx.productVariant.update({ where: { id }, data: { name } });
+    }
+
+    const createdIds: string[] = [];
+    if (plan.create.length > 0) {
+      const created = await tx.productVariant.createManyAndReturn({
+        data: plan.create.map((spec) => ({
+          productId: product.id,
+          name: spec.name,
+          sku: spec.sku,
+          isAvailable: false,
+        })),
+        select: { id: true, sku: true },
+      });
+      const pairsBySku = new Map(plan.create.map((c) => [c.sku, c.pairs]));
+      await tx.variantOptionValue.createMany({
+        data: created.flatMap((variant) =>
+          (pairsBySku.get(variant.sku) ?? []).map((pair) => ({
+            variantId: variant.id,
+            optionId: pair.optionId,
+            optionValueId: pair.optionValueId,
+          })),
+        ),
+      });
+      createdIds.push(...created.map((c) => c.id));
+    }
+
+    if (plan.retire.length > 0) {
+      await tx.variantOptionValue.deleteMany({
+        where: { variantId: { in: plan.retire } },
+      });
+      await tx.productVariant.updateMany({
+        where: { id: { in: plan.retire } },
+        data: { isAvailable: false },
+      });
+    }
+    if (plan.delete.length > 0) {
+      await tx.productVariant.deleteMany({
+        where: { id: { in: plan.delete } },
       });
     }
 
-    // Stale variants from existingByKey that are no longer in targetKeys
-    for (const [key, variant] of existingByKey.entries()) {
-      if (!targetKeys.has(key)) {
-        staleVariantIds.push(variant.id);
-      }
+    if (needsConfirmation) {
+      await this.audit.log(
+        {
+          eventName: 'catalog.variants.regenerated',
+          action: AuditAction.UPDATE,
+          entityType: 'Product',
+          entityId: productId,
+          targetType: 'Product',
+          targetId: productId,
+          metadata: {
+            operation: ctx.operation,
+            deletedVariantIds: plan.delete,
+            retiredVariantIds: plan.retire,
+            createdCount: createdIds.length,
+            upchargesLost: ctx.optionLevel.upcharges.length,
+            templateEffectsLost: ctx.optionLevel.templateEffectIds.length,
+          },
+        },
+        tx,
+      );
     }
+    this.logger.log(
+      `variants regenerated product=${productId} op=${ctx.operation.split(':')[0]} created=${createdIds.length} deleted=${plan.delete.length} retired=${plan.retire.length} renamed=${plan.rename.length} confirmed=${needsConfirmation}`,
+    );
+    return { count: createdIds.length, ids: createdIds };
+  }
 
-    // ── Phase 5: write in a short transaction ──────────────────────
-    await this.prisma.$transaction(async (tx) => {
-      // Batch name updates
-      for (const { id, name } of namesToUpdate) {
-        await tx.productVariant.update({
-          where: { id },
-          data: { name },
-        });
-      }
-
-      // Batch creates (createMany doesn't support nested creates,
-      // so we create variants then bulk-insert join table entries)
-      if (variantsToCreate.length > 0) {
-        const createdVariants: {
-          id: string;
-          pairs: { optionId: string; optionValueId: string }[];
-        }[] = [];
-        for (const spec of variantsToCreate) {
-          const created = await tx.productVariant.create({
-            data: {
-              productId: product.id,
-              name: spec.name,
-              sku: spec.sku,
-              isAvailable: true,
-            },
-            select: { id: true },
-          });
-          createdVariants.push({ id: created.id, pairs: spec.pairs });
-        }
-
-        // Batch-insert all VariantOptionValue rows
-        const joinRows = createdVariants.flatMap((v) =>
-          v.pairs.map((p) => ({
-            variantId: v.id,
-            optionId: p.optionId,
-            optionValueId: p.optionValueId,
-          })),
-        );
-        if (joinRows.length > 0) {
-          await tx.variantOptionValue.createMany({ data: joinRows });
-        }
-      }
-
-      // Clean up stale variants (orphans, duplicates, removed combos)
-      await this.cleanupStaleVariants(tx, staleVariantIds, availableVariantIds);
+  /** Body of the 409: what would be lost, and the hash to send to confirm. */
+  private buildDataLossResponse(
+    plan: VariantPlan,
+    snapshots: Map<string, VariantDataSnapshot>,
+    optionLevel: OptionLevelData,
+    planHash: string,
+  ) {
+    const MAX_DETAIL = 200;
+    const toDetail = (id: string, action: 'delete' | 'retire') => ({
+      action,
+      ...(snapshots.get(id) ?? { variantId: id }),
     });
+    const details = [
+      ...plan.delete.map((id) => toDetail(id, 'delete')),
+      ...plan.retire.map((id) => toDetail(id, 'retire')),
+    ];
+    return {
+      statusCode: 409,
+      code: 'VARIANT_DATA_LOSS',
+      message:
+        'This change would delete or disable variants that hold data. Review the plan and confirm with planHash.',
+      planHash,
+      totals: {
+        variantsDeleted: plan.delete.length,
+        variantsRetired: plan.retire.length,
+        variantsCreated: plan.create.length,
+        upchargesLost: optionLevel.upcharges.length,
+        templateEffectsLost: optionLevel.templateEffectIds.length,
+        detailCap: MAX_DETAIL,
+      },
+      plan: {
+        variants: details.slice(0, MAX_DETAIL),
+        collisions: plan.collisions,
+        optionLevel,
+      },
+    };
   }
 
   private async assertProductExists(productId: string) {
@@ -2015,8 +2338,12 @@ export class ProductsService {
     }
   }
 
-  private async hasOtherColorOption(productId: string, optionId: string) {
-    const product = await this.prisma.product.findUnique({
+  private async hasOtherColorOption(
+    productId: string,
+    optionId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const product = await db.product.findUnique({
       where: { id: productId },
       select: { options: { select: { id: true, code: true } } },
     });

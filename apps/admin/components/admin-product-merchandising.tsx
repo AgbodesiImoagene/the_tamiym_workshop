@@ -3,6 +3,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- Selected records intentionally reset their local editors. */
 
 import { formatAdminCurrency } from '@/components/admin-shell';
+import { NewVariantsNotice, VariantDataLossDialog } from '@/components/product-variant-loss';
 import {
   createAdminOptionValue,
   createAdminProductImageRole,
@@ -17,6 +18,7 @@ import {
   deleteAdminVariantPrice,
   isColorOptionCode,
   listAdminProductVariants,
+  readVariantDataLoss,
   patchAdminVariantInventory,
   type AdminProductDetail,
   type AdminProductImageRoleRow,
@@ -26,6 +28,7 @@ import {
   type OptionValue,
   type ProductOption,
   type ProductView,
+  type VariantDataLoss,
   updateAdminOptionValue,
   updateAdminProductImageMeta,
   updateAdminProductImageRole,
@@ -328,9 +331,19 @@ function OptionValueRow({
     onError: (e: Error) => alert(e.message),
   });
 
+  const [loss, setLoss] = useState<VariantDataLoss | null>(null);
   const delMut = useMutation({
-    mutationFn: () => deleteAdminOptionValue(productId, optionId, value.id),
-    onSuccess: () => onChanged(),
+    mutationFn: (planHash?: string) =>
+      deleteAdminOptionValue(productId, optionId, value.id, planHash),
+    onSuccess: () => {
+      setLoss(null);
+      onChanged();
+    },
+    onError: (e: Error & { message?: string }) => {
+      const plan = readVariantDataLoss(e);
+      setLoss(plan);
+      if (!plan) alert(e.message || 'Could not delete the value');
+    },
   });
 
   return (
@@ -389,10 +402,17 @@ function OptionValueRow({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Delete option value?"
-        description="Variants will regenerate after deletion."
+        description="Variants that use this value are removed with it. If they hold prices, stock or discounts, you will see the list before anything is deleted."
         confirmLabel="Delete"
         destructive
-        onConfirm={() => delMut.mutate()}
+        onConfirm={() => delMut.mutate(undefined)}
+      />
+      <VariantDataLossDialog
+        plan={loss}
+        actionLabel="Delete option value"
+        pending={delMut.isPending}
+        onConfirm={(planHash) => delMut.mutate(planHash)}
+        onCancel={() => setLoss(null)}
       />
     </TableRow>
   );
@@ -403,11 +423,13 @@ function OptionCard({
   option,
   comboTotal,
   onChanged,
+  onVariantsCreated,
 }: {
   productId: string;
   option: ProductOption;
   comboTotal: number;
   onChanged: () => void;
+  onVariantsCreated: (ids: string[]) => void;
 }) {
   const [code, setCode] = useState(option.code);
   const [name, setName] = useState(option.name);
@@ -435,9 +457,18 @@ function OptionCard({
     onError: (e: Error & { message?: string }) => alert(e.message || 'Could not save option'),
   });
 
+  const [optionLoss, setOptionLoss] = useState<VariantDataLoss | null>(null);
   const delOpt = useMutation({
-    mutationFn: () => deleteAdminProductOption(productId, option.id),
-    onSuccess: () => onChanged(),
+    mutationFn: (planHash?: string) => deleteAdminProductOption(productId, option.id, planHash),
+    onSuccess: () => {
+      setOptionLoss(null);
+      onChanged();
+    },
+    onError: (e: Error & { message?: string }) => {
+      const plan = readVariantDataLoss(e);
+      setOptionLoss(plan);
+      if (!plan) alert(e.message || 'Could not delete the option');
+    },
   });
 
   const addVal = useMutation({
@@ -448,8 +479,9 @@ function OptionCard({
         sortOrder: parseInt(newSort, 10),
         ...(isColor && newHex ? { metadata: { hex: newHex } } : {}),
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       onChanged();
+      onVariantsCreated(created.variantsCreated?.ids ?? []);
       setNewCode('');
       setNewName('');
       setNewSort('0');
@@ -565,10 +597,17 @@ function OptionCard({
         open={confirmDeleteOption}
         onOpenChange={setConfirmDeleteOption}
         title="Delete this option?"
-        description="This will delete the entire option and all its values."
+        description="This deletes the option and all its values. Variants that use it are merged or removed. If they hold prices, stock, discounts or surcharges, you will see the list before anything is deleted."
         confirmLabel="Delete"
         destructive
-        onConfirm={() => delOpt.mutate()}
+        onConfirm={() => delOpt.mutate(undefined)}
+      />
+      <VariantDataLossDialog
+        plan={optionLoss}
+        actionLabel="Delete option"
+        pending={delOpt.isPending}
+        onConfirm={(planHash) => delOpt.mutate(planHash)}
+        onCancel={() => setOptionLoss(null)}
       />
     </div>
   );
@@ -578,10 +617,12 @@ function OptionsSection({
   productId,
   options,
   onChanged,
+  onVariantsCreated,
 }: {
   productId: string;
   options: ProductOption[];
   onChanged: () => void;
+  onVariantsCreated: (ids: string[]) => void;
 }) {
   const [optCode, setOptCode] = useState('');
   const [optName, setOptName] = useState('');
@@ -589,20 +630,31 @@ function OptionsSection({
 
   const comboTotal = useMemo(() => comboCount(options), [options]);
 
+  const [addLoss, setAddLoss] = useState<VariantDataLoss | null>(null);
   const addOpt = useMutation({
-    mutationFn: () =>
-      createAdminProductOption(productId, {
-        code: optCode.trim(),
-        name: optName.trim(),
-        sortOrder: parseInt(optSort, 10),
-      }),
-    onSuccess: () => {
+    mutationFn: (planHash?: string) =>
+      createAdminProductOption(
+        productId,
+        {
+          code: optCode.trim(),
+          name: optName.trim(),
+          sortOrder: parseInt(optSort, 10),
+        },
+        planHash
+      ),
+    onSuccess: (created) => {
+      setAddLoss(null);
       onChanged();
+      onVariantsCreated(created.variantsCreated?.ids ?? []);
       setOptCode('');
       setOptName('');
       setOptSort('0');
     },
-    onError: (e: Error & { message?: string }) => alert(e.message || 'Could not create option'),
+    onError: (e: Error & { message?: string }) => {
+      const plan = readVariantDataLoss(e);
+      setAddLoss(plan);
+      if (!plan) alert(e.message || 'Could not create option');
+    },
   });
 
   return (
@@ -611,7 +663,8 @@ function OptionsSection({
         <CardTitle>Options & values</CardTitle>
         <CardDescription>
           Define option axes (for example Size, Color). Saving changes regenerates SKUs and variant
-          rows automatically.
+          rows. New variants start unavailable until you enable them. Before anything that holds
+          prices, stock or discounts is removed, you see the list and confirm.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -622,6 +675,7 @@ function OptionsSection({
             option={o}
             comboTotal={comboTotal}
             onChanged={onChanged}
+            onVariantsCreated={onVariantsCreated}
           />
         ))}
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-border p-4">
@@ -648,11 +702,18 @@ function OptionsSection({
             type="button"
             size="sm"
             disabled={addOpt.isPending || !optCode.trim() || !optName.trim()}
-            onClick={() => addOpt.mutate()}
+            onClick={() => addOpt.mutate(undefined)}
           >
             Add option
           </Button>
         </div>
+        <VariantDataLossDialog
+          plan={addLoss}
+          actionLabel="Add option"
+          pending={addOpt.isPending}
+          onConfirm={(planHash) => addOpt.mutate(planHash)}
+          onCancel={() => setAddLoss(null)}
+        />
       </CardContent>
     </Card>
   );
@@ -1247,7 +1308,8 @@ function VariantDeepCard({
         <div>
           <p className="text-sm font-semibold">{variant.name}</p>
           <p className="text-xs text-muted-foreground">
-            {optionLabel || 'Variant'} · ID {variant.id.slice(0, 10)}…
+            {optionLabel || (variant.isAvailable ? 'Variant' : 'Retired (kept for order history)')}{' '}
+            · ID {variant.id.slice(0, 10)}…
           </p>
         </div>
         <Button
@@ -1555,11 +1617,35 @@ export function ProductMerchandisingPanels({
 }) {
   const prices = product.prices ?? [];
   const options = product.options ?? [];
+  const queryClient = useQueryClient();
+  // Options and values regenerate the variants: the variants list must reload too.
+  const optionsChanged = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['admin-product-variants', product.id] });
+    onChanged();
+  }, [queryClient, product.id, onChanged]);
+  // Variants created by the last option or value edits, unavailable until enabled.
+  const [newVariantIds, setNewVariantIds] = useState<string[]>([]);
+  const rememberNewVariants = useCallback((ids: string[]) => {
+    if (ids.length > 0) setNewVariantIds((current) => [...new Set([...current, ...ids])]);
+  }, []);
 
   return (
     <div className="space-y-8">
       <BasePricesSection productId={product.id} prices={prices} onChanged={onChanged} />
-      <OptionsSection productId={product.id} options={options} onChanged={onChanged} />
+      <OptionsSection
+        productId={product.id}
+        options={options}
+        onChanged={optionsChanged}
+        onVariantsCreated={rememberNewVariants}
+      />
+      {newVariantIds.length > 0 && (
+        <NewVariantsNotice
+          productId={product.id}
+          variantIds={newVariantIds}
+          onChanged={onChanged}
+          onDismiss={() => setNewVariantIds([])}
+        />
+      )}
       <CatalogMediaSection product={product} onChanged={onChanged} />
       <VariantsDeepSection productId={product.id} onChanged={onChanged} />
     </div>

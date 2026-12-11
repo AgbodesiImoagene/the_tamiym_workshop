@@ -13,6 +13,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -25,6 +26,7 @@ import {
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -63,6 +65,7 @@ import { UpdateProductPriceDto } from '../products/dto/update-product-price.dto'
 import { UpdateProductViewDto } from '../products/dto/update-product-view.dto';
 import { UpdateTemplateEffectDto } from '../products/dto/update-template-effect.dto';
 import { UpdateTemplateLayerDto } from '../products/dto/update-template-layer.dto';
+import { EnableVariantsDto } from '../products/dto/enable-variants.dto';
 import { UpdateVariantDto } from '../products/dto/update-variant.dto';
 import { UpdateVariantPriceDto } from '../products/dto/update-variant-price.dto';
 import { ProductsService } from '../products/products.service';
@@ -195,6 +198,17 @@ export class AdminProductsController {
     description:
       'The product already has an option with this code, or already has a color option',
   })
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Create product option (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -202,8 +216,9 @@ export class AdminProductsController {
   async createOption(
     @Param('productId') productId: string,
     @Body() dto: CreateOptionDto,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    return this.productsService.createOption(productId, dto);
+    return this.productsService.createOption(productId, dto, confirmPlanHash);
   }
 
   @Get(':productId/options')
@@ -226,6 +241,17 @@ export class AdminProductsController {
     description:
       'The product already has an option with this code, or already has a color option',
   })
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Update product option (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -234,12 +260,29 @@ export class AdminProductsController {
     @Param('productId') productId: string,
     @Param('optionId') optionId: string,
     @Body() dto: UpdateOptionDto,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    return this.productsService.updateOption(productId, optionId, dto);
+    return this.productsService.updateOption(
+      productId,
+      optionId,
+      dto,
+      confirmPlanHash,
+    );
   }
 
   @Delete(':productId/options/:optionId')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Delete product option (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -247,8 +290,13 @@ export class AdminProductsController {
   async deleteOption(
     @Param('productId') productId: string,
     @Param('optionId') optionId: string,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    await this.productsService.deleteOption(productId, optionId);
+    await this.productsService.deleteOption(
+      productId,
+      optionId,
+      confirmPlanHash,
+    );
   }
 
   @Post(':productId/options/:optionId/values')
@@ -262,6 +310,17 @@ export class AdminProductsController {
     description:
       'Invalid request, such as a bad `metadata.hex` on a color value',
   })
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Create option value (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -270,8 +329,14 @@ export class AdminProductsController {
     @Param('productId') productId: string,
     @Param('optionId') optionId: string,
     @Body() dto: CreateOptionValueDto,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    return this.productsService.createOptionValue(productId, optionId, dto);
+    return this.productsService.createOptionValue(
+      productId,
+      optionId,
+      dto,
+      confirmPlanHash,
+    );
   }
 
   @Patch(':productId/options/:optionId/values/:valueId')
@@ -281,6 +346,17 @@ export class AdminProductsController {
     description:
       'Invalid request, such as a bad `metadata.hex` on a color value',
   })
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Update option value (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -289,12 +365,29 @@ export class AdminProductsController {
     @Param('productId') productId: string,
     @Param('valueId') valueId: string,
     @Body() dto: UpdateOptionValueDto,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    return this.productsService.updateOptionValue(productId, valueId, dto);
+    return this.productsService.updateOptionValue(
+      productId,
+      valueId,
+      dto,
+      confirmPlanHash,
+    );
   }
 
   @Delete(':productId/options/:optionId/values/:valueId')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiQuery({
+    name: 'confirmPlanHash',
+    required: false,
+    description:
+      'Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option.',
+  })
   @ApiOperation({ summary: 'Delete option value (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -302,8 +395,13 @@ export class AdminProductsController {
   async deleteOptionValue(
     @Param('productId') productId: string,
     @Param('valueId') valueId: string,
+    @Query('confirmPlanHash') confirmPlanHash?: string,
   ) {
-    await this.productsService.deleteOptionValue(productId, valueId);
+    await this.productsService.deleteOptionValue(
+      productId,
+      valueId,
+      confirmPlanHash,
+    );
   }
 
   @Post(':productId/images')
@@ -596,6 +694,37 @@ export class AdminProductsController {
   @ApiCookieAuth('access_token')
   async deleteVariantPrice(@Param('priceId') priceId: string) {
     await this.productsService.deleteVariantPrice(priceId);
+  }
+
+  @Post(':productId/variants/enable')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Enable several variants at once (admin)',
+    description:
+      'For the variants a regeneration just created unavailable. Revalidates every id server-side. Without acknowledgeUnpriced, variants with no own price or no tracked stock are not enabled: 409 VARIANTS_NOT_READY, nothing written.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Variants enabled: { enabled, variantIds }',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'VARIANTS_NOT_ELIGIBLE: an id is unknown, already available, retired, or has an order or stock history',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'VARIANTS_NOT_READY: some variants have no own price or no tracked stock. Body: { code, readyIds, notReady }',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'productId', description: 'Product ID' })
+  async enableVariants(
+    @Param('productId') productId: string,
+    @Body() dto: EnableVariantsDto,
+  ) {
+    return this.productsService.enableVariants(productId, dto);
   }
 
   @Patch(':productId/variants/:variantId')

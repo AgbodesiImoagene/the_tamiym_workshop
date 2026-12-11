@@ -1510,6 +1510,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/products/{productId}/variants/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable several variants at once (admin)
+         * @description For the variants a regeneration just created unavailable. Revalidates every id server-side. Without acknowledgeUnpriced, variants with no own price or no tracked stock are not enabled: 409 VARIANTS_NOT_READY, nothing written.
+         */
+        post: operations["AdminProductsController_enableVariants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/products/{productId}/variants/{variantId}": {
         parameters: {
             query?: never;
@@ -4874,6 +4894,12 @@ export interface components {
         DeadLetterReplayDto: {
             /** @description Operator reason recorded on acknowledgement. */
             reason: string;
+        };
+        EnableVariantsDto: {
+            /** @description Set to true to also enable variants that have no own price (they would sell at the base price) or no tracked stock row (unlimited stock). Without it, the request is refused with 409 VARIANTS_NOT_READY and nothing is written. */
+            acknowledgeUnpriced?: boolean;
+            /** @description Variants to enable. Each must belong to the product, be unavailable, have no order or stock history and still have option rows. */
+            variantIds: string[];
         };
         ForgotPasswordDto: {
             /** @example user@example.com */
@@ -9981,7 +10007,10 @@ export interface operations {
     };
     AdminProductsController_createOption: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 /** @description Product ID */
@@ -10023,7 +10052,10 @@ export interface operations {
     };
     AdminProductsController_deleteOption: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 productId: string;
@@ -10034,7 +10066,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10044,7 +10077,10 @@ export interface operations {
     };
     AdminProductsController_updateOption: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 productId: string;
@@ -10087,7 +10123,10 @@ export interface operations {
     };
     AdminProductsController_createOptionValue: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 productId: string;
@@ -10130,11 +10169,21 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminProductsController_deleteOptionValue: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 productId: string;
@@ -10145,7 +10194,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            /** @description VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10155,7 +10205,10 @@ export interface operations {
     };
     AdminProductsController_updateOptionValue: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Hash returned in the 409 VARIANT_DATA_LOSS body. Send it to confirm the exact plan that was shown. */
+                confirmPlanHash?: string;
+            };
             header?: never;
             path: {
                 productId: string;
@@ -10193,6 +10246,13 @@ export interface operations {
             };
             /** @description Invalid request, such as a bad `metadata.hex` on a color value */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10507,6 +10567,50 @@ export interface operations {
         responses: {
             /** @description Variants list */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminProductsController_enableVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product ID */
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Set to true to also enable variants that have no own price (they would sell at the base price) or no tracked stock row (unlimited stock). Without it, the request is refused with 409 VARIANTS_NOT_READY and nothing is written. */
+                    acknowledgeUnpriced?: boolean;
+                    /** @description Variants to enable. Each must belong to the product, be unavailable, have no order or stock history and still have option rows. */
+                    variantIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Variants enabled: { enabled, variantIds } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VARIANTS_NOT_ELIGIBLE: an id is unknown, already available, retired, or has an order or stock history */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VARIANTS_NOT_READY: some variants have no own price or no tracked stock. Body: { code, readyIds, notReady } */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

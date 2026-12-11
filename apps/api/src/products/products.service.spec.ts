@@ -20,6 +20,7 @@ import {
   MAX_VARIANTS_PER_PRODUCT,
 } from '../constants';
 import { MediaService } from '../media/media.service';
+import { AuditService } from '../audit/audit.service';
 
 const mockProduct = {
   id: 'prod-1',
@@ -68,6 +69,8 @@ describe('ProductsService', () => {
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb(mockPrisma),
       ),
+      // TTW-332: row lock on the product (FOR UPDATE).
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked' }]),
       product: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
@@ -88,6 +91,7 @@ describe('ProductsService', () => {
         updateMany: jest.fn(),
         delete: jest.fn(),
         deleteMany: jest.fn(),
+        createManyAndReturn: jest.fn().mockResolvedValue([]),
       },
       productOption: {
         findUnique: jest.fn(),
@@ -102,6 +106,7 @@ describe('ProductsService', () => {
         delete: jest.fn(),
       },
       productImage: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
@@ -131,6 +136,7 @@ describe('ProductsService', () => {
         delete: jest.fn(),
       },
       optionValueTemplateEffect: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -143,6 +149,7 @@ describe('ProductsService', () => {
         delete: jest.fn(),
       },
       variantPrice: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         upsert: jest.fn(),
         update: jest.fn(),
@@ -150,8 +157,17 @@ describe('ProductsService', () => {
       },
       variantOptionValue: {
         createMany: jest.fn(),
+        deleteMany: jest.fn(),
       },
+      optionValueUpcharge: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryItem: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryMovement: { findMany: jest.fn().mockResolvedValue([]) },
+      bulkPricing: { findMany: jest.fn().mockResolvedValue([]) },
+      discountVariant: { findMany: jest.fn().mockResolvedValue([]) },
+      productViewPricing: { findMany: jest.fn().mockResolvedValue([]) },
+      organizerPricingPolicy: { findMany: jest.fn().mockResolvedValue([]) },
       orderItem: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(0),
       },
@@ -172,6 +188,7 @@ describe('ProductsService', () => {
         ProductsService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: MediaService, useValue: mockMediaService },
+        { provide: AuditService, useValue: { log: jest.fn() } },
       ],
     }).compile();
 

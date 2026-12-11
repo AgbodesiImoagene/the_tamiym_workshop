@@ -297,11 +297,81 @@ export async function deleteAdminProduct(id: string) {
 
 // ─── Options & option values ─────────────────────────────────────────────────
 
+/** Variants a regeneration just created, always unavailable (TTW-332). */
+export interface VariantsCreated {
+  variantsCreated: { count: number; ids: string[] };
+}
+
+/**
+ * TTW-332: the API answers 409 `VARIANT_DATA_LOSS` when a change would delete
+ * or disable variants that hold data. Nothing was written; send the same
+ * request again with `confirmPlanHash=planHash` to apply exactly this plan.
+ */
+export interface VariantDataLossDetail {
+  action: 'delete' | 'retire';
+  variantId: string;
+  name?: string;
+  sku?: string;
+  isAvailable?: boolean;
+  prices?: Array<{ currency: string; amount: string }>;
+  stockOnHand?: number | null;
+  reserved?: number | null;
+  bulkTierIds?: string[];
+  discountIds?: string[];
+  imageIds?: string[];
+  viewPricingIds?: string[];
+  organizerPolicyIds?: string[];
+  hasOrderOrHistory?: boolean;
+}
+
+export interface VariantDataLoss {
+  code: 'VARIANT_DATA_LOSS';
+  planHash: string;
+  totals: {
+    variantsDeleted: number;
+    variantsRetired: number;
+    variantsCreated: number;
+    upchargesLost: number;
+    templateEffectsLost: number;
+    detailCap: number;
+  };
+  plan: {
+    variants: VariantDataLossDetail[];
+    collisions: Array<{ survivorId: string; loserIds: string[] }>;
+    optionLevel: {
+      upcharges: Array<{ optionValueId: string; currency: string; amount: string }>;
+      templateEffectIds: string[];
+    };
+  };
+}
+
+/** The data-loss plan carried by an API error, or null for any other error. */
+export function readVariantDataLoss(error: unknown): VariantDataLoss | null {
+  const body = (error as { statusCode?: number; body?: unknown } | null)?.body;
+  if (
+    (error as { statusCode?: number } | null)?.statusCode === 409 &&
+    body &&
+    typeof body === 'object' &&
+    (body as { code?: unknown }).code === 'VARIANT_DATA_LOSS'
+  ) {
+    return body as VariantDataLoss;
+  }
+  return null;
+}
+
+function withConfirm(url: string, confirmPlanHash?: string) {
+  return confirmPlanHash ? `${url}?confirmPlanHash=${encodeURIComponent(confirmPlanHash)}` : url;
+}
+
 export async function createAdminProductOption(
   productId: string,
-  dto: { code: string; name: string; sortOrder?: number }
+  dto: { code: string; name: string; sortOrder?: number },
+  confirmPlanHash?: string
 ) {
-  return apiClient.post<ProductOption>(`/admin/products/${productId}/options`, dto);
+  return apiClient.post<ProductOption & VariantsCreated>(
+    withConfirm(`/admin/products/${productId}/options`, confirmPlanHash),
+    dto
+  );
 }
 
 export async function updateAdminProductOption(
@@ -312,8 +382,14 @@ export async function updateAdminProductOption(
   return apiClient.patch<ProductOption>(`/admin/products/${productId}/options/${optionId}`, dto);
 }
 
-export async function deleteAdminProductOption(productId: string, optionId: string) {
-  return apiClient.delete<void>(`/admin/products/${productId}/options/${optionId}`);
+export async function deleteAdminProductOption(
+  productId: string,
+  optionId: string,
+  confirmPlanHash?: string
+) {
+  return apiClient.delete<void>(
+    withConfirm(`/admin/products/${productId}/options/${optionId}`, confirmPlanHash)
+  );
 }
 
 export async function createAdminOptionValue(
@@ -326,7 +402,7 @@ export async function createAdminOptionValue(
     sortOrder?: number;
   }
 ) {
-  return apiClient.post<OptionValue>(
+  return apiClient.post<OptionValue & VariantsCreated>(
     `/admin/products/${productId}/options/${optionId}/values`,
     dto
   );
@@ -349,9 +425,48 @@ export async function updateAdminOptionValue(
   );
 }
 
-export async function deleteAdminOptionValue(productId: string, optionId: string, valueId: string) {
+export async function deleteAdminOptionValue(
+  productId: string,
+  optionId: string,
+  valueId: string,
+  confirmPlanHash?: string
+) {
   return apiClient.delete<void>(
-    `/admin/products/${productId}/options/${optionId}/values/${valueId}`
+    withConfirm(
+      `/admin/products/${productId}/options/${optionId}/values/${valueId}`,
+      confirmPlanHash
+    )
+  );
+}
+
+/** 409 `VARIANTS_NOT_READY` body of the bulk enable. */
+export interface VariantsNotReady {
+  code: 'VARIANTS_NOT_READY';
+  readyIds: string[];
+  notReady: Array<{ id: string; name: string; hasPrice: boolean; hasTrackedStock: boolean }>;
+}
+
+export function readVariantsNotReady(error: unknown): VariantsNotReady | null {
+  const body = (error as { body?: unknown } | null)?.body;
+  if (
+    (error as { statusCode?: number } | null)?.statusCode === 409 &&
+    body &&
+    typeof body === 'object' &&
+    (body as { code?: unknown }).code === 'VARIANTS_NOT_READY'
+  ) {
+    return body as VariantsNotReady;
+  }
+  return null;
+}
+
+/** Enable several variants at once (the ones just created unavailable). */
+export async function enableAdminVariants(
+  productId: string,
+  dto: { variantIds: string[]; acknowledgeUnpriced?: boolean }
+) {
+  return apiClient.post<{ enabled: number; variantIds: string[] }>(
+    `/admin/products/${productId}/variants/enable`,
+    dto
   );
 }
 

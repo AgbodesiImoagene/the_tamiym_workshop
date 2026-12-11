@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MediaService } from '../media/media.service';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductsService } from './products.service';
 
@@ -66,6 +67,7 @@ describe('ProductsService.findOne — likes and bulk tiers (TTW-269)', () => {
         ProductsService,
         { provide: PrismaService, useValue: prisma },
         { provide: MediaService, useValue: {} },
+        { provide: AuditService, useValue: { log: jest.fn() } },
       ],
     }).compile();
     service = module.get(ProductsService);
