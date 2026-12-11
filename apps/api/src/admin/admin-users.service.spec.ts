@@ -1,9 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { AdminUsersService } from './admin-users.service';
+import {
+  ADMIN_ACCOUNT_DELETE_LOCK_KEY,
+  AdminUsersService,
+} from './admin-users.service';
+import { ADMIN_ROLE_CHANGE_LOCK_KEY } from './admin-roles.service';
 import { TokenType, UserRole } from '../generated/prisma/enums';
 import { UserStatus } from '../generated/prisma/client';
 
@@ -31,6 +36,7 @@ describe('AdminUsersService', () => {
   };
   let avatars: { purgeObject: jest.Mock };
   let audit: { log: jest.Mock };
+  let permissions: { forUser: jest.Mock };
   let organizerApplications: {
     ensureApprovedApplicationForOverride: jest.Mock;
   };
@@ -59,6 +65,11 @@ describe('AdminUsersService', () => {
       ),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
+    permissions = {
+      forUser: jest
+        .fn()
+        .mockResolvedValue(new Set(['admins.manage', 'roles.manage'])),
+    };
     avatars = { purgeObject: jest.fn().mockResolvedValue(undefined) };
     organizerApplications = {
       ensureApprovedApplicationForOverride: jest
@@ -72,6 +83,7 @@ describe('AdminUsersService', () => {
         resetMfaForUser: jest.fn().mockResolvedValue({ reset: true }),
       } as never,
       organizerApplications as never,
+      permissions as never,
       avatars as never,
     );
   });
@@ -481,6 +493,49 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('resetUserMfa hierarchy (TTW-317)', () => {
+    it('refuses to reset the MFA of an admin whose role has permissions the actor lacks', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.reset_mfa']));
+      prisma.user.findFirst.mockResolvedValue({
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      const reset = jest.fn();
+      const svc = new AdminUsersService(
+        prisma as never,
+        audit as never,
+        { resetMfaForUser: reset } as never,
+        organizerApplications as never,
+        permissions as never,
+        avatars as never,
+      );
+      await expect(
+        svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(reset).not.toHaveBeenCalled();
+    });
+
+    it('allows it when the actor holds every permission of the target role', async () => {
+      permissions.forUser.mockResolvedValue(
+        new Set(['admins.reset_mfa', 'admins.invite']),
+      );
+      prisma.user.findFirst.mockResolvedValue({
+        adminRole: { permissions: [{ permission: 'admins.invite' }] },
+      });
+      const reset = jest.fn().mockResolvedValue({ reset: true });
+      const svc = new AdminUsersService(
+        prisma as never,
+        audit as never,
+        { resetMfaForUser: reset } as never,
+        organizerApplications as never,
+        permissions as never,
+        avatars as never,
+      );
+      await expect(
+        svc.resetUserMfa('actor', UserRole.ADMIN, 'target'),
+      ).resolves.toEqual({ reset: true });
+    });
+  });
+
   describe('deleteAdmin (TTW-320)', () => {
     const reason = 'Left the company on 2026-12-06.';
     const target = {
@@ -615,6 +670,49 @@ describe('AdminUsersService', () => {
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
+    it('refuses an actor who does not hold admins.manage (TTW-317)', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.invite']));
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete an admin whose role is more powerful than the actor (TTW-317)', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.manage']));
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete the last holder of roles.manage (TTW-317)', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        adminRole: { permissions: [{ permission: 'roles.manage' }] },
+      });
+      // another ACTIVE admin remains, but none of them can manage roles
+      prisma.user.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+      await expect(
+        service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('takes the same lock as role changes and clears the admin role (TTW-317)', async () => {
+      expect(ADMIN_ACCOUNT_DELETE_LOCK_KEY).toBe(ADMIN_ROLE_CHANGE_LOCK_KEY);
+      await service.deleteAdmin('adm1', UserRole.ADMIN, 'adm2', reason);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'adm2' },
+        data: expect.objectContaining({ adminRoleId: null }),
+      });
+    });
+
     it('answers 404 for an unknown or already deleted account (a second removal)', async () => {
       prisma.user.findFirst.mockResolvedValue(null);
       await expect(
@@ -649,6 +747,7 @@ describe('AdminUsersService', () => {
       audit as never,
       adminMfa as never,
       organizerApplications as never,
+      { forUser: jest.fn().mockResolvedValue(new Set()) } as never,
       avatars as never,
     );
     await expect(

@@ -21,6 +21,7 @@ import {
 } from '../src/constants';
 
 const PASSWORD = 'Str0ng!Passw0rd';
+const SUPER_ADMIN_ROLE_ID = 'admin_role_super_admin';
 const RUN = `ttw318${Date.now()}`;
 
 interface Page<T> {
@@ -117,6 +118,10 @@ describe('Admin team lists (TTW-318)', () => {
         email: email(label),
         passwordHash: await bcrypt.hash(PASSWORD, 4),
         role: data.role ?? UserRole.ADMIN,
+        // TTW-317: an admin without a role may do nothing.
+        ...((data.role ?? UserRole.ADMIN) === UserRole.ADMIN
+          ? { adminRoleId: SUPER_ADMIN_ROLE_ID }
+          : {}),
         status: data.status ?? UserStatus.ACTIVE,
         firstName: data.firstName ?? 'Team',
         lastName: 'Member',
@@ -425,6 +430,7 @@ describe('Admin team lists (TTW-318)', () => {
         firstName: expired.firstName,
         lastName: expired.lastName,
         reason: expired.reason,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
       };
 
       // Shared test database: for the length of this test the pending cap is full, so another

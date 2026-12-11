@@ -1,16 +1,25 @@
 import { UserRole, UserStatus } from '../generated/prisma/enums';
 import {
-  canInviteAdmins,
+  canGrantRole,
   isInviterStillEligible,
 } from './admin-invitation.policy';
 
-describe('canInviteAdmins (TTW-315 interim seam)', () => {
-  it('lets any ADMIN invite (interim rule, replaced by a permission check later)', () => {
-    expect(canInviteAdmins({ role: UserRole.ADMIN })).toBe(true);
+describe('canGrantRole (TTW-317 anti-escalation)', () => {
+  it('allows a role whose permissions the inviter all holds', () => {
+    expect(
+      canGrantRole(new Set(['admins.invite', 'admins.manage']), [
+        'admins.invite',
+      ]),
+    ).toBe(true);
   });
 
-  it.each([UserRole.CUSTOMER, UserRole.ORGANIZER])('refuses %s', (role) => {
-    expect(canInviteAdmins({ role })).toBe(false);
+  it('refuses a role with a permission the inviter lacks', () => {
+    expect(
+      canGrantRole(new Set(['admins.invite']), [
+        'admins.invite',
+        'roles.manage',
+      ]),
+    ).toBe(false);
   });
 });
 

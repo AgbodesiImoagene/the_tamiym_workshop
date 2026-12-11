@@ -37,7 +37,7 @@ Known narrow windows (accepted): the inviter check at acceptance is not atomic w
 
 ## Listing and re-inviting (TTW-318)
 
-The Admin team page has an Invitations tab fed by `GET /admin/admin-invitations/page` (envelope `{ items, total, page, limit, totalPages }`, search by email or name, `status=PENDING|EXPIRED`, newest first). It shows **pending and expired** invitations; an expired row stays until the daily cleanup removes it. "Re-invite" on an expired row is the same `POST /admin/admin-invitations` for the same address, names and reason: the expired row is replaced by a fresh pending one, with the same limits (hourly throttle, cap). The array route `GET /admin/admin-invitations` (pending only) is unchanged. Both go through `canInviteAdmins`.
+The Admin team page has an Invitations tab fed by `GET /admin/admin-invitations/page` (envelope `{ items, total, page, limit, totalPages }`, search by email or name, `status=PENDING|EXPIRED`, newest first). It shows **pending and expired** invitations; an expired row stays until the daily cleanup removes it. "Re-invite" on an expired row is the same `POST /admin/admin-invitations` for the same address, names and reason: the expired row is replaced by a fresh pending one, with the same limits (hourly throttle, cap). The array route `GET /admin/admin-invitations` (pending only) is unchanged. Both require `admins.invite` (TTW-317); neither a revocation nor a replacement is allowed when the pending invitation carries a role with permissions the caller does not hold.
 
 ## Removing an admin deletes the account (TTW-320)
 
@@ -45,18 +45,18 @@ The Admin team page has an Invitations tab fed by `GET /admin/admin-invitations/
 
 - **Soft deletion, shared with the privacy erasure** (`apps/api/src/privacy/user-tombstone.ts`): status `DELETED`, email `deleted_<id>@privacy.invalid` (the real address is **freed**), no password, name "Deleted User", no phone, no picture. The row stays, so audit entries and `invitedBy` links keep pointing at it.
 - **No way back in:** every session is revoked; one-time tokens, the second factor with its recovery codes, and linked OAuth accounts are deleted. A deleted account cannot sign in on either surface.
-- **Guards**, checked inside one transaction under an advisory lock (key 3200001) so two simultaneous removals cannot empty the team: not yourself (400), only `ADMIN` accounts (400; never a customer or an organiser), never the last ACTIVE admin (400), unknown or already deleted (404), and nothing that holds customer data, i.e. orders, campaigns, payouts or designs (409; admins promoted before TTW-316, development data only).
+- **Guards**, checked inside one transaction under the role-change advisory lock (`ADMIN_ROLE_CHANGE_LOCK_KEY`, TTW-317) so two simultaneous removals cannot empty the team: needs `admins.manage` and every permission of the removed admin's role (403), never the last holder of `roles.manage` (409), not yourself (400), only `ADMIN` accounts (400; never a customer or an organiser), never the last ACTIVE admin (400), unknown or already deleted (404), and nothing that holds customer data, i.e. orders, campaigns, payouts or designs (409; admins promoted before TTW-316, development data only).
 - **Invitations they sent:** kept, listed with their name as "Deleted User". Their pending links stop working, because the inviter must still be an ACTIVE ADMIN when the link is used (rule above).
 - **Scheduled payout runs** are signed by an ACTIVE account only: a deleted admin keeps the `ADMIN` role, so `PayoutRunSchedulerService` filters on status.
 - **Audit:** one `admin.user.deleted` entry in the same transaction (actor, target id, optional reason, no email address).
 - **Invite again:** the same address can be invited as a brand-new admin; nothing of the old account comes back.
-- TTW-317 adds its own role-change lock: when it lands, both must take the same advisory key.
+- The deleted account loses its admin role (`adminRoleId` is cleared).
 
-## Who may invite (interim)
+## Who may invite (TTW-317)
 
-`canInviteAdmins(actor)` (`apps/api/src/auth/admin-invitation.policy.ts`) returns true for **any ADMIN**. This is an **interim rule**: the owner has said that, in the long run, not every admin should be able to invite. A future roles-and-permissions ticket replaces the body of that one function with a permission check; every invitation entry point already calls it.
+Inviting, listing and revoking invitations needs the permission `admins.invite`, held through the admin's role (see `docs/admin-roles-and-permissions-policy.md`). The routes carry `@RequirePermission('admins.invite')` and `AdminInvitationsService` checks it again. The invitation carries an admin role (`adminRoleId`, required): the invitee receives it on acceptance. The inviter can only choose a role whose permissions they **all** hold (no escalation), and the same check runs again when the link is used: if the inviter has since lost `admins.invite` or a permission of that role, or is no longer an active admin, the link answers like any dead link. Invitations created before TTW-317 have no role and are refused on acceptance like any dead link (no admin is ever created without a role); send a new invitation. Acceptance also takes the role-change lock so a role cannot be edited or deleted halfway.
 
-Mitigations that ship with the interim rule: the inviter is emailed when the invitation is accepted; every step is audited (`admin.invitation.created`, `.revoked`, `.accepted`; never the token, its digest, the link or the full address); the new account is visible and removable in the admins list.
+Safeguards that stay: the inviter is emailed when the invitation is accepted; every step is audited (`admin.invitation.created`, `.revoked`, `.accepted`; never the token, its digest, the link or the full address); the new account is visible in the admins list.
 
 ## Risk accepted: a 3-day link on a privileged account
 

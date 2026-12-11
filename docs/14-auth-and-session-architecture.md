@@ -133,11 +133,15 @@ ADMIN console login requires TOTP (or a single-use recovery code) before an `Aut
 4. TOTP secrets are AES-256-GCM encrypted with `MFA_TOTP_ENCRYPTION_KEY` (32-byte base64) and a `keyVersion` column for rotation. Recovery codes are stored as sha256 hashes only. Under `NODE_ENV=production`, `validateEnv` refuses the committed test key and any key made of one repeated byte (for example 32 zero bytes), so a public value cannot protect real admin secrets (TTW-180).
 5. Another admin may `POST /admin/users/:id/mfa/reset` (audited) to clear MFA and revoke sessions.
 
+## Admin roles and permissions (TTW-317)
+
+Beyond `@Roles(ADMIN)`, an admin route may carry `@RequirePermission('x.y')`, enforced by the global `PermissionsGuard` (registered after `JwtAuthGuard` and `CsrfGuard`). Permissions are read from the database on every request (`AdminPermissionsService`), never stored in the JWT, so a role change applies at once; an ADMIN without a role has no permission. Every admin route is listed with its decision in `apps/api/src/admin/admin-route-permissions.ts` and a unit test fails when one is missing. Full rules: `docs/admin-roles-and-permissions-policy.md`.
+
 ## Admin invitation (TTW-315)
 
 An admin is added by inviting a **new** email address (no promotion). Full rules, limits, risks and what is unsupported: `docs/admin-invitation-policy.md`.
 
-- `POST/GET /admin/admin-invitations` and `DELETE /admin/admin-invitations/:id` are ADMIN-only; the caller check is the single seam `canInviteAdmins(actor)` (interim: any ADMIN).
+- `POST/GET /admin/admin-invitations` and `DELETE /admin/admin-invitations/:id` are ADMIN-only; the caller check is the permission `admins.invite` (TTW-317, see `docs/admin-roles-and-permissions-policy.md`); the invitation carries the admin role the invitee will receive.
 - `POST /auth/admin/accept-invitation` is public and, like the other public admin routes, does **not** check Origin. It is on the CSRF exemption list: the single-use token in the body is the credential, and an admin cookie in the same browser must not turn it into a 403. It issues no session; the invitee then signs in and reaches TOTP enrolment (an ADMIN with a password and a verified email and no TOTP gets `ENROLLMENT_REQUIRED`).
 - Before acceptance no `User`, `AuthSession` or `AdminMfaCredential` exists: a pending invitee is not an admin, does not count in the admins list or the last-admin guard, and cannot sign in.
 - The token is stored as a SHA-256 digest only and travels in the URL fragment (`<admin app>/auth/accept-invite#token=…`), so it never reaches a server log, proxy, CDN or `Referer`. The acceptance page sets `referrer: no-referrer` and `noindex`, reads the token once and clears it from the address bar.

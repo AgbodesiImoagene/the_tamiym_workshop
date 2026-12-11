@@ -15,6 +15,7 @@ const valid: InvitationFormInput = {
   firstName: ' New ',
   lastName: ' Admin ',
   reason: '  Joins the support team  ',
+  adminRoleId: 'role-1',
 };
 
 function firstIssue(input: InvitationFormInput) {
@@ -32,6 +33,7 @@ describe('invitationFormSchema', () => {
       firstName: 'New',
       lastName: 'Admin',
       reason: 'Joins the support team',
+      adminRoleId: 'role-1',
     });
     expect(validateInvitationForm(valid)).toEqual({ ok: true, value: parsed });
   });
@@ -41,6 +43,7 @@ describe('invitationFormSchema', () => {
     ['a malformed email', { email: 'not-an-email' }],
     ['an empty first name', { firstName: ' ' }],
     ['an empty last name', { lastName: '' }],
+    ['no role chosen', { adminRoleId: '' }],
     ['a reason one character too short', { reason: 'x'.repeat(INVITATION_REASON_MIN - 1) }],
     ['a reason one character too long', { reason: 'x'.repeat(INVITATION_REASON_MAX + 1) }],
   ])('refuses %s with the same field and message as validateInvitationForm', (_name, patch) => {

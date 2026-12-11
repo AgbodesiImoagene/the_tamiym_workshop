@@ -16,6 +16,7 @@ import { ModerationDecisionService } from '../moderation/moderation-decision.ser
 import {
   PrivacyRequestStatus,
   PrivacyRequestType,
+  UserRole,
   UserStatus,
 } from '../generated/prisma/enums';
 import { UserAvatarService } from '../users/user-avatar.service';
@@ -345,6 +346,39 @@ describe('PrivacyService', () => {
         outcomeCode: 'OK',
       }) as unknown,
     });
+  });
+
+  it('refuses to erase an admin account: admin access is removed first (TTW-317)', async () => {
+    await stubActivePassword();
+    prisma.order.count.mockResolvedValue(0);
+    prisma.campaign.count.mockResolvedValue(0);
+    prisma.payout.count.mockResolvedValue(0);
+    prisma.privacyRequest.findFirst.mockResolvedValue(null);
+    prisma.privacyRequest.create.mockResolvedValue({
+      id: 'req-1',
+      userId: 'u1',
+      type: PrivacyRequestType.ERASURE,
+      status: PrivacyRequestStatus.IN_PROGRESS,
+    });
+    prisma.privacyRequest.updateMany.mockResolvedValue({ count: 1 });
+    prisma.privacyRequest.findUnique.mockResolvedValue({
+      legalHoldUntil: null,
+    });
+    prisma.privacyRequest.update.mockResolvedValue({});
+    prisma.privacyRequestAction.create.mockResolvedValue({});
+    audit.log.mockResolvedValue({});
+    prisma.user.findUnique.mockResolvedValue({
+      avatarKey: null,
+      role: UserRole.ADMIN,
+      passwordHash: await bcrypt.hash('TestPassword1!', 4),
+      status: UserStatus.ACTIVE,
+    });
+
+    await expect(
+      service.requestErasure('u1', 'TestPassword1!'),
+    ).rejects.toBeDefined();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(authSessions.revokeAllForUser).not.toHaveBeenCalled();
   });
 
   it('erases the profile picture with the account (TTW-263)', async () => {

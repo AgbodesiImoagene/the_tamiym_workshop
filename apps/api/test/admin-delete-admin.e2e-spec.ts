@@ -18,6 +18,8 @@ import { MAIL_QUEUE_NAME } from '../src/constants';
 import { ADMIN_ACCOUNT_DELETE_LOCK_KEY } from '../src/admin/admin-users.service';
 
 const PASSWORD = 'Str0ng!Passw0rd';
+const SUPER_ADMIN_ROLE_ID = 'admin_role_super_admin';
+const ADMIN_MANAGER_ROLE_ID = 'admin_role_admin_manager';
 const RUN = `ttw320${Date.now()}`;
 const REASON = 'Left the company on 2026-12-06.';
 
@@ -84,12 +86,18 @@ describe('Delete an admin account (TTW-320)', () => {
     return `${RUN}-${label}-${counter}@example.com`;
   }
 
-  async function makeUser(label: string, role: UserRole = UserRole.ADMIN) {
+  async function makeUser(
+    label: string,
+    role: UserRole = UserRole.ADMIN,
+    adminRoleId = SUPER_ADMIN_ROLE_ID,
+  ) {
     const user = await prisma.user.create({
       data: {
         email: email(label),
         passwordHash: await bcrypt.hash(PASSWORD, 4),
         role,
+        // TTW-317: an admin without a role may do nothing.
+        ...(role === UserRole.ADMIN ? { adminRoleId } : {}),
         status: UserStatus.ACTIVE,
         firstName: 'Team',
         lastName: 'Member',
@@ -101,8 +109,11 @@ describe('Delete an admin account (TTW-320)', () => {
   }
 
   /** An ADMIN with TOTP enrolled and a live session, as the admin console does. */
-  async function signedInAdmin(label = 'actor') {
-    const user = await makeUser(label);
+  async function signedInAdmin(
+    label = 'actor',
+    adminRoleId = SUPER_ADMIN_ROLE_ID,
+  ) {
+    const user = await makeUser(label, UserRole.ADMIN, adminRoleId);
     const challenge = await authService.login(
       { email: user.email, password: PASSWORD },
       AuthSurface.ADMIN,
@@ -222,6 +233,7 @@ describe('Delete an admin account (TTW-320)', () => {
         firstName: 'Team',
         lastName: 'Member',
         reason: 'Back on the support rota',
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
       })
       .expect(201);
   });
@@ -238,6 +250,7 @@ describe('Delete an admin account (TTW-320)', () => {
         firstName: 'Pending',
         lastName: 'Person',
         reason: 'Joins the support rota',
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
       })
       .expect(201);
 
@@ -271,6 +284,22 @@ describe('Delete an admin account (TTW-320)', () => {
         where: { eventName: 'admin.user.deleted', entityId: inviter.id },
       }),
     ).toBe(1);
+  });
+
+  it('an Admin manager removes a peer but not a Super admin (TTW-317)', async () => {
+    const manager = await signedInAdmin('manager', ADMIN_MANAGER_ROLE_ID);
+    const peer = await makeUser('peer', UserRole.ADMIN, ADMIN_MANAGER_ROLE_ID);
+    const boss = await makeUser('boss');
+
+    await del(manager.accessToken, boss.id).expect(403);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: boss.id } })).status,
+    ).toBe(UserStatus.ACTIVE);
+
+    await del(manager.accessToken, peer.id).expect(200);
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: peer.id } });
+    expect(row.status).toBe(UserStatus.DELETED);
+    expect(row.adminRoleId).toBeNull();
   });
 
   it('refuses to delete yourself, and changes nothing', async () => {

@@ -5,7 +5,18 @@ import { formatAdminDate } from '@/components/admin-shell';
 import { AdminDetailsDrawer } from '@/components/team/admin-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
 import { TeamPager } from '@/components/team/team-pager';
-import { deleteAdminAccount, getAdminsPage, type AdminTeamMember } from '@/lib/dashboard';
+import {
+  assignAdminRole,
+  deleteAdminAccount,
+  getAdminsPage,
+  type AdminTeamMember,
+} from '@/lib/dashboard';
+import {
+  canGiveRole,
+  isWithinReach,
+  useAdminRoles,
+  useMyAdminPermissions,
+} from '@/lib/admin-permissions';
 import { deleteAdminConfirmation } from '@/lib/admin-delete-copy';
 import { authApi } from '@/lib/auth';
 import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
@@ -28,8 +39,7 @@ const STATUS_OPTIONS = [
   { value: 'SUSPENDED', label: 'Suspended' },
 ] as const;
 
-/** Columns of the table. TTW-317 adds a Role column here: one header and one cell. */
-const COLUMN_COUNT = 6;
+const COLUMN_COUNT = 7;
 
 const joinedFormat = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' });
 function formatJoined(value: string) {
@@ -63,8 +73,8 @@ export function AdminsTable({
 
   const meQuery = useQuery({ queryKey: ['admin-me'], queryFn: () => authApi.getMe() });
   const currentUserId = meQuery.data?.id ?? null;
-  // Never offer to remove an admin until we know which row is the signed-in admin.
-  const canRemoveAdmins = meQuery.isSuccess;
+  const permissions = useMyAdminPermissions();
+  const rolesQuery = useAdminRoles();
 
   const adminsQuery = useQuery({
     queryKey: ['admin-team', 'admins', view.page, view.q, view.status],
@@ -93,11 +103,30 @@ export function AdminsTable({
     onError: (err: Error) => setError(err.message || 'Could not delete the account'),
   });
 
+  const assignMutation = useMutation({
+    mutationFn: ({ id, roleId }: { id: string; roleId: string }) => assignAdminRole(id, roleId),
+    onSuccess: () => {
+      setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-roles'] });
+    },
+    onError: (err: Error) => setError(err.message || 'Could not change the role'),
+  });
+
   const items = data?.items ?? [];
   // The drawer shows only a row of the loaded page: an id from another page shows nothing, and the
   // drawer closes by itself when its admin disappears (removed here or elsewhere).
   const detailAdmin = detail ? (items.find((u) => u.id === detail) ?? null) : null;
   const filtered = view.q !== '' || view.status !== 'ALL';
+  // Never offer to change or remove an admin until we know which row is the signed-in admin, and
+  // never one whose role is above ours. The API enforces both.
+  const canManageDetail =
+    meQuery.isSuccess &&
+    permissions.can('admins.manage') &&
+    isWithinReach(permissions.held, rolesQuery.data, detailAdmin?.adminRole?.id);
+  const assignableRoles = (rolesQuery.data ?? []).filter((r) =>
+    canGiveRole(permissions.held, r.permissions)
+  );
 
   return (
     <div className="space-y-4">
@@ -146,6 +175,7 @@ export function AdminsTable({
               <TableHeader className="border-b border-black/8 bg-black/[0.02] text-xs uppercase tracking-wide text-black/55">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="px-4 py-3 font-semibold">Admin</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Role</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Two-factor</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Last sign-in</TableHead>
@@ -201,6 +231,9 @@ export function AdminsTable({
                               </span>
                             ) : null}
                           </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-4 py-3 text-black/70">
+                          {u.adminRole?.name ?? 'No role'}
                         </TableCell>
                         <TableCell className="px-4 py-3">
                           <AdminStatusBadge value={u.status} />
@@ -259,8 +292,13 @@ export function AdminsTable({
         admin={detailAdmin}
         onClose={onCloseDetail}
         isSelf={detailAdmin !== null && currentUserId === detailAdmin.id}
-        canRemove={canRemoveAdmins}
-        busy={removeMutation.isPending}
+        canManage={canManageDetail}
+        assignableRoles={assignableRoles}
+        busy={removeMutation.isPending || assignMutation.isPending}
+        onAssignRole={(admin, roleId) => {
+          setError(null);
+          assignMutation.mutate({ id: admin.id, roleId });
+        }}
         error={error}
         onRemove={(admin) => {
           setError(null);

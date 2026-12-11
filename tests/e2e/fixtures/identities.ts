@@ -50,6 +50,13 @@ export const e2eUsers = {
     totpSecret: E2E_ADMIN_TOTP_SECRET,
     recoveryCodes: E2E_APPROVER_RECOVERY_CODES,
   },
+  /** TTW-317: Admin manager role (invites and assigns roles, cannot edit roles). Same TOTP. */
+  adminManager: {
+    email: 'manager.e2e@tamiym.test',
+    password: E2E_PASSWORD,
+    role: 'ADMIN' as const,
+    totpSecret: E2E_ADMIN_TOTP_SECRET,
+  },
   organiser: {
     email: 'organizer.e2e@tamiym.test',
     password: E2E_PASSWORD,

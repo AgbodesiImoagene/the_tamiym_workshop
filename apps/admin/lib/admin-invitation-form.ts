@@ -9,6 +9,7 @@ export interface InvitationFormInput {
   firstName: string;
   lastName: string;
   reason: string;
+  adminRoleId: string;
 }
 
 export type InvitationFormResult =
@@ -34,6 +35,8 @@ export const invitationFormSchema = z.object({
     .max(INVITATION_REASON_MAX, {
       message: `The reason must be ${INVITATION_REASON_MIN}–${INVITATION_REASON_MAX} characters.`,
     }),
+  // TTW-317: every admin has a role, chosen by the inviter.
+  adminRoleId: z.string().min(1, { message: 'Choose a role.' }),
 });
 
 export function validateInvitationForm(input: InvitationFormInput): InvitationFormResult {

@@ -15,6 +15,10 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { AuthTokenCleanupService } from '../src/auth/auth-token-cleanup.service';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
+import {
+  ADMIN_MANAGER_ROLE_ID,
+  SUPER_ADMIN_ROLE_ID,
+} from '../src/auth/admin-permissions';
 import { UserRole, UserStatus } from '../src/generated/prisma/client';
 import { AuthSurface } from '../src/generated/prisma/enums';
 import {
@@ -97,7 +101,9 @@ describe('Admin invitations (TTW-315)', () => {
   }
 
   /** An ADMIN with a live session (password, TOTP enrolment, session), as the admin console does. */
-  async function createAdmin(): Promise<{
+  async function createAdmin(
+    adminRoleId: string = SUPER_ADMIN_ROLE_ID,
+  ): Promise<{
     id: string;
     email: string;
     accessToken: string;
@@ -110,6 +116,7 @@ describe('Admin invitations (TTW-315)', () => {
         email,
         passwordHash,
         role: UserRole.ADMIN,
+        adminRoleId,
         status: UserStatus.ACTIVE,
         firstName: 'Inviter',
         lastName: 'Admin',
@@ -142,6 +149,7 @@ describe('Admin invitations (TTW-315)', () => {
     firstName: 'Nia',
     lastName: 'Okoro',
     reason: 'Joins the support rota',
+    adminRoleId: ADMIN_MANAGER_ROLE_ID,
   });
 
   function invite(admin: { accessToken: string }, email: string) {

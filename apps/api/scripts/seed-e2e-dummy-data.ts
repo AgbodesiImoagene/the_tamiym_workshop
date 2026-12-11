@@ -12,6 +12,10 @@ import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
 import { createHash } from 'node:crypto';
 import {
+  ADMIN_MANAGER_ROLE_ID,
+  SUPER_ADMIN_ROLE_ID,
+} from '../src/auth/admin-permissions';
+import {
   CampaignStatus,
   CurrencyCode,
   DeadLetterAckStatus,
@@ -125,6 +129,8 @@ const IDS = {
   users: {
     adminPrimary: 'e2e-user-admin-primary',
     adminApprover: 'e2e-user-admin-approver',
+    // TTW-317: holds the Admin manager role (no roles.manage), for the limited-admin journeys.
+    adminManager: 'e2e-user-admin-manager',
     adminEnroll: 'e2e-user-admin-enroll',
     organizer: 'e2e-user-organizer',
     customer: 'e2e-user-customer',
@@ -499,6 +505,7 @@ async function main() {
           email: 'admin.e2e@tamiym.test',
           passwordHash: hashedPassword,
           role: UserRole.ADMIN,
+          adminRoleId: SUPER_ADMIN_ROLE_ID,
           status: UserStatus.ACTIVE,
           firstName: 'Ada',
           lastName: 'Admin',
@@ -510,10 +517,23 @@ async function main() {
           email: 'approver.e2e@tamiym.test',
           passwordHash: hashedPassword,
           role: UserRole.ADMIN,
+          adminRoleId: SUPER_ADMIN_ROLE_ID,
           status: UserStatus.ACTIVE,
           firstName: 'Amaka',
           lastName: 'Approver',
           phone: '+2348000000002',
+          emailVerifiedAt: daysAgo(14),
+        },
+        {
+          id: IDS.users.adminManager,
+          email: 'manager.e2e@tamiym.test',
+          passwordHash: hashedPassword,
+          role: UserRole.ADMIN,
+          adminRoleId: ADMIN_MANAGER_ROLE_ID,
+          status: UserStatus.ACTIVE,
+          firstName: 'Mara',
+          lastName: 'Manager',
+          phone: '+2348000000012',
           emailVerifiedAt: daysAgo(14),
         },
         {
@@ -522,6 +542,7 @@ async function main() {
           email: 'admin.enroll.e2e@tamiym.test',
           passwordHash: hashedPassword,
           role: UserRole.ADMIN,
+          adminRoleId: SUPER_ADMIN_ROLE_ID,
           status: UserStatus.ACTIVE,
           firstName: 'Efe',
           lastName: 'Enroll',
@@ -646,7 +667,11 @@ async function main() {
     // Leave adminEnroll without credentials for enrollment UI coverage.
     const mfaKey = decodeMfaEncryptionKey(process.env.MFA_TOTP_ENCRYPTION_KEY);
     const encryptedTotp = encryptTotpSecret(E2E_ADMIN_TOTP_SECRET, mfaKey);
-    const adminIds = [IDS.users.adminPrimary, IDS.users.adminApprover];
+    const adminIds = [
+      IDS.users.adminPrimary,
+      IDS.users.adminApprover,
+      IDS.users.adminManager,
+    ];
     for (const userId of adminIds) {
       await prisma.adminMfaCredential.create({
         data: {
@@ -660,7 +685,9 @@ async function main() {
       const recoveryCodes =
         userId === IDS.users.adminPrimary
           ? [...E2E_ADMIN_RECOVERY_CODES, ...generateRecoveryCodes(7)]
-          : [...E2E_APPROVER_RECOVERY_CODES, ...generateRecoveryCodes(7)];
+          : userId === IDS.users.adminApprover
+            ? [...E2E_APPROVER_RECOVERY_CODES, ...generateRecoveryCodes(7)]
+            : generateRecoveryCodes(7);
       await prisma.adminMfaRecoveryCode.createMany({
         data: recoveryCodes.map((code) => ({
           userId,

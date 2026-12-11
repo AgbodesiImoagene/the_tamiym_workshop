@@ -11,8 +11,11 @@ interface AdminDetailsDrawerProps {
   onClose: () => void;
   /** The signed-in admin: they can never remove their own access. */
   isSelf: boolean;
-  /** False until we know who the signed-in admin is: nobody is removable before that. */
-  canRemove: boolean;
+  /** True when the signed-in admin may change or delete this one (never before we know who we are). */
+  canManage: boolean;
+  /** Roles the signed-in admin may give. */
+  assignableRoles: ReadonlyArray<{ id: string; name: string }>;
+  onAssignRole: (admin: AdminTeamMember, roleId: string) => void;
   busy: boolean;
   error: string | null;
   onRemove: (admin: AdminTeamMember) => void;
@@ -23,7 +26,9 @@ export function AdminDetailsDrawer({
   admin,
   onClose,
   isSelf,
-  canRemove,
+  canManage,
+  assignableRoles,
+  onAssignRole,
   busy,
   error,
   onRemove,
@@ -41,7 +46,7 @@ export function AdminDetailsDrawer({
           <p className="text-sm text-black/60">
             This is your own account, so you cannot delete it here.
           </p>
-        ) : admin && canRemove ? (
+        ) : admin && canManage ? (
           <Button
             type="button"
             variant="outline"
@@ -58,6 +63,26 @@ export function AdminDetailsDrawer({
         <DetailList>
           <DetailItem label="Name">
             {admin.firstName} {admin.lastName}
+          </DetailItem>
+          <DetailItem label="Role">
+            {canManage && !isSelf ? (
+              <select
+                aria-label={`Role of ${admin.email}`}
+                value={admin.adminRole?.id ?? ''}
+                disabled={busy}
+                onChange={(e) => e.target.value && onAssignRole(admin, e.target.value)}
+                className="h-9 w-full rounded-lg border border-black/10 bg-white px-2 text-sm"
+              >
+                {admin.adminRole ? null : <option value="">No role</option>}
+                {assignableRoles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              (admin.adminRole?.name ?? 'No role')
+            )}
           </DetailItem>
           <DetailItem label="Status">
             <AdminStatusBadge value={admin.status} />

@@ -1,0 +1,62 @@
+import {
+  ADMIN_MANAGER_ROLE_ID,
+  ADMIN_PERMISSION_CODES,
+  SUPER_ADMIN_ROLE_ID,
+  SYSTEM_ADMIN_ROLES,
+  hasPermission,
+  isAdminPermission,
+  missingPermissions,
+} from './admin-permissions';
+
+describe('admin permissions (TTW-317)', () => {
+  it('uses unique area.action codes', () => {
+    expect(new Set(ADMIN_PERMISSION_CODES).size).toBe(
+      ADMIN_PERMISSION_CODES.length,
+    );
+    for (const code of ADMIN_PERMISSION_CODES) {
+      expect(code).toMatch(/^[a-z]+\.[a-z_]+$/);
+    }
+  });
+
+  it('gives Super admin every permission', () => {
+    const superAdmin = SYSTEM_ADMIN_ROLES.find(
+      (r) => r.id === SUPER_ADMIN_ROLE_ID,
+    );
+    expect([...(superAdmin?.permissions ?? [])].sort()).toEqual(
+      [...ADMIN_PERMISSION_CODES].sort(),
+    );
+  });
+
+  it('never lets Admin manager edit roles or users', () => {
+    const manager = SYSTEM_ADMIN_ROLES.find(
+      (r) => r.id === ADMIN_MANAGER_ROLE_ID,
+    );
+    expect(manager?.permissions).toEqual([
+      'admins.invite',
+      'admins.manage',
+      'admins.reset_mfa',
+    ]);
+  });
+
+  it('only accepts known codes', () => {
+    expect(isAdminPermission('admins.invite')).toBe(true);
+    expect(isAdminPermission('payouts.approve')).toBe(false);
+    expect(isAdminPermission('toString')).toBe(false);
+    expect(isAdminPermission(42)).toBe(false);
+  });
+
+  it('hasPermission works on sets and arrays', () => {
+    expect(hasPermission(new Set(['admins.invite']), 'admins.invite')).toBe(
+      true,
+    );
+    expect(hasPermission([], 'admins.invite')).toBe(false);
+  });
+
+  it('missingPermissions lists what the actor lacks (anti-escalation)', () => {
+    const held = new Set(['admins.invite']);
+    expect(missingPermissions(held, ['admins.invite'])).toEqual([]);
+    expect(missingPermissions(held, ['admins.invite', 'roles.manage'])).toEqual(
+      ['roles.manage'],
+    );
+  });
+});

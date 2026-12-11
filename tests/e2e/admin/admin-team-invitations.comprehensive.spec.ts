@@ -23,6 +23,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await adminPage.getByLabel('Email', { exact: true }).fill(email);
       await adminPage.getByLabel('First name').fill('Ife');
       await adminPage.getByLabel('Last name').fill('Balogun');
+      await adminPage.getByLabel('Role', { exact: true }).selectOption({ label: 'Admin manager' });
       await adminPage
         .getByLabel('Reason for inviting this person')
         .fill('Playwright journey TTW-316');
@@ -33,6 +34,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       const pending = adminPage.getByRole('row').filter({ hasText: email });
       await expect(pending).toBeVisible();
       await expect(pending).toContainText('Ife Balogun');
+      await expect(pending).toContainText('Admin manager');
       await expect(pending).toContainText('Expires');
       // The invitee is not an admin yet: the Admins tab does not list them.
       await adminPage.getByRole('tab', { name: /Admins/ }).click();
@@ -67,6 +69,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
     await adminPage.getByLabel('Email', { exact: true }).fill(`short.${Date.now()}@tamiym.test`);
     await adminPage.getByLabel('First name').fill('Ife');
     await adminPage.getByLabel('Last name').fill('Balogun');
+    await adminPage.getByLabel('Role', { exact: true }).selectOption({ label: 'Admin manager' });
     await adminPage.getByLabel('Reason for inviting this person').fill('too short');
     await adminPage.getByRole('button', { name: 'Send invitation' }).click();
     await expect(
@@ -92,6 +95,7 @@ test.describe('Admin team: invitations @comprehensive @admin', () => {
       await page.getByLabel('Email', { exact: true }).fill(e2eUsers.customer.email);
       await page.getByLabel('First name').fill('Ife');
       await page.getByLabel('Last name').fill('Balogun');
+      await page.getByLabel('Role', { exact: true }).selectOption({ label: 'Admin manager' });
       await page.getByLabel('Reason for inviting this person').fill('Playwright journey TTW-316');
       await page.getByRole('button', { name: 'Send invitation' }).click();
 

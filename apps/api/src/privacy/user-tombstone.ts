@@ -40,6 +40,8 @@ export async function tombstoneUserRowTx(
       phone: null,
       emailVerifiedAt: null,
       avatarKey: null,
+      // TTW-317: a deleted admin holds no role, so the role can be edited or deleted again.
+      adminRoleId: null,
     },
   });
   return row?.avatarKey ?? null;

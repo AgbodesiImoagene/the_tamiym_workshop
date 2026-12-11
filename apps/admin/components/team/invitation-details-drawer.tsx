@@ -8,6 +8,8 @@ import { Button } from '@tamiym/ui';
 
 interface InvitationDetailsDrawerProps {
   invitation: AdminInvitationRow | null;
+  /** False when the invitation carries a role above the signed-in admin. */
+  canAct: boolean;
   onClose: () => void;
   busy: boolean;
   error: string | null;
@@ -22,6 +24,7 @@ function inviterName(inv: AdminInvitationRow) {
 /** TTW-319: details of one invitation (with the whole reason), and its Re-invite / Revoke actions. */
 export function InvitationDetailsDrawer({
   invitation,
+  canAct,
   onClose,
   busy,
   error,
@@ -37,9 +40,14 @@ export function InvitationDetailsDrawer({
       returnFocusId={invitation?.id ?? ''}
       error={error}
       actions={
-        invitation ? (
+        invitation && !canAct ? (
+          <p className="text-sm text-black/60">
+            This invitation carries a role with permissions you don&apos;t have, so you cannot
+            change it.
+          </p>
+        ) : invitation ? (
           <>
-            {invitation.status === 'EXPIRED' ? (
+            {invitation.status === 'EXPIRED' && invitation.adminRole ? (
               <Button
                 type="button"
                 className="rounded-lg"
@@ -70,6 +78,7 @@ export function InvitationDetailsDrawer({
           <DetailItem label="Status">
             <AdminStatusBadge value={invitation.status} />
           </DetailItem>
+          <DetailItem label="Role">{invitation.adminRole?.name ?? 'No role'}</DetailItem>
           <DetailItem label="Invited by">{inviterName(invitation)}</DetailItem>
           <DetailItem label="Reason">{invitation.reason}</DetailItem>
           <DetailItem label="Sent">{formatAdminDate(invitation.createdAt)}</DetailItem>

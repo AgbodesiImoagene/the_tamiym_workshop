@@ -7,6 +7,7 @@ import {
   invitationFormSchema,
   type InvitationFormInput,
 } from '@/lib/admin-invitation-form';
+import { canGiveRole, useAdminRoles, useMyAdminPermissions } from '@/lib/admin-permissions';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Button,
@@ -25,7 +26,13 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
-const EMPTY: InvitationFormInput = { email: '', firstName: '', lastName: '', reason: '' };
+const EMPTY: InvitationFormInput = {
+  email: '',
+  firstName: '',
+  lastName: '',
+  reason: '',
+  adminRoleId: '',
+};
 
 interface InviteAdminDialogProps {
   /** Called once the API has accepted the invitation, with the address it was sent to. */
@@ -46,6 +53,12 @@ export function InviteAdminDialog({ onInvited }: InviteAdminDialogProps) {
     defaultValues: EMPTY,
   });
   const { errors } = form.formState;
+  const permissions = useMyAdminPermissions();
+  const rolesQuery = useAdminRoles();
+  // Only offer roles the signed-in admin could actually grant (the API checks it again).
+  const grantableRoles = (rolesQuery.data ?? []).filter((r) =>
+    canGiveRole(permissions.held, r.permissions)
+  );
   const reasonLength = (useWatch({ control: form.control, name: 'reason' }) ?? '').length;
 
   const mutation = useMutation({
@@ -85,8 +98,8 @@ export function InviteAdminDialog({ onInvited }: InviteAdminDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          An invitation gives full admin access once it is accepted. The link works once and expires
-          in 3 days. Your reason is kept in the audit log.
+          An invitation gives admin access, with the role you choose, once it is accepted. The link
+          works once and expires in 3 days. Your reason is kept in the audit log.
         </p>
         <form
           className="space-y-4"
@@ -146,6 +159,48 @@ export function InviteAdminDialog({ onInvited }: InviteAdminDialogProps) {
                 </p>
               ) : null}
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="invite-role">Role</Label>
+            <select
+              id="invite-role"
+              aria-invalid={errors.adminRoleId ? true : undefined}
+              aria-describedby={errors.adminRoleId ? 'invite-role-error' : 'invite-role-hint'}
+              className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
+              disabled={rolesQuery.isLoading}
+              {...form.register('adminRoleId')}
+            >
+              <option value="">{rolesQuery.isLoading ? 'Loading roles…' : 'Choose a role'}</option>
+              {grantableRoles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <p id="invite-role-hint" className="text-xs text-black/55">
+              You can only choose a role whose permissions you all hold.
+            </p>
+            {rolesQuery.isError ? (
+              <div className="flex items-center gap-2">
+                <p role="alert" className="text-sm text-red-700">
+                  Could not load roles.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-lg"
+                  onClick={() => void rolesQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : null}
+            {errors.adminRoleId ? (
+              <p id="invite-role-error" role="alert" className="text-sm text-red-700">
+                {errors.adminRoleId.message}
+              </p>
+            ) : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="invite-reason">Reason for inviting this person</Label>

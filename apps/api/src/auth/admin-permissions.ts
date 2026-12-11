@@ -1,0 +1,78 @@
+/**
+ * TTW-317: the one typed list of admin permissions and the built-in roles.
+ *
+ * A permission is a code `area.action`. Admins hold permissions only through one named admin role
+ * (`AdminRole`). Phase 1 covers admin management only; every other admin route is still guarded by
+ * `@Roles(ADMIN)` alone and is declared "any admin" in `admin-route-permissions.ts`.
+ *
+ * The two system roles are also inserted by the TTW-317 migration (same ids and permission codes).
+ * Adding a permission means: add it here, add a migration that gives it to the system roles that
+ * should hold it. `admin-roles.e2e-spec.ts` fails when the database and this file disagree.
+ */
+export const ADMIN_PERMISSIONS = {
+  'admins.invite': 'Invite new admins by email and manage pending invitations',
+  'admins.manage': "Change an admin's role",
+  'admins.reset_mfa': "Reset an admin's two-factor authentication",
+  'users.manage': 'Change the role of customers and organisers',
+  'roles.manage': 'Create, edit and delete admin roles',
+} as const;
+
+export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
+
+export const ADMIN_PERMISSION_CODES = Object.keys(
+  ADMIN_PERMISSIONS,
+) as AdminPermission[];
+
+export function isAdminPermission(value: unknown): value is AdminPermission {
+  return (
+    typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(ADMIN_PERMISSIONS, value)
+  );
+}
+
+export const SUPER_ADMIN_ROLE_ID = 'admin_role_super_admin';
+export const ADMIN_MANAGER_ROLE_ID = 'admin_role_admin_manager';
+
+export const SYSTEM_ADMIN_ROLES = [
+  {
+    id: SUPER_ADMIN_ROLE_ID,
+    name: 'Super admin',
+    description: 'Every permission. Existing admins were given this role.',
+    permissions: ADMIN_PERMISSION_CODES,
+  },
+  {
+    id: ADMIN_MANAGER_ROLE_ID,
+    name: 'Admin manager',
+    description:
+      'Invites admins, assigns roles and resets two-factor authentication. Cannot edit roles.',
+    permissions: ['admins.invite', 'admins.manage', 'admins.reset_mfa'],
+  },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  name: string;
+  description: string;
+  permissions: readonly AdminPermission[];
+}>;
+
+/** The permission that makes someone a holder who must never disappear (last-holder rule). */
+export const ROLE_MANAGEMENT_PERMISSION: AdminPermission = 'roles.manage';
+
+export function hasPermission(
+  held: ReadonlySet<string> | readonly string[],
+  needed: AdminPermission,
+): boolean {
+  return Array.isArray(held)
+    ? held.includes(needed)
+    : (held as ReadonlySet<string>).has(needed);
+}
+
+/**
+ * Anti-escalation: nobody grants or assigns what they do not hold. Returns the permissions of
+ * `target` that `actorHeld` lacks (empty = allowed).
+ */
+export function missingPermissions(
+  actorHeld: ReadonlySet<string>,
+  target: readonly string[],
+): string[] {
+  return target.filter((code) => !actorHeld.has(code));
+}

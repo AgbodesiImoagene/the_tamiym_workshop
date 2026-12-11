@@ -94,6 +94,8 @@ type Fixtures = {
   customerPage: Page;
   organiserPage: Page;
   adminPage: Page;
+  /** TTW-317: signed in as an Admin manager (limited role). */
+  adminManagerPage: Page;
   paystack: typeof paystackSimulator;
 };
 
@@ -134,6 +136,16 @@ export const test = base.extend<Fixtures>({
     const context = await browser.newContext({
       baseURL: urls.admin,
       storageState: path.join(authDir, 'admin.json'),
+    });
+    const { page, assertClean } = await newGuardedPage(context);
+    await use(page);
+    assertClean();
+    await context.close();
+  },
+  adminManagerPage: async ({ browser }, use) => {
+    const context = await browser.newContext({
+      baseURL: urls.admin,
+      storageState: path.join(authDir, 'admin-manager.json'),
     });
     const { page, assertClean } = await newGuardedPage(context);
     await use(page);

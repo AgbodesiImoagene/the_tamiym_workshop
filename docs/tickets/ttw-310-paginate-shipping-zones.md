@@ -64,5 +64,6 @@ already holds a state or LGA, so it must keep returning every zone.
 - `pnpm --filter admin typecheck` / `lint`: OK (0 errors).
 - `pnpm format:check`: 2 files flagged, neither touched here (`apps/app/__tests__/lib/products.test.ts`, `docs/tickets/ROADMAP.md`).
 - `pnpm coverage:diff`: reports 19.94% but compares against a stale `origin/main` with ~700 unrelated lines; not usable as evidence. Not resolved.
-- NOT done: the new Playwright test (`shipping-zones-pagination.comprehensive.spec.ts`) was written but not run (dev servers hold ports 3000-3003; needs build + seed). No browser walkthrough. No API e2e test of the new route (validation 400s only covered by the DTO decorators).
+- `pnpm exec playwright test tests/e2e/admin/shipping-zones-pagination.comprehensive.spec.ts --project=setup --project=chromium-admin` (after `pnpm build`, dev servers stopped): 11 passed, including the new pagination test (11 zones created, page 1 of N with 10 cards, Next to page 2, Previous back; strict console guards clean).
+- NOT done: manual browser walkthrough by the owner; no API e2e test of the 400 validation (covered by DTO decorators only).
 - Detail page (`getAdminShippingZones`, unpaginated route) untouched.

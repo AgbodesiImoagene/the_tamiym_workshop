@@ -197,6 +197,18 @@
         },
         "type": "object"
       },
+      "AssignAdminRoleDto": {
+        "properties": {
+          "roleId": {
+            "description": "Id of the admin role to give",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleId"
+        ],
+        "type": "object"
+      },
       "ChangePasswordDto": {
         "properties": {
           "currentPassword": {
@@ -349,6 +361,10 @@
       },
       "CreateAdminInvitationDto": {
         "properties": {
+          "adminRoleId": {
+            "description": "Id of the admin role the invitee receives. You can only choose a role whose permissions you all hold.",
+            "type": "string"
+          },
           "email": {
             "description": "Address of the person to invite. Must not belong to any existing account, whatever its status.",
             "example": "new.admin@example.com",
@@ -371,6 +387,7 @@
           }
         },
         "required": [
+          "adminRoleId",
           "email",
           "firstName",
           "lastName",
@@ -437,6 +454,35 @@
         },
         "required": [
           "eventKey"
+        ],
+        "type": "object"
+      },
+      "CreateAdminRoleDto": {
+        "properties": {
+          "description": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "name": {
+            "example": "Support",
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Permission codes (see GET /admin/roles/permissions). You can only grant permissions you hold.",
+            "example": [
+              "admins.invite"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
         ],
         "type": "object"
       },
@@ -4247,6 +4293,26 @@
         },
         "type": "object"
       },
+      "UpdateAdminRoleDto": {
+        "properties": {
+          "description": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "UpdateAdminUserRoleDto": {
         "properties": {
           "reason": {
@@ -5357,6 +5423,19 @@
                 "schema": {
                   "items": {
                     "properties": {
+                      "adminRole": {
+                        "description": "Role the invitee receives on acceptance",
+                        "nullable": true,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
                       "createdAt": {
                         "description": "When the latest invitation to this address was sent.",
                         "format": "date-time",
@@ -5399,6 +5478,7 @@
                       }
                     },
                     "required": [
+                      "adminRole",
                       "createdAt",
                       "email",
                       "expiresAt",
@@ -5445,6 +5525,10 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "adminRoleId": {
+                    "description": "Id of the admin role the invitee receives. You can only choose a role whose permissions you all hold.",
+                    "type": "string"
+                  },
                   "email": {
                     "description": "Address of the person to invite. Must not belong to any existing account, whatever its status.",
                     "example": "new.admin@example.com",
@@ -5467,6 +5551,7 @@
                   }
                 },
                 "required": [
+                  "adminRoleId",
                   "email",
                   "firstName",
                   "lastName",
@@ -5484,6 +5569,19 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "adminRole": {
+                      "description": "Role the invitee receives on acceptance",
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
                     "createdAt": {
                       "description": "When the latest invitation to this address was sent.",
                       "format": "date-time",
@@ -5526,6 +5624,7 @@
                     }
                   },
                   "required": [
+                    "adminRole",
                     "createdAt",
                     "email",
                     "expiresAt",
@@ -5629,6 +5728,19 @@
                     "items": {
                       "items": {
                         "properties": {
+                          "adminRole": {
+                            "description": "Role the invitee receives on acceptance",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
                           "createdAt": {
                             "description": "When the latest invitation to this address was sent.",
                             "format": "date-time",
@@ -5678,6 +5790,7 @@
                           }
                         },
                         "required": [
+                          "adminRole",
                           "createdAt",
                           "email",
                           "expiresAt",
@@ -5780,6 +5893,74 @@
           }
         ],
         "summary": "Revoke a pending admin invitation",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/admins/{id}/role": {
+      "put": {
+        "description": "You must hold every permission of the new role and of the admin's current role. Refused when it would leave nobody holding `roles.manage`.",
+        "operationId": "AdminRolesController_assign",
+        "parameters": [
+          {
+            "description": "Admin user id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "roleId": {
+                    "description": "Id of the admin role to give",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "roleId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`{ id, adminRole: { id, name } }`"
+          },
+          "400": {
+            "description": "Unknown role"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing permission, or escalation"
+          },
+          "404": {
+            "description": "Admin not found"
+          },
+          "409": {
+            "description": "Last role manager"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Change an admin's role",
         "tags": [
           "Admin"
         ]
@@ -8585,6 +8766,36 @@
           }
         ],
         "summary": "Update variant inventory (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/me/permissions": {
+      "get": {
+        "description": "Read from the database on each call. Used by the admin app to hide what the admin cannot do; the API enforces it regardless.",
+        "operationId": "AdminRolesController_myPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`{ permissions: string[] }`"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Permissions of the signed-in admin",
         "tags": [
           "Admin"
         ]
@@ -13726,6 +13937,254 @@
         ]
       }
     },
+    "/v1/admin/roles": {
+      "get": {
+        "operationId": "AdminRolesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Roles, system roles first"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List admin roles with their permissions",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "description": "You can only grant permissions you hold yourself.",
+        "operationId": "AdminRolesController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "name": {
+                    "example": "Support",
+                    "maxLength": 60,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "permissions": {
+                    "description": "Permission codes (see GET /admin/roles/permissions). You can only grant permissions you hold.",
+                    "example": [
+                      "admins.invite"
+                    ],
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "permissions"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created role"
+          },
+          "400": {
+            "description": "Invalid body or unknown permission"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing permission, or escalation"
+          },
+          "409": {
+            "description": "Name already used"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Create an admin role",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/roles/permissions": {
+      "get": {
+        "operationId": "AdminRolesController_permissionCatalogue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`[{ code, description }]`"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List every permission code and its meaning",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/roles/{id}": {
+      "delete": {
+        "description": "Refused while an admin or a pending invitation uses it.",
+        "operationId": "AdminRolesController_remove",
+        "parameters": [
+          {
+            "description": "Role id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing permission or system role"
+          },
+          "404": {
+            "description": "Role not found"
+          },
+          "409": {
+            "description": "Role still in use"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete a custom admin role",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "patch": {
+        "description": "System roles are read-only. You must hold every permission the role currently carries. Refused when it would leave nobody holding `roles.manage`. Takes effect on the next request of every admin holding the role.",
+        "operationId": "AdminRolesController_update",
+        "parameters": [
+          {
+            "description": "Role id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 60,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "permissions": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated role"
+          },
+          "400": {
+            "description": "Invalid body or unknown permission"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing permission, system role, or escalation"
+          },
+          "404": {
+            "description": "Role not found"
+          },
+          "409": {
+            "description": "Name used, or last role manager"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Edit a custom admin role",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/shipments/{id}": {
       "get": {
         "operationId": "AdminShipmentsController_get",
@@ -15211,6 +15670,18 @@
                     "items": {
                       "items": {
                         "properties": {
+                          "adminRole": {
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
                           "createdAt": {
                             "format": "date-time",
                             "type": "string"
@@ -15255,6 +15726,7 @@
                           }
                         },
                         "required": [
+                          "adminRole",
                           "createdAt",
                           "email",
                           "emailVerifiedAt",
@@ -15373,13 +15845,13 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing `admins.manage`, or the admin holds permissions you do not"
           },
           "404": {
             "description": "Account not found or already deleted"
           },
           "409": {
-            "description": "The account also holds customer data (orders, campaigns, payouts or designs)"
+            "description": "The account also holds customer data (orders, campaigns, payouts or designs), or deleting it would leave nobody able to manage roles"
           }
         },
         "security": [

@@ -4,6 +4,7 @@ import { AdminShell } from '@/components/admin-shell';
 import { AdminsTable } from '@/components/team/admins-table';
 import { InvitationsTable } from '@/components/team/invitations-table';
 import { InviteAdminDialog } from '@/components/team/invite-admin-dialog';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { getAdminInvitationsPage } from '@/lib/dashboard';
 import {
   buildTeamSearch,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/team-view';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@tamiym/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 
@@ -23,6 +25,8 @@ function AdminTeamPageContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [inviteSent, setInviteSent] = useState<string | null>(null);
+  const permissions = useMyAdminPermissions();
+  const canInvite = permissions.can('admins.invite');
 
   // The view (tab, search, filter, page) is the URL: shareable, and it survives a refresh.
   const paramString = searchParams.toString();
@@ -71,11 +75,12 @@ function AdminTeamPageContent() {
   const pendingQuery = useQuery({
     queryKey: ['admin-team', 'invitations-pending-count'],
     queryFn: () => getAdminInvitationsPage({ page: 1, limit: 1, status: 'PENDING' }),
+    enabled: canInvite,
   });
   const pendingCount = pendingQuery.data?.total;
 
   // TTW-319: the button sits in the toolbar of both tables, not in the page header.
-  const inviteAction = (
+  const inviteAction = !canInvite ? null : (
     <InviteAdminDialog
       onInvited={(email) => {
         setInviteSent(email);
@@ -90,7 +95,12 @@ function AdminTeamPageContent() {
     <AdminShell
       activeNav="team"
       title="Admin team"
-      description="Staff who can sign in to this console. New admins are invited by email and set their own password. Removing an admin deletes their account and signs them out everywhere. The last admin cannot be removed."
+      description="Staff who can sign in to this console. New admins are invited by email and set their own password. Each admin has one role that decides what they may do. Removing an admin deletes their account and signs them out everywhere. The last admin cannot be removed."
+      actions={
+        <Button asChild variant="outline" className="rounded-xl">
+          <Link href="/admin/team/roles">Roles</Link>
+        </Button>
+      }
     >
       <div className="space-y-4">
         {inviteSent ? (
@@ -106,6 +116,22 @@ function AdminTeamPageContent() {
               onClick={() => setInviteSent(null)}
             >
               Dismiss
+            </Button>
+          </div>
+        ) : null}
+        {permissions.isError ? (
+          <div className="flex items-center gap-3">
+            <p role="alert" className="text-sm text-red-700">
+              Could not load your permissions.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-lg"
+              onClick={() => void permissions.refetch()}
+            >
+              Retry
             </Button>
           </div>
         ) : null}
@@ -139,7 +165,14 @@ function AdminTeamPageContent() {
             ) : null}
           </TabsContent>
           <TabsContent value="invitations">
-            {view.tab === 'invitations' ? (
+            {view.tab !== 'invitations' ? null : permissions.isLoading ? (
+              <p className="text-sm text-black/60">Loading…</p>
+            ) : permissions.isError ? null : !canInvite ? (
+              <p className="text-sm text-black/60">
+                You don&apos;t have access to invite admins. Ask an admin whose role includes this
+                permission.
+              </p>
+            ) : (
               <InvitationsTable
                 view={view}
                 onViewChange={setView}
@@ -148,7 +181,7 @@ function AdminTeamPageContent() {
                 onCloseDetail={closeDetail}
                 toolbarAction={inviteAction}
               />
-            ) : null}
+            )}
           </TabsContent>
         </Tabs>
       </div>

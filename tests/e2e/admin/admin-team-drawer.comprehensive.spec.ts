@@ -5,6 +5,8 @@ import { latestAdminInvitationLink } from '../fixtures/admin-invitation-link';
 import { E2E_PASSWORD, urls } from '../fixtures/identities';
 import { e2eUsers, expect, test } from '../fixtures/test';
 
+const ADMIN_MANAGER_ROLE_ID = 'admin_role_admin_manager';
+
 /**
  * TTW-319: "Invite an admin" sits in the table toolbar, and each row opens a details drawer from
  * the right. Only the TTW-320 journey confirms a deletion, and only on a throw-away admin it
@@ -19,7 +21,13 @@ async function createThrowawayAdmin(
   email: string
 ) {
   const created = await admin.post('admin/admin-invitations', {
-    data: { email, firstName: 'Temp', lastName: 'Admin', reason: 'Playwright journey TTW-320' },
+    data: {
+      email,
+      firstName: 'Temp',
+      lastName: 'Admin',
+      reason: 'Playwright journey TTW-320',
+      adminRoleId: ADMIN_MANAGER_ROLE_ID,
+    },
   });
   expect(created.status(), await created.text()).toBe(201);
   const token = new URLSearchParams(
@@ -172,7 +180,13 @@ test.describe('Admin team: toolbar and drawer @comprehensive @admin', () => {
 
       // The address is free again.
       const again = await admin.post('admin/admin-invitations', {
-        data: { email, firstName: 'Temp', lastName: 'Admin', reason: 'Playwright journey TTW-320' },
+        data: {
+          email,
+          firstName: 'Temp',
+          lastName: 'Admin',
+          reason: 'Playwright journey TTW-320',
+          adminRoleId: ADMIN_MANAGER_ROLE_ID,
+        },
       });
       expect(again.status(), await again.text()).toBe(201);
     } finally {
@@ -196,7 +210,13 @@ test.describe('Admin team: toolbar and drawer @comprehensive @admin', () => {
     const admin = await createAdminApi();
     try {
       const created = await admin.post('admin/admin-invitations', {
-        data: { email, firstName: 'Ife', lastName: 'Balogun', reason },
+        data: {
+          email,
+          firstName: 'Ife',
+          lastName: 'Balogun',
+          reason,
+          adminRoleId: ADMIN_MANAGER_ROLE_ID,
+        },
       });
       expect(created.ok()).toBe(true);
 

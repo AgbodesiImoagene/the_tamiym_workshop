@@ -30,6 +30,7 @@ test.describe('Admin invitation @comprehensive @admin', () => {
           firstName: 'Nia',
           lastName: 'Okoro',
           reason: 'Playwright journey for TTW-315',
+          adminRoleId: 'admin_role_admin_manager',
         },
       });
       expect(created.status(), await created.text()).toBe(201);

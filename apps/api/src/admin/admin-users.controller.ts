@@ -22,6 +22,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
@@ -107,8 +108,17 @@ export class AdminUsersController {
               'emailVerifiedAt',
               'lastLoginAt',
               'mfaEnabled',
+              'adminRole',
             ],
             properties: {
+              adminRole: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                },
+              },
               id: { type: 'string' },
               email: { type: 'string' },
               firstName: { type: 'string' },
@@ -145,6 +155,7 @@ export class AdminUsersController {
   }
 
   @Patch(':id/role')
+  @RequirePermission('users.manage')
   @ApiOperation({ summary: 'Change a user role (admin)' })
   @ApiParam({ name: 'id', description: 'User id' })
   @ApiBearerAuth('JWT-auth')
@@ -173,6 +184,7 @@ export class AdminUsersController {
   }
 
   @Delete('admins/:id')
+  @RequirePermission('admins.manage')
   @ApiOperation({
     summary: 'Delete an admin account (admin)',
     description:
@@ -196,7 +208,11 @@ export class AdminUsersController {
       'Invalid reason (shorter than 10 characters); your own account; not an admin account; or the last admin who can sign in',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Missing `admins.manage`, or the admin holds permissions you do not',
+  })
   @ApiResponse({
     status: 404,
     description: 'Account not found or already deleted',
@@ -204,7 +220,7 @@ export class AdminUsersController {
   @ApiResponse({
     status: 409,
     description:
-      'The account also holds customer data (orders, campaigns, payouts or designs)',
+      'The account also holds customer data (orders, campaigns, payouts or designs), or deleting it would leave nobody able to manage roles',
   })
   async deleteAdmin(
     @Param('id') id: string,
@@ -215,6 +231,7 @@ export class AdminUsersController {
   }
 
   @Post(':id/mfa/reset')
+  @RequirePermission('admins.reset_mfa')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:

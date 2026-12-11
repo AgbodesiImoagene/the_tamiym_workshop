@@ -71,6 +71,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/admins/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an admin's role
+         * @description You must hold every permission of the new role and of the admin's current role. Refused when it would leave nobody holding `roles.manage`.
+         */
+        put: operations["AdminRolesController_assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/analytics/campaigns/{campaignId}/snapshot": {
         parameters: {
             query?: never;
@@ -638,6 +658,26 @@ export interface paths {
         head?: never;
         /** Update variant inventory (admin) */
         patch: operations["AdminInventoryController_updateVariant"];
+        trace?: never;
+    };
+    "/v1/admin/me/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions of the signed-in admin
+         * @description Read from the database on each call. Used by the admin app to hide what the admin cannot do; the API enforces it regardless.
+         */
+        get: operations["AdminRolesController_myPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/admin/media": {
@@ -1838,6 +1878,68 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List admin roles with their permissions */
+        get: operations["AdminRolesController_list"];
+        put?: never;
+        /**
+         * Create an admin role
+         * @description You can only grant permissions you hold yourself.
+         */
+        post: operations["AdminRolesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every permission code and its meaning */
+        get: operations["AdminRolesController_permissionCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a custom admin role
+         * @description Refused while an admin or a pending invitation uses it.
+         */
+        delete: operations["AdminRolesController_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a custom admin role
+         * @description System roles are read-only. You must hold every permission the role currently carries. Refused when it would leave nobody holding `roles.manage`. Takes effect on the next request of every admin holding the role.
+         */
+        patch: operations["AdminRolesController_update"];
         trace?: never;
     };
     "/v1/admin/shipments/{id}": {
@@ -3843,6 +3945,10 @@ export interface components {
         ApproveOrganizerApplicationDto: {
             internalNotes?: string;
         };
+        AssignAdminRoleDto: {
+            /** @description Id of the admin role to give */
+            roleId: string;
+        };
         ChangePasswordDto: {
             /** @description Current password */
             currentPassword: string;
@@ -3920,6 +4026,8 @@ export interface components {
             stateCode?: string;
         };
         CreateAdminInvitationDto: {
+            /** @description Id of the admin role the invitee receives. You can only choose a role whose permissions you all hold. */
+            adminRoleId: string;
             /**
              * @description Address of the person to invite. Must not belong to any existing account, whatever its status.
              * @example new.admin@example.com
@@ -3959,6 +4067,18 @@ export interface components {
             smsRecipients: string[];
             /** @description Handlebars subject; omit to use built-in default for eventKey */
             subjectTemplate?: Record<string, never>;
+        };
+        CreateAdminRoleDto: {
+            description?: string;
+            /** @example Support */
+            name: string;
+            /**
+             * @description Permission codes (see GET /admin/roles/permissions). You can only grant permissions you hold.
+             * @example [
+             *       "admins.invite"
+             *     ]
+             */
+            permissions: string[];
         };
         CreateAppealDto: {
             /** @description Moderation decision id to appeal */
@@ -5509,6 +5629,11 @@ export interface components {
             smsRecipients?: string[];
             subjectTemplate?: Record<string, never>;
         };
+        UpdateAdminRoleDto: {
+            description?: string;
+            name?: string;
+            permissions?: string[];
+        };
         UpdateAdminUserRoleDto: {
             /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation. */
             reason?: string;
@@ -6061,6 +6186,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Role the invitee receives on acceptance */
+                        adminRole: {
+                            id?: string;
+                            name?: string;
+                        } | null;
                         /**
                          * Format: date-time
                          * @description When the latest invitation to this address was sent.
@@ -6108,6 +6238,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Id of the admin role the invitee receives. You can only choose a role whose permissions you all hold. */
+                    adminRoleId: string;
                     /**
                      * @description Address of the person to invite. Must not belong to any existing account, whatever its status.
                      * @example new.admin@example.com
@@ -6133,6 +6265,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Role the invitee receives on acceptance */
+                        adminRole: {
+                            id?: string;
+                            name?: string;
+                        } | null;
                         /**
                          * Format: date-time
                          * @description When the latest invitation to this address was sent.
@@ -6215,6 +6352,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            /** @description Role the invitee receives on acceptance */
+                            adminRole: {
+                                id?: string;
+                                name?: string;
+                            } | null;
                             /**
                              * Format: date-time
                              * @description When the latest invitation to this address was sent.
@@ -6301,6 +6443,69 @@ export interface operations {
             };
             /** @description Not found: already accepted, revoked, replaced or expired */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Admin user id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Id of the admin role to give */
+                    roleId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `{ id, adminRole: { id, name } }` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown role */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission, or escalation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Last role manager */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7869,6 +8074,38 @@ export interface operations {
             };
             /** @description Variant not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_myPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `{ permissions: string[] }` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11086,6 +11323,244 @@ export interface operations {
             };
         };
     };
+    AdminRolesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roles, system roles first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description?: string;
+                    /** @example Support */
+                    name: string;
+                    /**
+                     * @description Permission codes (see GET /admin/roles/permissions). You can only grant permissions you hold.
+                     * @example [
+                     *       "admins.invite"
+                     *     ]
+                     */
+                    permissions: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created role */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body or unknown permission */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission, or escalation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Name already used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_permissionCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `[{ code, description }]` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission or system role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description?: string;
+                    name?: string;
+                    permissions?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Updated role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body or unknown permission */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission, system role, or escalation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Name used, or last role manager */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminShipmentsController_get: {
         parameters: {
             query?: never;
@@ -12091,6 +12566,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            adminRole: {
+                                id?: string;
+                                name?: string;
+                            } | null;
                             /** Format: date-time */
                             createdAt: string;
                             email: string;
@@ -12178,7 +12657,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Forbidden */
+            /** @description Missing `admins.manage`, or the admin holds permissions you do not */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12192,7 +12671,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The account also holds customer data (orders, campaigns, payouts or designs) */
+            /** @description The account also holds customer data (orders, campaigns, payouts or designs), or deleting it would leave nobody able to manage roles */
             409: {
                 headers: {
                     [name: string]: unknown;

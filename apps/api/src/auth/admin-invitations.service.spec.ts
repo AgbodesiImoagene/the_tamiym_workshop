@@ -35,6 +35,7 @@ const dto = {
   firstName: 'Nia',
   lastName: 'Okoro',
   reason: 'Joins the support rota',
+  adminRoleId: 'role-manager',
 };
 
 function row(overrides: Record<string, unknown> = {}) {
@@ -47,6 +48,7 @@ function row(overrides: Record<string, unknown> = {}) {
     tokenHash: 'hash',
     expiresAt: new Date(Date.now() + 60_000),
     invitedById: 'admin-1',
+    adminRoleId: 'role-manager',
     createdAt: new Date(Date.now() - 10 * 60_000),
     ...overrides,
   };
@@ -63,6 +65,7 @@ describe('AdminInvitationsService (TTW-315)', () => {
   let service: AdminInvitationsService;
   let prisma: {
     user: { findUnique: jest.Mock; create: jest.Mock };
+    adminRole: { findUnique: jest.Mock };
     adminInvitation: {
       findUnique: jest.Mock;
       findMany: jest.Mock;
@@ -76,10 +79,12 @@ describe('AdminInvitationsService (TTW-315)', () => {
   let audit: { log: jest.Mock };
   let mailQueue: { add: jest.Mock };
   let config: { get: jest.Mock };
+  let permissions: { forUser: jest.Mock };
 
   beforeEach(() => {
     prisma = {
       user: { findUnique: jest.fn(), create: jest.fn() },
+      adminRole: { findUnique: jest.fn() },
       adminInvitation: {
         findUnique: jest.fn(),
         findMany: jest.fn(),
@@ -93,6 +98,11 @@ describe('AdminInvitationsService (TTW-315)', () => {
       ),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
+    permissions = {
+      forUser: jest
+        .fn()
+        .mockResolvedValue(new Set(['admins.invite', 'admins.manage'])),
+    };
     mailQueue = { add: jest.fn().mockResolvedValue(undefined) };
     config = {
       get: jest.fn((key: string, fallback?: unknown) =>
@@ -100,6 +110,10 @@ describe('AdminInvitationsService (TTW-315)', () => {
       ),
     };
     prisma.user.findUnique.mockResolvedValue(null);
+    prisma.adminRole.findUnique.mockResolvedValue({
+      id: 'role-manager',
+      permissions: [{ permission: 'admins.invite' }],
+    });
     prisma.adminInvitation.findUnique.mockResolvedValue(null);
     prisma.adminInvitation.create.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
@@ -109,6 +123,7 @@ describe('AdminInvitationsService (TTW-315)', () => {
       prisma as never,
       audit as never,
       config as never,
+      permissions as never,
       mailQueue as never,
     );
   });
@@ -119,6 +134,43 @@ describe('AdminInvitationsService (TTW-315)', () => {
         service.create({ ...actor, role: UserRole.CUSTOMER }, dto),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(prisma.adminInvitation.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an admin whose role lacks admins.invite (TTW-317)', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.manage']));
+      await expect(service.create(actor, dto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.adminInvitation.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses to invite with a role carrying permissions the inviter lacks (anti-escalation)', async () => {
+      prisma.adminRole.findUnique.mockResolvedValue({
+        id: 'role-super',
+        permissions: [
+          { permission: 'admins.invite' },
+          { permission: 'roles.manage' },
+        ],
+      });
+      await expect(service.create(actor, dto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.adminInvitation.create).not.toHaveBeenCalled();
+      expect(mailQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown role', async () => {
+      prisma.adminRole.findUnique.mockResolvedValue(null);
+      await expect(service.create(actor, dto)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('stores the role on the invitation', async () => {
+      await service.create(actor, dto);
+      expect(
+        prisma.adminInvitation.create.mock.calls[0][0].data.adminRoleId,
+      ).toBe('role-manager');
     });
 
     it('refuses an email that already has an account, whatever its status', async () => {
@@ -193,6 +245,7 @@ describe('AdminInvitationsService (TTW-315)', () => {
         invitationId: 'inv-new',
         emailDomain: 'example.com',
         reason: 'Joins the support rota',
+        adminRoleId: 'role-manager',
       });
       const text = JSON.stringify(entry);
       const token = new URLSearchParams(
@@ -206,8 +259,9 @@ describe('AdminInvitationsService (TTW-315)', () => {
 
     it('serialises creations with an advisory lock before reading the cap', async () => {
       await service.create(actor, dto);
-      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
-      expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      // The role-change lock first, then the invitation lock.
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+      expect(prisma.$executeRaw.mock.invocationCallOrder[1]).toBeLessThan(
         prisma.adminInvitation.count.mock.invocationCallOrder[0],
       );
     });
@@ -446,6 +500,44 @@ describe('AdminInvitationsService (TTW-315)', () => {
     });
   });
 
+  describe('hierarchy over pending invitations (TTW-317)', () => {
+    const roles: Record<string, { id: string; permissions: unknown[] }> = {
+      'role-manager': {
+        id: 'role-manager',
+        permissions: [{ permission: 'admins.invite' }],
+      },
+      'role-super': {
+        id: 'role-super',
+        permissions: [{ permission: 'roles.manage' }],
+      },
+    };
+
+    beforeEach(() => {
+      prisma.adminRole.findUnique.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve(roles[where.id] ?? null),
+      );
+      prisma.adminInvitation.findUnique.mockResolvedValue(
+        row({ adminRoleId: 'role-super' }),
+      );
+    });
+
+    it('refuses to revoke an invitation carrying a role above the actor', async () => {
+      await expect(service.revoke(actor, 'inv-1')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.adminInvitation.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses to replace it with a lower role', async () => {
+      await expect(service.create(actor, dto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.adminInvitation.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.adminInvitation.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('revoke', () => {
     it('deletes the invitation and audits it', async () => {
       prisma.adminInvitation.findUnique.mockResolvedValue(row());
@@ -565,6 +657,43 @@ describe('AdminInvitationsService (TTW-315)', () => {
       await expect(
         service.accept(token, 'Str0ng!Passw0rd'),
       ).resolves.toBeDefined();
+    });
+
+    it('refuses (generic error) an invitation that carries no role, such as one sent before TTW-317', async () => {
+      prisma.adminInvitation.findUnique.mockResolvedValue(
+        row({ tokenHash: hashAuthToken(token), adminRoleId: null }),
+      );
+      await expectGeneric(service.accept(token, 'Str0ng!Passw0rd'));
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(prisma.adminInvitation.deleteMany).toHaveBeenLastCalledWith({
+        where: { id: 'inv-1', tokenHash: hashAuthToken(token) },
+      });
+    });
+
+    it('refuses (generic error) when the role was granted by an inviter who lost a permission of it', async () => {
+      permissions.forUser.mockResolvedValue(new Set(['admins.invite']));
+      prisma.adminRole.findUnique.mockResolvedValue({
+        permissions: [{ permission: 'admins.manage' }],
+      });
+      await expectGeneric(service.accept(token, 'Str0ng!Passw0rd'));
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('takes the role-change lock before reading the role', async () => {
+      await service.accept(token, 'Str0ng!Passw0rd');
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+    });
+
+    it('takes the role-change lock before touching the invitation row (no deadlock with a resend)', async () => {
+      await service.accept(token, 'Str0ng!Passw0rd');
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.adminInvitation.deleteMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('reads the inviter permissions on the transaction connection', async () => {
+      await service.accept(token, 'Str0ng!Passw0rd');
+      expect(permissions.forUser).toHaveBeenCalledWith('admin-1', prisma);
     });
 
     it('refuses (generic error) and removes the link when the inviter is gone', async () => {

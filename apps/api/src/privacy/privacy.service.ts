@@ -22,9 +22,11 @@ import {
   PayoutStatus,
   PrivacyRequestStatus,
   PrivacyRequestType,
+  UserRole,
   UserStatus,
 } from '../generated/prisma/enums';
 import {
+  PRIVACY_ADMIN_ACCOUNT,
   PRIVACY_EXPORT_TTL_MS,
   PRIVACY_OPEN_OBLIGATIONS,
   PRIVACY_PASSWORD_REQUIRED,
@@ -367,6 +369,20 @@ export class PrivacyService {
           openOrders,
           openCampaigns,
           openPayouts,
+        });
+      }
+
+      // TTW-317: an admin account is deleted from the Admin team page only, where the
+      // permission, hierarchy and last-holder rules apply.
+      const account = await tx.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+      if (account?.role === UserRole.ADMIN) {
+        throw new ForbiddenException({
+          code: PRIVACY_ADMIN_ACCOUNT,
+          message:
+            'An admin account cannot be erased here. Ask another admin to delete it from the Admin team page.',
         });
       }
 

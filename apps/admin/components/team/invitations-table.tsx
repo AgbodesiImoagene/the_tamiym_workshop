@@ -11,6 +11,7 @@ import {
   revokeAdminInvitation,
   type AdminInvitationRow,
 } from '@/lib/dashboard';
+import { isWithinReach, useAdminRoles, useMyAdminPermissions } from '@/lib/admin-permissions';
 import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ const STATUS_OPTIONS = [
   { value: 'ALL', label: 'All invitations' },
 ] as const;
 
-const COLUMN_COUNT = 6;
+const COLUMN_COUNT = 7;
 
 interface InvitationsTableProps {
   view: TeamView;
@@ -64,6 +65,8 @@ export function InvitationsTable({
     placeholderData: keepPreviousData,
   });
   const data = invitationsQuery.data;
+  const permissions = useMyAdminPermissions();
+  const rolesQuery = useAdminRoles();
 
   useEffect(() => {
     if (data && view.page > data.totalPages) onViewChange({ page: data.totalPages }, true);
@@ -90,6 +93,8 @@ export function InvitationsTable({
         firstName: inv.firstName,
         lastName: inv.lastName,
         reason: inv.reason,
+        // The drawer offers "Re-invite" only when the invitation carries a role.
+        adminRoleId: inv.adminRole?.id ?? '',
       }),
     onMutate: (inv) => setBusyIds((ids) => [...ids, inv.id]),
     onSuccess: (_data, inv) => {
@@ -165,6 +170,7 @@ export function InvitationsTable({
               <TableHeader className="border-b border-black/8 bg-black/[0.02] text-xs uppercase tracking-wide text-black/55">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="px-4 py-3 font-semibold">Invitee</TableHead>
+                  <TableHead className="px-4 py-3 font-semibold">Role</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Invited by</TableHead>
                   <TableHead className="px-4 py-3 font-semibold">Sent</TableHead>
@@ -216,6 +222,9 @@ export function InvitationsTable({
                           <div className="text-black/55">
                             {inv.firstName} {inv.lastName}
                           </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-4 py-3 text-black/70">
+                          {inv.adminRole?.name ?? 'No role'}
                         </TableCell>
                         <TableCell className="px-4 py-3">
                           <AdminStatusBadge value={inv.status} />
@@ -274,6 +283,7 @@ export function InvitationsTable({
 
       <InvitationDetailsDrawer
         invitation={detailInvitation}
+        canAct={isWithinReach(permissions.held, rolesQuery.data, detailInvitation?.adminRole?.id)}
         onClose={onCloseDetail}
         busy={detailInvitation !== null && busyIds.includes(detailInvitation.id)}
         error={error}
