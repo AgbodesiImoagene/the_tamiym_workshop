@@ -1,7 +1,7 @@
 # TTW-133 — Cap one-off payouts and require a second admin
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** Superseded by [TTW-327](ttw-327-stop-double-and-unchecked-payouts.md) (2026-12-11): the owner chose to remove the direct payout instead of capping it. Do not build.\
 **Risk:** Critical\
 **Blocked by:** TTW-131; client decision on Q23 and Q25\
 **Blocks:** None

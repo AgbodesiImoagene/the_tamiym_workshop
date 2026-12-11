@@ -1,7 +1,7 @@
 # TTW-225 — Guard payouts against overpayment and duplicate runs
 
 **Epic:** 8 — Client review delivery  
-**Status:** Not started  
+**Status:** Superseded by [TTW-327](ttw-327-stop-double-and-unchecked-payouts.md) (2026-12-11) for the technical guards (balance check, one claim per run and per payout, no double send). The client decisions listed below (second approver, refund after payout, gross credit) are not in TTW-327 and stay open. Do not build.  
 **Risk:** Critical  
 **Blocked by:** None for the guards below. The second-approver and refund-after-payout rules need client decisions (see below) and stay out of this ticket until answered.  
 **Blocks:** None
