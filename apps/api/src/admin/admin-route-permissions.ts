@@ -19,6 +19,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/admin-invitations': 'admins.invite',
   'DELETE /admin/admin-invitations/:id': 'admins.invite',
   'PUT /admin/admins/:id/role': 'admins.manage',
+  'GET /admin/audit-logs': 'audit.view',
   'GET /admin/analytics/campaigns/:campaignId/snapshot': 'ANY_ADMIN',
   'GET /admin/analytics/drilldowns/orders': 'ANY_ADMIN',
   'GET /admin/analytics/drilldowns/payouts': 'ANY_ADMIN',

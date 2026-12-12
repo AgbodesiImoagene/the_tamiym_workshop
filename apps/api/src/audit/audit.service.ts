@@ -5,28 +5,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { getRequestContext } from '../request-context/request-context.store';
 import { trace } from '@opentelemetry/api';
 import type { AuditLogInput } from './audit.types';
+import { REDACTED_VALUE, shouldRedactKey } from './audit-redaction';
 
 type AuditDbClient = PrismaService | Prisma.TransactionClient;
-
-const REDACTED_VALUE = '[REDACTED]';
-const REDACTED_KEY_PATTERNS = [
-  /password/i,
-  /token/i,
-  /secret/i,
-  /authorization/i,
-  /cookie/i,
-  /refresh/i,
-  /signature/i,
-  /accountnumber/i,
-  /iban/i,
-  /routingnumber/i,
-  /bankaccount/i,
-  /cardnumber/i,
-  /cvv/i,
-  /pin\b/i,
-  /apikey/i,
-  /privatekey/i,
-];
 
 @Injectable()
 export class AuditService {
@@ -169,6 +150,6 @@ export class AuditService {
   }
 
   private shouldRedact(key: string): boolean {
-    return REDACTED_KEY_PATTERNS.some((pattern) => pattern.test(key));
+    return shouldRedactKey(key);
   }
 }

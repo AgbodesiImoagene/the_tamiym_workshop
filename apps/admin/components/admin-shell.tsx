@@ -31,6 +31,7 @@ type AdminNavKey =
   | 'notifications'
   | 'users'
   | 'team'
+  | 'activity-log'
   | 'settings';
 
 interface AdminShellProps {
@@ -97,6 +98,13 @@ const secondaryNavItems: AdminNavItem[] = [
   },
   { key: 'users', label: 'Users', href: '/admin/users', hint: 'Customers & organisers' },
   { key: 'team', label: 'Admin team', href: '/admin/team', hint: 'Staff & access' },
+  {
+    key: 'activity-log',
+    label: 'Activity journal',
+    href: '/admin/activity-log',
+    hint: 'Who changed what',
+    permission: 'audit.view',
+  },
   { key: 'settings', label: 'Settings', href: '/admin/settings/site', hint: 'Site policies' },
 ];
 

@@ -279,6 +279,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the admin activity journal
+         * @description Newest first, keyset pagination (`cursor`, `limit` 1 to 100, default 25). Only events of the readable families are returned (see `family`); sign-ins, privacy and technical events are not. Secrets are masked; IP address and device are never returned.
+         */
+        get: operations["AdminAuditLogsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/bulk-pricing": {
         parameters: {
             query?: never;
@@ -3969,6 +3989,92 @@ export interface components {
             /** @description Id of the admin role to give */
             roleId: string;
         };
+        AuditLogActorDto: {
+            /** @description First and last name, or the e-mail when there is no name */
+            displayName: string;
+            id: string;
+            /** @enum {string} */
+            role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+        };
+        AuditLogItemDto: {
+            /** @example UPDATE */
+            action: string;
+            /** @description null when the account no longer exists or the change was made by the system */
+            actor: {
+                /** @description First and last name, or the e-mail when there is no name */
+                displayName: string;
+                id: string;
+                /** @enum {string} */
+                role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+            } | null;
+            /** @description Values after the change (secrets masked) */
+            after?: Record<string, never> | null;
+            /** @description Values before the change (secrets masked) */
+            before?: Record<string, never> | null;
+            /** @description Top-level fields that differ between before and after */
+            changedFields: string[];
+            entityId: string;
+            entityType: string;
+            /** @example catalog.variant_price.update */
+            eventName: string;
+            /** @example catalog */
+            family: string;
+            id: string;
+            metadata?: Record<string, never> | null;
+            note?: Record<string, never> | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @example SUCCESS */
+            outcome: string;
+            requestId?: Record<string, never> | null;
+            /** @example ADMIN_API */
+            source: string;
+            targetId?: Record<string, never> | null;
+            targetType?: Record<string, never> | null;
+            /** @description True when before, after or metadata was too large and was cut */
+            truncated: boolean;
+        };
+        AuditLogPageDto: {
+            items: {
+                /** @example UPDATE */
+                action: string;
+                /** @description null when the account no longer exists or the change was made by the system */
+                actor: {
+                    /** @description First and last name, or the e-mail when there is no name */
+                    displayName: string;
+                    id: string;
+                    /** @enum {string} */
+                    role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                } | null;
+                /** @description Values after the change (secrets masked) */
+                after?: Record<string, never> | null;
+                /** @description Values before the change (secrets masked) */
+                before?: Record<string, never> | null;
+                /** @description Top-level fields that differ between before and after */
+                changedFields: string[];
+                entityId: string;
+                entityType: string;
+                /** @example catalog.variant_price.update */
+                eventName: string;
+                /** @example catalog */
+                family: string;
+                id: string;
+                metadata?: Record<string, never> | null;
+                note?: Record<string, never> | null;
+                /** Format: date-time */
+                occurredAt: string;
+                /** @example SUCCESS */
+                outcome: string;
+                requestId?: Record<string, never> | null;
+                /** @example ADMIN_API */
+                source: string;
+                targetId?: Record<string, never> | null;
+                targetType?: Record<string, never> | null;
+                /** @description True when before, after or metadata was too large and was cut */
+                truncated: boolean;
+            }[];
+            nextCursor: string | null;
+        };
         ChangePasswordDto: {
             /** @description Current password */
             currentPassword: string;
@@ -6927,6 +7033,107 @@ export interface operations {
         responses: {
             /** @description Payout run and payout counts */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminAuditLogsController_list: {
+        parameters: {
+            query?: {
+                /** @description Type of the changed object, e.g. ProductPrice */
+                entityType?: string;
+                /** @description Id of the changed object */
+                entityId?: string;
+                /** @description Type of the parent object, e.g. Product */
+                targetType?: string;
+                /** @description Id of the parent object */
+                targetId?: string;
+                /** @description Who made the change */
+                actorUserId?: string;
+                family?: "admin" | "campaign" | "catalog" | "discount" | "inventory" | "notification" | "organizer" | "refund" | "shipping";
+                /** @description One exact event name. Must belong to a readable family, otherwise 400. */
+                eventName?: string;
+                /** @description From this instant (ISO 8601), inclusive */
+                from?: string;
+                /** @description Until this instant (ISO 8601), exclusive */
+                to?: string;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @example UPDATE */
+                            action: string;
+                            /** @description null when the account no longer exists or the change was made by the system */
+                            actor: {
+                                /** @description First and last name, or the e-mail when there is no name */
+                                displayName: string;
+                                id: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                            } | null;
+                            /** @description Values after the change (secrets masked) */
+                            after?: Record<string, never> | null;
+                            /** @description Values before the change (secrets masked) */
+                            before?: Record<string, never> | null;
+                            /** @description Top-level fields that differ between before and after */
+                            changedFields: string[];
+                            entityId: string;
+                            entityType: string;
+                            /** @example catalog.variant_price.update */
+                            eventName: string;
+                            /** @example catalog */
+                            family: string;
+                            id: string;
+                            metadata?: Record<string, never> | null;
+                            note?: Record<string, never> | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                            /** @example SUCCESS */
+                            outcome: string;
+                            requestId?: Record<string, never> | null;
+                            /** @example ADMIN_API */
+                            source: string;
+                            targetId?: Record<string, never> | null;
+                            targetType?: Record<string, never> | null;
+                            /** @description True when before, after or metadata was too large and was cut */
+                            truncated: boolean;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Bad filter, date range, cursor, or an event that is not readable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the audit.view permission */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

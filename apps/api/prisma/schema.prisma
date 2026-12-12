@@ -2855,6 +2855,8 @@ model AuditLog {
   @@index([requestId])
   @@index([traceId])
   @@index([targetType, targetId, createdAt])
+  // TTW-334: the activity journal lists the latest entries first, with no other filter.
+  @@index([occurredAt(sort: Desc), id(sort: Desc)])
   @@map("audit_logs")
 }
 

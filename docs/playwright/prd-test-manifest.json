@@ -460,6 +460,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-ACTIVITY-JOURNAL",
+      "surface": "admin",
+      "feature": "A Super admin opens the Activity journal, finds a recent change, reads the values before and after, narrows the list to one object and by area and dates, and sees an empty state; an Admin manager has no journal entry in the menu and gets a no-access page",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-activity-journal.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-ZONES-PAGINATION",
       "surface": "admin",
       "feature": "Admin browses the shipping zone list one page at a time with Previous and Next",

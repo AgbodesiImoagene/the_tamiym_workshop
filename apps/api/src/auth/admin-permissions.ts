@@ -31,6 +31,8 @@ export const ADMIN_PERMISSIONS = {
     'Start a reconciliation check, acknowledge a finding and request a repair',
   'reconciliation.approve':
     'Approve (and so apply) a repair requested by someone else',
+  'audit.view':
+    'Read the admin activity journal: who changed what, when, with the values before and after',
   'catalog.manage':
     'Create, edit and delete products, categories, options, variants, photos and the design workshop setup of a product. Also changes weight and package size, which feed shipping fees',
   'pricing.manage':
