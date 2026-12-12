@@ -372,12 +372,12 @@ export class DiscountsService {
   async update(
     id: string,
     data: {
-      code?: string;
+      code?: string | null;
       status?: DiscountStatus;
       valuePercent?: number;
       valueAmount?: number;
       currency?: string | null;
-      minOrderAmount?: number;
+      minOrderAmount?: number | null;
       startAt?: Date | null;
       endAt?: Date | null;
       maxRedemptions?: number | null;
@@ -435,9 +435,9 @@ export class DiscountsService {
           valueAmount: data.valueAmount,
           currency: data.currency as 'NGN' | undefined,
           minOrderAmount: data.minOrderAmount,
-          startAt: data.startAt ?? undefined,
-          endAt: data.endAt ?? undefined,
-          maxRedemptions: data.maxRedemptions ?? undefined,
+          startAt: data.startAt,
+          endAt: data.endAt,
+          maxRedemptions: data.maxRedemptions,
         },
       });
       const existingWithLinks = await tx.discount.findUnique({

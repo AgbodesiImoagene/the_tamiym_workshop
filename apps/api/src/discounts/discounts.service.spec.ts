@@ -183,6 +183,60 @@ describe('DiscountsService active locks', () => {
     expect(prisma.discountActiveLock.create).not.toHaveBeenCalled();
   });
 
+  describe('TTW-333: clearing optional fields on update', () => {
+    const existing = {
+      id: 'd1',
+      type: 'PERCENTAGE',
+      scope: 'CAMPAIGN',
+      status: 'ACTIVE',
+      currency: null,
+      campaigns: [{ campaignId: 'c1' }],
+      products: [],
+      variants: [],
+    };
+
+    it('writes null for startAt, endAt, maxRedemptions and minOrderAmount', async () => {
+      prisma.discount.findUnique.mockResolvedValue(existing);
+      prisma.discount.update.mockResolvedValue({});
+
+      await service.update('d1', {
+        startAt: null,
+        endAt: null,
+        maxRedemptions: null,
+        minOrderAmount: null,
+        code: null,
+      });
+
+      const data = (
+        prisma.discount.update.mock.calls[0] as [
+          { data: Record<string, unknown> },
+        ]
+      )[0].data;
+      expect(data.startAt).toBeNull();
+      expect(data.endAt).toBeNull();
+      expect(data.maxRedemptions).toBeNull();
+      expect(data.minOrderAmount).toBeNull();
+      expect(data.code).toBeNull();
+    });
+
+    it('leaves omitted fields untouched (undefined)', async () => {
+      prisma.discount.findUnique.mockResolvedValue(existing);
+      prisma.discount.update.mockResolvedValue({});
+
+      await service.update('d1', { status: 'INACTIVE' });
+
+      const data = (
+        prisma.discount.update.mock.calls[0] as [
+          { data: Record<string, unknown> },
+        ]
+      )[0].data;
+      expect(data.startAt).toBeUndefined();
+      expect(data.endAt).toBeUndefined();
+      expect(data.maxRedemptions).toBeUndefined();
+      expect(data.minOrderAmount).toBeUndefined();
+    });
+  });
+
   it('throws NotFoundException when updating missing discount', async () => {
     prisma.discount.findUnique.mockResolvedValue(null);
     await expect(

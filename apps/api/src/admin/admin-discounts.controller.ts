@@ -62,7 +62,7 @@ export class AdminDiscountsController {
       throw new BadRequestException('endAt is not a valid date');
     }
     return this.discountsService.create({
-      code: dto.code,
+      code: dto.code?.trim() || undefined,
       type: dto.type as 'PERCENTAGE' | 'FIXED' | 'BULK',
       scope: dto.scope as 'ORDER' | 'PRODUCT' | 'VARIANT' | 'CAMPAIGN',
       status: (dto.status as 'ACTIVE' | 'INACTIVE') ?? 'ACTIVE',
@@ -112,27 +112,35 @@ export class AdminDiscountsController {
   @ApiResponse({ status: 400, description: 'Validation failed' })
   @ApiResponse({ status: 404, description: 'Discount not found' })
   async update(@Param('id') id: string, @Body() dto: UpdateDiscountDto) {
-    const startAt = dto.startAt ? new Date(dto.startAt) : undefined;
-    const endAt = dto.endAt ? new Date(dto.endAt) : undefined;
-    if (startAt && !isFinite(startAt.getTime())) {
-      throw new BadRequestException('startAt is not a valid date');
-    }
-    if (endAt && !isFinite(endAt.getTime())) {
-      throw new BadRequestException('endAt is not a valid date');
-    }
+    // null clears, undefined leaves unchanged (TTW-333).
+    const startAt = this.parseDateOrNull(dto.startAt, 'startAt');
+    const endAt = this.parseDateOrNull(dto.endAt, 'endAt');
     return this.discountsService.update(id, {
-      code: dto.code,
+      // null or blank removes the code; a blank string is never stored.
+      code: dto.code === undefined ? undefined : dto.code?.trim() || null,
       status: dto.status as 'ACTIVE' | 'INACTIVE' | undefined,
       valuePercent: dto.valuePercent,
       valueAmount: dto.valueAmount,
       currency: dto.currency ?? undefined,
       minOrderAmount: dto.minOrderAmount,
-      startAt: startAt ?? undefined,
-      endAt: endAt ?? undefined,
-      maxRedemptions: dto.maxRedemptions ?? undefined,
+      startAt,
+      endAt,
+      maxRedemptions: dto.maxRedemptions,
       campaignIds: dto.campaignIds,
       productIds: dto.productIds,
       variantIds: dto.variantIds,
     });
+  }
+
+  private parseDateOrNull(
+    value: string | null | undefined,
+    field: string,
+  ): Date | null | undefined {
+    if (value === undefined || value === null) return value;
+    const date = new Date(value);
+    if (!value || !isFinite(date.getTime())) {
+      throw new BadRequestException(`${field} is not a valid date`);
+    }
+    return date;
   }
 }
