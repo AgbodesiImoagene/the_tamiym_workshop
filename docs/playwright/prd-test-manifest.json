@@ -333,6 +333,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-VARIANT-STOCK-EDIT",
+      "surface": "admin",
+      "feature": "Admin saves variant stock from the figure the page showed; a stale page is refused and reloaded; Reserved is read-only",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/variant-stock-edit.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-PRODUCT-SURCHARGES",
       "surface": "admin",
       "feature": "Admin sets size and print-side surcharges, and the customer quote reflects them",

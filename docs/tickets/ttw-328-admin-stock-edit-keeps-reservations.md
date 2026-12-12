@@ -209,11 +209,13 @@ Slice 2, 2026-12-12, same throwaway database.
 
 Concurrency tests (after the review), same database, `inventory-admin-update.e2e-spec.ts` 20 of 20, three runs in a row: admin save held behind a payment consume (409, stock 7), behind a cancel release (save applies on the released stock), behind a blocker together with a real `OrderExpiryService.expirePendingOrders()` (both finish, no deadlock, stock 5, reserved 0, order cancelled), and reconciliation (`checkInventory`) with no finding for the variant after each scenario and after tracking off, pay, tracking on. Observed on the way: the expiry sweep is global and one order whose release fails (409) aborts the loop for the orders after it; the test moves other expired orders out of the window. Existing behaviour, not changed here.
 
+Playwright, 2026-12-12, throwaway database seeded with `seed:e2e`, `pnpm build`, `chromium-admin`: new `tests/e2e/admin/variant-stock-edit.comprehensive.spec.ts` (manifest entry `ADMIN-VARIANT-STOCK-EDIT`, `pnpm playwright:validate` passes). Journey on a new product: first save sends `{stockOnHand: 10, expectedStockOnHand: 0}` and no `reserved`; threshold-only save sends `{lowStockThreshold: 3}`; a stale page (another admin set 20) saving 5 gets 409, shows "The stock changed since this page was loaded", reloads 20; Reserved is read-only. Result: 12 passed (setup + spec), twice; two further runs were stopped by the auth rate limit (429 in setup), not by the spec. First attempts failed because the screen resets its fields on reload; the test now waits for the variants reload before typing.
+
 ### Deviations from the design
 
 - Two existing e2e specs send a stock figure: `variant-inventory-visibility` and `admin-catalog-pricing-permissions` now add the required `expectedStockOnHand` to their request. Input only; no assertion touched.
 - The service re-reads under `SELECT ... FOR UPDATE` and then writes with a conditional `updateMany`, instead of a raw `UPDATE ... RETURNING` (amendment I1): the before-values come from the locked read.
-- Not done yet: Playwright journey and manifest, the metric on refused writes.
+- Not done yet: the metric on refused writes.
 
 ## Completion summary
 
