@@ -19,6 +19,7 @@ Implemented in `apps/api`:
   - webhook events
   - charge settlement outcomes (`charge_settlement_total`: settled / duplicate / rejected)
   - inventory lifecycle outcomes (`inventory_movement_total`: kind=reserve|release|consume, outcome=applied|duplicate|rejected)
+  - admin stock save outcomes (`inventory_admin_write_total`: outcome=applied|stale|below_reserved|expected_stock_missing; a rising `stale` means admins edit from pages that went out of date, `below_reserved` means a stock figure under what open orders hold)
   - payout transfer webhook outcomes (`payout_transfer_event_total`: applied / duplicate / stale)
   - queue-job outcomes and duration
 

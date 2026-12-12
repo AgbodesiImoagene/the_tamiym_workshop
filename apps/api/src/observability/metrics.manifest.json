@@ -14,6 +14,7 @@
     "webhook_events_total",
     "charge_settlement_total",
     "inventory_movement_total",
+    "inventory_admin_write_total",
     "payout_transfer_event_total",
     "queue_jobs_total",
     "queue_job_duration_ms",

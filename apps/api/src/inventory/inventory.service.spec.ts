@@ -7,6 +7,7 @@ import {
 import { InventoryService } from './inventory.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryLowStockNotifier } from '../admin-notifications/inventory-low-stock.notifier';
+import { ObservabilityService } from '../observability/observability.service';
 
 const mockVariant = {
   id: 'var-1',
@@ -29,6 +30,7 @@ const mockVariant = {
 };
 
 describe('InventoryService', () => {
+  const observability = { recordInventoryAdminWrite: jest.fn() };
   let service: InventoryService;
   let prisma: jest.Mocked<PrismaService>;
 
@@ -52,10 +54,12 @@ describe('InventoryService', () => {
       (callback: (tx: unknown) => unknown) => callback(mockPrisma),
     );
 
+    observability.recordInventoryAdminWrite.mockClear();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InventoryService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: ObservabilityService, useValue: observability },
         {
           provide: InventoryLowStockNotifier,
           useValue: {
@@ -239,6 +243,63 @@ describe('InventoryService', () => {
       expect(prisma.inventoryItem.updateMany).toHaveBeenCalledWith({
         where: { variantId: 'var-1', stockOnHand: 50, reserved: { lte: 50 } },
         data: { lowStockThreshold: 6 },
+      });
+    });
+    describe('metric on admin stock writes (TTW-328)', () => {
+      it('counts an applied save', async () => {
+        await service.updateVariantInventory('var-1', {
+          stockOnHand: 60,
+          expectedStockOnHand: 50,
+        });
+        expect(observability.recordInventoryAdminWrite).toHaveBeenCalledWith(
+          'applied',
+        );
+      });
+
+      it('counts a stale page', async () => {
+        lockRow(47, 2);
+        await expect(
+          service.updateVariantInventory('var-1', {
+            stockOnHand: 100,
+            expectedStockOnHand: 50,
+          }),
+        ).rejects.toThrow(ConflictException);
+        expect(observability.recordInventoryAdminWrite).toHaveBeenCalledWith(
+          'stale',
+        );
+      });
+
+      it('counts a stock below the reserved units', async () => {
+        lockRow(50, 8);
+        await expect(
+          service.updateVariantInventory('var-1', {
+            stockOnHand: 5,
+            expectedStockOnHand: 50,
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(observability.recordInventoryAdminWrite).toHaveBeenCalledWith(
+          'below_reserved',
+        );
+      });
+
+      it('counts a request without the expected stock', async () => {
+        await expect(
+          service.updateVariantInventory('var-1', { stockOnHand: 10 }),
+        ).rejects.toThrow(BadRequestException);
+        expect(observability.recordInventoryAdminWrite).toHaveBeenCalledWith(
+          'expected_stock_missing',
+        );
+      });
+
+      it('does not count an unknown variant as a refused write', async () => {
+        (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(null);
+        await expect(
+          service.updateVariantInventory('invalid', {
+            stockOnHand: 10,
+            expectedStockOnHand: 0,
+          }),
+        ).rejects.toThrow(NotFoundException);
+        expect(observability.recordInventoryAdminWrite).not.toHaveBeenCalled();
       });
     });
   });

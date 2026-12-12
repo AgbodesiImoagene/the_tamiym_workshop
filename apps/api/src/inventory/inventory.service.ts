@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { ObservabilityService } from '../observability/observability.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductStatus } from '../generated/prisma/enums';
 import { UpdateInventoryDto } from './dto/update-inventory.dto';
@@ -21,6 +22,7 @@ export class InventoryService {
   constructor(
     private prisma: PrismaService,
     private readonly inventoryLowStockNotifier: InventoryLowStockNotifier,
+    private readonly observability: ObservabilityService,
   ) {}
 
   /**
@@ -88,6 +90,30 @@ export class InventoryService {
    * way round).
    */
   async updateVariantInventory(variantId: string, dto: UpdateInventoryDto) {
+    try {
+      const result = await this.saveVariantInventory(variantId, dto);
+      this.observability.recordInventoryAdminWrite('applied');
+      return result;
+    } catch (error) {
+      // Refusals that protect the counters are counted; other failures are not this metric.
+      const code = (
+        error as { getResponse?: () => { code?: string } }
+      ).getResponse?.()?.code;
+      if (code === 'STOCK_CHANGED') {
+        this.observability.recordInventoryAdminWrite('stale');
+      } else if (code === 'STOCK_BELOW_RESERVED') {
+        this.observability.recordInventoryAdminWrite('below_reserved');
+      } else if (code === 'EXPECTED_STOCK_REQUIRED') {
+        this.observability.recordInventoryAdminWrite('expected_stock_missing');
+      }
+      throw error;
+    }
+  }
+
+  private async saveVariantInventory(
+    variantId: string,
+    dto: UpdateInventoryDto,
+  ) {
     if (
       dto.stockOnHand !== undefined &&
       dto.expectedStockOnHand === undefined

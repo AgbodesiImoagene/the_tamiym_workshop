@@ -11,6 +11,18 @@ describe('ObservabilityService', () => {
     ).not.toThrow();
   });
 
+  it('records admin stock write outcomes', () => {
+    const service = new ObservabilityService();
+    for (const outcome of [
+      'applied',
+      'stale',
+      'below_reserved',
+      'expected_stock_missing',
+    ] as const) {
+      expect(() => service.recordInventoryAdminWrite(outcome)).not.toThrow();
+    }
+  });
+
   it('records payout transfer event outcomes', () => {
     const service = new ObservabilityService();
     expect(() => service.recordPayoutTransferEvent('applied')).not.toThrow();

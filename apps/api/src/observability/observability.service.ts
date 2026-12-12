@@ -104,6 +104,14 @@ export class ObservabilityService {
     },
   );
 
+  private readonly inventoryAdminWrites = this.meter.createCounter(
+    'inventory_admin_write_total',
+    {
+      description:
+        'Admin stock saves by outcome (applied, stale, below_reserved, expected_stock_missing).',
+    },
+  );
+
   private readonly payoutTransferEvents = this.meter.createCounter(
     'payout_transfer_event_total',
     {
@@ -300,6 +308,12 @@ export class ObservabilityService {
     outcome: 'applied' | 'duplicate' | 'rejected',
   ): void {
     this.inventoryMovements.add(1, { kind, outcome });
+  }
+
+  recordInventoryAdminWrite(
+    outcome: 'applied' | 'stale' | 'below_reserved' | 'expected_stock_missing',
+  ): void {
+    this.inventoryAdminWrites.add(1, { outcome });
   }
 
   recordPayoutTransferEvent(outcome: 'applied' | 'duplicate' | 'stale'): void {
