@@ -14,6 +14,8 @@ describe('ProductSurchargesService', () => {
 
   function build() {
     const prisma = {
+      $transaction: jest.fn(),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       productOptionValue: { findFirst: jest.fn() },
       productView: { findFirst: jest.fn() },
       optionValueUpcharge: {
@@ -31,7 +33,16 @@ describe('ProductSurchargesService', () => {
       },
       product: { findUnique: jest.fn() },
     };
-    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    // TTW-331: the writes run in one transaction with a lock, and the entry is written with
+    // `logStrict(input, tx)`; the shim lets the tests keep asserting on the entry itself.
+    prisma.$transaction.mockImplementation(
+      (cb: (tx: unknown) => Promise<unknown>) => cb(prisma),
+    );
+    const log = jest.fn().mockResolvedValue(undefined);
+    const audit = {
+      log,
+      logStrict: jest.fn((input: unknown) => log(input)),
+    };
     const service = new ProductSurchargesService(
       prisma as never,
       audit as never,

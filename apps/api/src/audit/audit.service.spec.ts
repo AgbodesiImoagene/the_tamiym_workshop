@@ -73,4 +73,52 @@ describe('AuditService', () => {
       }),
     });
   });
+
+  describe('logStrict (TTW-331)', () => {
+    const input = {
+      eventName: 'catalog.test.set',
+      action: AuditAction.UPDATE,
+      entityType: 'Thing',
+      entityId: 'thing-1',
+    };
+
+    it('writes the entry with the transaction client, not the plain client', async () => {
+      const tx = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      await service.logStrict(input, tx as never);
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('throws when the write fails, so the surrounding transaction rolls back', async () => {
+      const tx = {
+        auditLog: { create: jest.fn().mockRejectedValue(new Error('db down')) },
+      };
+      await expect(service.logStrict(input, tx as never)).rejects.toThrow(
+        'db down',
+      );
+    });
+
+    it('refuses the plain client: an entry must belong to the change', async () => {
+      const plain = {
+        $transaction: jest.fn(),
+        auditLog: { create: jest.fn() },
+      };
+      await expect(service.logStrict(input, plain as never)).rejects.toThrow(
+        /transaction/i,
+      );
+      expect(plain.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('still redacts secrets', async () => {
+      const tx = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      await service.logStrict(
+        { ...input, after: { password: 'x', amount: '1.00' } },
+        tx as never,
+      );
+      expect(tx.auditLog.create.mock.calls[0][0].data.after).toEqual({
+        password: '[REDACTED]',
+        amount: '1.00',
+      });
+    });
+  });
 });

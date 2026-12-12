@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { DiscountsService } from './discounts.service';
 
 describe('DiscountsService active locks', () => {
@@ -30,10 +31,13 @@ describe('DiscountsService active locks', () => {
       create: jest.Mock;
     };
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
   };
 
   beforeEach(async () => {
     prisma = {
+      // TTW-331: advisory lock taken before a discount write.
+      $executeRaw: jest.fn().mockResolvedValue(1),
       discount: {
         findUnique: jest.fn(),
         create: jest.fn(),
@@ -61,11 +65,16 @@ describe('DiscountsService active locks', () => {
     prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma),
     );
+    // TTW-331: the row is read back inside the transaction for the journal entry.
+    (prisma.discount as Record<string, unknown>).findUniqueOrThrow = jest.fn(
+      (args: unknown) => prisma.discount.findUnique(args),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DiscountsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { logStrict: jest.fn() } },
       ],
     }).compile();
     service = module.get(DiscountsService);
@@ -307,7 +316,13 @@ describe('DiscountsService reads inside its transaction (TTW-335)', () => {
     $transaction: jest.Mock;
   };
   let tx: {
-    discount: { create: jest.Mock; update: jest.Mock; findUnique: jest.Mock };
+    $executeRaw: jest.Mock;
+    discount: {
+      create: jest.Mock;
+      update: jest.Mock;
+      findUnique: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
+    };
     discountCampaign: { create: jest.Mock; deleteMany: jest.Mock };
     discountProduct: { create: jest.Mock; deleteMany: jest.Mock };
     discountVariant: { create: jest.Mock; deleteMany: jest.Mock };
@@ -327,10 +342,12 @@ describe('DiscountsService reads inside its transaction (TTW-335)', () => {
 
   beforeEach(async () => {
     tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       discount: {
         create: jest.fn().mockResolvedValue({ id: 'd1' }),
         update: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn().mockResolvedValue(saved),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(saved),
       },
       discountCampaign: { create: jest.fn(), deleteMany: jest.fn() },
       discountProduct: { create: jest.fn(), deleteMany: jest.fn() },
@@ -352,6 +369,7 @@ describe('DiscountsService reads inside its transaction (TTW-335)', () => {
       providers: [
         DiscountsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { logStrict: jest.fn() } },
       ],
     }).compile();
     service = module.get(DiscountsService);
@@ -372,8 +390,11 @@ describe('DiscountsService reads inside its transaction (TTW-335)', () => {
     const after = { ...saved, valuePercent: 20 };
     // Outside the transaction: the pre-update state only.
     prisma.discount.findUnique.mockResolvedValue(before);
-    // Inside: first the existence check after the write, then the final read.
-    tx.discount.findUnique.mockResolvedValue(after);
+    // Inside: first the row under the lock (still the old state), then the state after the write.
+    tx.discount.findUnique
+      .mockResolvedValueOnce(before)
+      .mockResolvedValue(after);
+    tx.discount.findUniqueOrThrow.mockResolvedValue(after);
 
     const result = await service.update('d1', { valuePercent: 20 });
     expect(result).toMatchObject({ valuePercent: 20 });

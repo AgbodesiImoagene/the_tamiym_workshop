@@ -4,8 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import {
+  changeMetadata,
+  lockForAudit,
+  money,
+  snapshotChanged,
+} from '../audit/audited-change';
 import { Prisma } from '../generated/prisma/client';
 import {
+  AuditAction,
   type DiscountScope,
   type DiscountStatus,
   type DiscountType,
@@ -33,9 +41,41 @@ export interface ValidateDiscountInput {
  * Enforces: one active discount per subject; for FIXED, one per (subject, currency);
  * FIXED requires currency; PERCENTAGE and FIXED cannot both be active for the same subject.
  */
+type DiscountRow = Prisma.DiscountGetPayload<{
+  include: { campaigns: true; products: true; variants: true };
+}>;
+
+/**
+ * TTW-331: the business values of a discount as written in the journal. Amounts as strings, dates
+ * as ISO strings, explicit nulls, scope lists sorted. `redeemedCount` is left out (orders change it).
+ */
+function discountSnapshot(row: DiscountRow) {
+  return {
+    code: row.code,
+    type: row.type,
+    scope: row.scope,
+    status: row.status,
+    valuePercent: row.valuePercent,
+    valueAmount: money(row.valueAmount),
+    currency: row.currency,
+    minOrderAmount: money(row.minOrderAmount),
+    startAt: row.startAt ? row.startAt.toISOString() : null,
+    endAt: row.endAt ? row.endAt.toISOString() : null,
+    maxRedemptions: row.maxRedemptions,
+    campaignIds: row.campaigns.map((c) => c.campaignId).sort(),
+    productIds: row.products.map((p) => p.productId).sort(),
+    variantIds: row.variants.map((v) => v.variantId).sort(),
+  };
+}
+
+type DiscountSnapshot = ReturnType<typeof discountSnapshot>;
+
 @Injectable()
 export class DiscountsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * Resolve subject identifiers from scope and link IDs. Used for validation.
@@ -368,6 +408,24 @@ export class DiscountsService {
         productIds,
         variantIds,
       });
+      // TTW-331: the entry is part of the creation; `after` is the row read back.
+      const created = await tx.discount.findUniqueOrThrow({
+        where: { id: discount.id },
+        include: { campaigns: true, products: true, variants: true },
+      });
+      const after = discountSnapshot(created);
+      await this.audit.logStrict(
+        {
+          eventName: 'discount.create',
+          action: AuditAction.CREATE,
+          entityType: 'Discount',
+          entityId: discount.id,
+          before: null,
+          after,
+          metadata: changeMetadata(null, after),
+        },
+        tx,
+      );
       return this.findOne(discount.id, tx);
     });
   }
@@ -429,6 +487,63 @@ export class DiscountsService {
     });
 
     return this.prisma.$transaction(async (tx) => {
+      // TTW-331: one lock per discount, then re-read the row and its scope lists inside the
+      // transaction and redo the merge there, so a concurrent edit is neither overwritten nor
+      // recorded with a wrong `before`.
+      await lockForAudit(tx, 'discount', id);
+      const current = await tx.discount.findUnique({
+        where: { id },
+        include: { campaigns: true, products: true, variants: true },
+      });
+      if (!current) {
+        throw new NotFoundException('Discount not found');
+      }
+      const before = discountSnapshot(current);
+      const mergedCampaignIds = data.campaignIds ?? before.campaignIds;
+      const mergedProductIds = data.productIds ?? before.productIds;
+      const mergedVariantIds = data.variantIds ?? before.variantIds;
+      const mergedStatus = (data.status as DiscountStatus) ?? current.status;
+      const mergedCurrency = (data.currency ??
+        current.currency) as typeof current.currency;
+      const target: DiscountSnapshot = {
+        code: data.code !== undefined ? data.code : before.code,
+        type: before.type,
+        scope: before.scope,
+        status: mergedStatus,
+        valuePercent:
+          data.valuePercent !== undefined
+            ? data.valuePercent
+            : before.valuePercent,
+        valueAmount:
+          data.valueAmount !== undefined
+            ? money(data.valueAmount)
+            : before.valueAmount,
+        currency: mergedCurrency,
+        minOrderAmount:
+          data.minOrderAmount !== undefined
+            ? money(data.minOrderAmount)
+            : before.minOrderAmount,
+        startAt:
+          data.startAt !== undefined
+            ? (data.startAt?.toISOString() ?? null)
+            : before.startAt,
+        endAt:
+          data.endAt !== undefined
+            ? (data.endAt?.toISOString() ?? null)
+            : before.endAt,
+        maxRedemptions:
+          data.maxRedemptions !== undefined
+            ? data.maxRedemptions
+            : before.maxRedemptions,
+        campaignIds: [...mergedCampaignIds].sort(),
+        productIds: [...mergedProductIds].sort(),
+        variantIds: [...mergedVariantIds].sort(),
+      };
+      if (!snapshotChanged(before, target)) {
+        // Same values re-sent by a form: no write, no entry.
+        return this.findOne(id, tx);
+      }
+
       await tx.discount.update({
         where: { id },
         data: {
@@ -443,40 +558,53 @@ export class DiscountsService {
           maxRedemptions: data.maxRedemptions,
         },
       });
-      const existingWithLinks = await tx.discount.findUnique({
-        where: { id },
-        include: { campaigns: true, products: true, variants: true },
-      });
-      if (existingWithLinks) {
-        await tx.discountCampaign.deleteMany({ where: { discountId: id } });
-        await tx.discountProduct.deleteMany({ where: { discountId: id } });
-        await tx.discountVariant.deleteMany({ where: { discountId: id } });
-        for (const campaignId of campaignIds) {
-          await tx.discountCampaign.create({
-            data: { discountId: id, campaignId },
-          });
-        }
-        for (const productId of productIds) {
-          await tx.discountProduct.create({
-            data: { discountId: id, productId },
-          });
-        }
-        for (const variantId of variantIds) {
-          await tx.discountVariant.create({
-            data: { discountId: id, variantId },
-          });
-        }
+      await tx.discountCampaign.deleteMany({ where: { discountId: id } });
+      await tx.discountProduct.deleteMany({ where: { discountId: id } });
+      await tx.discountVariant.deleteMany({ where: { discountId: id } });
+      for (const campaignId of mergedCampaignIds) {
+        await tx.discountCampaign.create({
+          data: { discountId: id, campaignId },
+        });
+      }
+      for (const productId of mergedProductIds) {
+        await tx.discountProduct.create({
+          data: { discountId: id, productId },
+        });
+      }
+      for (const variantId of mergedVariantIds) {
+        await tx.discountVariant.create({
+          data: { discountId: id, variantId },
+        });
       }
       await this.syncActiveLocks(tx, {
         discountId: id,
-        type: existing.type,
-        scope: existing.scope,
-        status,
-        currency: currency ?? null,
-        campaignIds,
-        productIds,
-        variantIds,
+        type: current.type,
+        scope: current.scope,
+        status: mergedStatus,
+        currency: mergedCurrency ?? null,
+        campaignIds: mergedCampaignIds,
+        productIds: mergedProductIds,
+        variantIds: mergedVariantIds,
       });
+      const updated = await tx.discount.findUniqueOrThrow({
+        where: { id },
+        include: { campaigns: true, products: true, variants: true },
+      });
+      const after = discountSnapshot(updated);
+      const fields = changeMetadata(before, after).changedFields as string[];
+      const statusOnly = fields.length === 1 && fields[0] === 'status';
+      await this.audit.logStrict(
+        {
+          eventName: statusOnly ? 'discount.status_change' : 'discount.update',
+          action: statusOnly ? AuditAction.STATUS_CHANGE : AuditAction.UPDATE,
+          entityType: 'Discount',
+          entityId: id,
+          before,
+          after,
+          metadata: changeMetadata(before, after),
+        },
+        tx,
+      );
       return this.findOne(id, tx);
     });
   }

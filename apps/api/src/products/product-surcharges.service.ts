@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { lockForAudit } from '../audit/audited-change';
 import { Prisma } from '../generated/prisma/client';
 import { AuditAction, CurrencyCode } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
@@ -100,25 +101,34 @@ export class ProductSurchargesService {
   ): Promise<OptionValueUpchargeView> {
     await this.assertOptionValueOwned(productId, optionId, valueId);
     const amountString = toAmountString(amount);
-    const before = await this.readOptionValueUpcharge(valueId, currency);
 
-    await this.prisma.optionValueUpcharge.upsert({
-      where: { optionValueId_currency: { optionValueId: valueId, currency } },
-      create: { optionValueId: valueId, currency, amount: amountString },
-      update: { amount: amountString },
-    });
-
-    const after: AmountSnapshot = { currency, amount: amountString };
-    await this.audit.log({
-      eventName: 'catalog.option_value_upcharge.set',
-      action: before ? AuditAction.UPDATE : AuditAction.CREATE,
-      entityType: 'OptionValueUpcharge',
-      entityId: valueId,
-      targetType: 'Product',
-      targetId: productId,
-      before,
-      after,
-      metadata: { optionId },
+    // TTW-331: the write and its journal entry are one transaction, under a lock on the product's
+    // surcharges, so a failed entry means no change and the entries form a chain.
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'product_surcharge', productId);
+      const before = await this.readOptionValueUpcharge(valueId, currency, tx);
+      // Same amount again: nothing to write, nothing to record.
+      if (before && before.amount === amountString) return;
+      await tx.optionValueUpcharge.upsert({
+        where: { optionValueId_currency: { optionValueId: valueId, currency } },
+        create: { optionValueId: valueId, currency, amount: amountString },
+        update: { amount: amountString },
+      });
+      const after: AmountSnapshot = { currency, amount: amountString };
+      await this.audit.logStrict(
+        {
+          eventName: 'catalog.option_value_upcharge.set',
+          action: before ? AuditAction.UPDATE : AuditAction.CREATE,
+          entityType: 'OptionValueUpcharge',
+          entityId: valueId,
+          targetType: 'Product',
+          targetId: productId,
+          before,
+          after,
+          metadata: { optionId },
+        },
+        tx,
+      );
     });
     return { optionId, valueId, currency, amount: amountString };
   }
@@ -130,23 +140,29 @@ export class ProductSurchargesService {
     currency: CurrencyCode,
   ): Promise<void> {
     await this.assertOptionValueOwned(productId, optionId, valueId);
-    const before = await this.readOptionValueUpcharge(valueId, currency);
-    const { count } = await this.prisma.optionValueUpcharge.deleteMany({
-      where: { optionValueId: valueId, currency },
-    });
-    if (before && count > 0) {
-      await this.audit.log({
-        eventName: 'catalog.option_value_upcharge.delete',
-        action: AuditAction.DELETE,
-        entityType: 'OptionValueUpcharge',
-        entityId: valueId,
-        targetType: 'Product',
-        targetId: productId,
-        before,
-        after: null,
-        metadata: { optionId },
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'product_surcharge', productId);
+      const before = await this.readOptionValueUpcharge(valueId, currency, tx);
+      const { count } = await tx.optionValueUpcharge.deleteMany({
+        where: { optionValueId: valueId, currency },
       });
-    }
+      if (before && count > 0) {
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.option_value_upcharge.delete',
+            action: AuditAction.DELETE,
+            entityType: 'OptionValueUpcharge',
+            entityId: valueId,
+            targetType: 'Product',
+            targetId: productId,
+            before,
+            after: null,
+            metadata: { optionId },
+          },
+          tx,
+        );
+      }
+    });
   }
 
   async setViewSurcharge(
@@ -157,7 +173,6 @@ export class ProductSurchargesService {
   ): Promise<ViewSurchargeView> {
     await this.assertViewOwned(productId, viewId);
     const amountString = toAmountString(amount);
-    const before = await this.readViewSurcharge(productId, viewId, currency);
     const where = {
       productId,
       productViewId: viewId,
@@ -165,42 +180,54 @@ export class ProductSurchargesService {
       variantId: null,
     };
 
-    const updated = await this.prisma.productViewPricing.updateMany({
-      where,
-      data: { surchargeAmount: amountString },
-    });
-    if (updated.count === 0) {
-      try {
-        await this.prisma.productViewPricing.create({
-          data: {
-            productId,
-            productViewId: viewId,
-            variantId: null,
-            currency,
-            surchargeAmount: amountString,
-          },
-        });
-      } catch (error) {
-        // A concurrent write created the row between our update and insert:
-        // the partial unique index refused ours, so update the winner's row.
-        if (!this.isUniqueViolation(error)) throw error;
-        await this.prisma.productViewPricing.updateMany({
-          where,
-          data: { surchargeAmount: amountString },
-        });
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'product_surcharge', productId);
+      const before = await this.readViewSurcharge(
+        productId,
+        viewId,
+        currency,
+        tx,
+      );
+      if (before && before.amount === amountString) return;
+      const updated = await tx.productViewPricing.updateMany({
+        where,
+        data: { surchargeAmount: amountString },
+      });
+      if (updated.count === 0) {
+        try {
+          await tx.productViewPricing.create({
+            data: {
+              productId,
+              productViewId: viewId,
+              variantId: null,
+              currency,
+              surchargeAmount: amountString,
+            },
+          });
+        } catch (error) {
+          // The lock above keeps two admins apart, so this race can only come from another writer
+          // of the table: the partial unique index refused ours, so update the winner's row.
+          if (!this.isUniqueViolation(error)) throw error;
+          await tx.productViewPricing.updateMany({
+            where,
+            data: { surchargeAmount: amountString },
+          });
+        }
       }
-    }
-
-    const after: AmountSnapshot = { currency, amount: amountString };
-    await this.audit.log({
-      eventName: 'catalog.view_surcharge.set',
-      action: before ? AuditAction.UPDATE : AuditAction.CREATE,
-      entityType: 'ProductViewPricing',
-      entityId: viewId,
-      targetType: 'Product',
-      targetId: productId,
-      before,
-      after,
+      const after: AmountSnapshot = { currency, amount: amountString };
+      await this.audit.logStrict(
+        {
+          eventName: 'catalog.view_surcharge.set',
+          action: before ? AuditAction.UPDATE : AuditAction.CREATE,
+          entityType: 'ProductViewPricing',
+          entityId: viewId,
+          targetType: 'Product',
+          targetId: productId,
+          before,
+          after,
+        },
+        tx,
+      );
     });
     return { viewId, currency, amount: amountString };
   }
@@ -211,27 +238,38 @@ export class ProductSurchargesService {
     currency: CurrencyCode,
   ): Promise<void> {
     await this.assertViewOwned(productId, viewId);
-    const before = await this.readViewSurcharge(productId, viewId, currency);
-    const { count } = await this.prisma.productViewPricing.deleteMany({
-      where: {
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'product_surcharge', productId);
+      const before = await this.readViewSurcharge(
         productId,
-        productViewId: viewId,
+        viewId,
         currency,
-        variantId: null,
-      },
-    });
-    if (before && count > 0) {
-      await this.audit.log({
-        eventName: 'catalog.view_surcharge.delete',
-        action: AuditAction.DELETE,
-        entityType: 'ProductViewPricing',
-        entityId: viewId,
-        targetType: 'Product',
-        targetId: productId,
-        before,
-        after: null,
+        tx,
+      );
+      const { count } = await tx.productViewPricing.deleteMany({
+        where: {
+          productId,
+          productViewId: viewId,
+          currency,
+          variantId: null,
+        },
       });
-    }
+      if (before && count > 0) {
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.view_surcharge.delete',
+            action: AuditAction.DELETE,
+            entityType: 'ProductViewPricing',
+            entityId: viewId,
+            targetType: 'Product',
+            targetId: productId,
+            before,
+            after: null,
+          },
+          tx,
+        );
+      }
+    });
   }
 
   private async assertOptionValueOwned(
@@ -264,8 +302,9 @@ export class ProductSurchargesService {
   private async readOptionValueUpcharge(
     valueId: string,
     currency: CurrencyCode,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<AmountSnapshot> {
-    const row = await this.prisma.optionValueUpcharge.findUnique({
+    const row = await db.optionValueUpcharge.findUnique({
       where: { optionValueId_currency: { optionValueId: valueId, currency } },
       select: { amount: true },
     });
@@ -276,8 +315,9 @@ export class ProductSurchargesService {
     productId: string,
     viewId: string,
     currency: CurrencyCode,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<AmountSnapshot> {
-    const row = await this.prisma.productViewPricing.findFirst({
+    const row = await db.productViewPricing.findFirst({
       where: {
         productId,
         productViewId: viewId,

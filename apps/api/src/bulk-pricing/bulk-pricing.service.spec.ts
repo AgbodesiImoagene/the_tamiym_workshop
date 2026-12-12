@@ -2,11 +2,14 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { BulkPricingService } from './bulk-pricing.service';
 
 describe('BulkPricingService', () => {
   let service: BulkPricingService;
   let prisma: {
+    $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     productVariant: { findFirst: jest.Mock };
     bulkPricing: {
       findMany: jest.Mock;
@@ -19,6 +22,11 @@ describe('BulkPricingService', () => {
 
   beforeEach(async () => {
     prisma = {
+      // TTW-331: tier writes run in a transaction with a lock and a journal entry.
+      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
+        cb(prisma),
+      ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       productVariant: {
         findFirst: jest.fn().mockResolvedValue({ id: 'v1' }),
       },
@@ -34,6 +42,7 @@ describe('BulkPricingService', () => {
       providers: [
         BulkPricingService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { logStrict: jest.fn() } },
       ],
     }).compile();
     service = module.get(BulkPricingService);
@@ -155,7 +164,8 @@ describe('BulkPricingService', () => {
 
 describe('BulkPricingService Prisma error passthrough', () => {
   it('rethrows non-exclusion errors', async () => {
-    const prisma = {
+    const prisma: Record<string, unknown> = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       bulkPricing: {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockRejectedValue(
@@ -169,10 +179,14 @@ describe('BulkPricingService Prisma error passthrough', () => {
         delete: jest.fn(),
       },
     };
+    prisma.$transaction = jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
+      cb(prisma),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BulkPricingService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { logStrict: jest.fn() } },
       ],
     }).compile();
     const service = module.get(BulkPricingService);

@@ -26,41 +26,70 @@ export class AuditService {
     input: AuditLogInput,
     db: AuditDbClient = this.prisma,
   ): Promise<void> {
-    const context = getRequestContext();
-    const traceId =
-      input.traceId ?? trace.getActiveSpan()?.spanContext().traceId ?? null;
-    const source = input.source ?? this.resolveSource(context?.source);
-
     try {
-      await db.auditLog.create({
-        data: {
-          actorUserId: input.actorUserId ?? context?.actorUserId ?? null,
-          actorRole: input.actorRole ?? this.asUserRole(context?.actorRole),
-          eventName: input.eventName,
-          action: input.action,
-          outcome: input.outcome ?? AuditOutcome.SUCCESS,
-          source,
-          requestId: input.requestId ?? context?.requestId ?? null,
-          traceId,
-          ipAddress: input.ipAddress ?? context?.ipAddress ?? null,
-          userAgent: input.userAgent ?? context?.userAgent ?? null,
-          entityType: input.entityType,
-          entityId: input.entityId,
-          targetType: input.targetType ?? null,
-          targetId: input.targetId ?? null,
-          before: this.toJsonValue(input.before),
-          after: this.toJsonValue(input.after),
-          metadata: this.toJsonValue(input.metadata),
-          note: input.note ?? null,
-          occurredAt: input.occurredAt ?? new Date(),
-        },
-      });
+      await this.write(input, db);
     } catch (err) {
       this.logger.error(
         `AuditService.log failed for event=${input.eventName} entity=${input.entityType}:${input.entityId} — ${err instanceof Error ? err.message : String(err)}`,
       );
       // Intentionally not re-thrown: audit failures must not abort business logic.
     }
+  }
+
+  /**
+   * TTW-331: write an audit entry that belongs to a change. Same body as `log`, but a failure is
+   * thrown, so the transaction around the change rolls back: no change without its entry. It
+   * requires the transaction client (the plain client would write the entry on its own, outside
+   * the change). Existing callers of `log` keep their best-effort behaviour.
+   */
+  async logStrict(
+    input: AuditLogInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    if ('$transaction' in (tx as object)) {
+      throw new Error(
+        'AuditService.logStrict needs the transaction client of the change, not the plain client',
+      );
+    }
+    try {
+      await this.write(input, tx);
+    } catch (err) {
+      this.logger.error(
+        `AuditService.logStrict failed for event=${input.eventName} entity=${input.entityType}:${input.entityId} — ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw err;
+    }
+  }
+
+  private async write(input: AuditLogInput, db: AuditDbClient): Promise<void> {
+    const context = getRequestContext();
+    const traceId =
+      input.traceId ?? trace.getActiveSpan()?.spanContext().traceId ?? null;
+    const source = input.source ?? this.resolveSource(context?.source);
+
+    await db.auditLog.create({
+      data: {
+        actorUserId: input.actorUserId ?? context?.actorUserId ?? null,
+        actorRole: input.actorRole ?? this.asUserRole(context?.actorRole),
+        eventName: input.eventName,
+        action: input.action,
+        outcome: input.outcome ?? AuditOutcome.SUCCESS,
+        source,
+        requestId: input.requestId ?? context?.requestId ?? null,
+        traceId,
+        ipAddress: input.ipAddress ?? context?.ipAddress ?? null,
+        userAgent: input.userAgent ?? context?.userAgent ?? null,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        targetType: input.targetType ?? null,
+        targetId: input.targetId ?? null,
+        before: this.toJsonValue(input.before),
+        after: this.toJsonValue(input.after),
+        metadata: this.toJsonValue(input.metadata),
+        note: input.note ?? null,
+        occurredAt: input.occurredAt ?? new Date(),
+      },
+    });
   }
 
   private resolveSource(source?: string | null): AuditSource {

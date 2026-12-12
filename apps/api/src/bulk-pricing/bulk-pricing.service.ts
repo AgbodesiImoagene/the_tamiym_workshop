@@ -4,6 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import {
+  changeMetadata,
+  lockForAudit,
+  money,
+  snapshotChanged,
+} from '../audit/audited-change';
+import { Prisma } from '../generated/prisma/client';
+import { AuditAction } from '../generated/prisma/enums';
 
 const VARIANT_NOT_OWNED = 'Variant does not belong to this product.';
 
@@ -39,9 +48,29 @@ function mapBulkConstraintError(err: unknown): never {
   throw err;
 }
 
+/** TTW-331: the business values of a tier, as written in the journal. */
+function tierSnapshot(row: {
+  minQuantity: number;
+  maxQuantity: number | null;
+  currency: string;
+  pricePerUnit: Prisma.Decimal;
+  variantId: string | null;
+}) {
+  return {
+    minQuantity: row.minQuantity,
+    maxQuantity: row.maxQuantity,
+    currency: row.currency,
+    pricePerUnit: money(row.pricePerUnit),
+    variantId: row.variantId,
+  };
+}
+
 @Injectable()
 export class BulkPricingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * Asserts that adding or updating a tier with the given scope and quantity range
@@ -54,6 +83,7 @@ export class BulkPricingService {
     minQuantity: number,
     maxQuantity: number | null,
     excludeId?: string,
+    db: Pick<PrismaService, 'bulkPricing'> = this.prisma,
   ): Promise<void> {
     if (minQuantity < 1) {
       throw new BadRequestException('minQuantity must be at least 1.');
@@ -64,7 +94,7 @@ export class BulkPricingService {
       );
     }
 
-    const existing = await this.prisma.bulkPricing.findMany({
+    const existing = await db.bulkPricing.findMany({
       where: {
         productId,
         variantId: variantId ?? null,
@@ -121,27 +151,49 @@ export class BulkPricingService {
     if (data.variantId != null) {
       await this.assertVariantOfProduct(data.productId, data.variantId);
     }
-    await this.assertNoOverlap(
-      data.productId,
-      data.variantId ?? null,
-      data.currency,
-      data.minQuantity,
-      data.maxQuantity ?? null,
-    );
-    try {
-      return await this.prisma.bulkPricing.create({
-        data: {
-          productId: data.productId,
-          variantId: data.variantId ?? null,
-          currency: data.currency as 'NGN',
-          minQuantity: data.minQuantity,
-          maxQuantity: data.maxQuantity ?? null,
-          pricePerUnit: data.pricePerUnit,
-        },
-      });
-    } catch (err: unknown) {
-      mapBulkConstraintError(err);
-    }
+    // TTW-331: the tier and its journal entry are one transaction, under a lock on the product's
+    // tiers (the overlap check and the write must not interleave with another admin's).
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'bulk_pricing', data.productId);
+      await this.assertNoOverlap(
+        data.productId,
+        data.variantId ?? null,
+        data.currency,
+        data.minQuantity,
+        data.maxQuantity ?? null,
+        undefined,
+        tx,
+      );
+      try {
+        const row = await tx.bulkPricing.create({
+          data: {
+            productId: data.productId,
+            variantId: data.variantId ?? null,
+            currency: data.currency as 'NGN',
+            minQuantity: data.minQuantity,
+            maxQuantity: data.maxQuantity ?? null,
+            pricePerUnit: data.pricePerUnit,
+          },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.bulk_tier.create',
+            action: AuditAction.CREATE,
+            entityType: 'BulkPricing',
+            entityId: row.id,
+            targetType: 'Product',
+            targetId: data.productId,
+            before: null,
+            after: tierSnapshot(row),
+            metadata: changeMetadata(null, tierSnapshot(row)),
+          },
+          tx,
+        );
+        return row;
+      } catch (err: unknown) {
+        mapBulkConstraintError(err);
+      }
+    });
   }
 
   async update(
@@ -152,44 +204,106 @@ export class BulkPricingService {
       pricePerUnit?: number;
     },
   ) {
-    const existing = await this.prisma.bulkPricing.findUnique({
+    const found = await this.prisma.bulkPricing.findUnique({
       where: { id },
+      select: { productId: true },
     });
-    if (!existing) {
+    if (!found) {
       throw new NotFoundException('Bulk pricing tier not found');
     }
-    const minQuantity = data.minQuantity ?? existing.minQuantity;
-    const maxQuantity =
-      data.maxQuantity !== undefined ? data.maxQuantity : existing.maxQuantity;
-    await this.assertNoOverlap(
-      existing.productId,
-      existing.variantId,
-      existing.currency,
-      minQuantity,
-      maxQuantity,
-      id,
-    );
-    try {
-      return await this.prisma.bulkPricing.update({
-        where: { id },
-        data: {
-          minQuantity: data.minQuantity,
-          maxQuantity: data.maxQuantity,
-          pricePerUnit: data.pricePerUnit,
-        },
-      });
-    } catch (err: unknown) {
-      mapBulkConstraintError(err);
-    }
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'bulk_pricing', found.productId);
+      const existing = await tx.bulkPricing.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException('Bulk pricing tier not found');
+      }
+      const minQuantity = data.minQuantity ?? existing.minQuantity;
+      const maxQuantity =
+        data.maxQuantity !== undefined
+          ? data.maxQuantity
+          : existing.maxQuantity;
+      const before = tierSnapshot(existing);
+      const target = {
+        ...before,
+        minQuantity,
+        maxQuantity,
+        pricePerUnit:
+          data.pricePerUnit !== undefined
+            ? money(data.pricePerUnit)
+            : before.pricePerUnit,
+      };
+      if (!snapshotChanged(before, target)) {
+        return existing;
+      }
+      await this.assertNoOverlap(
+        existing.productId,
+        existing.variantId,
+        existing.currency,
+        minQuantity,
+        maxQuantity,
+        id,
+        tx,
+      );
+      try {
+        const row = await tx.bulkPricing.update({
+          where: { id },
+          data: {
+            minQuantity: data.minQuantity,
+            maxQuantity: data.maxQuantity,
+            pricePerUnit: data.pricePerUnit,
+          },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.bulk_tier.update',
+            action: AuditAction.UPDATE,
+            entityType: 'BulkPricing',
+            entityId: row.id,
+            targetType: 'Product',
+            targetId: row.productId,
+            before,
+            after: tierSnapshot(row),
+            metadata: changeMetadata(before, tierSnapshot(row)),
+          },
+          tx,
+        );
+        return row;
+      } catch (err: unknown) {
+        mapBulkConstraintError(err);
+      }
+    });
   }
 
   async remove(id: string) {
-    const existing = await this.prisma.bulkPricing.findUnique({
+    const found = await this.prisma.bulkPricing.findUnique({
       where: { id },
+      select: { productId: true },
     });
-    if (!existing) {
+    if (!found) {
       throw new NotFoundException('Bulk pricing tier not found');
     }
-    return this.prisma.bulkPricing.delete({ where: { id } });
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'bulk_pricing', found.productId);
+      const existing = await tx.bulkPricing.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException('Bulk pricing tier not found');
+      }
+      const row = await tx.bulkPricing.delete({ where: { id } });
+      await this.audit.logStrict(
+        {
+          eventName: 'catalog.bulk_tier.delete',
+          action: AuditAction.DELETE,
+          entityType: 'BulkPricing',
+          entityId: existing.id,
+          targetType: 'Product',
+          targetId: existing.productId,
+          before: tierSnapshot(existing),
+          after: null,
+          metadata: changeMetadata(tierSnapshot(existing), null),
+        },
+        tx,
+      );
+      return row;
+    });
   }
 }

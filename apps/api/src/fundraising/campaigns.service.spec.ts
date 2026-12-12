@@ -137,6 +137,8 @@ describe('CampaignsService', () => {
       create: jest.fn(),
       update: jest.fn(),
       deleteMany: jest.fn(),
+      // TTW-331: the removed prices are read for the journal entry.
+      findMany: jest.fn().mockResolvedValue([]),
     };
     const mockPricingService = {
       getMinCampaignProductPrice: jest.fn().mockResolvedValue(0),
@@ -145,6 +147,7 @@ describe('CampaignsService', () => {
     };
     const mockAuditService = {
       log: jest.fn().mockResolvedValue(undefined),
+      logStrict: jest.fn().mockResolvedValue(undefined),
     };
     const mockModerationService = {
       moderate: jest.fn().mockResolvedValue(APPROVED_RESULT),

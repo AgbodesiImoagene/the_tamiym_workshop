@@ -7,6 +7,12 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  changeMetadata,
+  lockForAudit,
+  money,
+  snapshotChanged,
+} from '../audit/audited-change';
+import {
   assertColorMetadata,
   isColorOptionCode,
   normalizeOptionCode,
@@ -76,6 +82,46 @@ type UploadedImageFile = {
   buffer: Buffer;
   mimetype: string;
   originalname?: string;
+};
+
+/** TTW-331: the business values of a price, as written in the journal (amounts as strings). */
+function priceSnapshot(row: {
+  currency: string;
+  amount: Prisma.Decimal;
+  compareAt: Prisma.Decimal | null;
+}) {
+  return {
+    currency: row.currency,
+    amount: money(row.amount),
+    compareAt: money(row.compareAt),
+  };
+}
+
+/** TTW-331: what a deleted variant took with it, as written in the journal. */
+type VariantCascade = {
+  sku: string;
+  name: string;
+  isAvailable: boolean;
+  prices: ReturnType<typeof priceSnapshot>[];
+  bulkTiers: Array<{
+    minQuantity: number;
+    maxQuantity: number | null;
+    currency: string;
+    pricePerUnit: string | null;
+  }>;
+  stock: {
+    stockOnHand: number;
+    reserved: number;
+    lowStockThreshold: number;
+    trackInventory: boolean;
+  } | null;
+  discountIds: string[];
+  viewPrices: Array<{
+    productViewId: string;
+    currency: string;
+    surchargeAmount: string | null;
+  }>;
+  organizerPricingRules: number;
 };
 
 const SECOND_COLOR_OPTION = 'This product already has a color option';
@@ -828,8 +874,71 @@ export class ProductsService {
       );
     }
 
-    return this.prisma.product.delete({
-      where: { id },
+    // TTW-331: the deletion and its journal entry (the product, its prices, tiers, surcharges and
+    // every variant with its own data) are one transaction.
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'bulk_pricing', id);
+      await lockForAudit(tx, 'product_price', id);
+      const [prices, tiers, upcharges, viewSurcharges, variants] =
+        await Promise.all([
+          tx.productPrice.findMany({
+            where: { productId: id },
+            orderBy: { currency: 'asc' },
+          }),
+          tx.bulkPricing.findMany({
+            where: { productId: id, variantId: null },
+            orderBy: [{ currency: 'asc' }, { minQuantity: 'asc' }],
+          }),
+          tx.optionValueUpcharge.findMany({
+            where: { optionValue: { option: { productId: id } } },
+            orderBy: [{ optionValueId: 'asc' }, { currency: 'asc' }],
+          }),
+          tx.productViewPricing.findMany({
+            where: { productId: id, variantId: null },
+          }),
+          tx.productVariant.findMany({
+            where: { productId: id },
+            select: { id: true },
+            orderBy: { sku: 'asc' },
+          }),
+        ]);
+      const cascades = await this.loadVariantCascade(
+        tx,
+        variants.map((v) => v.id),
+      );
+      const deleted = await tx.product.delete({ where: { id } });
+      await this.logCascadeDelete(tx, {
+        entityType: 'Product',
+        entityId: id,
+        productId: null,
+        before: {
+          name: product.name,
+          slug: product.slug,
+          prices: prices.map((p) => priceSnapshot(p)),
+          bulkTiers: tiers.map((t) => ({
+            minQuantity: t.minQuantity,
+            maxQuantity: t.maxQuantity,
+            currency: t.currency,
+            pricePerUnit: money(t.pricePerUnit),
+          })),
+          upcharges: upcharges.map((u) => ({
+            optionValueId: u.optionValueId,
+            currency: u.currency,
+            amount: money(u.amount),
+          })),
+          viewSurcharges: viewSurcharges.map((v) => ({
+            productViewId: v.productViewId,
+            currency: v.currency,
+            surchargeAmount: money(v.surchargeAmount),
+          })),
+          variants: variants.map((v) => ({
+            id: v.id,
+            ...(cascades.get(v.id) as VariantCascade),
+          })),
+        },
+        metadata: { cause: 'product deleted' },
+      });
+      return deleted;
     });
   }
 
@@ -887,23 +996,57 @@ export class ProductsService {
         );
       }
     }
-    return this.prisma.productVariant.update({
-      where: { id: variantId },
-      data: {
-        ...(dto.name && { name: dto.name }),
-        ...(dto.sku && { sku: dto.sku }),
-        ...(dto.isAvailable !== undefined && { isAvailable: dto.isAvailable }),
-        ...(dto.weightGrams !== undefined && { weightGrams: dto.weightGrams }),
-        ...(dto.packageLengthMm !== undefined && {
-          packageLengthMm: dto.packageLengthMm,
-        }),
-        ...(dto.packageWidthMm !== undefined && {
-          packageWidthMm: dto.packageWidthMm,
-        }),
-        ...(dto.packageHeightMm !== undefined && {
-          packageHeightMm: dto.packageHeightMm,
-        }),
-      },
+    // TTW-331: showing or hiding a variant is a journal entry, written in the same transaction,
+    // under the same lock as the stock form (key = the variant), so the chain has no hole.
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'inventory', variantId);
+      const current = await tx.productVariant.findUnique({
+        where: { id: variantId },
+        select: { isAvailable: true },
+      });
+      const updated = await tx.productVariant.update({
+        where: { id: variantId },
+        data: {
+          ...(dto.name && { name: dto.name }),
+          ...(dto.sku && { sku: dto.sku }),
+          ...(dto.isAvailable !== undefined && {
+            isAvailable: dto.isAvailable,
+          }),
+          ...(dto.weightGrams !== undefined && {
+            weightGrams: dto.weightGrams,
+          }),
+          ...(dto.packageLengthMm !== undefined && {
+            packageLengthMm: dto.packageLengthMm,
+          }),
+          ...(dto.packageWidthMm !== undefined && {
+            packageWidthMm: dto.packageWidthMm,
+          }),
+          ...(dto.packageHeightMm !== undefined && {
+            packageHeightMm: dto.packageHeightMm,
+          }),
+        },
+      });
+      if (current && current.isAvailable !== updated.isAvailable) {
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.variant.availability',
+            action: AuditAction.UPDATE,
+            entityType: 'ProductVariant',
+            entityId: variantId,
+            targetType: 'Product',
+            targetId: updated.productId,
+            before: { isAvailable: current.isAvailable },
+            after: { isAvailable: updated.isAvailable },
+            metadata: changeMetadata(
+              { isAvailable: current.isAvailable },
+              { isAvailable: updated.isAvailable },
+              { sku: updated.sku },
+            ),
+          },
+          tx,
+        );
+      }
+      return updated;
     });
   }
 
@@ -1068,8 +1211,27 @@ export class ProductsService {
     if (variant.orderItems.length > 0) {
       throw new BadRequestException('Variant has orders and cannot be deleted');
     }
-    return this.prisma.productVariant.delete({
-      where: { id: variantId },
+    // TTW-331: the deletion and its journal entry (with what went with the variant) are one
+    // transaction, under the locks of the variant's prices and stock.
+    return this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'inventory', variantId);
+      await lockForAudit(tx, 'variant_price', variantId);
+      const cascade = (await this.loadVariantCascade(tx, [variantId])).get(
+        variantId,
+      );
+      const deleted = await tx.productVariant.delete({
+        where: { id: variantId },
+      });
+      if (cascade) {
+        await this.logCascadeDelete(tx, {
+          entityType: 'ProductVariant',
+          entityId: variantId,
+          productId: deleted.productId,
+          before: { ...cascade },
+          metadata: { cause: 'variant deleted' },
+        });
+      }
+      return deleted;
     });
   }
 
@@ -1192,7 +1354,28 @@ export class ProductsService {
         return this.loadOptionLevelData(tx, { optionId });
       },
       mutate: async (tx) => {
+        const option = await tx.productOption.findUniqueOrThrow({
+          where: { id: optionId },
+        });
+        const lost = await this.loadOptionLevelData(tx, { optionId });
         await tx.productOption.delete({ where: { id: optionId } });
+        if (lost.upcharges.length > 0 || lost.templateEffectIds.length > 0) {
+          await this.logCascadeDelete(tx, {
+            entityType: 'ProductOption',
+            entityId: optionId,
+            productId,
+            before: {
+              code: option.code,
+              name: option.name,
+              upcharges: lost.upcharges.map((u) => ({
+                ...u,
+                amount: money(u.amount),
+              })),
+              templateEffects: lost.templateEffectIds.length,
+            },
+            metadata: { cause: 'option deleted' },
+          });
+        }
       },
     });
   }
@@ -1301,7 +1484,28 @@ export class ProductsService {
         return this.loadOptionLevelData(tx, { valueId });
       },
       mutate: async (tx) => {
+        const value = await tx.productOptionValue.findUniqueOrThrow({
+          where: { id: valueId },
+        });
+        const lost = await this.loadOptionLevelData(tx, { valueId });
         await tx.productOptionValue.delete({ where: { id: valueId } });
+        if (lost.upcharges.length > 0 || lost.templateEffectIds.length > 0) {
+          await this.logCascadeDelete(tx, {
+            entityType: 'ProductOptionValue',
+            entityId: valueId,
+            productId,
+            before: {
+              valueCode: value.valueCode,
+              displayName: value.displayName,
+              upcharges: lost.upcharges.map((u) => ({
+                ...u,
+                amount: money(u.amount),
+              })),
+              templateEffects: lost.templateEffectIds.length,
+            },
+            metadata: { cause: 'option value deleted' },
+          });
+        }
       },
     });
   }
@@ -1788,60 +1992,165 @@ export class ProductsService {
   }
 
   /**
-   * Create or update product price (admin)
+   * Create or update product price (admin).
+   *
+   * TTW-331: one journal entry per real change, in the same transaction, under a lock on the
+   * product's prices so the entries form a chain. A save that changes nothing writes nothing.
    */
   async upsertProductPrice(productId: string, dto: CreateProductPriceDto) {
     await this.assertProductExists(productId);
-    return this.prisma.productPrice.upsert({
-      where: { productId_currency: { productId, currency: dto.currency } },
-      create: {
-        productId,
-        currency: dto.currency,
-        amount: dto.amount,
-        compareAt: dto.compareAt,
-      },
-      update: {
-        amount: dto.amount,
-        compareAt: dto.compareAt,
-      },
-    });
+    return this.runPriceWrite(async () =>
+      this.prisma.$transaction(async (tx) => {
+        await lockForAudit(tx, 'product_price', productId);
+        const existing = await tx.productPrice.findUnique({
+          where: {
+            productId_currency: { productId, currency: dto.currency },
+          },
+        });
+        const before = existing ? priceSnapshot(existing) : null;
+        if (
+          existing &&
+          before &&
+          !snapshotChanged(before, {
+            currency: dto.currency,
+            amount: money(dto.amount),
+            compareAt:
+              dto.compareAt === undefined
+                ? before.compareAt
+                : money(dto.compareAt),
+          })
+        ) {
+          return existing;
+        }
+        const row = await tx.productPrice.upsert({
+          where: {
+            productId_currency: { productId, currency: dto.currency },
+          },
+          create: {
+            productId,
+            currency: dto.currency,
+            amount: dto.amount,
+            compareAt: dto.compareAt,
+          },
+          update: { amount: dto.amount, compareAt: dto.compareAt },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.product_price.set',
+            action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
+            entityType: 'ProductPrice',
+            entityId: row.id,
+            targetType: 'Product',
+            targetId: productId,
+            before,
+            after: priceSnapshot(row),
+            metadata: changeMetadata(before, priceSnapshot(row)),
+          },
+          tx,
+        );
+        return row;
+      }),
+    );
   }
 
   /**
-   * Update product price (admin)
+   * Update product price (admin). TTW-331: journal entry in the same transaction.
    */
   async updateProductPrice(priceId: string, dto: UpdateProductPriceDto) {
-    const price = await this.prisma.productPrice.findUnique({
+    const found = await this.prisma.productPrice.findUnique({
       where: { id: priceId },
+      select: { productId: true },
     });
-    if (!price) {
+    if (!found) {
       throw new NotFoundException('Product price not found');
     }
-    return this.prisma.productPrice.update({
-      where: { id: priceId },
-      data: {
-        ...(dto.currency && { currency: dto.currency }),
-        ...(dto.amount !== undefined && { amount: dto.amount }),
-        ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
-      },
-    });
+    return this.runPriceWrite(async () =>
+      this.prisma.$transaction(async (tx) => {
+        await lockForAudit(tx, 'product_price', found.productId);
+        const price = await tx.productPrice.findUnique({
+          where: { id: priceId },
+        });
+        if (!price) {
+          throw new NotFoundException('Product price not found');
+        }
+        const before = priceSnapshot(price);
+        const target = {
+          currency: dto.currency ?? price.currency,
+          amount: dto.amount !== undefined ? money(dto.amount) : before.amount,
+          compareAt:
+            dto.compareAt !== undefined
+              ? money(dto.compareAt)
+              : before.compareAt,
+        };
+        if (!snapshotChanged(before, target)) {
+          return price;
+        }
+        const row = await tx.productPrice.update({
+          where: { id: priceId },
+          data: {
+            ...(dto.currency && { currency: dto.currency }),
+            ...(dto.amount !== undefined && { amount: dto.amount }),
+            ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
+          },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.product_price.update',
+            action: AuditAction.UPDATE,
+            entityType: 'ProductPrice',
+            entityId: row.id,
+            targetType: 'Product',
+            targetId: found.productId,
+            before,
+            after: priceSnapshot(row),
+            metadata: changeMetadata(before, priceSnapshot(row)),
+          },
+          tx,
+        );
+        return row;
+      }),
+    );
   }
 
   /**
-   * Delete product price (admin)
+   * Delete product price (admin). TTW-331: journal entry in the same transaction.
    */
   async deleteProductPrice(priceId: string) {
-    const price = await this.prisma.productPrice.findUnique({
+    const found = await this.prisma.productPrice.findUnique({
       where: { id: priceId },
+      select: { productId: true },
     });
-    if (!price) {
+    if (!found) {
       throw new NotFoundException('Product price not found');
     }
-    await this.prisma.productPrice.delete({ where: { id: priceId } });
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'product_price', found.productId);
+      const price = await tx.productPrice.findUnique({
+        where: { id: priceId },
+      });
+      if (!price) {
+        throw new NotFoundException('Product price not found');
+      }
+      await tx.productPrice.delete({ where: { id: priceId } });
+      await this.audit.logStrict(
+        {
+          eventName: 'catalog.product_price.delete',
+          action: AuditAction.DELETE,
+          entityType: 'ProductPrice',
+          entityId: price.id,
+          targetType: 'Product',
+          targetId: found.productId,
+          before: priceSnapshot(price),
+          after: null,
+          metadata: changeMetadata(priceSnapshot(price), null),
+        },
+        tx,
+      );
+    });
   }
 
   /**
-   * Create or update variant price (admin)
+   * Create or update variant price (admin). TTW-331: journal entry in the same transaction.
    */
   async upsertVariantPrice(variantId: string, dto: CreateVariantPriceDto) {
     const variant = await this.prisma.productVariant.findUnique({
@@ -1850,52 +2159,182 @@ export class ProductsService {
     if (!variant) {
       throw new NotFoundException('Variant not found');
     }
-    return this.prisma.variantPrice.upsert({
-      where: { variantId_currency: { variantId, currency: dto.currency } },
-      create: {
-        variantId,
-        currency: dto.currency,
-        amount: dto.amount,
-        compareAt: dto.compareAt,
-      },
-      update: {
-        amount: dto.amount,
-        compareAt: dto.compareAt,
-      },
-    });
+    return this.runPriceWrite(async () =>
+      this.prisma.$transaction(async (tx) => {
+        await lockForAudit(tx, 'variant_price', variantId);
+        const existing = await tx.variantPrice.findUnique({
+          where: { variantId_currency: { variantId, currency: dto.currency } },
+        });
+        const before = existing ? priceSnapshot(existing) : null;
+        if (
+          existing &&
+          before &&
+          !snapshotChanged(before, {
+            currency: dto.currency,
+            amount: money(dto.amount),
+            compareAt:
+              dto.compareAt === undefined
+                ? before.compareAt
+                : money(dto.compareAt),
+          })
+        ) {
+          return existing;
+        }
+        const row = await tx.variantPrice.upsert({
+          where: { variantId_currency: { variantId, currency: dto.currency } },
+          create: {
+            variantId,
+            currency: dto.currency,
+            amount: dto.amount,
+            compareAt: dto.compareAt,
+          },
+          update: { amount: dto.amount, compareAt: dto.compareAt },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.variant_price.set',
+            action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
+            entityType: 'VariantPrice',
+            entityId: row.id,
+            targetType: 'ProductVariant',
+            targetId: variantId,
+            before,
+            after: priceSnapshot(row),
+            metadata: changeMetadata(before, priceSnapshot(row), {
+              productId: variant.productId,
+              sku: variant.sku,
+            }),
+          },
+          tx,
+        );
+        return row;
+      }),
+    );
   }
 
   /**
-   * Update variant price (admin)
+   * Update variant price (admin). TTW-331: journal entry in the same transaction.
    */
   async updateVariantPrice(priceId: string, dto: UpdateVariantPriceDto) {
-    const price = await this.prisma.variantPrice.findUnique({
+    const found = await this.prisma.variantPrice.findUnique({
       where: { id: priceId },
-    });
-    if (!price) {
-      throw new NotFoundException('Variant price not found');
-    }
-    return this.prisma.variantPrice.update({
-      where: { id: priceId },
-      data: {
-        ...(dto.currency && { currency: dto.currency }),
-        ...(dto.amount !== undefined && { amount: dto.amount }),
-        ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
+      select: {
+        variantId: true,
+        variant: { select: { productId: true, sku: true } },
       },
     });
+    if (!found) {
+      throw new NotFoundException('Variant price not found');
+    }
+    return this.runPriceWrite(async () =>
+      this.prisma.$transaction(async (tx) => {
+        await lockForAudit(tx, 'variant_price', found.variantId);
+        const price = await tx.variantPrice.findUnique({
+          where: { id: priceId },
+        });
+        if (!price) {
+          throw new NotFoundException('Variant price not found');
+        }
+        const before = priceSnapshot(price);
+        const target = {
+          currency: dto.currency ?? price.currency,
+          amount: dto.amount !== undefined ? money(dto.amount) : before.amount,
+          compareAt:
+            dto.compareAt !== undefined
+              ? money(dto.compareAt)
+              : before.compareAt,
+        };
+        if (!snapshotChanged(before, target)) {
+          return price;
+        }
+        const row = await tx.variantPrice.update({
+          where: { id: priceId },
+          data: {
+            ...(dto.currency && { currency: dto.currency }),
+            ...(dto.amount !== undefined && { amount: dto.amount }),
+            ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
+          },
+        });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.variant_price.update',
+            action: AuditAction.UPDATE,
+            entityType: 'VariantPrice',
+            entityId: row.id,
+            targetType: 'ProductVariant',
+            targetId: found.variantId,
+            before,
+            after: priceSnapshot(row),
+            metadata: changeMetadata(before, priceSnapshot(row), {
+              productId: found.variant.productId,
+              sku: found.variant.sku,
+            }),
+          },
+          tx,
+        );
+        return row;
+      }),
+    );
   }
 
   /**
-   * Delete variant price (admin)
+   * Delete variant price (admin). TTW-331: journal entry in the same transaction.
    */
   async deleteVariantPrice(priceId: string) {
-    const price = await this.prisma.variantPrice.findUnique({
+    const found = await this.prisma.variantPrice.findUnique({
       where: { id: priceId },
+      select: {
+        variantId: true,
+        variant: { select: { productId: true, sku: true } },
+      },
     });
-    if (!price) {
+    if (!found) {
       throw new NotFoundException('Variant price not found');
     }
-    await this.prisma.variantPrice.delete({ where: { id: priceId } });
+    await this.prisma.$transaction(async (tx) => {
+      await lockForAudit(tx, 'variant_price', found.variantId);
+      const price = await tx.variantPrice.findUnique({
+        where: { id: priceId },
+      });
+      if (!price) {
+        throw new NotFoundException('Variant price not found');
+      }
+      await tx.variantPrice.delete({ where: { id: priceId } });
+      await this.audit.logStrict(
+        {
+          eventName: 'catalog.variant_price.delete',
+          action: AuditAction.DELETE,
+          entityType: 'VariantPrice',
+          entityId: price.id,
+          targetType: 'ProductVariant',
+          targetId: found.variantId,
+          before: priceSnapshot(price),
+          after: null,
+          metadata: changeMetadata(priceSnapshot(price), null, {
+            productId: found.variant.productId,
+            sku: found.variant.sku,
+          }),
+        },
+        tx,
+      );
+    });
+  }
+
+  /** TTW-331: a price edited to a currency the product already has answers 409, not 500. */
+  private async runPriceWrite<T>(write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'A price in this currency already exists here',
+        );
+      }
+      throw err;
+    }
   }
 
   // ─── Variant regeneration (TTW-332) ─────────────────────────────────
@@ -1971,6 +2410,127 @@ export class ProductsService {
       })),
       templateEffectIds: effects.map((e) => e.id),
     };
+  }
+
+  /**
+   * TTW-331: what a variant takes with it when it is deleted, as written in the journal: its
+   * prices, quantity tiers, stock row, discount links, view prices and organiser pricing rules.
+   */
+  private async loadVariantCascade(
+    tx: Prisma.TransactionClient,
+    variantIds: string[],
+  ): Promise<Map<string, VariantCascade>> {
+    const [variants, prices, tiers, stock, discounts, views, policies] =
+      await Promise.all([
+        tx.productVariant.findMany({
+          where: { id: { in: variantIds } },
+          select: { id: true, sku: true, name: true, isAvailable: true },
+        }),
+        tx.variantPrice.findMany({
+          where: { variantId: { in: variantIds } },
+          orderBy: { currency: 'asc' },
+        }),
+        tx.bulkPricing.findMany({
+          where: { variantId: { in: variantIds } },
+          orderBy: [{ currency: 'asc' }, { minQuantity: 'asc' }],
+        }),
+        tx.inventoryItem.findMany({ where: { variantId: { in: variantIds } } }),
+        tx.discountVariant.findMany({
+          where: { variantId: { in: variantIds } },
+        }),
+        tx.productViewPricing.findMany({
+          where: { variantId: { in: variantIds } },
+        }),
+        tx.organizerPricingPolicy.findMany({
+          where: { variantId: { in: variantIds } },
+          select: { variantId: true },
+        }),
+      ]);
+    const result = new Map<string, VariantCascade>();
+    for (const v of variants) {
+      const item = stock.find((i) => i.variantId === v.id);
+      result.set(v.id, {
+        sku: v.sku,
+        name: v.name,
+        isAvailable: v.isAvailable,
+        prices: prices
+          .filter((p) => p.variantId === v.id)
+          .map((p) => priceSnapshot(p)),
+        bulkTiers: tiers
+          .filter((t) => t.variantId === v.id)
+          .map((t) => ({
+            minQuantity: t.minQuantity,
+            maxQuantity: t.maxQuantity,
+            currency: t.currency,
+            pricePerUnit: money(t.pricePerUnit),
+          })),
+        stock: item
+          ? {
+              stockOnHand: item.stockOnHand,
+              reserved: item.reserved,
+              lowStockThreshold: item.lowStockThreshold,
+              trackInventory: item.trackInventory,
+            }
+          : null,
+        discountIds: discounts
+          .filter((d) => d.variantId === v.id)
+          .map((d) => d.discountId)
+          .sort(),
+        viewPrices: views
+          .filter((p) => p.variantId === v.id)
+          .map((p) => ({
+            productViewId: p.productViewId,
+            currency: p.currency,
+            surchargeAmount: money(p.surchargeAmount),
+          })),
+        organizerPricingRules: policies.filter((p) => p.variantId === v.id)
+          .length,
+      });
+    }
+    return result;
+  }
+
+  /** TTW-331: does a deleted variant carry anything worth a journal entry on its own? */
+  private variantCascadeHasData(c: VariantCascade): boolean {
+    return (
+      c.prices.length > 0 ||
+      c.bulkTiers.length > 0 ||
+      c.stock !== null ||
+      c.discountIds.length > 0 ||
+      c.viewPrices.length > 0 ||
+      c.organizerPricingRules > 0
+    );
+  }
+
+  /** TTW-331: one entry for one deletion and everything that went with it (in its transaction). */
+  private async logCascadeDelete(
+    tx: Prisma.TransactionClient,
+    input: {
+      entityType:
+        | 'ProductVariant'
+        | 'Product'
+        | 'ProductOption'
+        | 'ProductOptionValue';
+      entityId: string;
+      productId: string | null;
+      before: Record<string, unknown>;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    await this.audit.logStrict(
+      {
+        eventName: 'catalog.variant.delete_cascade',
+        action: AuditAction.DELETE,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        targetType: input.productId ? 'Product' : null,
+        targetId: input.productId,
+        before: input.before,
+        after: null,
+        metadata: input.metadata ?? {},
+      },
+      tx,
+    );
   }
 
   /** Everything a variant holds that the plan would remove. */
@@ -2228,6 +2788,20 @@ export class ProductsService {
       createdIds.push(...created.map((c) => c.id));
     }
 
+    // TTW-331: what disappears or is hidden here is read before it goes, and written to the
+    // journal in this same transaction (a retired variant that was on sale is a change of its
+    // availability; a deleted variant that held data is a cascade deletion).
+    const retiringAvailable =
+      plan.retire.length > 0
+        ? await tx.productVariant.findMany({
+            where: { id: { in: plan.retire }, isAvailable: true },
+            select: { id: true, sku: true },
+          })
+        : [];
+    const deletingCascade =
+      plan.delete.length > 0
+        ? await this.loadVariantCascade(tx, plan.delete)
+        : new Map<string, VariantCascade>();
     if (plan.retire.length > 0) {
       await tx.variantOptionValue.deleteMany({
         where: { variantId: { in: plan.retire } },
@@ -2236,11 +2810,41 @@ export class ProductsService {
         where: { id: { in: plan.retire } },
         data: { isAvailable: false },
       });
+      for (const retired of retiringAvailable) {
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.variant.availability',
+            action: AuditAction.UPDATE,
+            entityType: 'ProductVariant',
+            entityId: retired.id,
+            targetType: 'Product',
+            targetId: productId,
+            before: { isAvailable: true },
+            after: { isAvailable: false },
+            metadata: changeMetadata(
+              { isAvailable: true },
+              { isAvailable: false },
+              { sku: retired.sku, cause: ctx.operation },
+            ),
+          },
+          tx,
+        );
+      }
     }
     if (plan.delete.length > 0) {
       await tx.productVariant.deleteMany({
         where: { id: { in: plan.delete } },
       });
+      for (const [variantId, cascade] of deletingCascade) {
+        if (!this.variantCascadeHasData(cascade)) continue;
+        await this.logCascadeDelete(tx, {
+          entityType: 'ProductVariant',
+          entityId: variantId,
+          productId,
+          before: { ...cascade },
+          metadata: { cause: ctx.operation },
+        });
+      }
     }
 
     if (needsConfirmation) {

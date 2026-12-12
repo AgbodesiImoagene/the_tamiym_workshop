@@ -69,6 +69,8 @@ describe('ProductsService', () => {
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb(mockPrisma),
       ),
+      // TTW-331: advisory lock taken before a price write.
+      $executeRaw: jest.fn().mockResolvedValue(1),
       // TTW-332: row lock on the product (FOR UPDATE).
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked' }]),
       product: {
@@ -85,6 +87,8 @@ describe('ProductsService', () => {
       },
       productVariant: {
         findUnique: jest.fn(),
+        // TTW-331: deleted variants are read for the journal entry.
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn(),
         create: jest.fn().mockResolvedValue({ id: 'new-var-id' }),
         update: jest.fn(),
@@ -95,12 +99,20 @@ describe('ProductsService', () => {
       },
       productOption: {
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ id: 'opt-1', code: 'size', name: 'Size' }),
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
       },
       productOptionValue: {
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          id: 'val-1',
+          valueCode: 'M',
+          displayName: 'Medium',
+        }),
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
@@ -144,6 +156,7 @@ describe('ProductsService', () => {
       },
       productPrice: {
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
@@ -188,7 +201,10 @@ describe('ProductsService', () => {
         ProductsService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: MediaService, useValue: mockMediaService },
-        { provide: AuditService, useValue: { log: jest.fn() } },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn(), logStrict: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -2030,6 +2046,7 @@ describe('ProductsService', () => {
       (prisma.variantPrice.findUnique as jest.Mock).mockResolvedValue({
         id: 'vp-1',
         variantId: 'var-1',
+        variant: { productId: 'prod-1', sku: 'SKU-1' },
       });
       (prisma.variantPrice.update as jest.Mock).mockResolvedValue({
         id: 'vp-1',
@@ -2060,6 +2077,8 @@ describe('ProductsService', () => {
     it('should delete variant price', async () => {
       (prisma.variantPrice.findUnique as jest.Mock).mockResolvedValue({
         id: 'vp-1',
+        variantId: 'var-1',
+        variant: { productId: 'prod-1', sku: 'SKU-1' },
       });
       (prisma.variantPrice.delete as jest.Mock).mockResolvedValue(undefined);
 

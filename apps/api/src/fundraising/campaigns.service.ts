@@ -68,6 +68,7 @@ import { readinessBadRequest } from './campaign-readiness.helpers';
 import { CampaignReadinessService } from './campaign-readiness.service';
 import { AuditService } from '../audit/audit.service';
 import type { Prisma, UserRole } from '../generated/prisma/client';
+import { changeMetadata, money } from '../audit/audited-change';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
 import {
   ADMIN_NOTIF_CAMPAIGN_ACTIVATED,
@@ -729,13 +730,14 @@ export class CampaignsService {
               designId: dto.designId,
             },
           });
-          await tx.campaignProductPrice.create({
+          const priceRow = await tx.campaignProductPrice.create({
             data: {
               campaignProductId: cp.id,
               currency: DEFAULT_CURRENCY,
               amount: dto.price,
             },
           });
+          await this.recordOfferPrice(tx, campaignId, cp, null, priceRow);
         } catch (err) {
           if (
             err &&
@@ -840,19 +842,35 @@ export class CampaignsService {
         }
 
         const priceRow = existing.prices.find((p) => p.currency === currency);
+        const offer = {
+          id: offerId,
+          productId: existing.productId,
+          designId: nextDesignId,
+        };
         if (priceRow) {
-          await tx.campaignProductPrice.update({
-            where: { id: priceRow.id },
-            data: { amount: nextPrice },
-          });
+          // A price saved unchanged (a design-only edit) writes nothing and records nothing.
+          if (money(priceRow.amount) !== money(nextPrice)) {
+            const updated = await tx.campaignProductPrice.update({
+              where: { id: priceRow.id },
+              data: { amount: nextPrice },
+            });
+            await this.recordOfferPrice(
+              tx,
+              campaignId,
+              offer,
+              priceRow,
+              updated,
+            );
+          }
         } else {
-          await tx.campaignProductPrice.create({
+          const created = await tx.campaignProductPrice.create({
             data: {
               campaignProductId: offerId,
               currency: DEFAULT_CURRENCY,
               amount: nextPrice,
             },
           });
+          await this.recordOfferPrice(tx, campaignId, offer, null, created);
         }
       },
     );
@@ -881,10 +899,16 @@ export class CampaignsService {
             'Campaign offer not found',
           );
         }
+        const removedPrices = await tx.campaignProductPrice.findMany({
+          where: { campaignProductId: offerId },
+        });
         await tx.campaignProductPrice.deleteMany({
           where: { campaignProductId: offerId },
         });
         await tx.campaignProduct.delete({ where: { id: offerId } });
+        for (const removed of removedPrices) {
+          await this.recordOfferPrice(tx, campaignId, existing, removed, null);
+        }
       },
     );
   }
@@ -942,6 +966,50 @@ export class CampaignsService {
           }
         : null;
     });
+  }
+
+  /**
+   * TTW-331: journal entry for an organiser's offer price, written in the offer transaction (a
+   * failed entry rolls the offer change back). The draft revision check already serialises two
+   * edits of the same campaign: the loser rolls back with its entry.
+   */
+  private async recordOfferPrice(
+    tx: PrismaService,
+    campaignId: string,
+    offer: { id: string; productId: string; designId: string | null },
+    before: { currency: string; amount: Prisma.Decimal } | null,
+    after: { id: string; currency: string; amount: Prisma.Decimal } | null,
+  ): Promise<void> {
+    const snap = (row: { currency: string; amount: Prisma.Decimal } | null) =>
+      row ? { currency: row.currency, amount: money(row.amount) } : null;
+    const idOfRow = after?.id ?? (before as { id?: string } | null)?.id;
+    if (!idOfRow) return;
+    const beforeSnap = snap(before);
+    const afterSnap = snap(after);
+    await this.audit.logStrict(
+      {
+        eventName: after
+          ? 'campaign.offer_price.set'
+          : 'campaign.offer_price.delete',
+        action: !after
+          ? AuditAction.DELETE
+          : before
+            ? AuditAction.UPDATE
+            : AuditAction.CREATE,
+        entityType: 'CampaignProductPrice',
+        entityId: idOfRow,
+        targetType: 'Campaign',
+        targetId: campaignId,
+        before: beforeSnap,
+        after: afterSnap,
+        metadata: changeMetadata(beforeSnap, afterSnap, {
+          offerId: offer.id,
+          productId: offer.productId,
+          designId: offer.designId,
+        }),
+      },
+      tx as unknown as Tx,
+    );
   }
 
   private async mutateOwnedDraftOffer(
