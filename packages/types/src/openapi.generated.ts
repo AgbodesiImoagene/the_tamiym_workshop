@@ -5732,24 +5732,24 @@ export interface components {
              * @description null removes the code
              * @example SAVE10
              */
-            code?: Record<string, never> | null;
+            code?: string | null;
             /**
              * @description Required when type is FIXED
              * @example NGN
              */
             currency?: string;
             /** @description null removes the end date */
-            endAt?: Record<string, never> | null;
+            endAt?: string | null;
             /** @description null removes the limit (unlimited) */
-            maxRedemptions?: Record<string, never> | null;
+            maxRedemptions?: number | null;
             /** @description null removes the minimum order amount */
-            minOrderAmount?: Record<string, never> | null;
+            minOrderAmount?: number | null;
             /** @description Product IDs when scope is PRODUCT */
             productIds?: string[];
             /** @enum {string} */
             scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
             /** @description null removes the start date */
-            startAt?: Record<string, never> | null;
+            startAt?: string | null;
             /**
              * @default ACTIVE
              * @enum {string}
@@ -7946,24 +7946,24 @@ export interface operations {
                      * @description null removes the code
                      * @example SAVE10
                      */
-                    code?: Record<string, never> | null;
+                    code?: string | null;
                     /**
                      * @description Required when type is FIXED
                      * @example NGN
                      */
                     currency?: string;
                     /** @description null removes the end date */
-                    endAt?: Record<string, never> | null;
+                    endAt?: string | null;
                     /** @description null removes the limit (unlimited) */
-                    maxRedemptions?: Record<string, never> | null;
+                    maxRedemptions?: number | null;
                     /** @description null removes the minimum order amount */
-                    minOrderAmount?: Record<string, never> | null;
+                    minOrderAmount?: number | null;
                     /** @description Product IDs when scope is PRODUCT */
                     productIds?: string[];
                     /** @enum {string} */
                     scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
                     /** @description null removes the start date */
-                    startAt?: Record<string, never> | null;
+                    startAt?: string | null;
                     /**
                      * @default ACTIVE
                      * @enum {string}

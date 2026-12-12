@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamiym/ui';
-import { buildDiscountFormPayload, validateDiscountFormValue } from '@/lib/discount-form-payload';
+import { buildDiscountFormPayload } from '@/lib/discount-form-payload';
 import { CurrencyCode, DiscountScope, DiscountStatus, DiscountType } from '@tamiym/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -203,10 +203,6 @@ export default function AdminPricingDiscountsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const valueError = selectedDiscount ? validateDiscountFormValue(form) : null;
-      if (valueError) {
-        throw new Error(valueError);
-      }
       const campaignIds =
         selectedDiscount?.campaigns.map((item) => item.campaignId) ??
         (form.scope === DiscountScope.CAMPAIGN && form.campaignId ? [form.campaignId] : []);

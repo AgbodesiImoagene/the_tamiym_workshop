@@ -31,6 +31,7 @@ export class UpdateDiscountDto extends PartialType(
 ) {
   @ApiPropertyOptional({
     example: 'SAVE10',
+    type: String,
     nullable: true,
     description: 'null removes the code',
   })
@@ -65,6 +66,7 @@ export class UpdateDiscountDto extends PartialType(
   currency?: string;
 
   @ApiPropertyOptional({
+    type: Number,
     nullable: true,
     description: 'null removes the minimum order amount',
   })
@@ -75,6 +77,7 @@ export class UpdateDiscountDto extends PartialType(
   minOrderAmount?: number | null;
 
   @ApiPropertyOptional({
+    type: String,
     nullable: true,
     description: 'null removes the start date',
   })
@@ -83,6 +86,7 @@ export class UpdateDiscountDto extends PartialType(
   startAt?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
     nullable: true,
     description: 'null removes the end date',
   })
@@ -91,6 +95,7 @@ export class UpdateDiscountDto extends PartialType(
   endAt?: string | null;
 
   @ApiPropertyOptional({
+    type: Number,
     nullable: true,
     description: 'null removes the limit (unlimited)',
   })

@@ -104,13 +104,22 @@ Not done separately (small, owner approved the plan).
 
 ### Review 1 (`/code-review high`, 2026-12-11) — 5 findings, all fixed
 
-1. **Important** — emptied percent/amount on edit was still silently ignored from the screen. Fixed: `validateDiscountFormValue` blocks the save with "Enter the percent off." / "Enter the amount off." (edit only). Test written first (failed: function missing).
+1. **Important** (emptied percent/amount ignored on edit) — first fixed with `validateDiscountFormValue`, then **removed** after the browser walk-through: the page already disables Save when the value is empty, so the case is unreachable from the screen.
 2. Blank `code` (`""`) was stored. Fixed in the controller: update trims, blank or `null` → `null`; create: blank → not set. Three tests written first (failed).
 3. `currency` Swagger description lost. Fixed: restored on the update DTO.
 4. Create schema documented update-only `nullable`. Fixed: the five clearable fields are redeclared in `UpdateDiscountDto` only (create DTO back to plain optional).
 5. Added tests: `CreateDiscountDto` rejects `null` on the three value fields.
 
 Not fixed on purpose: the screen's create form still allows an empty value (not this ticket).
+
+### Review 2 (independent subagent, read-only, 2026-12-12) — 1 important, fixed
+
+1. **Important** — the OpenAPI contract was wrong for the five clearable fields of `UpdateDiscountDto`: with `string | null` / `number | null` and no explicit `type`, Swagger emitted `type: object`, so the generated client types became `Record<string, never> | null` (regression from `string`/`number`). `pnpm openapi:check` could not catch it (it compares the file with itself) and the admin client uses hand-written types. I confirmed it in `docs/openapi/openapi.json` before fixing. Fix: explicit `type: String` / `Number` with `nullable: true`; test written first (5 failures: `UpdateDiscountDto Swagger schema`), then green; contract regenerated: `code`, `startAt`, `endAt` → `string | null`, `minOrderAmount`, `maxRedemptions` → `number | null`.
+2. Mineur — DTO tests did not check the Swagger schema: covered by the new test.
+3. Nit (pre-existing, not changed) — `fromDateTimeInput` throws a `RangeError` on an invalid date string.
+4. Confirmed by the reviewer: controller null/undefined handling, blank code, service change, no exclusivity regression, callers, removal of `validateDiscountFormValue`.
+
+Not covered by review 2: it ran nothing. Review 3 not done.
 
 ## Verification evidence
 
@@ -153,8 +162,13 @@ Throwaway test admin and a test discount (code, 10%, minimum 5000, max 5, start 
 
 1. Edit the discount in `/admin/pricing/discounts`, empty code, minimum, max redemptions, start and end, keep 10%, click Save → `PATCH /v1/admin/discounts/:id` 200, "Discount updated.".
 2. Database after the save: `code`, `minOrderAmount`, `startAt`, `endAt`, `maxRedemptions` all NULL, `valuePercent` still 10. After a page reload the list shows the discount without its code. **The bug is fixed end to end.**
-3. Emptying "Percent off": the Save button is already disabled by the page (`disabled` condition on an empty value), so no request is sent. Review finding 1 was therefore not reachable from the screen: `validateDiscountFormValue` is a second line of defence that the button normally makes unreachable. Kept for now; remove it if you prefer a smaller diff.
+3. Emptying "Percent off": the Save button is already disabled by the page (`disabled` condition on an empty value), so no request is sent. Review finding 1 was therefore not reachable from the screen; `validateDiscountFormValue` and its tests were removed (admin: 155 tests pass, typecheck OK, lint 0 errors).
 
 ### Found while walking the path (not caused by this ticket, not fixed)
 
 `POST /v1/admin/discounts` returns 404 "Discount not found" and **creates nothing**: `DiscountsService.create` returns `this.findOne(discount.id)` from inside `$transaction`, but `findOne` reads through `this.prisma`, outside the transaction, so it cannot see the uncommitted row; the 404 rolls everything back. Reproduced in the admin screen ("Create discount" with valid values): 404, zero rows in `discounts`. Needs its own ticket.
+
+### After review 2
+
+- `apps/api`: `pnpm exec jest src/admin src/discounts` → 240 tests passed; `pnpm lint` 0 errors; typecheck 0 errors (api, admin, web, app, `@tamiym/types`).
+- `pnpm openapi:generate` re-run; `pnpm openapi:check` passes; `UpdateDiscountDto` schema checked in `docs/openapi/openapi.json`.

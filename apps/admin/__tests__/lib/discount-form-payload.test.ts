@@ -3,11 +3,7 @@
  * (the API then clears it); `undefined` would be dropped from the JSON and the
  * old value would stay. On creation, an empty field is simply left out.
  */
-import {
-  buildDiscountFormPayload,
-  validateDiscountFormValue,
-  type DiscountFormValues,
-} from '@/lib/discount-form-payload';
+import { buildDiscountFormPayload, type DiscountFormValues } from '@/lib/discount-form-payload';
 
 const empty: DiscountFormValues = {
   code: '',
@@ -61,24 +57,5 @@ describe('buildDiscountFormPayload', () => {
     expect(payload.valueAmount).toBeUndefined();
     expect(payload.currency).toBeUndefined();
     expect(payload.valuePercent).toBe(10);
-  });
-});
-
-describe('validateDiscountFormValue', () => {
-  it('asks for a percent when a percentage discount has none', () => {
-    expect(validateDiscountFormValue({ ...empty, valuePercent: '' })).toBe(
-      'Enter the percent off.',
-    );
-  });
-  it('asks for an amount when a fixed discount has none', () => {
-    expect(
-      validateDiscountFormValue({ ...empty, type: 'FIXED', valueAmount: '' }),
-    ).toBe('Enter the amount off.');
-  });
-  it('accepts a filled value', () => {
-    expect(validateDiscountFormValue(empty)).toBeNull();
-    expect(
-      validateDiscountFormValue({ ...empty, type: 'FIXED', valueAmount: '500' }),
-    ).toBeNull();
   });
 });

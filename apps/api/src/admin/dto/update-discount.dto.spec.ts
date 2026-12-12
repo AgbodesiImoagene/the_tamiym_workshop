@@ -47,3 +47,23 @@ describe('CreateDiscountDto null handling (TTW-333)', () => {
     },
   );
 });
+
+describe('UpdateDiscountDto Swagger schema (TTW-333)', () => {
+  const meta = (field: string) =>
+    Reflect.getMetadata(
+      'swagger/apiModelProperties',
+      UpdateDiscountDto.prototype,
+      field,
+    ) as { type?: unknown; nullable?: boolean };
+
+  it.each([
+    ['code', String],
+    ['startAt', String],
+    ['endAt', String],
+    ['minOrderAmount', Number],
+    ['maxRedemptions', Number],
+  ])('documents %s as a nullable scalar, not an object', (field, type) => {
+    expect(meta(field).nullable).toBe(true);
+    expect(meta(field).type).toBe(type);
+  });
+});

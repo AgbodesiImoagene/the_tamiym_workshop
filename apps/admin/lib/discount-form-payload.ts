@@ -69,16 +69,3 @@ function build<E extends null | undefined>(
     maxRedemptions: form.maxRedemptions ? Number(form.maxRedemptions) : empty,
   };
 }
-
-/**
- * The percent (or the amount) cannot be emptied: the API ignores a missing value, so an
- * emptied field would look saved while the old value stayed. Returns a message, or null.
- */
-export function validateDiscountFormValue(
-  form: Pick<DiscountFormValues, 'type' | 'valuePercent' | 'valueAmount'>
-): string | null {
-  if (form.type === DiscountType.PERCENTAGE) {
-    return form.valuePercent.trim() ? null : 'Enter the percent off.';
-  }
-  return form.valueAmount.trim() ? null : 'Enter the amount off.';
-}
