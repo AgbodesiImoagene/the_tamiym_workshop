@@ -15187,6 +15187,9 @@
           "204": {
             "description": "Rate deleted"
           },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
+          },
           "404": {
             "description": "Rate not found"
           },
@@ -15324,6 +15327,9 @@
           "200": {
             "description": "Rate updated"
           },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
+          },
           "404": {
             "description": "Rate not found"
           },
@@ -15380,6 +15386,9 @@
         "responses": {
           "204": {
             "description": "Rule deleted"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           },
           "404": {
             "description": "Rule not found"
@@ -15474,6 +15483,9 @@
           "200": {
             "description": "Rule updated"
           },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
+          },
           "404": {
             "description": "Rule not found"
           },
@@ -15546,6 +15558,9 @@
         "responses": {
           "201": {
             "description": "Zone created"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           },
           "409": {
             "description": "SHIPPING_ZONE_NAME_TAKEN: a zone has this name (capitals ignored)"
@@ -15648,6 +15663,9 @@
         "responses": {
           "204": {
             "description": "Zone deleted"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           },
           "404": {
             "description": "Zone not found"
@@ -15756,6 +15774,9 @@
           "200": {
             "description": "Zone updated"
           },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
+          },
           "404": {
             "description": "Zone not found"
           },
@@ -15861,6 +15882,9 @@
           "400": {
             "description": "Invalid state/LGA"
           },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
+          },
           "409": {
             "description": "SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (an LGA in another zone than its state: send acknowledgePriceChange=true to confirm)"
           }
@@ -15923,6 +15947,9 @@
         "responses": {
           "204": {
             "description": "Area removed with its rule"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           },
           "404": {
             "description": "Area not found in this zone"
@@ -16089,6 +16116,9 @@
         "responses": {
           "201": {
             "description": "Rate created"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           }
         },
         "security": [
@@ -16210,6 +16240,9 @@
           },
           "400": {
             "description": "Invalid rule input"
+          },
+          "403": {
+            "description": "The admin does not hold shipping.manage"
           },
           "409": {
             "description": "SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (send acknowledgePriceChange=true to confirm)"

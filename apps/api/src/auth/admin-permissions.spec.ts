@@ -38,6 +38,14 @@ describe('admin permissions (TTW-317)', () => {
     ]);
   });
 
+  it('knows shipping.manage (TTW-324) and gives it to Super admin only', () => {
+    expect(isAdminPermission('shipping.manage')).toBe(true);
+    const holders = SYSTEM_ADMIN_ROLES.filter((r) =>
+      (r.permissions as readonly string[]).includes('shipping.manage'),
+    ).map((r) => r.id);
+    expect(holders).toEqual([SUPER_ADMIN_ROLE_ID]);
+  });
+
   it('only accepts known codes', () => {
     expect(isAdminPermission('admins.invite')).toBe(true);
     expect(isAdminPermission('billing.delete')).toBe(false);

@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import {
   AuthSurface,
   ShippingRuleMatchType,
@@ -44,6 +45,7 @@ describe('Shipping rule with a deactivated state (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(password, 10),
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         firstName: 'Rule',
         lastName: 'Admin',

@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   AuthSurface,
@@ -57,6 +58,7 @@ describe('Booleans in request bodies (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Boolean',

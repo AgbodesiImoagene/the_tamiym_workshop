@@ -12238,6 +12238,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Rate not found */
             404: {
                 headers: {
@@ -12330,6 +12337,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Rate not found */
             404: {
                 headers: {
@@ -12365,6 +12379,13 @@ export interface operations {
         responses: {
             /** @description Rule deleted */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The admin does not hold shipping.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12427,6 +12448,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Rule not found */
             404: {
                 headers: {
@@ -12481,6 +12509,13 @@ export interface operations {
         responses: {
             /** @description Zone created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The admin does not hold shipping.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12575,6 +12610,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Zone not found */
             404: {
                 headers: {
@@ -12617,6 +12659,13 @@ export interface operations {
         responses: {
             /** @description Zone updated */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The admin does not hold shipping.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12699,6 +12748,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description SHIPPING_PLACE_ALREADY_IN_ZONE (names the zone that holds the place) or SHIPPING_EXCEPTION_NEEDS_CONFIRMATION (an LGA in another zone than its state: send acknowledgePriceChange=true to confirm) */
             409: {
                 headers: {
@@ -12729,6 +12785,13 @@ export interface operations {
         responses: {
             /** @description Area removed with its rule */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The admin does not hold shipping.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12846,6 +12909,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The admin does not hold shipping.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminShippingController_listRules: {
@@ -12916,6 +12986,13 @@ export interface operations {
             };
             /** @description Invalid rule input */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The admin does not hold shipping.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

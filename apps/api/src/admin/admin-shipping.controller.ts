@@ -24,6 +24,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { CreateShippingZoneDto } from './dto/create-shipping-zone.dto';
 import { ListShippingZonesQueryDto } from './dto/list-shipping-zones-query.dto';
@@ -133,6 +134,11 @@ export class AdminShippingController {
   }
 
   @Post('shipping-zones')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create shipping zone' })
   @ApiBearerAuth('JWT-auth')
@@ -163,6 +169,11 @@ export class AdminShippingController {
   }
 
   @Patch('shipping-zones/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @PriceChangeGuarded()
   @ApiOperation({ summary: 'Update shipping zone' })
   @ApiBearerAuth('JWT-auth')
@@ -184,6 +195,11 @@ export class AdminShippingController {
   }
 
   @Delete('shipping-zones/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @PriceChangeGuarded()
   @ApiOperation({ summary: 'Delete shipping zone' })
@@ -204,6 +220,11 @@ export class AdminShippingController {
   }
 
   @Delete('shipping-zones/:zoneId/areas/:areaId')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @PriceChangeGuarded()
   @ApiOperation({ summary: 'Remove an area (state or LGA) from a zone' })
@@ -237,6 +258,11 @@ export class AdminShippingController {
   }
 
   @Post('shipping-zones/:zoneId/areas')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add area to zone' })
   @ApiBearerAuth('JWT-auth')
@@ -271,6 +297,11 @@ export class AdminShippingController {
   }
 
   @Post('shipping-zones/:zoneId/rules')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add generic shipping rule to zone' })
   @ApiBearerAuth('JWT-auth')
@@ -295,6 +326,11 @@ export class AdminShippingController {
   }
 
   @Patch('shipping-rules/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @PriceChangeGuarded()
   @ApiOperation({ summary: 'Update generic shipping rule' })
   @ApiBearerAuth('JWT-auth')
@@ -316,6 +352,11 @@ export class AdminShippingController {
   }
 
   @Delete('shipping-rules/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @PriceChangeGuarded()
   @ApiOperation({ summary: 'Delete generic shipping rule' })
@@ -346,6 +387,11 @@ export class AdminShippingController {
   }
 
   @Post('shipping-zones/:zoneId/rates')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add rate to zone' })
   @ApiBearerAuth('JWT-auth')
@@ -360,6 +406,11 @@ export class AdminShippingController {
   }
 
   @Patch('shipping-rates/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @CoverageGuarded()
   @ApiOperation({ summary: 'Update shipping rate' })
   @ApiBearerAuth('JWT-auth')
@@ -376,6 +427,11 @@ export class AdminShippingController {
   }
 
   @Delete('shipping-rates/:id')
+  @RequirePermission('shipping.manage')
+  @ApiResponse({
+    status: 403,
+    description: 'The admin does not hold shipping.manage',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   @CoverageGuarded()
   @ApiOperation({ summary: 'Delete shipping rate' })

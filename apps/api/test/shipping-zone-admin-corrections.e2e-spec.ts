@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { OrdersService } from '../src/orders/orders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
@@ -45,6 +46,7 @@ describe('Admin shipping corrections (e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        adminRoleId: role === UserRole.ADMIN ? SUPER_ADMIN_ROLE_ID : null,
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Ship',

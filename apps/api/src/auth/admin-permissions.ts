@@ -39,6 +39,8 @@ export const ADMIN_PERMISSIONS = {
     'Change prices, option and view surcharges, bulk pricing and discounts',
   'inventory.manage':
     'Change stock on hand, reserved stock, the low-stock threshold, stock tracking and availability',
+  'shipping.manage':
+    'Create, change and delete shipping zones, areas, delivery rules and rates',
 } as const;
 
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;

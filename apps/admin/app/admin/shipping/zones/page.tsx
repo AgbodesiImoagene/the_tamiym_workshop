@@ -1,6 +1,7 @@
 'use client';
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import {
   createAdminShippingZone,
   getAdminShippingZonesPage,
@@ -61,6 +62,9 @@ function ZoneCard({ zone }: { zone: AdminShippingZone }) {
 
 export default function AdminShippingZonesPage() {
   const queryClient = useQueryClient();
+  // TTW-324: creating a zone needs `shipping.manage`; nothing is offered until it is known.
+  const permissions = useMyAdminPermissions();
+  const canManage = permissions.can('shipping.manage');
   const [name, setName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
@@ -95,6 +99,7 @@ export default function AdminShippingZonesPage() {
     },
     onError: (mutationError: { message?: string }) => {
       setError(mutationError.message || 'We could not create the shipping zone.');
+      if ((mutationError as { statusCode?: number }).statusCode === 403) void permissions.refetch();
       setMessage(null);
     },
   });
@@ -105,7 +110,19 @@ export default function AdminShippingZonesPage() {
       title="Shipping zones"
       description="Create and monitor delivery zones, then drill into each one to manage areas and active shipping rates."
     >
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      {permissions.isError ? (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          We could not check what you are allowed to change.{' '}
+          <button type="button" className="underline" onClick={() => void permissions.refetch()}>
+            Try again
+          </button>
+        </p>
+      ) : !permissions.isLoading && !canManage ? (
+        <p role="note" className="mb-4 text-sm text-black/65">
+          You can view shipping but not change it.
+        </p>
+      ) : null}
+      <div className={canManage ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]' : 'grid gap-6'}>
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
             <CardTitle>Zone list</CardTitle>
@@ -159,72 +176,74 @@ export default function AdminShippingZonesPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Create zone</CardTitle>
-              <CardDescription>
-                Start with a zone shell, then configure areas and rates from the detail screen.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="zoneName">Zone name</Label>
-                <Input
-                  id="zoneName"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="e.g. Lagos Mainland"
-                />
-              </div>
-
-              <label className="flex items-start gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4">
-                <Checkbox
-                  className="mt-1"
-                  checked={isActive}
-                  onCheckedChange={(checked) => setIsActive(checked as boolean)}
-                />
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-black">Zone is active</p>
-                  <p className="text-xs leading-5 text-black/60">
-                    Active zones can immediately participate in shipping resolution.
-                  </p>
+        {canManage ? (
+          <div className="space-y-6">
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Create zone</CardTitle>
+                <CardDescription>
+                  Start with a zone shell, then configure areas and rates from the detail screen.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="zoneName">Zone name</Label>
+                  <Input
+                    id="zoneName"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="e.g. Lagos Mainland"
+                  />
                 </div>
-              </label>
 
-              <Button
-                className="w-full"
-                onClick={() => {
-                  setMessage(null);
-                  setError(null);
-                  createZoneMutation.mutate();
-                }}
-                disabled={createZoneMutation.isPending || !name.trim()}
-              >
-                {createZoneMutation.isPending ? 'Creating...' : 'Create zone'}
-              </Button>
+                <label className="flex items-start gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4">
+                  <Checkbox
+                    className="mt-1"
+                    checked={isActive}
+                    onCheckedChange={(checked) => setIsActive(checked as boolean)}
+                  />
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-black">Zone is active</p>
+                    <p className="text-xs leading-5 text-black/60">
+                      Active zones can immediately participate in shipping resolution.
+                    </p>
+                  </div>
+                </label>
 
-              {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-              {error ? <p className="text-sm text-red-700">{error}</p> : null}
-            </CardContent>
-          </Card>
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    setMessage(null);
+                    setError(null);
+                    createZoneMutation.mutate();
+                  }}
+                  disabled={createZoneMutation.isPending || !name.trim()}
+                >
+                  {createZoneMutation.isPending ? 'Creating...' : 'Create zone'}
+                </Button>
 
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Operational note</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm leading-6 text-black/65">
-              <p>
-                Use the zone detail page to map Nigeria states/LGAs into a zone and attach concrete
-                shipping rates.
-              </p>
-              <p>
-                Rules are generated automatically when you add areas, so the first useful workflow
-                is zone → area → rate.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                {error ? <p className="text-sm text-red-700">{error}</p> : null}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Operational note</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm leading-6 text-black/65">
+                <p>
+                  Use the zone detail page to map Nigeria states/LGAs into a zone and attach
+                  concrete shipping rates.
+                </p>
+                <p>
+                  Rules are generated automatically when you add areas, so the first useful workflow
+                  is zone → area → rate.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
       </div>
     </AdminShell>
   );
