@@ -105,7 +105,9 @@ export class InventoryLifecycleService {
       const inv = await tx.inventoryItem.findUnique({
         where: { variantId: item.variantId },
       });
-      if (!inv?.trackInventory) continue;
+      // TTW-328: act on what this line really reserved, not on the current tracking flag.
+      // No stock row (variant regenerated) or no RESERVE movement: nothing to give back.
+      if (!inv || !(await this.hasReservation(tx, item.id))) continue;
 
       const inserted = await this.tryInsertMovement(tx, {
         kind: InventoryMovementKind.RELEASE,
@@ -126,7 +128,6 @@ export class InventoryLifecycleService {
       const affected = await tx.$executeRaw(
         Prisma.sql`UPDATE inventory_items SET reserved = reserved - ${item.quantity}
           WHERE "variantId" = ${item.variantId}
-            AND "trackInventory" = true
             AND reserved >= ${item.quantity}`,
       );
       if (affected === 0) {
@@ -167,7 +168,9 @@ export class InventoryLifecycleService {
       const inv = await tx.inventoryItem.findUnique({
         where: { variantId: item.variantId },
       });
-      if (!inv?.trackInventory) continue;
+      // TTW-328: same rule as release. An order that never reserved takes nothing from
+      // another order's reservation, and a reserved one is always consumed.
+      if (!inv || !(await this.hasReservation(tx, item.id))) continue;
 
       const inserted = await this.tryInsertMovement(tx, {
         kind: InventoryMovementKind.CONSUME,
@@ -190,7 +193,6 @@ export class InventoryLifecycleService {
           SET reserved = reserved - ${item.quantity},
               "stockOnHand" = "stockOnHand" - ${item.quantity}
           WHERE "variantId" = ${item.variantId}
-            AND "trackInventory" = true
             AND reserved >= ${item.quantity}
             AND "stockOnHand" >= ${item.quantity}`,
       );
@@ -202,6 +204,17 @@ export class InventoryLifecycleService {
       }
       this.observability.recordInventoryMovement('consume', 'applied');
     }
+  }
+
+  private async hasReservation(
+    tx: TxClient,
+    orderItemId: string,
+  ): Promise<boolean> {
+    const reserved = await tx.inventoryMovement.findUnique({
+      where: { effectKey: effectKey('reserve', orderItemId) },
+      select: { id: true },
+    });
+    return reserved !== null;
   }
 
   private async tryInsertMovement(

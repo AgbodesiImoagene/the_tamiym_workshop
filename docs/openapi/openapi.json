@@ -4903,6 +4903,11 @@
       },
       "UpdateInventoryDto": {
         "properties": {
+          "expectedStockOnHand": {
+            "description": "The stock on hand the page showed. Required with stockOnHand (0 when the variant had no stock row); a different current stock answers 409 and nothing is written.",
+            "example": 100,
+            "type": "number"
+          },
           "isAvailable": {
             "description": "Variant isAvailable flag",
             "example": true,
@@ -4910,10 +4915,6 @@
           },
           "lowStockThreshold": {
             "example": 10,
-            "type": "number"
-          },
-          "reserved": {
-            "example": 5,
             "type": "number"
           },
           "stockOnHand": {
@@ -9354,6 +9355,11 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "expectedStockOnHand": {
+                    "description": "The stock on hand the page showed. Required with stockOnHand (0 when the variant had no stock row); a different current stock answers 409 and nothing is written.",
+                    "example": 100,
+                    "type": "number"
+                  },
                   "isAvailable": {
                     "description": "Variant isAvailable flag",
                     "example": true,
@@ -9361,10 +9367,6 @@
                   },
                   "lowStockThreshold": {
                     "example": 10,
-                    "type": "number"
-                  },
-                  "reserved": {
-                    "example": 5,
                     "type": "number"
                   },
                   "stockOnHand": {
@@ -9386,6 +9388,9 @@
           "200": {
             "description": "Inventory updated"
           },
+          "400": {
+            "description": "EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`)"
+          },
           "401": {
             "description": "Unauthorized"
           },
@@ -9394,6 +9399,9 @@
           },
           "404": {
             "description": "Variant not found"
+          },
+          "409": {
+            "description": "STOCK_CHANGED: the stock on hand is no longer expectedStockOnHand (a sale or another admin changed it). Body: { code, message, current }. Nothing is written."
           }
         },
         "security": [

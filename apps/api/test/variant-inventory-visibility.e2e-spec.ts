@@ -80,6 +80,7 @@ describe('Variant inventory visibility (e2e)', () => {
 
     const updated = await inventory.updateVariantInventory(variant.id, {
       stockOnHand: 7,
+      expectedStockOnHand: 0,
     });
 
     expect(updated.inventory.stockOnHand).toBe(7);

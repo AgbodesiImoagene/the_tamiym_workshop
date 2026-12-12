@@ -565,7 +565,8 @@ export async function patchAdminVariantInventory(
   variantId: string,
   dto: {
     stockOnHand?: number;
-    reserved?: number;
+    /** The stock the page showed; required with `stockOnHand` (TTW-328). */
+    expectedStockOnHand?: number;
     lowStockThreshold?: number;
     trackInventory?: boolean;
     isAvailable?: boolean;

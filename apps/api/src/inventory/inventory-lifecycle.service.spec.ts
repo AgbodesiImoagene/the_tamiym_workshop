@@ -23,7 +23,16 @@ describe('InventoryLifecycleService', () => {
     service = new InventoryLifecycleService(observability as never);
     tx = {
       inventoryMovement: {
-        findUnique: jest.fn().mockResolvedValue(null),
+        // TTW-328: release and consume act on lines that have a RESERVE movement.
+        findUnique: jest
+          .fn()
+          .mockImplementation(({ where }: { where: { effectKey: string } }) =>
+            Promise.resolve(
+              where.effectKey.startsWith('inventory.reserve:')
+                ? { id: 'reserve' }
+                : null,
+            ),
+          ),
         create: jest.fn().mockResolvedValue({}),
       },
       inventoryItem: {
@@ -209,5 +218,57 @@ describe('InventoryLifecycleService', () => {
       'release',
       'duplicate',
     );
+  });
+
+  it('release ignores a line without RESERVE movement, even with tracking on (TTW-328)', async () => {
+    tx.inventoryMovement.findUnique.mockResolvedValue(null);
+    await service.releaseOrderItems(
+      'ord-1',
+      [{ id: 'oi-1', variantId: 'var-1', quantity: 2 }],
+      tx as never,
+    );
+    expect(tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('consume ignores a line without RESERVE movement (TTW-328)', async () => {
+    tx.inventoryMovement.findUnique.mockResolvedValue(null);
+    await service.consumeOrderItems(
+      'ord-1',
+      [{ id: 'oi-1', variantId: 'var-1', quantity: 2 }],
+      tx as never,
+    );
+    expect(tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('release and consume still act when tracking is off but the line was reserved (TTW-328)', async () => {
+    tx.inventoryItem.findUnique.mockResolvedValue({ trackInventory: false });
+    await service.releaseOrderItems(
+      'ord-1',
+      [{ id: 'oi-1', variantId: 'var-1', quantity: 2 }],
+      tx as never,
+    );
+    await service.consumeOrderItems(
+      'ord-1',
+      [{ id: 'oi-2', variantId: 'var-1', quantity: 1 }],
+      tx as never,
+    );
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('release and consume skip silently when the stock row is gone (TTW-328)', async () => {
+    tx.inventoryItem.findUnique.mockResolvedValue(null);
+    await service.releaseOrderItems(
+      'ord-1',
+      [{ id: 'oi-1', variantId: 'var-1', quantity: 2 }],
+      tx as never,
+    );
+    await service.consumeOrderItems(
+      'ord-1',
+      [{ id: 'oi-1', variantId: 'var-1', quantity: 2 }],
+      tx as never,
+    );
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
   });
 });

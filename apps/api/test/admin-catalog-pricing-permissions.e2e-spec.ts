@@ -633,7 +633,7 @@ describe('Admin catalog, pricing and stock permissions (TTW-323)', () => {
       await request(app.getHttpServer())
         .patch(`/v1/admin/inventory/variant/${variant.id}`)
         .set('Authorization', holders['inventory.manage'].auth)
-        .send({ stockOnHand: 20 })
+        .send({ stockOnHand: 20, expectedStockOnHand: 10 })
         .expect(200);
       await request(app.getHttpServer())
         .patch(`/v1/admin/products/${product.id}`)

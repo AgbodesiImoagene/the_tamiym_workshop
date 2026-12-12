@@ -41,6 +41,7 @@ import {
   upsertAdminVariantPrice,
   uploadAdminProductImage,
 } from '@/lib/products';
+import { buildInventoryPatch } from '@/lib/inventory-patch';
 import {
   createContext,
   useCallback,
@@ -1252,7 +1253,6 @@ function VariantDeepCard({
   const [confirmDeleteVariant, setConfirmDeleteVariant] = useState(false);
 
   const [stockOnHand, setStockOnHand] = useState(String(variant.inventory?.stockOnHand ?? 0));
-  const [reserved, setReserved] = useState(String(variant.inventory?.reserved ?? 0));
   const [lowTh, setLowTh] = useState(String(variant.inventory?.lowStockThreshold ?? 0));
   const [trackInv, setTrackInv] = useState(variant.inventory?.trackInventory ?? true);
 
@@ -1269,7 +1269,6 @@ function VariantDeepCard({
     setHei(variant.packageHeightMm != null ? String(variant.packageHeightMm) : '');
     setAvail(variant.isAvailable);
     setStockOnHand(String(variant.inventory?.stockOnHand ?? 0));
-    setReserved(String(variant.inventory?.reserved ?? 0));
     setLowTh(String(variant.inventory?.lowStockThreshold ?? 0));
     setTrackInv(variant.inventory?.trackInventory ?? true);
   }, [variant]);
@@ -1300,16 +1299,23 @@ function VariantDeepCard({
   });
 
   const saveInv = useMutation({
-    mutationFn: () =>
-      patchAdminVariantInventory(variant.id, {
-        stockOnHand: parseInt(stockOnHand, 10),
-        reserved: parseInt(reserved, 10),
-        lowStockThreshold: parseInt(lowTh, 10),
+    mutationFn: async () => {
+      // TTW-328: only what changed, with the stock figure the page showed.
+      const patch = buildInventoryPatch(variant.inventory, variant.isAvailable, {
+        stockOnHand,
+        lowStockThreshold: lowTh,
         trackInventory: trackInv,
         isAvailable: avail,
-      }),
+      });
+      if (Object.keys(patch).length === 0) return;
+      await patchAdminVariantInventory(variant.id, patch);
+    },
     onSuccess: () => onChanged(),
-    onError: (e: Error & { message?: string }) => alert(e.message || 'Inventory update failed'),
+    onError: (e: Error & { message?: string; statusCode?: number }) => {
+      // The stock moved while the page was open: show the current figures before the message.
+      if (e.statusCode === 409) onChanged();
+      alert(e.message || 'Inventory update failed');
+    },
   });
 
   const delVar = useMutation({
@@ -1498,11 +1504,13 @@ function VariantDeepCard({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Reserved</Label>
+              <Label className="text-xs">Reserved by open orders</Label>
               <Input
                 inputMode="numeric"
-                value={reserved}
-                onChange={(e) => setReserved(e.target.value)}
+                value={String(variant.inventory?.reserved ?? 0)}
+                readOnly
+                aria-readonly="true"
+                title="Held for orders awaiting payment. It is managed automatically and cannot be edited."
               />
             </div>
             <div className="space-y-1">

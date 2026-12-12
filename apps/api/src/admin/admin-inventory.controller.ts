@@ -29,12 +29,22 @@ export class AdminInventoryController {
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'variantId', description: 'Variant ID' })
   @ApiResponse({ status: 200, description: 'Inventory updated' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`)',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
     description: 'Missing the inventory.manage permission',
   })
   @ApiResponse({ status: 404, description: 'Variant not found' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'STOCK_CHANGED: the stock on hand is no longer expectedStockOnHand (a sale or another admin changed it). Body: { code, message, current }. Nothing is written.',
+  })
   async updateVariant(
     @Param('variantId') variantId: string,
     @Body() dto: UpdateInventoryDto,

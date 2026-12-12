@@ -1,15 +1,23 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductStatus } from '../generated/prisma/enums';
 import { UpdateInventoryDto } from './dto/update-inventory.dto';
 import { InventoryLowStockNotifier } from '../admin-notifications/inventory-low-stock.notifier';
 
+// A save may wait behind a slow checkout transaction on the stock row lock.
+const TX_OPTIONS = { timeout: 15_000, maxWait: 15_000 };
+
 @Injectable()
 export class InventoryService {
+  private readonly logger = new Logger(InventoryService.name);
+
   constructor(
     private prisma: PrismaService,
     private readonly inventoryLowStockNotifier: InventoryLowStockNotifier,
@@ -70,83 +78,134 @@ export class InventoryService {
   }
 
   /**
-   * Update inventory for a variant (admin). Creates InventoryItem if not exists.
+   * Update inventory for a variant (admin). Creates the InventoryItem if it does not exist.
+   *
+   * TTW-328: the stock row is locked for the whole save and the write is conditional on
+   * the figures the admin saw, so a reservation, a payment or a cancellation committed
+   * since the page was loaded is never undone. `reserved` belongs to the order lifecycle
+   * and cannot be set here. Stock row and `isAvailable` are written in one transaction.
+   * Lock order: stock row, then variant row (the order paths never take them the other
+   * way round).
    */
   async updateVariantInventory(variantId: string, dto: UpdateInventoryDto) {
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { id: variantId },
-      include: { inventory: true },
-    });
-    if (!variant) {
-      throw new NotFoundException('Variant not found');
-    }
-
-    // TTW-332: a retired variant (no option rows) is kept for order history only.
-    if (dto.isAvailable === true) {
-      const optionRows = await this.prisma.variantOptionValue.count({
-        where: { variantId },
-      });
-      if (optionRows === 0) {
-        throw new BadRequestException(
-          'This variant is retired (kept for order history) and cannot be enabled',
-        );
-      }
-    }
-
-    const effectiveStock =
-      dto.stockOnHand ?? variant.inventory?.stockOnHand ?? 0;
-    const effectiveReserved = dto.reserved ?? variant.inventory?.reserved ?? 0;
-    if (effectiveReserved > effectiveStock) {
-      throw new BadRequestException('reserved must not exceed stockOnHand');
-    }
-
-    const previousAvailable =
-      variant.inventory != null
-        ? (variant.inventory.stockOnHand ?? 0) -
-          (variant.inventory.reserved ?? 0)
-        : Number.MAX_SAFE_INTEGER;
-
-    const updateData: {
-      stockOnHand?: number;
-      reserved?: number;
-      lowStockThreshold?: number;
-      trackInventory?: boolean;
-    } = {};
-    if (dto.stockOnHand !== undefined) updateData.stockOnHand = dto.stockOnHand;
-    if (dto.reserved !== undefined) updateData.reserved = dto.reserved;
-    if (dto.lowStockThreshold !== undefined)
-      updateData.lowStockThreshold = dto.lowStockThreshold;
-    if (dto.trackInventory !== undefined)
-      updateData.trackInventory = dto.trackInventory;
-
-    if (variant.inventory) {
-      await this.prisma.inventoryItem.update({
-        where: { id: variant.inventory.id },
-        data: updateData,
-      });
-    } else {
-      await this.prisma.inventoryItem.create({
-        data: {
-          variantId,
-          stockOnHand: dto.stockOnHand ?? 0,
-          reserved: dto.reserved ?? 0,
-          lowStockThreshold: dto.lowStockThreshold ?? 0,
-          trackInventory: dto.trackInventory ?? true,
-        },
+    if (
+      dto.stockOnHand !== undefined &&
+      dto.expectedStockOnHand === undefined
+    ) {
+      throw new BadRequestException({
+        code: 'EXPECTED_STOCK_REQUIRED',
+        message:
+          'expectedStockOnHand is required with stockOnHand: send the stock the page showed',
       });
     }
 
-    if (dto.isAvailable !== undefined) {
-      await this.prisma.productVariant.update({
+    const previousAvailable = await this.prisma.$transaction(async (tx) => {
+      const variant = await tx.productVariant.findUnique({
         where: { id: variantId },
-        data: { isAvailable: dto.isAvailable },
+        select: { id: true },
       });
-    }
+      if (!variant) {
+        throw new NotFoundException('Variant not found');
+      }
 
-    await this.inventoryLowStockNotifier.afterInventoryChange(
-      variantId,
-      previousAvailable,
-    );
+      // TTW-332: a retired variant (no option rows) is kept for order history only.
+      if (dto.isAvailable === true) {
+        const optionRows = await tx.variantOptionValue.count({
+          where: { variantId },
+        });
+        if (optionRows === 0) {
+          throw new BadRequestException(
+            'This variant is retired (kept for order history) and cannot be enabled',
+          );
+        }
+      }
+
+      // A missing row is created empty; a row another admin just created is kept.
+      const created = await tx.inventoryItem.createMany({
+        data: [{ variantId, stockOnHand: 0, reserved: 0 }],
+        skipDuplicates: true,
+      });
+
+      // Lock, then read the committed figures: nothing can move them until we commit.
+      const [current] = await tx.$queryRaw<
+        Array<{ stockOnHand: number; reserved: number }>
+      >(Prisma.sql`SELECT "stockOnHand", reserved FROM inventory_items
+        WHERE "variantId" = ${variantId} FOR UPDATE`);
+
+      const data: Prisma.InventoryItemUpdateManyMutationInput = {};
+      if (dto.lowStockThreshold !== undefined)
+        data.lowStockThreshold = dto.lowStockThreshold;
+      if (dto.trackInventory !== undefined)
+        data.trackInventory = dto.trackInventory;
+
+      if (dto.stockOnHand !== undefined) {
+        if (current.stockOnHand !== dto.expectedStockOnHand) {
+          throw new ConflictException({
+            code: 'STOCK_CHANGED',
+            message:
+              'The stock changed since this page was loaded. Reload and enter it again.',
+            current: {
+              stockOnHand: current.stockOnHand,
+              reserved: current.reserved,
+            },
+          });
+        }
+        if (dto.stockOnHand < current.reserved) {
+          throw new BadRequestException({
+            code: 'STOCK_BELOW_RESERVED',
+            message: `Stock cannot be lower than the ${current.reserved} unit(s) reserved by open orders`,
+            current: {
+              stockOnHand: current.stockOnHand,
+              reserved: current.reserved,
+            },
+          });
+        }
+        data.stockOnHand = dto.stockOnHand;
+      }
+
+      if (Object.keys(data).length > 0) {
+        // Conditional on what we read under the lock: it cannot match nothing, but the
+        // invariant then holds even if this path is ever called without the lock.
+        const written = await tx.inventoryItem.updateMany({
+          where: {
+            variantId,
+            stockOnHand: current.stockOnHand,
+            reserved: { lte: dto.stockOnHand ?? current.stockOnHand },
+          },
+          data,
+        });
+        if (written.count !== 1) {
+          throw new ConflictException({
+            code: 'STOCK_CHANGED',
+            message:
+              'The stock changed since this page was loaded. Reload and enter it again.',
+          });
+        }
+      }
+
+      if (dto.isAvailable !== undefined) {
+        await tx.productVariant.update({
+          where: { id: variantId },
+          data: { isAvailable: dto.isAvailable },
+        });
+      }
+
+      return created.count === 1
+        ? Number.MAX_SAFE_INTEGER
+        : current.stockOnHand - current.reserved;
+    }, TX_OPTIONS);
+
+    // After commit; an alert failure must not turn a saved write into an error.
+    try {
+      await this.inventoryLowStockNotifier.afterInventoryChange(
+        variantId,
+        previousAvailable,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Low-stock alert failed for variant ${variantId}: ${String(error)}`,
+      );
+    }
 
     return this.readVariant(variantId, { publishedOnly: false });
   }

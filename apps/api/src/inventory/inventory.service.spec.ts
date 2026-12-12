@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryLowStockNotifier } from '../admin-notifications/inventory-low-stock.notifier';
@@ -36,10 +40,17 @@ describe('InventoryService', () => {
       },
       inventoryItem: {
         findUnique: jest.fn(),
-        create: jest.fn(),
-        update: jest.fn(),
+        createMany: jest.fn(),
+        updateMany: jest.fn(),
       },
+      variantOptionValue: { count: jest.fn() },
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn(),
     };
+    // TTW-328: the admin save runs in one transaction; the mock client is its own tx.
+    mockPrisma.$transaction.mockImplementation(
+      (callback: (tx: unknown) => unknown) => callback(mockPrisma),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -117,82 +128,118 @@ describe('InventoryService', () => {
   });
 
   describe('updateVariantInventory', () => {
-    it('should update existing inventory item', async () => {
+    /** The row as the transaction reads it under the lock. */
+    const lockRow = (stockOnHand: number, reserved: number) =>
+      (prisma.$queryRaw as unknown as jest.Mock).mockResolvedValue([
+        { stockOnHand, reserved },
+      ]);
+
+    beforeEach(() => {
       (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(
         mockVariant,
       );
-      (prisma.inventoryItem.update as jest.Mock).mockResolvedValue({});
-      (prisma.productVariant.findUnique as jest.Mock)
-        .mockResolvedValueOnce(mockVariant)
-        .mockResolvedValueOnce(mockVariant);
+      (prisma.inventoryItem.createMany as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
+      (prisma.inventoryItem.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      lockRow(50, 2);
+    });
 
+    it('should update existing inventory item, conditional on what it read under the lock', async () => {
       const result = await service.updateVariantInventory('var-1', {
         stockOnHand: 100,
+        expectedStockOnHand: 50,
       });
 
-      expect(prisma.inventoryItem.update).toHaveBeenCalledWith({
-        where: { id: 'inv-1' },
+      expect(prisma.inventoryItem.updateMany).toHaveBeenCalledWith({
+        where: { variantId: 'var-1', stockOnHand: 50, reserved: { lte: 100 } },
         data: { stockOnHand: 100 },
       });
       expect(result).toBeDefined();
     });
 
-    it('should create inventory item when variant has none', async () => {
-      (prisma.productVariant.findUnique as jest.Mock)
-        .mockResolvedValueOnce({
-          ...mockVariant,
-          inventory: null,
-        })
-        .mockResolvedValueOnce({
-          ...mockVariant,
-          inventory: {
-            id: 'inv-new',
-            variantId: 'var-1',
-            stockOnHand: 20,
-            reserved: 0,
-            trackInventory: true,
-            lowStockThreshold: 0,
-            updatedAt: new Date(),
-            createdAt: new Date(),
-          },
-        });
-      (prisma.inventoryItem.create as jest.Mock).mockResolvedValue({});
+    it('should create an empty inventory row when the variant has none', async () => {
+      (prisma.inventoryItem.createMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      lockRow(0, 0);
 
       await service.updateVariantInventory('var-1', {
         stockOnHand: 20,
+        expectedStockOnHand: 0,
       });
 
-      expect(prisma.inventoryItem.create).toHaveBeenCalledWith({
-        data: {
-          variantId: 'var-1',
-          stockOnHand: 20,
-          reserved: 0,
-          lowStockThreshold: 0,
-          trackInventory: true,
-        },
+      expect(prisma.inventoryItem.createMany).toHaveBeenCalledWith({
+        data: [{ variantId: 'var-1', stockOnHand: 0, reserved: 0 }],
+        skipDuplicates: true,
+      });
+      expect(prisma.inventoryItem.updateMany).toHaveBeenCalledWith({
+        where: { variantId: 'var-1', stockOnHand: 0, reserved: { lte: 20 } },
+        data: { stockOnHand: 20 },
       });
     });
 
     it('should update variant isAvailable when provided', async () => {
-      (prisma.productVariant.findUnique as jest.Mock)
-        .mockResolvedValueOnce(mockVariant)
-        .mockResolvedValueOnce(mockVariant);
-      (prisma.inventoryItem.update as jest.Mock).mockResolvedValue({});
-
       await service.updateVariantInventory('var-1', { isAvailable: false });
 
       expect(prisma.productVariant.update).toHaveBeenCalledWith({
         where: { id: 'var-1' },
         data: { isAvailable: false },
       });
+      expect(prisma.inventoryItem.updateMany).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException when variant not found', async () => {
       (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(null);
 
       await expect(
-        service.updateVariantInventory('invalid', { stockOnHand: 10 }),
+        service.updateVariantInventory('invalid', {
+          stockOnHand: 10,
+          expectedStockOnHand: 0,
+        }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses a stock figure without the figure the admin saw', async () => {
+      await expect(
+        service.updateVariantInventory('var-1', { stockOnHand: 10 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.inventoryItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 and writes nothing when the stock moved', async () => {
+      lockRow(47, 2);
+
+      await expect(
+        service.updateVariantInventory('var-1', {
+          stockOnHand: 100,
+          expectedStockOnHand: 50,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.inventoryItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 and writes nothing when the stock is below the reserved units', async () => {
+      lockRow(50, 8);
+
+      await expect(
+        service.updateVariantInventory('var-1', {
+          stockOnHand: 5,
+          expectedStockOnHand: 50,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.inventoryItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not touch stock or reserved when only the threshold is saved', async () => {
+      await service.updateVariantInventory('var-1', { lowStockThreshold: 6 });
+
+      expect(prisma.inventoryItem.updateMany).toHaveBeenCalledWith({
+        where: { variantId: 'var-1', stockOnHand: 50, reserved: { lte: 50 } },
+        data: { lowStockThreshold: 6 },
+      });
     });
   });
 });

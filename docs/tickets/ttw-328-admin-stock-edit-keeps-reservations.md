@@ -1,9 +1,9 @@
 # TTW-328 — Keep checkout reservations intact when an admin edits stock
 
 **Epic:** Inventory integrity  
-**Status:** Not started (design written 2026-12-07; owner answers and design review pending)  
+**Status:** In progress — slices 1 and 2 implemented-unverified (branch `claude/ttw-328-admin-stock-keeps-reservations`, uncommitted); independent implementation review, Playwright journey and listed extra tests still to do
 **Risk:** Critical (inventory concurrency, payment settlement)  
-**Blocked by:** Owner answers Q1 to Q3 below; design review  
+**Blocked by:** Design review  
 **Blocks:** Any production use of tracked stock
 
 ## Background
@@ -112,11 +112,15 @@ Also: two admins saving at once from the same value (one 200, one 409); admin sa
 - **Observability:** count refused admin stock writes by reason through `ObservabilityService` (no PII).
 - **Gates:** `pnpm lint`, `typecheck`, `test`, `format:check`, `openapi:check`, `docs:validate`, `playwright:validate`, `coverage:ratchet`, `coverage:diff`, `pnpm --filter api test:e2e`.
 
-## Owner questions (pending)
+## Owner decisions
 
-- **Q1 — Le nombre « réservé » doit-il rester modifiable par un admin ?** Ce sont les articles bloqués pour des commandes en attente de paiement. _Recommandation : non_, le système le calcule seul et l'écran l'affiche sans permettre de le changer.
-- **Q2 — Que faire si le stock a bougé (vente) pendant que l'admin avait la page ouverte ?** _Recommandation : refuser l'enregistrement, afficher le nouveau chiffre et laisser l'admin ressaisir._ L'autre choix est de saisir des ajouts et retraits (« +20 », « -3 ») au lieu d'un total, ce qui change l'écran.
-- **Q3 — L'admin peut-il déclarer moins d'articles qu'il n'y en a de réservés** (par exemple des articles abîmés) ? _Recommandation : non, comme aujourd'hui._ Il faut d'abord annuler les commandes concernées ou attendre l'expiration de leur paiement. L'autre choix demande de signaler les commandes impossibles à honorer : un développement à part.
+The owner approved all three recommendations on 2026-12-12 ("Oui, tout valider"):
+
+1. **Q1:** `reserved` is no longer editable by an admin; the screen shows it read-only (option A).
+2. **Q2:** a save is refused when the stock changed since the page was loaded; the admin sees the new figure and retypes (option A, total plus `expectedStockOnHand`).
+3. **Q3:** an admin cannot set stock below the reserved quantity (current behaviour kept).
+
+Related tickets: TTW-331 (who changed prices, discounts and stock) and TTW-332 (option edits deleting variant data) cover what is out of scope here.
 
 ## References
 
@@ -143,15 +147,73 @@ Also: two admins saving at once from the same value (one 200, one 409); admin sa
 
 ## Design review
 
-_Pending (independent reviewer, charter: inventory concurrency and payment settlement)._
+**Reviewer:** independent subagent, charter inventory concurrency and payment settlement, read-only, 2026-12-12. **Verdict: PASS with reserves.** F1 to F7 are all real; the core design holds under READ COMMITTED (`updateMany` is one `UPDATE ... WHERE`, re-evaluated after a row lock; no deadlock between the admin transaction and the order path, which lock the variant and stock rows in compatible modes). Nothing was run: reasoning and code reading only.
+
+### Amendments (mandatory, replace the matching text above)
+
+- **B1 (blocking), slice 2.** The raw `UPDATE` statements of release and consume carry `AND "trackInventory" = true`. Removing only the `if (!inv?.trackInventory) continue` would make a consume with the flag off touch zero rows, throw a 409 inside the settlement transaction and cancel `PAID`. Remove that predicate from release and consume (keep it for reserve). T6 and T7 must run a real consume with the flag off, and T7 must go through a real `charge.success` webhook, with and without another order's reservation present.
+- **B2 (blocking), slice 1.** `expectedStockOnHand` is **always** required when `stockOnHand` is sent (0 for a variant with no row). Otherwise two admins on a "no row" page both write, and F3 returns. `createMany({ skipDuplicates })` inserts zeros and defaults only; every requested value goes through the conditional update that follows.
+- **I1.** The "before" values (low-stock notifier, and the audit of TTW-331 slice 3) are not known from a conditional `updateMany`. Use a raw `UPDATE ... RETURNING` (or a locked read in the same transaction). Lock order, written in this ticket and TTW-331: advisory lock, then stock row, then variant row. Never `SELECT ... FOR UPDATE` on `product_variants` (cycle risk).
+- **I2.** The form also sends `isAvailable` from state shared with the catalog card. Send `isAvailable`, like every other field, only when edited. Add it to F3.
+- **I3.** Slice 2 with a movement but no stock row (row deleted by variant regeneration): do nothing, keep the existing silent skip. Do not throw.
+- **I4.** `inventory-lifecycle.service.spec.ts` and `inventory.service.spec.ts` need new mocks (an extra `RESERVE` lookup, the new interface). Ask the owner before changing any existing assertion.
+- **I5.** The reconciliation test runs with the flag back on, because reconciliation skips untracked rows. Its "negative counters" branch becomes dead with the `CHECK`: note it, do not delete it here.
+- **M1.** Move the "variant removed" check (TTW-332) inside the transaction, or record in writing that it is accepted outside.
+- **M2.** Wrap the post-commit notifier in try/catch: its failure must not turn a saved write into a 500.
+- **M4.** T5 is deterministic: a raw transaction inserts the row and stays open; the admin request waits on the unique index (visible in `pg_locks`); commit. Today: P2002, so 500, every time.
+- **M5.** Migration timestamp later than `20261212001800`; add the `CHECK` to `docs/database-only-objects.md`.
+- **Tests to add:** concurrent order expiry with an admin save (`order-expiry.service.ts:103`); double click with the same `expectedStockOnHand` (one 200, one 409); `reserved` in the body answers 400; second admin on a created-at-zero row loses; saving only the threshold sends no `expectedStockOnHand` and leaves `reserved` unchanged. Check that no existing e2e (`admin-catalog-pricing-permissions`, `admin-change-history`) sends `reserved`.
+- **Stale references.** Line numbers in Background are out of date: TTW-323 and TTW-332 changed the controller, form and service since. Re-read and rebase before implementing; fix the references.
+- **Coordination.** TTW-331 slice 3 waits on this ticket (I1). Other writers of `isAvailable` (`products.service.ts` `updateVariant`, `cleanupStaleVariants`) are out of scope; they are already noted in TTW-331.
+
+Not verified by the reviewer: no test or Postgres run; lock behaviour by reasoning only; fixtures and dev seed by sample; the notifier's error handling; `docs:validate` on the new `CHECK` entry.
 
 ## Implementation reviews
 
-_Pending._
+**2026-12-12, independent reviewer (one charter: inventory concurrency and settlement). Verdict: PASS with reservations, no blocking finding.** No deadlock found by reading (admin: stock row then variant row `NO KEY UPDATE`; order paths take only `KEY SHARE` on the variant); the `CHECK` is not violated by any other writer, seed or fixture; contract change limited to the admin app and two e2e specs.
+
+Fixed after the review:
+
+- Swagger 400 (`EXPECTED_STOCK_REQUIRED`, `STOCK_BELOW_RESERVED`, rejected field) and 409 (`STOCK_CHANGED`, body `{ code, message, current }`) added to the admin route; OpenAPI regenerated, `openapi:check` passes.
+- `stockOnHand: null` in the body is now a 400 (it was a Prisma 500 once stock equalled the expected figure and `reserved` was 0).
+- The save transaction has `timeout`/`maxWait` of 15 s, so a wait behind a slow checkout does not end in P2028.
+- T1 now asserts the error code `STOCK_BELOW_RESERVED`.
+
+Recorded, not fixed here:
+
+- ~~Tests promised by the design review~~ written afterwards, see "Concurrency tests" under Verification evidence.
+- `seed-e2e-dummy-data.ts:1127` seeds `reserved: 1` with no `RESERVE` movement (variant `teeNavyM`): its pending order no longer releases or consumes that unit. Reconciliation already flagged this gap. A separate ticket should seed the matching movement.
+- `paystack-webhook.service.ts:460-470`: the low-stock alert recomputes the previous availability for lines without a `RESERVE` movement; worst case a spurious notification.
+- Theoretical deadlock: variant deletion or `cleanupStaleVariants` locks the variant then cascades to the stock row (reverse order); Postgres aborts one side, no corruption (note for TTW-331 I1).
+- Variant deleted between the lookup and `createMany`: 500 instead of 404 (rare, counters safe).
+- Not checked by the reviewer: full suites, mutation tests, Playwright, `docs:validate`.
 
 ## Verification evidence
 
-_Pending._
+Slice 1, 2026-12-12, throwaway database `tamiym_workshop_test_ttw328` (migrations applied, dropped afterwards).
+
+- **Red before the change** (`pnpm --filter api test:e2e -- test/inventory-admin-update.e2e-spec.ts`): 8 of 10 failed, for the expected reasons. T1: save returned 200 with stock 2 and reserved 5 (the bug; the leftover row also made the new `CHECK` refuse to apply until it was deleted). T2, `reserved` accepted, stock without expected figure, two saves from one page (both 200), T4 (new stock visible while `isAvailable` waited), T5 (`PrismaClientKnownRequestError` unique constraint on `variantId`), stale "no row" page (200 instead of 409).
+- **Green after**: same spec 3 runs in a row, 11 tests (adds the `CHECK` test); with `variant-inventory-visibility`, `inventory-lifecycle`, `admin-catalog-pricing-permissions`, `order-inactive-product`, `order-customer-cancel`, `product-option-variant-loss`: 6 suites, 317 tests passed (after the two input fixes below).
+- `pnpm --filter api test`: 3665 passed, 4 failed before adaptation: the four mock-based `updateVariantInventory` tests of `inventory.service.spec.ts`, which asserted the old `findUnique` + `update` calls. Adapted with the owner's approval ("Oui, adapte-les"): same four scenarios on the new transaction, plus four new cases; `src/inventory` 27 passed.
+- `pnpm --filter admin test`: 187 passed (new `inventory-patch.test.ts`, 7 tests). `tsc --noEmit` api and admin clean. `eslint`: 0 errors. `pnpm openapi:check` passed. `prisma migrate diff`: no drift.
+- `pnpm format:check` fails only on `apps/app/__tests__/lib/products.test.ts`, untouched by this ticket.
+- Existing databases hold no row that breaks the new `CHECK` (`tamiym_workshop_test`, `tamiym_workshop_dev`: 0).
+
+Slice 2, 2026-12-12, same throwaway database.
+
+- **Red before the change** (new `switching stock tracking` block): T6 `reserved` stayed 3, T6b `reserved` 5 and stock not consumed, T7 the other order's reservation fell from 4 to 1, T7b `ConflictException: Cannot consume inventory` (settlement rolled back). The "stock row deleted" test passed already (existing silent skip, kept as I3).
+- **Change**: `inventory-lifecycle.service.ts` release and consume act when the line has a `RESERVE` movement (new `hasReservation`), whatever the flag; `AND "trackInventory" = true` removed from their two raw `UPDATE`s (B1), kept for reserve; no stock row: skip.
+- **Green after**: `inventory-admin-update.e2e-spec.ts` 16 of 16; related e2e (`inventory`, `order-expiry`, `order-customer-cancel`, `order-inactive`, `paystack`, `refund`, `reconciliation`): 16 suites, 132 tests passed.
+- Five old unit tests of `inventory-lifecycle.service.spec.ts` failed (their mock answered "no movement" to every lookup). Adapted with the owner's approval ("Oui, adapte-les"): the default mock now answers a `RESERVE` movement for reserve keys; assertions unchanged; four cases added (no movement, flag off but reserved, stock row gone). `src/inventory`: 31 passed. `tsc` and `eslint` clean.
+- `pnpm --filter api test` after slice 2: 235 suites, 3677 tests passed.
+
+Concurrency tests (after the review), same database, `inventory-admin-update.e2e-spec.ts` 20 of 20, three runs in a row: admin save held behind a payment consume (409, stock 7), behind a cancel release (save applies on the released stock), behind a blocker together with a real `OrderExpiryService.expirePendingOrders()` (both finish, no deadlock, stock 5, reserved 0, order cancelled), and reconciliation (`checkInventory`) with no finding for the variant after each scenario and after tracking off, pay, tracking on. Observed on the way: the expiry sweep is global and one order whose release fails (409) aborts the loop for the orders after it; the test moves other expired orders out of the window. Existing behaviour, not changed here.
+
+### Deviations from the design
+
+- Two existing e2e specs send a stock figure: `variant-inventory-visibility` and `admin-catalog-pricing-permissions` now add the required `expectedStockOnHand` to their request. Input only; no assertion touched.
+- The service re-reads under `SELECT ... FOR UPDATE` and then writes with a conditional `updateMany`, instead of a raw `UPDATE ... RETURNING` (amendment I1): the before-values come from the locked read.
+- Not done yet: Playwright journey and manifest, the metric on refused writes.
 
 ## Completion summary
 

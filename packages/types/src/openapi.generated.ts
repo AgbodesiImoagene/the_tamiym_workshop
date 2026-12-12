@@ -5904,14 +5904,17 @@ export interface components {
         };
         UpdateInventoryDto: {
             /**
+             * @description The stock on hand the page showed. Required with stockOnHand (0 when the variant had no stock row); a different current stock answers 409 and nothing is written.
+             * @example 100
+             */
+            expectedStockOnHand?: number;
+            /**
              * @description Variant isAvailable flag
              * @example true
              */
             isAvailable?: boolean;
             /** @example 10 */
             lowStockThreshold?: number;
-            /** @example 5 */
-            reserved?: number;
             /** @example 100 */
             stockOnHand?: number;
             /** @example true */
@@ -8331,14 +8334,17 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
+                     * @description The stock on hand the page showed. Required with stockOnHand (0 when the variant had no stock row); a different current stock answers 409 and nothing is written.
+                     * @example 100
+                     */
+                    expectedStockOnHand?: number;
+                    /**
                      * @description Variant isAvailable flag
                      * @example true
                      */
                     isAvailable?: boolean;
                     /** @example 10 */
                     lowStockThreshold?: number;
-                    /** @example 5 */
-                    reserved?: number;
                     /** @example 100 */
                     stockOnHand?: number;
                     /** @example true */
@@ -8349,6 +8355,13 @@ export interface operations {
         responses: {
             /** @description Inventory updated */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8370,6 +8383,13 @@ export interface operations {
             };
             /** @description Variant not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description STOCK_CHANGED: the stock on hand is no longer expectedStockOnHand (a sale or another admin changed it). Body: { code, message, current }. Nothing is written. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

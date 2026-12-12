@@ -46,9 +46,10 @@ Both columns are read-only and `variantKey` carries `@ignore`, so neither appear
 
 ### `CHECK` constraints
 
-| Object                                    | Table    | Owner                                                 | Purpose                                                              |
-| ----------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
-| `orders_idempotency_fingerprint_required` | `orders` | `20261102220724_ttw037_order_idempotency_fingerprint` | An order with an idempotency key must store its request fingerprint. |
+| Object                                    | Table             | Owner                                                 | Purpose                                                                                        |
+| ----------------------------------------- | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `orders_idempotency_fingerprint_required` | `orders`          | `20261102220724_ttw037_order_idempotency_fingerprint` | An order with an idempotency key must store its request fingerprint.                           |
+| `inventory_items_counters_valid`          | `inventory_items` | `20261212102351_ttw328_inventory_counters_check`      | `0 <= reserved <= stockOnHand`. Covered by `apps/api/test/inventory-admin-update.e2e-spec.ts`. |
 
 ### Partial unique indexes
 
