@@ -36,6 +36,10 @@ In the list, when a product has no THUMBNAIL role, fall back to its first produc
 - [x] `GET /products` returns the image of `cmxks8y4a…` (browser check left to the user).
 - [x] Quality gates pass, `pnpm openapi:check` shows no drift.
 
+## Addendum (same ticket, asked by the product owner)
+
+The admin catalog media card did not say that a Thumbnail role exists. Added a note in `apps/admin/components/admin-product-merchandising.tsx`, shown when the product has images but no THUMBNAIL role: "No thumbnail is set. The product list shows the first image until you assign the Thumbnail role…". Verified: admin typecheck OK, lint 0 errors. Not verified: rendering in the browser, no Playwright assertion added.
+
 ## Out of scope
 
 - Admin UX to set the thumbnail role.

@@ -926,6 +926,12 @@ function CatalogMediaSection({
 
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm font-medium">Assign catalog role</p>
+          {images.length > 0 && !roles.some((r) => r.role === 'THUMBNAIL') ? (
+            <p role="note" className="text-sm text-muted-foreground">
+              No thumbnail is set. The product list shows the first image until you assign the
+              Thumbnail role to the picture you want on the product card.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-end gap-2">
             <Select value={roleImageId} onValueChange={setRoleImageId}>
               <SelectTrigger className="h-10 rounded-lg text-sm">
