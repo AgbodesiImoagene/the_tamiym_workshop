@@ -268,8 +268,11 @@ export class DiscountsService {
     });
   }
 
-  async findOne(id: string) {
-    const discount = await this.prisma.discount.findUnique({
+  async findOne(
+    id: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const discount = await client.discount.findUnique({
       where: { id },
       include: {
         campaigns: {
@@ -365,7 +368,7 @@ export class DiscountsService {
         productIds,
         variantIds,
       });
-      return this.findOne(discount.id);
+      return this.findOne(discount.id, tx);
     });
   }
 
@@ -474,7 +477,7 @@ export class DiscountsService {
         productIds,
         variantIds,
       });
-      return this.findOne(id);
+      return this.findOne(id, tx);
     });
   }
 
