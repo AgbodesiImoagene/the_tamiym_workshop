@@ -217,7 +217,8 @@ Metric, 2026-12-12: counter `inventory_admin_write_total{outcome=applied|stale|b
 
 - Two existing e2e specs send a stock figure: `variant-inventory-visibility` and `admin-catalog-pricing-permissions` now add the required `expectedStockOnHand` to their request. Input only; no assertion touched.
 - The service re-reads under `SELECT ... FOR UPDATE` and then writes with a conditional `updateMany`, instead of a raw `UPDATE ... RETURNING` (amendment I1): the before-values come from the locked read.
-- Not done yet: apply the `CHECK` to the shared dev/test databases, drop the throwaway database, the seed fix (separate ticket).
+- Done afterwards (2026-12-12, owner's go): `prisma migrate deploy` on `tamiym_workshop_dev` and `tamiym_workshop_test` (0 violating rows before); it also applied the two pending TTW-334 migrations already in `main`. Throwaway database `tamiym_workshop_test_ttw328` dropped.
+- Not done: the e2e seed fix (`seed-e2e-dummy-data.ts:1127`, separate ticket); CI run after a push.
 
 ## Completion summary
 
