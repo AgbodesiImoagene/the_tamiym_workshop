@@ -145,4 +145,16 @@ To do.
 - `apps/api`: `pnpm typecheck` OK; `pnpm lint` 0 errors; `pnpm exec jest --testPathIgnorePatterns openapi-contract` → 230 suites, 3605 tests passed. (`openapi-contract.spec.ts` still needs Redis here; `pnpm openapi:check` passes.) One earlier full-run failure of `admin-products-upload.controller.spec.ts` was a flake under load: it passes alone and in the second full run.
 - `apps/admin`: `pnpm typecheck` OK; `pnpm exec jest` → 158 tests passed; lint 0 errors.
 - `pnpm openapi:generate` re-run; `pnpm openapi:check` passes; `@tamiym/types`, `web`, `app` typecheck OK.
-- **Still not verified:** the screen path in a browser (needs database and Redis); the second review of these fixes.
+- **Still not verified:** the second review of these fixes.
+
+### Browser walk-through (2026-12-12, local API + admin from this branch, dev database)
+
+Throwaway test admin and a test discount (code, 10%, minimum 5000, max 5, start and end dates), both deleted afterwards.
+
+1. Edit the discount in `/admin/pricing/discounts`, empty code, minimum, max redemptions, start and end, keep 10%, click Save → `PATCH /v1/admin/discounts/:id` 200, "Discount updated.".
+2. Database after the save: `code`, `minOrderAmount`, `startAt`, `endAt`, `maxRedemptions` all NULL, `valuePercent` still 10. After a page reload the list shows the discount without its code. **The bug is fixed end to end.**
+3. Emptying "Percent off": the Save button is already disabled by the page (`disabled` condition on an empty value), so no request is sent. Review finding 1 was therefore not reachable from the screen: `validateDiscountFormValue` is a second line of defence that the button normally makes unreachable. Kept for now; remove it if you prefer a smaller diff.
+
+### Found while walking the path (not caused by this ticket, not fixed)
+
+`POST /v1/admin/discounts` returns 404 "Discount not found" and **creates nothing**: `DiscountsService.create` returns `this.findOne(discount.id)` from inside `$transaction`, but `findOne` reads through `this.prisma`, outside the transaction, so it cannot see the uncommitted row; the 404 rolls everything back. Reproduced in the admin screen ("Create discount" with valid values): 404, zero rows in `discounts`. Needs its own ticket.
