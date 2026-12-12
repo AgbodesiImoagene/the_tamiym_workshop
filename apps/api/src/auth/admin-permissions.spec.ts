@@ -46,6 +46,16 @@ describe('admin permissions (TTW-317)', () => {
     expect(holders).toEqual([SUPER_ADMIN_ROLE_ID]);
   });
 
+  it('knows campaigns.review and moderation.manage (TTW-325) and gives them to Super admin only', () => {
+    for (const code of ['campaigns.review', 'moderation.manage']) {
+      expect(isAdminPermission(code)).toBe(true);
+      const holders = SYSTEM_ADMIN_ROLES.filter((r) =>
+        (r.permissions as readonly string[]).includes(code),
+      ).map((r) => r.id);
+      expect(holders).toEqual([SUPER_ADMIN_ROLE_ID]);
+    }
+  });
+
   it('only accepts known codes', () => {
     expect(isAdminPermission('admins.invite')).toBe(true);
     expect(isAdminPermission('billing.delete')).toBe(false);

@@ -3,9 +3,10 @@
  *
  * A permission is a code `area.action`. Admins hold permissions only through one named admin role
  * (`AdminRole`). Admin management (TTW-317), orders, refunds, shipments and invoices (TTW-321),
- * payouts and reconciliation (TTW-322), and catalog, pricing and stock writes (TTW-323) are
- * covered; every other admin route is still guarded by `@Roles(ADMIN)` alone and is declared
- * "any admin" in `admin-route-permissions.ts` until its domain ticket (TTW-324 to TTW-326).
+ * payouts and reconciliation (TTW-322), catalog, pricing and stock writes (TTW-323), shipping (TTW-324)
+ * and campaign decisions, organiser applications and moderation (TTW-325) are covered; every other
+ * admin route is still guarded by `@Roles(ADMIN)` alone and is declared "any admin" in
+ * `admin-route-permissions.ts` until its domain ticket (TTW-326).
  *
  * The two system roles are also inserted by the TTW-317 migration (same ids and permission codes).
  * Adding a permission means: add it here, add a migration that gives it to the system roles that
@@ -41,6 +42,10 @@ export const ADMIN_PERMISSIONS = {
     'Change stock on hand, reserved stock, the low-stock threshold, stock tracking and availability',
   'shipping.manage':
     'Create, change and delete shipping zones, areas, delivery rules and rates',
+  'campaigns.review':
+    'Approve, reject, resume, pause and stop campaigns, and approve or reject organiser applications',
+  'moderation.manage':
+    'Approve, flag or reject designs and uploaded images, and resolve moderation appeals',
 } as const;
 
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;

@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { ModerationDecisionService } from '../src/moderation/moderation-decision.service';
 import {
   AuthSurface,
@@ -47,6 +48,7 @@ describe('Moderation appeals (e2e)', () => {
         email,
         passwordHash,
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         firstName: 'Mod',
         lastName: 'Admin',

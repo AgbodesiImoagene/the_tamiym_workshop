@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@tamiym/ui';
 import type { AdminCampaignDetail } from '@/lib/dashboard';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { campaignAccess } from '@/lib/campaign-access';
 
 const DESIGN_MODERATION_BADGE: Record<
   string,
@@ -22,6 +24,12 @@ export function CampaignReviewDesignsPanel({
   campaign: AdminCampaignDetail;
   designLinkBase?: string;
 }) {
+  // TTW-325: the design page needs `moderation.manage`; without it the preview stays, the link goes.
+  const permissions = useMyAdminPermissions();
+  const { canModerate } = campaignAccess(
+    permissions.held,
+    !permissions.isLoading && !permissions.isError
+  );
   const allApproved =
     campaign.products.length > 0 &&
     campaign.products.every((p) => !p.design || p.design.moderationStatus === 'APPROVED');
@@ -99,7 +107,7 @@ export function CampaignReviewDesignsPanel({
                   <Badge variant={designBadge.variant}>{designBadge.label}</Badge>
                 ) : null}
 
-                {entry.design ? (
+                {entry.design && canModerate ? (
                   <Link
                     href={`${designLinkBase}/${entry.design.id}`}
                     className="shrink-0 text-xs text-primary-700 hover:underline"

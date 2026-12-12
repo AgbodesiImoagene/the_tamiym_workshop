@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import {
   AuthSurface,
   CampaignStatus,
@@ -65,6 +66,7 @@ describe('Organiser onboarding (e2e)', () => {
         email,
         passwordHash,
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         firstName: 'Org',
         lastName: 'Admin',

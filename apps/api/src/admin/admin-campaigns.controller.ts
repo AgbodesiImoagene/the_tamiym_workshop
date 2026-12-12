@@ -85,6 +85,7 @@ export class AdminCampaignsController {
    * Server readiness matrix must return zero activate blockers; designs APPROVED, products ACTIVE, etc.
    */
   @Post(':id/activate')
+  @RequirePermission('campaigns.review')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Activate campaign after review (REVIEW → ACTIVE)',
@@ -111,6 +112,7 @@ export class AdminCampaignsController {
    * Resume a paused campaign (PAUSED → ACTIVE) when approved revision still matches.
    */
   @Post(':id/resume')
+  @RequirePermission('campaigns.review')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Resume paused campaign (PAUSED → ACTIVE)',
@@ -138,6 +140,7 @@ export class AdminCampaignsController {
    * The organiser may then edit and resubmit for review.
    */
   @Post(':id/reject')
+  @RequirePermission('campaigns.review')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Reject campaign after review (REVIEW → DRAFT)',
@@ -175,6 +178,7 @@ export class AdminCampaignsController {
    * Use /activate and /reject for the REVIEW → ACTIVE/DRAFT flow.
    */
   @Patch(':id/status')
+  @RequirePermission('campaigns.review')
   @ApiOperation({
     summary: 'Update campaign status (admin)',
     description:

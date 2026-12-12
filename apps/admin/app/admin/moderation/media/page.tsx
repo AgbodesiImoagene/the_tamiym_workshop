@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminShell } from '@/components/admin-shell';
+import { ModerationAccessGate } from '@/components/moderation-access-gate';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import {
   getAdminMediaAssets,
@@ -180,7 +181,7 @@ function AssetRow({ asset, onRefresh }: { asset: AdminMediaAsset; onRefresh: () 
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function AdminModerationMediaPage() {
+function AdminModerationMediaPageContent() {
   const [activeFilter, setActiveFilter] = useState<ModerationStatus | undefined>('PENDING');
   const queryClient = useQueryClient();
 
@@ -270,5 +271,14 @@ export default function AdminModerationMediaPage() {
         />
       )}
     </AdminShell>
+  );
+}
+
+/** TTW-325: the screen and its queries exist only for an admin holding `moderation.manage`. */
+export default function AdminModerationMediaPage() {
+  return (
+    <ModerationAccessGate>
+      <AdminModerationMediaPageContent />
+    </ModerationAccessGate>
   );
 }

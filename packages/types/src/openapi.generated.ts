@@ -7992,6 +7992,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Design not found */
             404: {
                 headers: {
@@ -8448,6 +8455,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminMediaController_findOne: {
@@ -8464,6 +8478,13 @@ export interface operations {
         responses: {
             /** @description Media asset detail */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8512,6 +8533,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -8539,6 +8567,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminModerationAppealsController_get: {
@@ -8555,6 +8590,13 @@ export interface operations {
         responses: {
             /** @description Appeal detail */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold moderation.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9311,6 +9353,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold campaigns.review */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminOrganizerApplicationsController_get: {
@@ -9327,6 +9376,13 @@ export interface operations {
         responses: {
             /** @description Application detail */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold campaigns.review */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

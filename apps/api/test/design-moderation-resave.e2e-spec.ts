@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { ModerationService } from '../src/moderation/moderation.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { assertDesignsOrderableBy } from '../src/pricing/design-order-eligibility';
@@ -155,6 +156,7 @@ describe('Design moderation across saves (e2e, TTW-286)', () => {
         email: `resave-${stamp}-${counter}@example.com`,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        adminRoleId: role === UserRole.ADMIN ? SUPER_ADMIN_ROLE_ID : null,
         status: UserStatus.ACTIVE,
         firstName: 'Re',
         lastName: 'Save',

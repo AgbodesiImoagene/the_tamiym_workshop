@@ -23,6 +23,7 @@ import {
   Textarea,
 } from '@tamiym/ui';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { campaignAccess } from '@/lib/campaign-access';
 import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import {
@@ -60,6 +61,8 @@ export default function AdminModerationCampaignDetailPage() {
   const queryClient = useQueryClient();
   const permissions = useMyAdminPermissions();
   const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
+  const permissionsReady = !permissions.isLoading && !permissions.isError;
+  const { canReview } = campaignAccess(permissions.held, permissionsReady);
 
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionNotes, setRejectionNotes] = useState('');
@@ -291,60 +294,70 @@ export default function AdminModerationCampaignDetailPage() {
                 <CardTitle>Review actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
-                {!inReview ? (
+                {permissionsReady && !canReview ? (
                   <p className="rounded-2xl bg-[#f7f9fc] px-4 py-3 text-sm text-black/60">
-                    This campaign is currently in `{campaign.status}`. Approval and rejection are
-                    only available while a submission is in `REVIEW`.
+                    Your role can view this campaign but not decide on it. Ask an admin who can
+                    review campaigns.
                   </p>
                 ) : null}
+                {canReview ? (
+                  <>
+                    {!inReview ? (
+                      <p className="rounded-2xl bg-[#f7f9fc] px-4 py-3 text-sm text-black/60">
+                        This campaign is currently in `{campaign.status}`. Approval and rejection
+                        are only available while a submission is in `REVIEW`.
+                      </p>
+                    ) : null}
 
-                <Button
-                  className="w-full"
-                  disabled={activateMutation.isPending || !inReview}
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    activateMutation.mutate();
-                  }}
-                >
-                  {activateMutation.isPending ? 'Activating…' : 'Activate campaign'}
-                </Button>
+                    <Button
+                      className="w-full"
+                      disabled={activateMutation.isPending || !inReview}
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        activateMutation.mutate();
+                      }}
+                    >
+                      {activateMutation.isPending ? 'Activating…' : 'Activate campaign'}
+                    </Button>
 
-                <div className="space-y-2">
-                  <Label htmlFor="rejectionReason">Rejection reason</Label>
-                  <Textarea
-                    id="rejectionReason"
-                    value={rejectionReason}
-                    onChange={(event) => setRejectionReason(event.target.value)}
-                    placeholder="Reason visible to the organizer"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="rejectionReason">Rejection reason</Label>
+                      <Textarea
+                        id="rejectionReason"
+                        value={rejectionReason}
+                        onChange={(event) => setRejectionReason(event.target.value)}
+                        placeholder="Reason visible to the organizer"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="rejectionNotes">Internal notes</Label>
-                  <Textarea
-                    id="rejectionNotes"
-                    value={rejectionNotes}
-                    onChange={(event) => setRejectionNotes(event.target.value)}
-                    placeholder="Optional internal context"
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="rejectionNotes">Internal notes</Label>
+                      <Textarea
+                        id="rejectionNotes"
+                        value={rejectionNotes}
+                        onChange={(event) => setRejectionNotes(event.target.value)}
+                        placeholder="Optional internal context"
+                      />
+                    </div>
 
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  disabled={rejectMutation.isPending || !inReview || !rejectionReason.trim()}
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    rejectMutation.mutate();
-                  }}
-                >
-                  {rejectMutation.isPending ? 'Rejecting…' : 'Reject campaign'}
-                </Button>
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      disabled={rejectMutation.isPending || !inReview || !rejectionReason.trim()}
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        rejectMutation.mutate();
+                      }}
+                    >
+                      {rejectMutation.isPending ? 'Rejecting…' : 'Reject campaign'}
+                    </Button>
 
-                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-                {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                    {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                    {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                  </>
+                ) : null}
               </CardContent>
             </Card>
 
@@ -353,36 +366,45 @@ export default function AdminModerationCampaignDetailPage() {
                 <CardTitle>Status controls</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="campaignStatus">New status</Label>
-                  <Select
-                    value={selectedStatus}
-                    onValueChange={(val) => setSelectedStatus(val as CampaignStatus)}
-                  >
-                    <SelectTrigger id="campaignStatus" className="h-11 w-full rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statusOptions.map((status) => (
-                        <SelectItem key={status} value={status}>
-                          {status.replaceAll('_', ' ')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {permissionsReady && !canReview ? (
+                  <p className="rounded-2xl bg-[#f7f9fc] px-4 py-3 text-sm text-black/60">
+                    Changing the status needs the right to review campaigns.
+                  </p>
+                ) : null}
+                {canReview ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="campaignStatus">New status</Label>
+                      <Select
+                        value={selectedStatus}
+                        onValueChange={(val) => setSelectedStatus(val as CampaignStatus)}
+                      >
+                        <SelectTrigger id="campaignStatus" className="h-11 w-full rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {statusOptions.map((status) => (
+                            <SelectItem key={status} value={status}>
+                              {status.replaceAll('_', ' ')}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    statusMutation.mutate();
-                  }}
-                  disabled={statusMutation.isPending}
-                >
-                  {statusMutation.isPending ? 'Updating…' : 'Update status'}
-                </Button>
+                    <Button
+                      className="w-full"
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        statusMutation.mutate();
+                      }}
+                      disabled={statusMutation.isPending}
+                    >
+                      {statusMutation.isPending ? 'Updating…' : 'Update status'}
+                    </Button>
+                  </>
+                ) : null}
 
                 {access.canApprove ? (
                   <>

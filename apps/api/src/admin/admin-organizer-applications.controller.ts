@@ -21,6 +21,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import {
@@ -35,6 +36,11 @@ import { RejectOrganizerApplicationDto } from '../organizer/dto/reject-organizer
 @Controller('admin/organiser/applications')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('campaigns.review')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold campaigns.review',
+})
 export class AdminOrganizerApplicationsController {
   constructor(private readonly applications: OrganizerApplicationsService) {}
 

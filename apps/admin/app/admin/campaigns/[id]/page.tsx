@@ -1,6 +1,7 @@
 'use client';
 
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { campaignAccess } from '@/lib/campaign-access';
 import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
@@ -39,6 +40,8 @@ export default function AdminCampaignDetailPage() {
   const queryClient = useQueryClient();
   const permissions = useMyAdminPermissions();
   const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
+  const permissionsReady = !permissions.isLoading && !permissions.isError;
+  const { canReview } = campaignAccess(permissions.held, permissionsReady);
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionNotes, setRejectionNotes] = useState('');
   const [selectedStatus, setSelectedStatus] = useState(CampaignStatus.PAUSED);
@@ -276,51 +279,61 @@ export default function AdminCampaignDetailPage() {
                 <CardTitle>Review actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
-                <Button
-                  className="w-full"
-                  disabled={activateMutation.isPending}
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    activateMutation.mutate();
-                  }}
-                >
-                  {activateMutation.isPending ? 'Activating...' : 'Activate campaign'}
-                </Button>
+                {permissionsReady && !canReview ? (
+                  <p className="rounded-2xl bg-[#f7f9fc] px-4 py-3 text-sm text-black/60">
+                    Your role can view this campaign but not decide on it. Ask an admin who can
+                    review campaigns.
+                  </p>
+                ) : null}
+                {canReview ? (
+                  <>
+                    <Button
+                      className="w-full"
+                      disabled={activateMutation.isPending}
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        activateMutation.mutate();
+                      }}
+                    >
+                      {activateMutation.isPending ? 'Activating...' : 'Activate campaign'}
+                    </Button>
 
-                <div className="space-y-2">
-                  <Label htmlFor="rejectionReason">Rejection reason</Label>
-                  <Textarea
-                    id="rejectionReason"
-                    value={rejectionReason}
-                    onChange={(event) => setRejectionReason(event.target.value)}
-                    placeholder="Reason visible to the organizer"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="rejectionNotes">Internal notes</Label>
-                  <Textarea
-                    id="rejectionNotes"
-                    value={rejectionNotes}
-                    onChange={(event) => setRejectionNotes(event.target.value)}
-                    placeholder="Optional internal context"
-                  />
-                </div>
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  disabled={rejectMutation.isPending || !rejectionReason.trim()}
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    rejectMutation.mutate();
-                  }}
-                >
-                  {rejectMutation.isPending ? 'Rejecting...' : 'Reject campaign'}
-                </Button>
+                    <div className="space-y-2">
+                      <Label htmlFor="rejectionReason">Rejection reason</Label>
+                      <Textarea
+                        id="rejectionReason"
+                        value={rejectionReason}
+                        onChange={(event) => setRejectionReason(event.target.value)}
+                        placeholder="Reason visible to the organizer"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="rejectionNotes">Internal notes</Label>
+                      <Textarea
+                        id="rejectionNotes"
+                        value={rejectionNotes}
+                        onChange={(event) => setRejectionNotes(event.target.value)}
+                        placeholder="Optional internal context"
+                      />
+                    </div>
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      disabled={rejectMutation.isPending || !rejectionReason.trim()}
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        rejectMutation.mutate();
+                      }}
+                    >
+                      {rejectMutation.isPending ? 'Rejecting...' : 'Reject campaign'}
+                    </Button>
 
-                {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-                {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                    {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+                    {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                  </>
+                ) : null}
               </CardContent>
             </Card>
 
@@ -329,32 +342,43 @@ export default function AdminCampaignDetailPage() {
                 <CardTitle>Status controls</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="campaignStatus">New status</Label>
-                  <select
-                    id="campaignStatus"
-                    value={selectedStatus}
-                    onChange={(event) => setSelectedStatus(event.target.value as CampaignStatus)}
-                    className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
-                  >
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {status.replaceAll('_', ' ')}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    setMessage(null);
-                    setError(null);
-                    statusMutation.mutate();
-                  }}
-                  disabled={statusMutation.isPending}
-                >
-                  {statusMutation.isPending ? 'Updating...' : 'Update campaign status'}
-                </Button>
+                {permissionsReady && !canReview ? (
+                  <p className="rounded-2xl bg-[#f7f9fc] px-4 py-3 text-sm text-black/60">
+                    Changing the status needs the right to review campaigns.
+                  </p>
+                ) : null}
+                {canReview ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="campaignStatus">New status</Label>
+                      <select
+                        id="campaignStatus"
+                        value={selectedStatus}
+                        onChange={(event) =>
+                          setSelectedStatus(event.target.value as CampaignStatus)
+                        }
+                        className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
+                      >
+                        {statusOptions.map((status) => (
+                          <option key={status} value={status}>
+                            {status.replaceAll('_', ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <Button
+                      className="w-full"
+                      onClick={() => {
+                        setMessage(null);
+                        setError(null);
+                        statusMutation.mutate();
+                      }}
+                      disabled={statusMutation.isPending}
+                    >
+                      {statusMutation.isPending ? 'Updating...' : 'Update campaign status'}
+                    </Button>
+                  </>
+                ) : null}
 
                 {access.canApprove ? (
                   <>

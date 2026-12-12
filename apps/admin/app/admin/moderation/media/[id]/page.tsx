@@ -4,6 +4,7 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminShell } from '@/components/admin-shell';
+import { ModerationAccessGate } from '@/components/moderation-access-gate';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import {
   getAdminMediaAsset,
@@ -132,7 +133,7 @@ function ModerationPanel({ asset, onDone }: { asset: AdminMediaAssetDetail; onDo
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function AdminMediaDetailPage({ params }: { params: Promise<{ id: string }> }) {
+function AdminMediaDetailPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const queryClient = useQueryClient();
 
@@ -333,5 +334,14 @@ export default function AdminMediaDetailPage({ params }: { params: Promise<{ id:
         </div>
       )}
     </AdminShell>
+  );
+}
+
+/** TTW-325: the screen and its queries exist only for an admin holding `moderation.manage`. */
+export default function AdminMediaDetailPage(props: { params: Promise<{ id: string }> }) {
+  return (
+    <ModerationAccessGate>
+      <AdminMediaDetailPageContent {...props} />
+    </ModerationAccessGate>
   );
 }

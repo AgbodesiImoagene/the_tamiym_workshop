@@ -4,6 +4,7 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminShell } from '@/components/admin-shell';
+import { ModerationAccessGate } from '@/components/moderation-access-gate';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
 import {
@@ -193,11 +194,7 @@ function DesignDataCard({ design }: { design: AdminDesignDetail }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function AdminModerationDesignDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+function AdminModerationDesignDetailPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const queryClient = useQueryClient();
 
@@ -337,5 +334,16 @@ export default function AdminModerationDesignDetailPage({
         </div>
       )}
     </AdminShell>
+  );
+}
+
+/** TTW-325: the screen and its queries exist only for an admin holding `moderation.manage`. */
+export default function AdminModerationDesignDetailPage(props: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <ModerationAccessGate>
+      <AdminModerationDesignDetailPageContent {...props} />
+    </ModerationAccessGate>
   );
 }

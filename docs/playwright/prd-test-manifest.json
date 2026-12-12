@@ -440,6 +440,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-CAMPAIGN-MODERATION-PERMISSIONS",
+      "surface": "admin",
+      "feature": "An admin without the campaign review right reads a campaign but sees no control to activate, reject or change it; without the moderation right the Designs and Media tabs are gone and their pages say there is no access; a Super admin keeps every control",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/campaign-moderation-permissions.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin without the shipping right sees zones and rates but no control to create a zone or change an area, rule or rate and is told they can view only; a Super admin keeps every control",

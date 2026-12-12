@@ -21,6 +21,7 @@ import { ModerationActionDto } from '../designs/dto/moderation-action.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole, ModerationStatus } from '../generated/prisma/enums';
@@ -29,6 +30,11 @@ import { UserRole, ModerationStatus } from '../generated/prisma/enums';
 @Controller('admin/media')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('moderation.manage')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold moderation.manage',
+})
 export class AdminMediaController {
   constructor(private readonly mediaService: MediaService) {}
 

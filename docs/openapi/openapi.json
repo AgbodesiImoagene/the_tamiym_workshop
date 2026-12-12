@@ -8867,6 +8867,9 @@
           "200": {
             "description": "Design detail"
           },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
+          },
           "404": {
             "description": "Design not found"
           }
@@ -9471,6 +9474,9 @@
         "responses": {
           "200": {
             "description": "List of media assets"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
           }
         },
         "security": [
@@ -9504,6 +9510,9 @@
         "responses": {
           "200": {
             "description": "Media asset detail"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
           },
           "404": {
             "description": "Not found"
@@ -9570,6 +9579,9 @@
           "200": {
             "description": "Moderation status updated"
           },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
+          },
           "404": {
             "description": "Not found"
           }
@@ -9611,6 +9623,9 @@
         "responses": {
           "200": {
             "description": "Appeal queue"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
           }
         },
         "security": [
@@ -9644,6 +9659,9 @@
         "responses": {
           "200": {
             "description": "Appeal detail"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold moderation.manage"
           },
           "404": {
             "description": "Not found"
@@ -10787,6 +10805,9 @@
         "responses": {
           "200": {
             "description": "Application queue"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold campaigns.review"
           }
         },
         "security": [
@@ -10820,6 +10841,9 @@
         "responses": {
           "200": {
             "description": "Application detail"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold campaigns.review"
           },
           "404": {
             "description": "Not found"

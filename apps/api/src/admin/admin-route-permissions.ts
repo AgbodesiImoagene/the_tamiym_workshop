@@ -2,8 +2,8 @@ import type { AdminPermission } from '../auth/admin-permissions';
 
 /**
  * TTW-317: the permission decision for every route behind `@Roles(ADMIN)`. Admin management
- * (TTW-317), orders (TTW-321), payouts and reconciliation (TTW-322) and catalog, pricing and
- * stock writes (TTW-323) have codes; the other domains are moved by TTW-324 to TTW-326.
+ * (TTW-317), orders (TTW-321), payouts and reconciliation (TTW-322), catalog, pricing and stock
+ * writes (TTW-323), shipping (TTW-324) and campaigns and moderation (TTW-325) have codes; the rest is TTW-326.
  *
  * - a permission code: the route carries `@RequirePermission(code)` (checked by admin-route-permissions.spec.ts);
  * - 'ANY_ADMIN': any ADMIN may call it today. Each domain ticket that adopts permissions moves its
@@ -34,23 +34,25 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/bulk-pricing': 'pricing.manage',
   'DELETE /admin/bulk-pricing/:id': 'pricing.manage',
   'PATCH /admin/bulk-pricing/:id': 'pricing.manage',
+  // TTW-325 reason A: read-only list and detail, also used by the dashboard, the discounts picker and
+  // the manual payouts picker. Every action on a campaign has a code.
   'GET /admin/campaigns': 'ANY_ADMIN',
   'POST /admin/campaigns/:campaignId/payouts': 'payouts.approve',
   'POST /admin/campaigns/:campaignId/payouts/manual-adjustment':
     'payouts.prepare',
   'GET /admin/campaigns/:id': 'ANY_ADMIN',
-  'POST /admin/campaigns/:id/activate': 'ANY_ADMIN',
+  'POST /admin/campaigns/:id/activate': 'campaigns.review',
   'PATCH /admin/campaigns/:id/payout-policy': 'payouts.approve',
-  'POST /admin/campaigns/:id/reject': 'ANY_ADMIN',
-  'POST /admin/campaigns/:id/resume': 'ANY_ADMIN',
-  'PATCH /admin/campaigns/:id/status': 'ANY_ADMIN',
+  'POST /admin/campaigns/:id/reject': 'campaigns.review',
+  'POST /admin/campaigns/:id/resume': 'campaigns.review',
+  'PATCH /admin/campaigns/:id/status': 'campaigns.review',
   'GET /admin/categories': 'ANY_ADMIN',
   'POST /admin/categories': 'catalog.manage',
   'DELETE /admin/categories/:id': 'catalog.manage',
   'PATCH /admin/categories/:id': 'catalog.manage',
-  'GET /admin/designs': 'ANY_ADMIN',
-  'GET /admin/designs/:id': 'ANY_ADMIN',
-  'PATCH /admin/designs/:id/moderation': 'ANY_ADMIN',
+  'GET /admin/designs': 'moderation.manage',
+  'GET /admin/designs/:id': 'moderation.manage',
+  'PATCH /admin/designs/:id/moderation': 'moderation.manage',
   'GET /admin/discounts': 'ANY_ADMIN',
   'POST /admin/discounts': 'pricing.manage',
   'GET /admin/discounts/:id': 'ANY_ADMIN',
@@ -59,12 +61,12 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'GET /admin/geo/states/:code/lgas': 'ANY_ADMIN',
   'PATCH /admin/inventory/variant/:variantId': 'inventory.manage',
   'GET /admin/me/permissions': 'ANY_ADMIN',
-  'GET /admin/media': 'ANY_ADMIN',
-  'GET /admin/media/:id': 'ANY_ADMIN',
-  'PATCH /admin/media/:id/moderation': 'ANY_ADMIN',
-  'GET /admin/moderation/appeals': 'ANY_ADMIN',
-  'GET /admin/moderation/appeals/:id': 'ANY_ADMIN',
-  'POST /admin/moderation/appeals/:id/resolve': 'ANY_ADMIN',
+  'GET /admin/media': 'moderation.manage',
+  'GET /admin/media/:id': 'moderation.manage',
+  'PATCH /admin/media/:id/moderation': 'moderation.manage',
+  'GET /admin/moderation/appeals': 'moderation.manage',
+  'GET /admin/moderation/appeals/:id': 'moderation.manage',
+  'POST /admin/moderation/appeals/:id/resolve': 'moderation.manage',
   'GET /admin/notification-dead-letters': 'ANY_ADMIN',
   'GET /admin/notification-dead-letters/:id': 'ANY_ADMIN',
   'POST /admin/notification-dead-letters/:id/acknowledge': 'ANY_ADMIN',
@@ -84,10 +86,10 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/orders/:id/refund': 'orders.refund',
   'GET /admin/orders/:orderId/shipments': 'orders.view',
   'POST /admin/orders/:orderId/shipments': 'orders.manage',
-  'GET /admin/organiser/applications': 'ANY_ADMIN',
-  'GET /admin/organiser/applications/:id': 'ANY_ADMIN',
-  'POST /admin/organiser/applications/:id/approve': 'ANY_ADMIN',
-  'POST /admin/organiser/applications/:id/reject': 'ANY_ADMIN',
+  'GET /admin/organiser/applications': 'campaigns.review',
+  'GET /admin/organiser/applications/:id': 'campaigns.review',
+  'POST /admin/organiser/applications/:id/approve': 'campaigns.review',
+  'POST /admin/organiser/applications/:id/reject': 'campaigns.review',
   'PATCH /admin/payout-profiles/:id/status': 'payouts.approve',
   'GET /admin/payout-runs': 'payouts.view',
   'POST /admin/payout-runs': 'payouts.prepare',
@@ -203,6 +205,9 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'DELETE /admin/users/admins/:id': 'admins.manage',
   'GET /banks': 'ANY_ADMIN',
   'GET /banks/resolve': 'ANY_ADMIN',
+  // TTW-325 reason B: the organiser's own routes (`@Roles(ORGANIZER, ADMIN)`). `PermissionsGuard`
+  // ignores the account type, so a code here would refuse every organiser. The service only serves
+  // the owner of the campaign, so an admin reaches their own campaigns only.
   'POST /campaigns': 'ANY_ADMIN',
   'PATCH /campaigns/:id': 'ANY_ADMIN',
   'POST /campaigns/:id/offers': 'ANY_ADMIN',
