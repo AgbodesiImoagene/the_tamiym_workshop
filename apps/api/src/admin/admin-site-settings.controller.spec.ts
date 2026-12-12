@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AuditService } from '../audit/audit.service';
+import { AdminPermissionsService } from '../auth/admin-permissions.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { isPayoutAutoExecuteEnabled } from '../payouts/payout-eligibility';
 import { assertAutoExecuteModeAllowed } from '../payouts/payout-eligibility.helpers';
@@ -30,6 +31,13 @@ describe('AdminSiteSettingsController AUTO_EXECUTE gate', () => {
       providers: [
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: { log: jest.fn() } },
+        {
+          provide: AdminPermissionsService,
+          // These cases are about VAT and AUTO_EXECUTE, not about who may change payout fields.
+          useValue: {
+            forUser: jest.fn().mockResolvedValue(new Set(['payouts.approve'])),
+          },
+        },
       ],
     }).compile();
     const controller = module.get(AdminSiteSettingsController);
@@ -71,6 +79,13 @@ describe('AdminSiteSettingsController AUTO_EXECUTE when the env gate is on (TTW-
       providers: [
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: { log: jest.fn() } },
+        {
+          provide: AdminPermissionsService,
+          // These cases are about VAT and AUTO_EXECUTE, not about who may change payout fields.
+          useValue: {
+            forUser: jest.fn().mockResolvedValue(new Set(['payouts.approve'])),
+          },
+        },
       ],
     }).compile();
     const controller = module.get(AdminSiteSettingsController);
@@ -117,6 +132,13 @@ describe('AdminSiteSettingsController VAT on first save (TTW-084)', () => {
       providers: [
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: { log: jest.fn() } },
+        {
+          provide: AdminPermissionsService,
+          // These cases are about VAT and AUTO_EXECUTE, not about who may change payout fields.
+          useValue: {
+            forUser: jest.fn().mockResolvedValue(new Set(['payouts.approve'])),
+          },
+        },
       ],
     }).compile();
     return { prisma, controller: module.get(AdminSiteSettingsController) };
@@ -217,6 +239,103 @@ describe('AdminSiteSettingsController VAT on first save (TTW-084)', () => {
           invoiceSellerAddress: null,
         }),
       }),
+    );
+  });
+});
+
+describe('AdminSiteSettingsController payout fields without payouts.approve (TTW-326, TTW-322 Q7)', () => {
+  async function build(existing: unknown, held: string[]) {
+    const prisma = {
+      siteSettings: {
+        findUnique: jest.fn().mockResolvedValue(existing),
+        upsert: jest.fn().mockImplementation(({ create, update }) =>
+          Promise.resolve({
+            id: 'default',
+            vatRate: 0.075,
+            minimumPayoutAmount: null,
+            ...(existing ? update : create),
+          }),
+        ),
+      },
+    };
+    const module = await Test.createTestingModule({
+      controllers: [AdminSiteSettingsController],
+      providers: [
+        { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: { log: jest.fn() } },
+        {
+          provide: AdminPermissionsService,
+          useValue: { forUser: jest.fn().mockResolvedValue(new Set(held)) },
+        },
+      ],
+    }).compile();
+    return { prisma, controller: module.get(AdminSiteSettingsController) };
+  }
+
+  const admin = { id: 'admin', role: 'ADMIN' } as never;
+  const stored = {
+    id: 'default',
+    vatRate: '0.0750',
+    payoutMode: 'MANUAL',
+    payoutCadenceDays: 7,
+    payoutSettlementHoldDays: 7,
+    minimumPayoutAmount: '500.00',
+  };
+
+  it.each([
+    { payoutMode: 'AUTO_APPROVAL_REQUIRED' },
+    { payoutCadenceDays: 8 },
+    { payoutSettlementHoldDays: 8 },
+    { minimumPayoutAmount: 501 },
+    { minimumPayoutAmount: null },
+  ])('refuses %j and writes nothing', async (change) => {
+    const { controller, prisma } = await build(stored, ['settings.manage']);
+    await expect(
+      controller.update(change as never, admin),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(prisma.siteSettings.upsert).not.toHaveBeenCalled();
+  });
+
+  it('accepts the stored payout values and never writes them', async () => {
+    const { controller, prisma } = await build(stored, ['settings.manage']);
+    await controller.update(
+      {
+        vatRate: 0.1,
+        payoutMode: 'MANUAL',
+        payoutCadenceDays: 7,
+        payoutSettlementHoldDays: 7,
+        minimumPayoutAmount: 500,
+      } as never,
+      admin,
+    );
+    expect(prisma.siteSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { vatRate: 0.1 } }),
+    );
+  });
+
+  it('compares with the defaults when there is no row yet', async () => {
+    const { controller, prisma } = await build(null, ['settings.manage']);
+    await expect(
+      controller.update(
+        { vatRate: 0.075, payoutCadenceDays: 14 } as never,
+        admin,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    await controller.update(
+      { vatRate: 0.075, payoutCadenceDays: 7 } as never,
+      admin,
+    );
+    expect(prisma.siteSettings.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets payouts.approve change a payout field', async () => {
+    const { controller, prisma } = await build(stored, [
+      'settings.manage',
+      'payouts.approve',
+    ]);
+    await controller.update({ payoutCadenceDays: 14 } as never, admin);
+    expect(prisma.siteSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { payoutCadenceDays: 14 } }),
     );
   });
 });

@@ -41,6 +41,7 @@ export class AdminUsersController {
   constructor(private readonly adminUsers: AdminUsersService) {}
 
   @Get()
+  @RequirePermission('users.view')
   @ApiOperation({ summary: 'Search users (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -60,6 +61,7 @@ export class AdminUsersController {
   }
 
   @Get('page')
+  @RequirePermission('users.view')
   @ApiOperation({
     summary: 'List customers and organisers, one page at a time (admin)',
   })
@@ -78,6 +80,7 @@ export class AdminUsersController {
   }
 
   @Get('admins')
+  @RequirePermission('admins.view')
   @ApiOperation({
     summary: 'List admin accounts, one page at a time (admin)',
     description:

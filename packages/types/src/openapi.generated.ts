@@ -6673,6 +6673,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Campaign not found */
             404: {
                 headers: {
@@ -6719,6 +6726,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AnalyticsController_drilldownPayouts: {
@@ -6752,6 +6766,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6795,6 +6816,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AnalyticsController_drilldownRefunds: {
@@ -6833,6 +6861,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AnalyticsController_drilldownSettlements: {
@@ -6866,6 +6901,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6970,6 +7012,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AnalyticsController_getOverview: {
@@ -7043,6 +7092,13 @@ export interface operations {
         responses: {
             /** @description Payout run and payout counts */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold analytics.view */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8676,6 +8732,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationDeadLettersController_bulkReplay: {
@@ -8701,6 +8764,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationDeadLettersController_get: {
@@ -8715,6 +8785,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8740,6 +8817,13 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8771,6 +8855,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationRoutesController_findAll: {
@@ -8783,6 +8874,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8833,6 +8931,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationRoutesController_eventCatalog: {
@@ -8845,6 +8950,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8869,6 +8981,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationRoutesController_remove: {
@@ -8883,6 +9002,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8922,6 +9048,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden: the admin role does not hold notifications.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AdminNotificationsController_broadcastEmail: {
@@ -8953,6 +9086,13 @@ export interface operations {
         responses: {
             /** @description Preview or queued send result */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden: the admin role does not hold notifications.broadcast */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

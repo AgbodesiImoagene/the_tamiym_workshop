@@ -4,9 +4,9 @@
  * A permission is a code `area.action`. Admins hold permissions only through one named admin role
  * (`AdminRole`). Admin management (TTW-317), orders, refunds, shipments and invoices (TTW-321),
  * payouts and reconciliation (TTW-322), catalog, pricing and stock writes (TTW-323), shipping (TTW-324)
- * and campaign decisions, organiser applications and moderation (TTW-325) are covered; every other
- * admin route is still guarded by `@Roles(ADMIN)` alone and is declared "any admin" in
- * `admin-route-permissions.ts` until its domain ticket (TTW-326).
+ * and campaign decisions, organiser applications and moderation (TTW-325), analytics, notifications,
+ * site settings and user lists (TTW-326) are covered; the few routes still guarded by `@Roles(ADMIN)`
+ * alone are declared "any admin" in `admin-route-permissions.ts`, each with its reason.
  *
  * The two system roles are also inserted by the TTW-317 migration (same ids and permission codes).
  * Adding a permission means: add it here, add a migration that gives it to the system roles that
@@ -14,8 +14,11 @@
  */
 export const ADMIN_PERMISSIONS = {
   'admins.invite': 'Invite new admins by email and manage pending invitations',
+  'admins.view':
+    'See the admin team: emails, last sign-in and two-factor status',
   'admins.manage': "Change an admin's role",
   'admins.reset_mfa': "Reset an admin's two-factor authentication",
+  'users.view': 'See the list of customers and organisers',
   'users.manage': 'Change the role of customers and organisers',
   'roles.manage': 'Create, edit and delete admin roles',
   'orders.view': 'See orders, their shipments and invoices',
@@ -46,6 +49,14 @@ export const ADMIN_PERMISSIONS = {
     'Approve, reject, resume, pause and stop campaigns, and approve or reject organiser applications',
   'moderation.manage':
     'Approve, flag or reject designs and uploaded images, and resolve moderation appeals',
+  'analytics.view': 'See sales, money and campaign figures',
+  'analytics.export':
+    "Download order and campaign CSV files (they hold customers' and organisers' personal data)",
+  'notifications.manage':
+    'Manage admin alert routes (who is told about what) and failed notifications',
+  'notifications.broadcast': 'Send an email to many customers and organisers',
+  'settings.manage':
+    'See and change the site settings: VAT, payout rules and invoice details (payout fields also need "Approve payouts")',
 } as const;
 
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
@@ -76,7 +87,12 @@ export const SYSTEM_ADMIN_ROLES = [
     name: 'Admin manager',
     description:
       'Invites admins, assigns roles and resets two-factor authentication. Cannot edit roles.',
-    permissions: ['admins.invite', 'admins.manage', 'admins.reset_mfa'],
+    permissions: [
+      'admins.invite',
+      'admins.manage',
+      'admins.reset_mfa',
+      'admins.view',
+    ],
   },
 ] as const satisfies ReadonlyArray<{
   id: string;

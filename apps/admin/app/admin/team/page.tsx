@@ -5,6 +5,7 @@ import { AdminsTable } from '@/components/team/admins-table';
 import { InvitationsTable } from '@/components/team/invitations-table';
 import { InviteAdminDialog } from '@/components/team/invite-admin-dialog';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { platformAccess } from '@/lib/platform-access';
 import { getAdminInvitationsPage } from '@/lib/dashboard';
 import {
   buildTeamSearch,
@@ -27,6 +28,10 @@ function AdminTeamPageContent() {
   const [inviteSent, setInviteSent] = useState<string | null>(null);
   const permissions = useMyAdminPermissions();
   const canInvite = permissions.can('admins.invite');
+  const { canViewAdmins } = platformAccess(
+    permissions.held,
+    !permissions.isLoading && !permissions.isError
+  );
 
   // The view (tab, search, filter, page) is the URL: shareable, and it survives a refresh.
   const paramString = searchParams.toString();
@@ -153,7 +158,14 @@ function AdminTeamPageContent() {
           </TabsList>
           <TabsContent value="admins">
             {/* A tab that is leaving stays mounted for a moment: it must not query with the other tab's filter. */}
-            {view.tab === 'admins' ? (
+            {view.tab !== 'admins' ? null : permissions.isLoading ? (
+              <p className="text-sm text-black/60">Loading…</p>
+            ) : permissions.isError ? null : !canViewAdmins ? (
+              <p className="text-sm text-black/60" data-testid="admins-no-access">
+                You don&apos;t have access to the list of admins. Ask an admin whose role includes
+                this permission.
+              </p>
+            ) : (
               <AdminsTable
                 view={view}
                 onViewChange={setView}
@@ -162,7 +174,7 @@ function AdminTeamPageContent() {
                 onCloseDetail={closeDetail}
                 toolbarAction={inviteAction}
               />
-            ) : null}
+            )}
           </TabsContent>
           <TabsContent value="invitations">
             {view.tab !== 'invitations' ? null : permissions.isLoading ? (

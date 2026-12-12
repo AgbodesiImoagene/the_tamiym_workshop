@@ -244,8 +244,9 @@ describe('Admin roles and permissions (TTW-317)', () => {
           adminRoleId: ADMIN_MANAGER_ROLE_ID,
         })
         .expect(403);
-      // Routes still on @Roles(ADMIN) alone behave as before.
-      await http().get('/v1/admin/users').set(as(roleless)).expect(200);
+      // Routes still on @Roles(ADMIN) alone behave as before (TTW-326 moved the user list to
+      // `users.view`: it is now refused, see admin-platform-permissions.e2e-spec.ts).
+      await http().get('/v1/admin/roles').set(as(roleless)).expect(200);
     });
 
     it('takes effect without a new sign-in when the role changes', async () => {

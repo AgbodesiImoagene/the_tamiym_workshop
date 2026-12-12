@@ -3,6 +3,8 @@
 /* eslint-disable react-hooks/set-state-in-effect -- Selection changes intentionally reset the route editor. */
 
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { platformAccess } from '@/lib/platform-access';
 import {
   createAdminNotificationRoute,
   deleteAdminNotificationRoute,
@@ -31,6 +33,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   Textarea,
 } from '@tamiym/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -150,6 +153,14 @@ function RouteRow({
 
 export default function AdminNotificationsPage() {
   const queryClient = useQueryClient();
+  // TTW-326: the routes and failed notifications need `notifications.manage`, the broadcast form
+  // needs `notifications.broadcast`. A query the admin may not run is switched off, not just hidden.
+  const permissions = useMyAdminPermissions();
+  const permissionsLoaded = !permissions.isLoading && !permissions.isError;
+  const { canManageNotifications, canBroadcast } = platformAccess(
+    permissions.held,
+    permissionsLoaded
+  );
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeForm, setRouteForm] = useState<RouteFormState>(emptyRouteForm);
   const [broadcastForm, setBroadcastForm] = useState<BroadcastFormState>(emptyBroadcastForm);
@@ -162,10 +173,12 @@ export default function AdminNotificationsPage() {
   const routesQuery = useQuery({
     queryKey: ['admin-notification-routes'],
     queryFn: getAdminNotificationRoutes,
+    enabled: canManageNotifications,
   });
   const eventCatalogQuery = useQuery({
     queryKey: ['admin-notification-event-catalog'],
     queryFn: getAdminNotificationEventCatalog,
+    enabled: canManageNotifications,
   });
 
   const selectedRoute = useMemo(
@@ -279,411 +292,436 @@ export default function AdminNotificationsPage() {
       title="Notifications"
       description="Configure admin event routes and queue broadcast emails to verified user segments."
       actions={
-        <Button asChild variant="secondary" className="text-gray-950">
-          <Link href="/admin/notifications/failed">Failed notifications</Link>
-        </Button>
+        canManageNotifications ? (
+          <Button asChild variant="secondary" className="text-gray-950">
+            <Link href="/admin/notifications/failed">Failed notifications</Link>
+          </Button>
+        ) : undefined
       }
     >
       <div className="space-y-6">
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-          <Card className="rounded-[1.75rem] border-border shadow-none">
-            <CardHeader>
-              <CardTitle>Notification routes</CardTitle>
-              <CardDescription>
-                Routes subscribe specific channels and recipients to operational admin events.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {routesQuery.isLoading ? (
-                <p className="text-sm text-muted-foreground">Loading notification routes...</p>
-              ) : routesQuery.isError ? (
-                <p className="text-sm text-red-700">We could not load notification routes.</p>
-              ) : routesQuery.data && routesQuery.data.length > 0 ? (
-                routesQuery.data.map((route) => (
-                  <RouteRow
-                    key={route.id}
-                    route={route}
-                    selected={route.id === selectedRouteId}
-                    onSelect={(item) => {
-                      setSelectedRouteId(item.id);
-                      setRouteMessage(null);
-                      setRouteError(null);
-                    }}
+        {!permissionsLoaded ? (
+          permissions.isError ? (
+            <div className="flex items-center gap-3">
+              <p role="alert" className="text-sm text-red-700">
+                We could not check your access.
+              </p>
+              <Button variant="secondary" onClick={() => void permissions.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <Skeleton className="h-24 w-full rounded-2xl" />
+          )
+        ) : !canManageNotifications && !canBroadcast ? (
+          <p className="text-sm text-black/65" data-testid="no-access">
+            You don&apos;t have access to notifications. Ask an admin who can edit roles.
+          </p>
+        ) : null}
+        {canManageNotifications ? (
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+            <Card className="rounded-[1.75rem] border-border shadow-none">
+              <CardHeader>
+                <CardTitle>Notification routes</CardTitle>
+                <CardDescription>
+                  Routes subscribe specific channels and recipients to operational admin events.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {routesQuery.isLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading notification routes...</p>
+                ) : routesQuery.isError ? (
+                  <p className="text-sm text-red-700">We could not load notification routes.</p>
+                ) : routesQuery.data && routesQuery.data.length > 0 ? (
+                  routesQuery.data.map((route) => (
+                    <RouteRow
+                      key={route.id}
+                      route={route}
+                      selected={route.id === selectedRouteId}
+                      onSelect={(item) => {
+                        setSelectedRouteId(item.id);
+                        setRouteMessage(null);
+                        setRouteError(null);
+                      }}
+                    />
+                  ))
+                ) : (
+                  <EmptyState
+                    title="No notification routes yet"
+                    description="Create the first route to start forwarding admin events to email, SMS, or Slack."
                   />
-                ))
-              ) : (
-                <EmptyState
-                  title="No notification routes yet"
-                  description="Create the first route to start forwarding admin events to email, SMS, or Slack."
-                />
-              )}
-            </CardContent>
-          </Card>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card className="rounded-[1.75rem] border-border shadow-none">
-            <CardHeader>
-              <CardTitle>{selectedRoute ? 'Edit route' : 'Create route'}</CardTitle>
-              <CardDescription>
-                Event key and route name are fixed after creation. Channel settings and templates
-                stay editable.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="eventKey">Event key</Label>
-                <Select
-                  value={routeForm.eventKey}
-                  onValueChange={(val) =>
-                    setRouteForm((current) => ({ ...current, eventKey: val }))
-                  }
-                  disabled={Boolean(selectedRoute)}
-                >
-                  <SelectTrigger id="eventKey" className="h-11 w-full rounded-xl">
-                    <SelectValue placeholder="Select event" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(eventCatalogQuery.data ?? []).map((event) => (
-                      <SelectItem key={event.key} value={event.key}>
-                        {event.key}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {routeForm.eventKey ? (
-                  <p className="text-xs text-muted-foreground">
-                    {eventDescriptions.get(routeForm.eventKey)}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="routeName">Route name</Label>
-                <Input
-                  id="routeName"
-                  value={routeForm.name}
-                  disabled={Boolean(selectedRoute)}
-                  onChange={(event) =>
-                    setRouteForm((current) => ({ ...current, name: event.target.value }))
-                  }
-                  placeholder="default"
-                />
-              </div>
-
-              <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-                <Checkbox
-                  className="mt-1"
-                  checked={routeForm.enabled}
-                  onCheckedChange={(checked) =>
-                    setRouteForm((current) => ({ ...current, enabled: checked as boolean }))
-                  }
-                />
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Route enabled</p>
-                  <p className="text-xs text-muted-foreground">
-                    Disable the route to temporarily stop fan-out without deleting the
-                    configuration.
-                  </p>
-                </div>
-              </label>
-
-              <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-                <Checkbox
-                  className="mt-1"
-                  checked={routeForm.notifyEmail}
-                  onCheckedChange={(checked) =>
-                    setRouteForm((current) => ({ ...current, notifyEmail: checked as boolean }))
-                  }
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">Email notifications</p>
-                  <Textarea
-                    value={routeForm.emailRecipients}
-                    onChange={(event) =>
-                      setRouteForm((current) => ({
-                        ...current,
-                        emailRecipients: event.target.value,
-                      }))
+            <Card className="rounded-[1.75rem] border-border shadow-none">
+              <CardHeader>
+                <CardTitle>{selectedRoute ? 'Edit route' : 'Create route'}</CardTitle>
+                <CardDescription>
+                  Event key and route name are fixed after creation. Channel settings and templates
+                  stay editable.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="eventKey">Event key</Label>
+                  <Select
+                    value={routeForm.eventKey}
+                    onValueChange={(val) =>
+                      setRouteForm((current) => ({ ...current, eventKey: val }))
                     }
-                    placeholder="ops@example.com&#10;finance@example.com"
-                    className="mt-3"
-                  />
+                    disabled={Boolean(selectedRoute)}
+                  >
+                    <SelectTrigger id="eventKey" className="h-11 w-full rounded-xl">
+                      <SelectValue placeholder="Select event" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(eventCatalogQuery.data ?? []).map((event) => (
+                        <SelectItem key={event.key} value={event.key}>
+                          {event.key}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {routeForm.eventKey ? (
+                    <p className="text-xs text-muted-foreground">
+                      {eventDescriptions.get(routeForm.eventKey)}
+                    </p>
+                  ) : null}
                 </div>
-              </label>
 
-              <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-                <Checkbox
-                  className="mt-1"
-                  checked={routeForm.notifySms}
-                  onCheckedChange={(checked) =>
-                    setRouteForm((current) => ({ ...current, notifySms: checked as boolean }))
-                  }
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">SMS notifications</p>
-                  <Textarea
-                    value={routeForm.smsRecipients}
-                    onChange={(event) =>
-                      setRouteForm((current) => ({
-                        ...current,
-                        smsRecipients: event.target.value,
-                      }))
-                    }
-                    placeholder="+2348000000000"
-                    className="mt-3"
-                  />
-                </div>
-              </label>
-
-              <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-                <Checkbox
-                  className="mt-1"
-                  checked={routeForm.notifySlack}
-                  onCheckedChange={(checked) =>
-                    setRouteForm((current) => ({ ...current, notifySlack: checked as boolean }))
-                  }
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">Slack notifications</p>
+                <div className="space-y-2">
+                  <Label htmlFor="routeName">Route name</Label>
                   <Input
-                    value={routeForm.slackWebhookUrl}
+                    id="routeName"
+                    value={routeForm.name}
+                    disabled={Boolean(selectedRoute)}
+                    onChange={(event) =>
+                      setRouteForm((current) => ({ ...current, name: event.target.value }))
+                    }
+                    placeholder="default"
+                  />
+                </div>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+                  <Checkbox
+                    className="mt-1"
+                    checked={routeForm.enabled}
+                    onCheckedChange={(checked) =>
+                      setRouteForm((current) => ({ ...current, enabled: checked as boolean }))
+                    }
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Route enabled</p>
+                    <p className="text-xs text-muted-foreground">
+                      Disable the route to temporarily stop fan-out without deleting the
+                      configuration.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+                  <Checkbox
+                    className="mt-1"
+                    checked={routeForm.notifyEmail}
+                    onCheckedChange={(checked) =>
+                      setRouteForm((current) => ({ ...current, notifyEmail: checked as boolean }))
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">Email notifications</p>
+                    <Textarea
+                      value={routeForm.emailRecipients}
+                      onChange={(event) =>
+                        setRouteForm((current) => ({
+                          ...current,
+                          emailRecipients: event.target.value,
+                        }))
+                      }
+                      placeholder="ops@example.com&#10;finance@example.com"
+                      className="mt-3"
+                    />
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+                  <Checkbox
+                    className="mt-1"
+                    checked={routeForm.notifySms}
+                    onCheckedChange={(checked) =>
+                      setRouteForm((current) => ({ ...current, notifySms: checked as boolean }))
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">SMS notifications</p>
+                    <Textarea
+                      value={routeForm.smsRecipients}
+                      onChange={(event) =>
+                        setRouteForm((current) => ({
+                          ...current,
+                          smsRecipients: event.target.value,
+                        }))
+                      }
+                      placeholder="+2348000000000"
+                      className="mt-3"
+                    />
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+                  <Checkbox
+                    className="mt-1"
+                    checked={routeForm.notifySlack}
+                    onCheckedChange={(checked) =>
+                      setRouteForm((current) => ({ ...current, notifySlack: checked as boolean }))
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">Slack notifications</p>
+                    <Input
+                      value={routeForm.slackWebhookUrl}
+                      onChange={(event) =>
+                        setRouteForm((current) => ({
+                          ...current,
+                          slackWebhookUrl: event.target.value,
+                        }))
+                      }
+                      placeholder="https://hooks.slack.com/..."
+                      className="mt-3"
+                    />
+                  </div>
+                </label>
+
+                <div className="space-y-2">
+                  <Label htmlFor="subjectTemplate">Subject template</Label>
+                  <Textarea
+                    id="subjectTemplate"
+                    value={routeForm.subjectTemplate}
                     onChange={(event) =>
                       setRouteForm((current) => ({
                         ...current,
-                        slackWebhookUrl: event.target.value,
+                        subjectTemplate: event.target.value,
                       }))
                     }
-                    placeholder="https://hooks.slack.com/..."
-                    className="mt-3"
+                    placeholder="Leave blank to use default template"
                   />
                 </div>
-              </label>
 
-              <div className="space-y-2">
-                <Label htmlFor="subjectTemplate">Subject template</Label>
-                <Textarea
-                  id="subjectTemplate"
-                  value={routeForm.subjectTemplate}
-                  onChange={(event) =>
-                    setRouteForm((current) => ({
-                      ...current,
-                      subjectTemplate: event.target.value,
-                    }))
-                  }
-                  placeholder="Leave blank to use default template"
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="emailBodyTemplate">Email body template</Label>
+                  <Textarea
+                    id="emailBodyTemplate"
+                    value={routeForm.emailBodyTemplate}
+                    onChange={(event) =>
+                      setRouteForm((current) => ({
+                        ...current,
+                        emailBodyTemplate: event.target.value,
+                      }))
+                    }
+                    placeholder="Optional Handlebars HTML"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="emailBodyTemplate">Email body template</Label>
-                <Textarea
-                  id="emailBodyTemplate"
-                  value={routeForm.emailBodyTemplate}
-                  onChange={(event) =>
-                    setRouteForm((current) => ({
-                      ...current,
-                      emailBodyTemplate: event.target.value,
-                    }))
-                  }
-                  placeholder="Optional Handlebars HTML"
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smsBodyTemplate">SMS body template</Label>
+                  <Textarea
+                    id="smsBodyTemplate"
+                    value={routeForm.smsBodyTemplate}
+                    onChange={(event) =>
+                      setRouteForm((current) => ({
+                        ...current,
+                        smsBodyTemplate: event.target.value,
+                      }))
+                    }
+                    placeholder="Optional Handlebars SMS"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="smsBodyTemplate">SMS body template</Label>
-                <Textarea
-                  id="smsBodyTemplate"
-                  value={routeForm.smsBodyTemplate}
-                  onChange={(event) =>
-                    setRouteForm((current) => ({
-                      ...current,
-                      smsBodyTemplate: event.target.value,
-                    }))
-                  }
-                  placeholder="Optional Handlebars SMS"
-                />
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <Button
-                  className="w-full"
-                  disabled={routeMutation.isPending || (!selectedRoute && !routeForm.eventKey)}
-                  onClick={() => {
-                    setRouteMessage(null);
-                    setRouteError(null);
-                    routeMutation.mutate();
-                  }}
-                >
-                  {routeMutation.isPending
-                    ? 'Saving...'
-                    : selectedRoute
-                      ? 'Save route'
-                      : 'Create route'}
-                </Button>
-                <Button variant="ghost" className="w-full" onClick={beginCreateRoute}>
-                  Clear form
-                </Button>
-                {selectedRoute ? (
+                <div className="flex flex-col gap-3">
                   <Button
-                    variant="destructive"
                     className="w-full"
-                    disabled={deleteMutation.isPending}
+                    disabled={routeMutation.isPending || (!selectedRoute && !routeForm.eventKey)}
                     onClick={() => {
                       setRouteMessage(null);
                       setRouteError(null);
-                      deleteMutation.mutate(selectedRoute.id);
+                      routeMutation.mutate();
                     }}
                   >
-                    {deleteMutation.isPending ? 'Deleting...' : 'Delete route'}
+                    {routeMutation.isPending
+                      ? 'Saving...'
+                      : selectedRoute
+                        ? 'Save route'
+                        : 'Create route'}
                   </Button>
-                ) : null}
-              </div>
+                  <Button variant="ghost" className="w-full" onClick={beginCreateRoute}>
+                    Clear form
+                  </Button>
+                  {selectedRoute ? (
+                    <Button
+                      variant="destructive"
+                      className="w-full"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => {
+                        setRouteMessage(null);
+                        setRouteError(null);
+                        deleteMutation.mutate(selectedRoute.id);
+                      }}
+                    >
+                      {deleteMutation.isPending ? 'Deleting...' : 'Delete route'}
+                    </Button>
+                  ) : null}
+                </div>
 
-              {routeMessage ? <p className="text-sm text-emerald-700">{routeMessage}</p> : null}
-              {routeError ? <p className="text-sm text-red-700">{routeError}</p> : null}
-            </CardContent>
-          </Card>
-        </div>
+                {routeMessage ? <p className="text-sm text-emerald-700">{routeMessage}</p> : null}
+                {routeError ? <p className="text-sm text-red-700">{routeError}</p> : null}
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
 
-        <Card className="rounded-[1.75rem] border-border shadow-none">
-          <CardHeader>
-            <CardTitle>Broadcast email</CardTitle>
-            <CardDescription>
-              Preview audience size first, then queue a sanitized HTML broadcast to verified users.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="audience">Audience</Label>
-                <Select
-                  value={broadcastForm.audience}
-                  onValueChange={(val) =>
-                    setBroadcastForm((current) => ({
-                      ...current,
-                      audience: val as AdminEmailAudience,
-                    }))
-                  }
-                >
-                  <SelectTrigger id="audience" className="h-11 w-full rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="VERIFIED_CUSTOMERS">Verified customers</SelectItem>
-                    <SelectItem value="VERIFIED_ORGANIZERS">Verified organizers</SelectItem>
-                    <SelectItem value="VERIFIED_CUSTOMERS_AND_ORGANIZERS">
-                      Verified customers and organizers
-                    </SelectItem>
-                    <SelectItem value="USER_IDS">Explicit user IDs</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {broadcastForm.audience === 'USER_IDS' ? (
+        {canBroadcast ? (
+          <Card className="rounded-[1.75rem] border-border shadow-none">
+            <CardHeader>
+              <CardTitle>Broadcast email</CardTitle>
+              <CardDescription>
+                Preview audience size first, then queue a sanitized HTML broadcast to verified
+                users.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+              <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="userIds">User IDs</Label>
-                  <Textarea
-                    id="userIds"
-                    value={broadcastForm.userIds}
-                    onChange={(event) =>
-                      setBroadcastForm((current) => ({ ...current, userIds: event.target.value }))
+                  <Label htmlFor="audience">Audience</Label>
+                  <Select
+                    value={broadcastForm.audience}
+                    onValueChange={(val) =>
+                      setBroadcastForm((current) => ({
+                        ...current,
+                        audience: val as AdminEmailAudience,
+                      }))
                     }
-                    placeholder="UUID per line"
+                  >
+                    <SelectTrigger id="audience" className="h-11 w-full rounded-xl">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="VERIFIED_CUSTOMERS">Verified customers</SelectItem>
+                      <SelectItem value="VERIFIED_ORGANIZERS">Verified organizers</SelectItem>
+                      <SelectItem value="VERIFIED_CUSTOMERS_AND_ORGANIZERS">
+                        Verified customers and organizers
+                      </SelectItem>
+                      <SelectItem value="USER_IDS">Explicit user IDs</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {broadcastForm.audience === 'USER_IDS' ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="userIds">User IDs</Label>
+                    <Textarea
+                      id="userIds"
+                      value={broadcastForm.userIds}
+                      onChange={(event) =>
+                        setBroadcastForm((current) => ({ ...current, userIds: event.target.value }))
+                      }
+                      placeholder="UUID per line"
+                    />
+                  </div>
+                ) : null}
+
+                <div className="space-y-2">
+                  <Label htmlFor="broadcastSubject">Subject</Label>
+                  <Input
+                    id="broadcastSubject"
+                    value={broadcastForm.subject}
+                    onChange={(event) =>
+                      setBroadcastForm((current) => ({ ...current, subject: event.target.value }))
+                    }
+                    placeholder="e.g. Shipping delay update"
                   />
                 </div>
-              ) : null}
 
-              <div className="space-y-2">
-                <Label htmlFor="broadcastSubject">Subject</Label>
-                <Input
-                  id="broadcastSubject"
-                  value={broadcastForm.subject}
-                  onChange={(event) =>
-                    setBroadcastForm((current) => ({ ...current, subject: event.target.value }))
-                  }
-                  placeholder="e.g. Shipping delay update"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="htmlBody">HTML body</Label>
-                <Textarea
-                  id="htmlBody"
-                  value={broadcastForm.htmlBody}
-                  onChange={(event) =>
-                    setBroadcastForm((current) => ({ ...current, htmlBody: event.target.value }))
-                  }
-                  className="min-h-56"
-                />
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  disabled={broadcastMutation.isPending || !broadcastForm.subject.trim()}
-                  onClick={() => {
-                    setBroadcastError(null);
-                    setBroadcastMessage(null);
-                    broadcastMutation.mutate(true);
-                  }}
-                >
-                  {broadcastMutation.isPending ? 'Working...' : 'Preview audience'}
-                </Button>
-                <Button
-                  className="flex-1"
-                  disabled={broadcastMutation.isPending || !broadcastForm.subject.trim()}
-                  onClick={() => {
-                    setBroadcastError(null);
-                    setBroadcastMessage(null);
-                    broadcastMutation.mutate(false);
-                  }}
-                >
-                  {broadcastMutation.isPending ? 'Working...' : 'Queue broadcast'}
-                </Button>
-              </div>
-
-              {broadcastMessage ? (
-                <p className="text-sm text-emerald-700">{broadcastMessage}</p>
-              ) : null}
-              {broadcastError ? <p className="text-sm text-red-700">{broadcastError}</p> : null}
-            </div>
-
-            <div className="space-y-4 rounded-3xl border border-border bg-muted/20 p-6">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Broadcast notes</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  The API sanitizes HTML and enforces recipient caps before queueing outbox rows.
-                </p>
-              </div>
-
-              {broadcastResult ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-foreground">
-                    Recipient count: <strong>{broadcastResult.recipientCount}</strong>
-                  </p>
-                  {broadcastResult.dryRun ? (
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold text-foreground">Sample emails</p>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
-                        {broadcastResult.sampleEmails.map((email) => (
-                          <li key={email}>{email}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Queued outbox rows: {broadcastResult.queued}
-                    </p>
-                  )}
+                <div className="space-y-2">
+                  <Label htmlFor="htmlBody">HTML body</Label>
+                  <Textarea
+                    id="htmlBody"
+                    value={broadcastForm.htmlBody}
+                    onChange={(event) =>
+                      setBroadcastForm((current) => ({ ...current, htmlBody: event.target.value }))
+                    }
+                    className="min-h-56"
+                  />
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Run a preview to inspect audience size before sending.
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    disabled={broadcastMutation.isPending || !broadcastForm.subject.trim()}
+                    onClick={() => {
+                      setBroadcastError(null);
+                      setBroadcastMessage(null);
+                      broadcastMutation.mutate(true);
+                    }}
+                  >
+                    {broadcastMutation.isPending ? 'Working...' : 'Preview audience'}
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    disabled={broadcastMutation.isPending || !broadcastForm.subject.trim()}
+                    onClick={() => {
+                      setBroadcastError(null);
+                      setBroadcastMessage(null);
+                      broadcastMutation.mutate(false);
+                    }}
+                  >
+                    {broadcastMutation.isPending ? 'Working...' : 'Queue broadcast'}
+                  </Button>
+                </div>
+
+                {broadcastMessage ? (
+                  <p className="text-sm text-emerald-700">{broadcastMessage}</p>
+                ) : null}
+                {broadcastError ? <p className="text-sm text-red-700">{broadcastError}</p> : null}
+              </div>
+
+              <div className="space-y-4 rounded-3xl border border-border bg-muted/20 p-6">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Broadcast notes</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    The API sanitizes HTML and enforces recipient caps before queueing outbox rows.
+                  </p>
+                </div>
+
+                {broadcastResult ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-foreground">
+                      Recipient count: <strong>{broadcastResult.recipientCount}</strong>
+                    </p>
+                    {broadcastResult.dryRun ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold text-foreground">Sample emails</p>
+                        <ul className="space-y-1 text-sm text-muted-foreground">
+                          {broadcastResult.sampleEmails.map((email) => (
+                            <li key={email}>{email}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Queued outbox rows: {broadcastResult.queued}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Run a preview to inspect audience size before sending.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </AdminShell>
   );

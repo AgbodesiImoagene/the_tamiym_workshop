@@ -4,6 +4,7 @@ import { AdminShell, formatAdminCurrency } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { orderAccess } from '@/lib/order-access';
+import { platformAccess } from '@/lib/platform-access';
 import {
   downloadAdminAnalyticsCsv,
   getAdminCampaigns,
@@ -61,7 +62,11 @@ function ActionQueueCard({
 
 export default function AdminDashboardPage() {
   const permissions = useMyAdminPermissions();
-  const orders = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
+  const loaded = !permissions.isLoading && !permissions.isError;
+  const orders = orderAccess(permissions.held, loaded);
+  // TTW-326: the figures and the CSV files each need their own right; a figure the admin may not
+  // see is hidden, never shown as zero.
+  const { canViewAnalytics, canExport } = platformAccess(permissions.held, loaded);
   const [rangeDraftFrom, setRangeDraftFrom] = useState('');
   const [rangeDraftTo, setRangeDraftTo] = useState('');
   const [appliedFrom, setAppliedFrom] = useState<string | undefined>();
@@ -74,14 +79,17 @@ export default function AdminDashboardPage() {
         dateFrom: appliedFrom,
         dateTo: appliedTo,
       }),
+    enabled: canViewAnalytics,
   });
   const payoutOverviewQuery = useQuery({
     queryKey: ['admin-payout-overview'],
     queryFn: getAdminPayoutOverview,
+    enabled: canViewAnalytics,
   });
   const moneyMetricsQuery = useQuery({
     queryKey: ['admin-money-metrics'],
     queryFn: getAdminMoneyMetrics,
+    enabled: canViewAnalytics,
   });
   const ordersQuery = useQuery({
     queryKey: ['admin-orders', 'overview'],
@@ -117,111 +125,117 @@ export default function AdminDashboardPage() {
       description="Use this page to route into the highest-priority queues instead of treating admin as a passive analytics dashboard."
     >
       <div className="space-y-8">
-        <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-          <CardHeader>
-            <CardTitle>Overview period & exports</CardTitle>
-            <CardDescription>
-              Optional date range filters the top-row overview stats (counts use each record’s
-              creation time). CSV exports use the same applied range. Leave blank for all time.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="ov-from">From</Label>
-                <Input
-                  id="ov-from"
-                  type="date"
-                  value={rangeDraftFrom}
-                  onChange={(e) => setRangeDraftFrom(e.target.value)}
-                  className="w-44"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ov-to">To</Label>
-                <Input
-                  id="ov-to"
-                  type="date"
-                  value={rangeDraftTo}
-                  onChange={(e) => setRangeDraftTo(e.target.value)}
-                  className="w-44"
-                />
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setAppliedFrom(rangeDraftFrom || undefined);
-                  setAppliedTo(rangeDraftTo || undefined);
-                }}
-              >
-                Apply to overview
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {orders.canView && (
+        {canViewAnalytics || canExport ? (
+          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+            <CardHeader>
+              <CardTitle>Overview period & exports</CardTitle>
+              <CardDescription>
+                Optional date range filters the top-row overview stats (counts use each record’s
+                creation time). CSV exports use the same applied range. Leave blank for all time.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="ov-from">From</Label>
+                  <Input
+                    id="ov-from"
+                    type="date"
+                    value={rangeDraftFrom}
+                    onChange={(e) => setRangeDraftFrom(e.target.value)}
+                    className="w-44"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ov-to">To</Label>
+                  <Input
+                    id="ov-to"
+                    type="date"
+                    value={rangeDraftTo}
+                    onChange={(e) => setRangeDraftTo(e.target.value)}
+                    className="w-44"
+                  />
+                </div>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    downloadAdminAnalyticsCsv({
-                      entity: 'orders',
-                      dateFrom: appliedFrom,
-                      dateTo: appliedTo,
-                    })
-                  }
+                  variant="secondary"
+                  onClick={() => {
+                    setAppliedFrom(rangeDraftFrom || undefined);
+                    setAppliedTo(rangeDraftTo || undefined);
+                  }}
                 >
-                  Download orders CSV
+                  {canViewAnalytics ? 'Apply to overview' : 'Apply to exports'}
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  downloadAdminAnalyticsCsv({
-                    entity: 'campaigns',
-                    dateFrom: appliedFrom,
-                    dateTo: appliedTo,
-                  })
-                }
-              >
-                Download campaigns CSV
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {orders.canView && canExport && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      downloadAdminAnalyticsCsv({
+                        entity: 'orders',
+                        dateFrom: appliedFrom,
+                        dateTo: appliedTo,
+                      })
+                    }
+                  >
+                    Download orders CSV
+                  </Button>
+                )}
+                {canExport && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      downloadAdminAnalyticsCsv({
+                        entity: 'campaigns',
+                        dateFrom: appliedFrom,
+                        dateTo: appliedTo,
+                      })
+                    }
+                  >
+                    Download campaigns CSV
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <StatCard
-            label="Total orders"
-            value={String(overviewQuery.data?.ordersCount ?? 0)}
-            helper="All order records"
-            tone="brand"
-          />
-          <StatCard
-            label="Paid orders"
-            value={String(overviewQuery.data?.ordersPaidCount ?? 0)}
-            helper="Payment succeeded"
-            tone="accent"
-          />
-          <StatCard
-            label="Active campaigns"
-            value={String(overviewQuery.data?.campaignsActiveCount ?? 0)}
-            helper="Currently live"
-          />
-          <StatCard
-            label="Awaiting payout approval"
-            value={String(payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0)}
-            helper="Runs queued for sign-off"
-          />
-          <StatCard
-            label="Failed payouts"
-            value={String(payoutOverviewQuery.data?.failedPayoutsCount ?? 0)}
-            helper="Needs retry or manual review"
-          />
-        </div>
+        {canViewAnalytics ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <StatCard
+              label="Total orders"
+              value={String(overviewQuery.data?.ordersCount ?? 0)}
+              helper="All order records"
+              tone="brand"
+            />
+            <StatCard
+              label="Paid orders"
+              value={String(overviewQuery.data?.ordersPaidCount ?? 0)}
+              helper="Payment succeeded"
+              tone="accent"
+            />
+            <StatCard
+              label="Active campaigns"
+              value={String(overviewQuery.data?.campaignsActiveCount ?? 0)}
+              helper="Currently live"
+            />
+            <StatCard
+              label="Awaiting payout approval"
+              value={String(payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0)}
+              helper="Runs queued for sign-off"
+            />
+            <StatCard
+              label="Failed payouts"
+              value={String(payoutOverviewQuery.data?.failedPayoutsCount ?? 0)}
+              helper="Needs retry or manual review"
+            />
+          </div>
+        ) : null}
 
         <div className="grid gap-4 xl:grid-cols-4">
           {orders.canView ? (
@@ -238,84 +252,90 @@ export default function AdminDashboardPage() {
             href="/admin/campaigns?status=REVIEW"
             count={campaignsForReview.length}
           />
-          <ActionQueueCard
-            title="Payout approval queue"
-            description="Review payout runs before funds move into execution."
-            href="/admin/payouts/runs?status=PENDING_APPROVAL"
-            count={payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0}
-          />
-          <ActionQueueCard
-            title="Payout exceptions"
-            description="Investigate failed payouts and manual adjustments that need a second admin."
-            href="/admin/payouts/manual"
-            count={
-              (payoutOverviewQuery.data?.failedPayoutsCount ?? 0) +
-              (moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0)
-            }
-          />
+          {canViewAnalytics ? (
+            <>
+              <ActionQueueCard
+                title="Payout approval queue"
+                description="Review payout runs before funds move into execution."
+                href="/admin/payouts/runs?status=PENDING_APPROVAL"
+                count={payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0}
+              />
+              <ActionQueueCard
+                title="Payout exceptions"
+                description="Investigate failed payouts and manual adjustments that need a second admin."
+                href="/admin/payouts/manual"
+                count={
+                  (payoutOverviewQuery.data?.failedPayoutsCount ?? 0) +
+                  (moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0)
+                }
+              />
+            </>
+          ) : null}
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Financial posture</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                  Revenue tracked
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                  {formatAdminCurrency(
-                    Number(overviewQuery.data?.totalRevenue ?? 0),
-                    overviewQuery.data?.currency ?? 'NGN'
-                  )}
-                </p>
-                <p className="mt-2 text-sm text-black/60">
-                  Gross revenue visible through overview analytics.
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                  Eligible ledger balance
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                  {formatAdminCurrency(
-                    Number(moneyMetricsQuery.data?.eligibleLedgerBalance ?? 0),
-                    moneyMetricsQuery.data?.currency ?? 'NGN'
-                  )}
-                </p>
-                <p className="mt-2 text-sm text-black/60">
-                  Amount currently available to feed payout workflows.
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                  Paid out
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                  {formatAdminCurrency(
-                    Number(moneyMetricsQuery.data?.totalPaidOut ?? 0),
-                    moneyMetricsQuery.data?.currency ?? 'NGN'
-                  )}
-                </p>
-                <p className="mt-2 text-sm text-black/60">
-                  Completed payouts recorded in the pipeline.
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                  Manual approvals pending
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                  {moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0}
-                </p>
-                <p className="mt-2 text-sm text-black/60">
-                  Adjustments that still need second-admin approval.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {canViewAnalytics ? (
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Financial posture</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                    Revenue tracked
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                    {formatAdminCurrency(
+                      Number(overviewQuery.data?.totalRevenue ?? 0),
+                      overviewQuery.data?.currency ?? 'NGN'
+                    )}
+                  </p>
+                  <p className="mt-2 text-sm text-black/60">
+                    Gross revenue visible through overview analytics.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                    Eligible ledger balance
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                    {formatAdminCurrency(
+                      Number(moneyMetricsQuery.data?.eligibleLedgerBalance ?? 0),
+                      moneyMetricsQuery.data?.currency ?? 'NGN'
+                    )}
+                  </p>
+                  <p className="mt-2 text-sm text-black/60">
+                    Amount currently available to feed payout workflows.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                    Paid out
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                    {formatAdminCurrency(
+                      Number(moneyMetricsQuery.data?.totalPaidOut ?? 0),
+                      moneyMetricsQuery.data?.currency ?? 'NGN'
+                    )}
+                  </p>
+                  <p className="mt-2 text-sm text-black/60">
+                    Completed payouts recorded in the pipeline.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                    Manual approvals pending
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                    {moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0}
+                  </p>
+                  <p className="mt-2 text-sm text-black/60">
+                    Adjustments that still need second-admin approval.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card className="rounded-[1.75rem] border-black/8 bg-slate-950 text-white shadow-none">
             <CardHeader>

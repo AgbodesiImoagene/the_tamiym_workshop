@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  Logger,
   Patch,
   UseGuards,
 } from '@nestjs/common';
@@ -16,26 +18,53 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateSiteSettingsDto } from './dto/update-site-settings.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { AuditService } from '../audit/audit.service';
+import { AdminPermissionsService } from '../auth/admin-permissions.service';
 import { AuditAction } from '../generated/prisma/enums';
 import { isPayoutAutoExecuteEnabled } from '../payouts/payout-eligibility';
 import { assertAutoExecuteModeAllowed } from '../payouts/payout-eligibility.helpers';
 
 const SITE_SETTINGS_ID = 'default';
 
+/** TTW-322 Q7: these fields drive the payout scheduler, so changing one also needs `payouts.approve`. */
+const PAYOUT_SETTING_FIELDS = [
+  'payoutMode',
+  'payoutCadenceDays',
+  'payoutSettlementHoldDays',
+  'minimumPayoutAmount',
+] as const;
+const PAYOUT_SETTING_DEFAULTS: Record<
+  (typeof PAYOUT_SETTING_FIELDS)[number],
+  string | number | null
+> = {
+  payoutMode: 'MANUAL',
+  payoutCadenceDays: 7,
+  payoutSettlementHoldDays: 7,
+  minimumPayoutAmount: null,
+};
+
 @ApiTags('Admin')
 @Controller('admin/site-settings')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('settings.manage')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold settings.manage',
+})
 export class AdminSiteSettingsController {
+  private readonly logger = new Logger(AdminSiteSettingsController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly permissions: AdminPermissionsService,
   ) {}
 
   @Get()
@@ -100,6 +129,43 @@ export class AdminSiteSettingsController {
     @Body() dto: UpdateSiteSettingsDto,
     @CurrentUser() user: RequestUser,
   ) {
+    // TTW-322 Q7: without `payouts.approve` a payout field may be resent as it is stored (the form
+    // sends every field) but never changed. Compared against the stored row (or the defaults when
+    // there is none) and dropped from what is written, so the update never touches them.
+    const current = await this.prisma.siteSettings.findUnique({
+      where: { id: SITE_SETTINGS_ID },
+    });
+    const mayChangePayoutFields = (await this.permissions.forUser(user.id)).has(
+      'payouts.approve',
+    );
+    if (!mayChangePayoutFields) {
+      const stored: Record<string, string | number | null> = current
+        ? {
+            payoutMode: current.payoutMode,
+            payoutCadenceDays: current.payoutCadenceDays,
+            payoutSettlementHoldDays: current.payoutSettlementHoldDays,
+            minimumPayoutAmount:
+              current.minimumPayoutAmount != null
+                ? Number(current.minimumPayoutAmount)
+                : null,
+          }
+        : PAYOUT_SETTING_DEFAULTS;
+      for (const field of PAYOUT_SETTING_FIELDS) {
+        const sent = dto[field];
+        if (sent === undefined) continue;
+        const sentValue = typeof sent === 'string' ? sent : Number(sent);
+        if (
+          (sent as unknown) === null
+            ? stored[field] !== null
+            : sentValue !== stored[field]
+        ) {
+          this.logger.warn('permission_denied permission=payouts.approve');
+          throw new ForbiddenException('You do not have permission to do this');
+        }
+        delete dto[field];
+      }
+    }
+
     const data: Record<string, unknown> = {};
     if (dto.vatRate !== undefined) data.vatRate = dto.vatRate;
     if (dto.pricesIncludeVat !== undefined)
@@ -130,9 +196,7 @@ export class AdminSiteSettingsController {
     if (dto.invoiceSellerTaxNumber !== undefined)
       data.invoiceSellerTaxNumber = dto.invoiceSellerTaxNumber.trim() || null;
 
-    const before = await this.prisma.siteSettings.findUnique({
-      where: { id: SITE_SETTINGS_ID },
-    });
+    const before = current;
     // TTW-084: never create the row with a VAT rate nobody set. If the row
     // vanished between this read and the upsert, recreate it with the rate
     // that was just read.

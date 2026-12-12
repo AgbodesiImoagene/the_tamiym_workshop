@@ -450,6 +450,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-PLATFORM-PERMISSIONS",
+      "surface": "admin",
+      "feature": "An admin without the analytics, notifications, settings or users rights sees no Users, Notifications or Settings entry, no figures or CSV buttons on the overview, and is told there is no access by URL, while still reading the Admin team; a Super admin keeps every entry and figure and can edit the payout settings",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/platform-permissions.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin without the shipping right sees zones and rates but no control to create a zone or change an area, rule or rate and is told they can view only; a Super admin keeps every control",

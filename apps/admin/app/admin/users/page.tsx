@@ -1,5 +1,6 @@
 'use client';
 
+import { PageAccessGate } from '@/components/page-access-gate';
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { getAdminUsersPage, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
@@ -39,7 +40,7 @@ function roleLabel(role: UserRole) {
   return role === UserRole.ORGANIZER ? 'Organizer' : 'Customer';
 }
 
-export default function AdminUsersPage() {
+function AdminUsersPageContent() {
   const queryClient = useQueryClient();
   const permissions = useMyAdminPermissions();
   const [searchDraft, setSearchDraft] = useState('');
@@ -354,5 +355,19 @@ export default function AdminUsersPage() {
         </Card>
       </div>
     </AdminShell>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <PageAccessGate
+      activeNav="users"
+      title="Users"
+      description="Customers and organisers."
+      allowed={(held) => held.has('users.view')}
+      noAccessMessage='Seeing the list of customers and organisers needs the "See users" permission. Ask an admin who can edit roles.'
+    >
+      <AdminUsersPageContent />
+    </PageAccessGate>
   );
 }

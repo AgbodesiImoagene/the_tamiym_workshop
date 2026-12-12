@@ -11,6 +11,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
@@ -25,6 +26,12 @@ import { AdminBroadcastEmailDto } from './dto/admin-broadcast-email.dto';
 @Controller('admin/notifications')
 @UseGuards(JwtAuthGuard, RolesGuard, ThrottlerGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('notifications.broadcast')
+@ApiResponse({
+  status: 403,
+  description:
+    'Forbidden: the admin role does not hold notifications.broadcast',
+})
 export class AdminNotificationsController {
   constructor(
     private readonly adminEmailBroadcast: AdminEmailBroadcastService,

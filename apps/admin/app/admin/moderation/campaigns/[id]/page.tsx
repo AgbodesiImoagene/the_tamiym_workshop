@@ -24,6 +24,7 @@ import {
 } from '@tamiym/ui';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { campaignAccess } from '@/lib/campaign-access';
+import { platformAccess } from '@/lib/platform-access';
 import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import {
@@ -63,6 +64,8 @@ export default function AdminModerationCampaignDetailPage() {
   const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
   const permissionsReady = !permissions.isLoading && !permissions.isError;
   const { canReview } = campaignAccess(permissions.held, permissionsReady);
+  // TTW-326: the snapshot (balance, paid orders, last payout) needs `analytics.view`.
+  const { canViewAnalytics } = platformAccess(permissions.held, permissionsReady);
 
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionNotes, setRejectionNotes] = useState('');
@@ -79,7 +82,7 @@ export default function AdminModerationCampaignDetailPage() {
   const snapshotQuery = useQuery({
     queryKey: ['admin-campaign-snapshot', campaignId, 'moderation'],
     queryFn: () => getAdminCampaignSnapshot(campaignId),
-    enabled: !!campaignId,
+    enabled: !!campaignId && canViewAnalytics,
   });
 
   const refresh = async () => {
@@ -254,33 +257,35 @@ export default function AdminModerationCampaignDetailPage() {
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                    Fundraising snapshot
-                  </p>
-                  {snapshotQuery.isLoading ? (
-                    <Skeleton className="mt-2 h-5 w-48 rounded-lg" />
-                  ) : snapshotQuery.data ? (
-                    <>
-                      <p className="mt-2 text-xl font-semibold text-tamiym-blue">
-                        {formatAdminCurrency(
-                          Number(snapshotQuery.data.eligibleBalance),
-                          campaign.currency
-                        )}
-                      </p>
-                      <p className="mt-1 text-xs text-black/55">
-                        Eligible balance · {snapshotQuery.data.paidOrdersCount} paid orders
-                      </p>
-                      {snapshotQuery.data.lastPayoutAt ? (
-                        <p className="mt-1 text-xs text-black/45">
-                          Last payout: {formatAdminDate(snapshotQuery.data.lastPayoutAt)}
+                {canViewAnalytics ? (
+                  <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                      Fundraising snapshot
+                    </p>
+                    {snapshotQuery.isLoading ? (
+                      <Skeleton className="mt-2 h-5 w-48 rounded-lg" />
+                    ) : snapshotQuery.data ? (
+                      <>
+                        <p className="mt-2 text-xl font-semibold text-tamiym-blue">
+                          {formatAdminCurrency(
+                            Number(snapshotQuery.data.eligibleBalance),
+                            campaign.currency
+                          )}
                         </p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <p className="mt-2 text-sm text-black/45">No snapshot yet</p>
-                  )}
-                </div>
+                        <p className="mt-1 text-xs text-black/55">
+                          Eligible balance · {snapshotQuery.data.paidOrdersCount} paid orders
+                        </p>
+                        {snapshotQuery.data.lastPayoutAt ? (
+                          <p className="mt-1 text-xs text-black/45">
+                            Last payout: {formatAdminDate(snapshotQuery.data.lastPayoutAt)}
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="mt-2 text-sm text-black/45">No snapshot yet</p>
+                    )}
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
 

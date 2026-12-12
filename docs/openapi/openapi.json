@@ -6303,6 +6303,9 @@
           "200": {
             "description": "Campaign snapshot"
           },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
+          },
           "404": {
             "description": "Campaign not found"
           }
@@ -6457,6 +6460,9 @@
         "responses": {
           "200": {
             "description": "Paginated order rows + meta"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -6609,6 +6615,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -6762,6 +6771,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -6914,6 +6926,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -7066,6 +7081,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -7381,6 +7399,9 @@
         "responses": {
           "200": {
             "description": "Money metrics with meta"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -7567,6 +7588,9 @@
         "responses": {
           "200": {
             "description": "Payout run and payout counts"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold analytics.view"
           }
         },
         "security": [
@@ -9813,6 +9837,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -9863,6 +9890,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -9895,6 +9925,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -9942,6 +9975,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -9993,6 +10029,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10016,6 +10055,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10106,6 +10148,9 @@
         "responses": {
           "201": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10129,6 +10174,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10161,6 +10209,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10191,6 +10242,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10269,6 +10323,9 @@
         "responses": {
           "200": {
             "description": ""
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.manage"
           }
         },
         "security": [
@@ -10342,6 +10399,9 @@
         "responses": {
           "201": {
             "description": "Preview or queued send result"
+          },
+          "403": {
+            "description": "Forbidden: the admin role does not hold notifications.broadcast"
           }
         },
         "security": [

@@ -19,6 +19,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { AdminNotificationRoutesService } from './admin-notification-routes.service';
 import { CreateAdminNotificationRouteDto } from './dto/create-admin-notification-route.dto';
@@ -28,6 +29,11 @@ import { UpdateAdminNotificationRouteDto } from './dto/update-admin-notification
 @Controller('admin/notification-routes')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('notifications.manage')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold notifications.manage',
+})
 export class AdminNotificationRoutesController {
   constructor(private readonly routesService: AdminNotificationRoutesService) {}
 

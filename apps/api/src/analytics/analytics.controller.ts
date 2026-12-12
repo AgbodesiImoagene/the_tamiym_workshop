@@ -21,6 +21,7 @@ import { AnalyticsQueryDto } from './dto/analytics-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
@@ -30,6 +31,11 @@ import { ANALYTICS_KPI_POLICY_VERSION } from './analytics-contract';
 @Controller('admin/analytics')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('analytics.view')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold analytics.view',
+})
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
@@ -145,6 +151,7 @@ export class AnalyticsController {
   }
 
   @Get('export')
+  @RequirePermission('analytics.export')
   @ApiOperation({
     summary: 'Export CSV (admin)',
     description:

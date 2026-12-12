@@ -1,5 +1,6 @@
 'use client';
 
+import { PageAccessGate } from '@/components/page-access-gate';
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import {
@@ -72,7 +73,7 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export default function AdminFailedNotificationsPage() {
+function AdminFailedNotificationsPageContent() {
   const queryClient = useQueryClient();
   const [channel, setChannel] = useState<string>(ALL);
   const [ackStatus, setAckStatus] = useState<string>(ALL);
@@ -681,5 +682,19 @@ function DeadLetterDetailPanel({
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+export default function AdminFailedNotificationsPage() {
+  return (
+    <PageAccessGate
+      activeNav="notifications"
+      title="Failed notifications"
+      description="Notifications that could not be delivered."
+      allowed={(held) => held.has('notifications.manage')}
+      noAccessMessage='Failed notifications need the "Manage notifications" permission. Ask an admin who can edit roles.'
+    >
+      <AdminFailedNotificationsPageContent />
+    </PageAccessGate>
   );
 }

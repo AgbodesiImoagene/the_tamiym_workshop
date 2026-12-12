@@ -1,9 +1,9 @@
 # TTW-326 — Require permissions on admin settings, notifications, analytics and user lists
 
 **Epic:** Admin console
-**Status:** Not started (design written and owner answers received 2026-12-07; waiting for the design review)
+**Status:** Implemented-unverified (code, unit, API integration and the new Playwright spec pass in the worktree `ttw-326-settings`, branch `claude/ttw-326-permissions-platform-settings`, not committed; older admin Playwright failures explained except one, see Verification evidence; no independent review yet)
 **Risk:** High (site settings, personal data, exports). `PATCH /admin/site-settings` drives VAT and payout automation: review it with the Critical care of `AGENTS.md` (explicit allow/refuse tests against real Postgres).
-**Blocked by:** TTW-317 committed and merged into `main`
+**Blocked by:** none (TTW-317 is merged into `main`, 2026-12-08)
 **Blocks:** None
 
 ## Background
@@ -73,38 +73,38 @@ Follows the owner answers to "Questions for the owner" (Q1 to Q8, all as recomme
 
 ### Route decisions (30 routes)
 
-| Route                                                   | Decision                                                                                                                                      |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/analytics/overview`                         | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/payouts`                          | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/money-metrics`                    | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/campaigns/:campaignId/snapshot`   | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/drilldowns/orders`                | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/drilldowns/settlements`           | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/drilldowns/refunds`               | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/drilldowns/payouts`               | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/drilldowns/reconciliation`        | `analytics.view`                                                                                                                              |
-| `GET /admin/analytics/export`                           | `analytics.export`                                                                                                                            |
-| `GET /admin/notification-routes`                        | `notifications.manage`                                                                                                                        |
-| `GET /admin/notification-routes/events`                 | `notifications.manage`                                                                                                                        |
-| `GET /admin/notification-routes/:id`                    | `notifications.manage`                                                                                                                        |
-| `POST /admin/notification-routes`                       | `notifications.manage`                                                                                                                        |
-| `PATCH /admin/notification-routes/:id`                  | `notifications.manage`                                                                                                                        |
-| `DELETE /admin/notification-routes/:id`                 | `notifications.manage`                                                                                                                        |
-| `GET /admin/notification-dead-letters`                  | `notifications.manage`                                                                                                                        |
-| `GET /admin/notification-dead-letters/:id`              | `notifications.manage`                                                                                                                        |
-| `POST /admin/notification-dead-letters/:id/acknowledge` | `notifications.manage`                                                                                                                        |
-| `POST /admin/notification-dead-letters/:id/replay`      | `notifications.manage`                                                                                                                        |
-| `POST /admin/notification-dead-letters/replay/bulk`     | `notifications.manage`                                                                                                                        |
-| `POST /admin/notifications/email/broadcast`             | `notifications.broadcast` (dry run included)                                                                                                  |
-| `GET /admin/site-settings`                              | `settings.manage`                                                                                                                             |
-| `PATCH /admin/site-settings`                            | `settings.manage`                                                                                                                             |
-| `GET /admin/users`                                      | `users.view`                                                                                                                                  |
-| `GET /admin/users/page`                                 | `users.view`                                                                                                                                  |
-| `GET /admin/users/admins`                               | `admins.view`                                                                                                                                 |
-| `GET /admin/me/permissions`                             | `ANY_ADMIN`: returns only the caller's own permissions; the UI needs it to decide what to show, including for an admin with no role.          |
-| `GET /admin/roles`                                      | `ANY_ADMIN`: role names, permission codes and counts, no personal data; needed by every screen that shows or judges a role (`useAdminRoles`). |
-| `GET /admin/roles/permissions`                          | `ANY_ADMIN`: static catalogue of codes and descriptions.                                                                                      |
+| Route                                                   | Decision                                                                                                                                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/analytics/overview`                         | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/payouts`                          | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/money-metrics`                    | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/campaigns/:campaignId/snapshot`   | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/drilldowns/orders`                | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/drilldowns/settlements`           | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/drilldowns/refunds`               | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/drilldowns/payouts`               | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/drilldowns/reconciliation`        | `analytics.view`                                                                                                                                                                                                                       |
+| `GET /admin/analytics/export`                           | `analytics.export`                                                                                                                                                                                                                     |
+| `GET /admin/notification-routes`                        | `notifications.manage`                                                                                                                                                                                                                 |
+| `GET /admin/notification-routes/events`                 | `notifications.manage`                                                                                                                                                                                                                 |
+| `GET /admin/notification-routes/:id`                    | `notifications.manage`                                                                                                                                                                                                                 |
+| `POST /admin/notification-routes`                       | `notifications.manage`                                                                                                                                                                                                                 |
+| `PATCH /admin/notification-routes/:id`                  | `notifications.manage`                                                                                                                                                                                                                 |
+| `DELETE /admin/notification-routes/:id`                 | `notifications.manage`                                                                                                                                                                                                                 |
+| `GET /admin/notification-dead-letters`                  | `notifications.manage`                                                                                                                                                                                                                 |
+| `GET /admin/notification-dead-letters/:id`              | `notifications.manage`                                                                                                                                                                                                                 |
+| `POST /admin/notification-dead-letters/:id/acknowledge` | `notifications.manage`                                                                                                                                                                                                                 |
+| `POST /admin/notification-dead-letters/:id/replay`      | `notifications.manage`                                                                                                                                                                                                                 |
+| `POST /admin/notification-dead-letters/replay/bulk`     | `notifications.manage`                                                                                                                                                                                                                 |
+| `POST /admin/notifications/email/broadcast`             | `notifications.broadcast` (dry run included)                                                                                                                                                                                           |
+| `GET /admin/site-settings`                              | `settings.manage`                                                                                                                                                                                                                      |
+| `PATCH /admin/site-settings`                            | `settings.manage`, and also `payouts.approve` (TTW-322 Q7, owner 2026-12-11) when the request changes `payoutMode`, `payoutCadenceDays`, `payoutSettlementHoldDays` or `minimumPayoutAmount`: see "Payout fields of the site settings" |
+| `GET /admin/users`                                      | `users.view`                                                                                                                                                                                                                           |
+| `GET /admin/users/page`                                 | `users.view`                                                                                                                                                                                                                           |
+| `GET /admin/users/admins`                               | `admins.view`                                                                                                                                                                                                                          |
+| `GET /admin/me/permissions`                             | `ANY_ADMIN`: returns only the caller's own permissions; the UI needs it to decide what to show, including for an admin with no role.                                                                                                   |
+| `GET /admin/roles`                                      | `ANY_ADMIN`: role names, permission codes and counts, no personal data; needed by every screen that shows or judges a role (`useAdminRoles`).                                                                                          |
+| `GET /admin/roles/permissions`                          | `ANY_ADMIN`: static catalogue of codes and descriptions.                                                                                                                                                                               |
 
 Money read overlap with TTW-322: the payout and reconciliation drill-downs stay under `analytics.view` (read-only summaries), not under the reconciliation permission.
 
@@ -169,14 +169,25 @@ Branch `codex/ttw-326-permissions-platform-settings` from `main` once TTW-317 is
 8. Check that the role editor shows the 7 new codes with no further change, and that the e2e seed admin holds Super admin.
 9. Update `docs/admin-roles-and-permissions-policy.md` (permission table, default roles, "Every other admin route" paragraph) and the Playwright manifest.
 
-**Existing test to change, needs the owner's agreement:** `apps/api/test/admin-roles.e2e-spec.ts` (about line 248) asserts that an admin with no role gets 200 on `GET /v1/admin/users`, as an example of a route "still on `@Roles(ADMIN)` alone". This ticket makes that 403 on purpose. Keep the assertion's intent by pointing it at a route that stays `ANY_ADMIN` (`GET /v1/admin/roles`) and assert the new 403 separately.
+**Existing test to change (owner agreed 2026-12-11, done at implementation):** `apps/api/test/admin-roles.e2e-spec.ts` (about line 248) asserts that an admin with no role gets 200 on `GET /v1/admin/users`, as an example of a route "still on `@Roles(ADMIN)` alone". This ticket makes that 403 on purpose. Keep the assertion's intent by pointing it at a route that stays `ANY_ADMIN` (`GET /v1/admin/roles`) and assert the new 403 separately.
 
 **Fixtures:** an API e2e admin created without `adminRoleId` now gets 403 on the guarded routes. Give such a fixture the Super admin role in its setup only, without touching its assertions. The specs that currently call these routes by path are `admin-roles`, `admin-delete-admin` and `admin-team-lists`. The Playwright fixture `adminManagerPage` (`tests/e2e/fixtures/test.ts`) can serve as the refused admin.
 
 ### Cross-ticket points for the design review
 
 - TTW-321 asks that order data (order and refund drill-downs, CSV export) not reach someone without `orders.view`; TTW-322 asks that payout and reconciliation figures not be wider than `payouts.view` / `reconciliation.view`. This design keeps `analytics.view` / `analytics.export` alone (a route takes one code). Super admin is unaffected; it only matters when someone builds a custom role.
-- TTW-322 asks that changing payout settings also require `payouts.approve`. Not adopted: the owner chose one permission for the whole settings screen (Q3).
+- TTW-322 Q7 (owner, 2026-12-11) overrides the single-permission answer of Q3 for the payout fields only: see "Payout fields of the site settings". Payout and reconciliation analytics stay under `analytics.view`.
+
+### Payout fields of the site settings (TTW-322 Q7)
+
+Those four fields drive the payout scheduler: with `settings.manage` alone, an admin could switch to `AUTO_EXECUTE` (when `PAYOUT_AUTO_EXECUTE_ENABLED`) and money would move with nobody authorised. `autoRetryFailedPayouts` is read by nothing today and stays under `settings.manage`.
+
+- **Rule:** in `AdminSiteSettingsController.update`, an admin without `payouts.approve` may not set any of the four fields to a value different from the stored one (403, same message as `PermissionsGuard`, code logged only, checked before any write). The settings form sends every field on save, so resending an unchanged value must still pass, otherwise nobody without `payouts.approve` could change the VAT rate.
+- **No race:** for such an admin the four fields are removed from the data written, so the update never touches them; there is no window between the check and the write.
+- **First creation** (no row yet): the same comparison runs against the defaults (`MANUAL`, 7, 7, none).
+- **Implementation:** read the caller's permissions through `AdminPermissionsService.forUser` (read per request, as the guard does). `payouts.approve` is defined by TTW-322, so this change lands after TTW-322 in the sequence.
+- **Admin app:** the four payout fields are read-only, with a short explanation, for an admin without `payouts.approve`; the rest of the form stays editable with `settings.manage`.
+- **Tests:** `settings.manage` without `payouts.approve` gets 403 on a changed `payoutMode`, `payoutCadenceDays`, `payoutSettlementHoldDays` and `minimumPayoutAmount` (row unchanged), gets 200 when the same body only changes `vatRate` and repeats the stored payout values, and 403 for `AUTO_EXECUTE`; `settings.manage` plus `payouts.approve` and Super admin pass; `payouts.approve` without `settings.manage` gets 403. Playwright: that admin sees the payout fields read-only.
 
 ### Test plan
 
@@ -198,31 +209,32 @@ Branch `codex/ttw-326-permissions-platform-settings` from `main` once TTW-317 is
 
 **Réponses (2026-12-07) :** les huit recommandations ci-dessous sont validées telles quelles.
 
+**[Complément (Q3) le 2026-12-11 par la décision TTW-322 Q7 : les champs de versement exigent aussi le droit « approuver les versements ».]**
+
 Chaque question a une recommandation. « Super admin seulement » veut dire : vous pouvez ensuite donner le droit à d'autres en créant un rôle dans Admin team > Roles.
 
 1. **Qui voit les chiffres (ventes, argent, soldes des campagnes) ?**
    Recommandation : un droit « voir les chiffres », donné au Super admin seulement. Sans lui, la page d'accueil et la fiche campagne n'affichent aucun montant de synthèse.
 2. **Qui peut télécharger les fichiers CSV ? Ils contiennent les noms et emails des clients ou des organisateurs.**
-   Recommandation : un droit à part, différent de « voir les chiffres », Super admin seulement.
-3. **Qui peut voir et modifier les réglages du site (TVA, règles de versement aux organisateurs, informations légales des factures) ?**
+   Recommandation : un droit à part, différent de « voir les chiffres », Super admin seulement. 3. **Qui peut voir et modifier les réglages du site (TVA, règles de versement aux organisateurs, informations légales des factures) ?**
    Recommandation : un seul droit pour tout l'écran, Super admin seulement. Un droit séparé pour les règles de versement n'est utile que si une personne « finance » doit les changer sans toucher à la TVA.
-4. **Les alertes internes (qui est prévenu d'une commande, d'un paiement...) et les emails en échec à renvoyer : un seul droit ?**
+3. **Les alertes internes (qui est prévenu d'une commande, d'un paiement...) et les emails en échec à renvoyer : un seul droit ?**
    Recommandation : oui, un seul droit, Super admin seulement. Celui qui l'a choisit les adresses qui reçoivent les alertes.
-5. **L'envoi d'un email groupé aux clients et organisateurs doit-il être un droit séparé ?**
+4. **L'envoi d'un email groupé aux clients et organisateurs doit-il être un droit séparé ?**
    Recommandation : oui, Super admin seulement. Une erreur part chez des centaines de personnes et ne se rattrape pas.
-6. **Qui voit la liste des clients et organisateurs (noms, emails) ?**
+5. **Qui voit la liste des clients et organisateurs (noms, emails) ?**
    Recommandation : un droit « voir les utilisateurs », séparé du droit de changer leur rôle, Super admin seulement.
-7. **Tout admin doit-il voir la liste de l'équipe admin (emails, dernière connexion, double authentification activée ou non) ?**
+6. **Tout admin doit-il voir la liste de l'équipe admin (emails, dernière connexion, double authentification activée ou non) ?**
    Recommandation : non. Seuls le Super admin et l'Admin manager.
-8. **L'Admin manager doit-il pouvoir inviter ou gérer des admins qui ont des droits « métier » (chiffres, commandes, versements...) ?** La règle actuelle l'interdit : personne ne donne un droit qu'il n'a pas. Dès que ces droits existent, l'Admin manager ne pourra plus gérer ces personnes. Cette question concerne aussi les tickets TTW-321 à TTW-325.
+7. **L'Admin manager doit-il pouvoir inviter ou gérer des admins qui ont des droits « métier » (chiffres, commandes, versements...) ?** La règle actuelle l'interdit : personne ne donne un droit qu'il n'a pas. Dès que ces droits existent, l'Admin manager ne pourra plus gérer ces personnes. Cette question concerne aussi les tickets TTW-321 à TTW-325.
    Recommandation : garder la règle ; c'est le Super admin qui attribue les rôles métier.
 
 ## Acceptance criteria
 
-- [ ] Each route in scope refuses an admin without the permission (403) and accepts one with it.
-- [ ] The admin app does not offer actions the signed-in admin cannot do.
-- [ ] Required quality gates pass with evidence recorded below.
-- [ ] OpenAPI, migration, policy doc and Playwright manifest updated.
+- [x] Each route in scope refuses an admin without the permission (403) and accepts one with it (`admin-platform-permissions.e2e-spec.ts`).
+- [x] The admin app does not offer actions the signed-in admin cannot do (unit-tested and checked by the new Playwright spec).
+- [ ] Required quality gates pass with evidence recorded below (all green except two failures that already exist outside this change, see Verification evidence).
+- [x] OpenAPI, migration, policy doc and Playwright manifest updated.
 
 ## Out of scope
 
@@ -232,7 +244,7 @@ Chaque question a une recommandation. « Super admin seulement » veut dire : vo
 
 ## Design review
 
-_Pending._
+Done by the author against the code of the 30 routes and the sibling tickets (TTW-321 to TTW-325). The owner answered the eight questions on 2026-12-07 (all as recommended) and TTW-322 Q7 on 2026-12-11. No independent review yet.
 
 ## Implementation reviews
 
@@ -240,8 +252,30 @@ _Pending._
 
 ## Verification evidence
 
-_Pending._
+Run in the worktree, Node 24, 2026-12-12:
+
+- `pnpm typecheck`: 6/6 tasks successful. `pnpm lint`: 0 errors (warnings that were already there).
+- `pnpm --filter api test -- src/admin src/auth src/analytics`: 65 suites, 668 tests passed (includes `admin-permissions.spec.ts`, `admin-route-permissions.spec.ts`, and the new payout-field cases of `admin-site-settings.controller.spec.ts`, shown failing before the change).
+- `pnpm --filter api test:e2e` on `admin-platform-permissions`, `admin-roles`, `admin-team-lists`, `admin-delete-admin`: 4 suites, 136 tests passed. The new spec was shown failing first (27 routes answered 200 to refused admins).
+- `pnpm --filter admin test`: 19 suites, 197 tests passed (includes `platform-access.test.ts`).
+- `pnpm --filter api test:coverage`: 235 suites, 3694 tests passed. `pnpm coverage:ratchet` passed (lines 87.29%, floor 56%). `pnpm coverage:diff` passed (82.60%, floor 80%).
+- `pnpm openapi:check`, `pnpm migrations:check`, `pnpm playwright:validate`: passed.
+- Not green, outside this change: `pnpm format:check` fails on `apps/app/__tests__/lib/products.test.ts` (a file this ticket does not touch); `pnpm docs:validate` fails on `docs/tickets/README.md:255: Unknown ticket state "Superseded"`.
+- Playwright (built apps, `--project=chromium-admin`, 2026-12-12): the new `platform-permissions.comprehensive.spec.ts` passes (4 tests), with `admin-roles.comprehensive.spec.ts` (28 tests together). A first run showed one regression of mine, fixed: the wording of the `analytics.export` description contained "names" and made `getByLabel('Name')` ambiguous in the roles spec.
+- Compared with a build of `main` (`32085b1`): `admin-team-redesign` (invite dialog), `catalog-settings` (categories form, 3 viewports) and `sidebar-layout` (design thumbnails blocked, `ERR_BLOCKED_BY_ORB`) fail the same way without this change.
+- The three others that failed on this branch were read, not re-run on `main` (its login was rate-limited, 429): `moderation-workspace` fails on the same blocked design thumbnails (`ERR_BLOCKED_BY_ORB`) as `sidebar-layout`, which fails identically on `main`; `shipping-rate-brackets` fails when the customer places its order (`400 ADDRESS_LGA_REQUIRED`, test data, no admin route involved); `catalog-products-list` does not find the empty-filter message (a product list the ticket does not touch, in a shared database that other runs fill). None calls a route or screen changed here, but the `catalog-products-list` cause is not proven.
+- **Not verified:** the results of `admin-mfa.smoke`, `sidebar-navigation`, `admin-users`, `admin-settings-writes` and the failed-emails journey were not recorded. Admin screens were not looked at by eye. `pnpm audit:prod` not run.
 
 ## Completion summary
 
-_Pending._
+Done as designed: 7 codes (`analytics.view`, `analytics.export`, `notifications.manage`, `notifications.broadcast`, `settings.manage`, `users.view`, `admins.view`), 27 routes guarded, 3 left open with their reason, migration `20261212174832_ttw326_platform_permissions` (applied to the shared test database), Super admin gets all seven, Admin manager gets `admins.view`. Payout fields of `PATCH /admin/site-settings` also need `payouts.approve` (TTW-322 Q7): refused when changed, accepted when resent unchanged, never written for an admin without it.
+
+Differences from the plan:
+
+- The shared menu mechanism already existed (TTW-321); it now accepts a list of codes (any one shows the entry). The no-access state is a new generic `PageAccessGate`.
+- The existing assertion in `admin-roles.e2e-spec.ts` (an admin with no role gets 200 on `GET /v1/admin/users`) now points at `GET /v1/admin/roles`; the refusal of the user list is asserted in the new spec. The owner agreed on 2026-12-12.
+- The unit test "never lets Admin manager edit roles or users" lists `admins.view` too (owner answer Q7).
+- `admin-site-settings.controller.spec.ts` got the new dependency provided, as a holder of `payouts.approve`, so its VAT and AUTO_EXECUTE cases are unchanged.
+- The overview, the campaign pages and the notifications page switch their queries off (`enabled`) and hide what the admin cannot see instead of showing zeros.
+
+Left for later: audit entries for notification route changes; `GET /admin/users` has no caller in the admin app.

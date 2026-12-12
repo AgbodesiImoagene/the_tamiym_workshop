@@ -1,6 +1,9 @@
 'use client';
 
+import { PageAccessGate } from '@/components/page-access-gate';
 import { AdminShell } from '@/components/admin-shell';
+import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { platformAccess } from '@/lib/platform-access';
 import {
   getAdminSiteSettings,
   updateAdminSiteSettings,
@@ -35,8 +38,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
-export default function AdminSiteSettingsPage() {
+function AdminSiteSettingsPageContent() {
   const queryClient = useQueryClient();
+  const permissions = useMyAdminPermissions();
+  // TTW-322 Q7: the API refuses a changed payout field without `payouts.approve`; the form shows
+  // those four fields read-only (their value is still sent back unchanged, which the API accepts).
+  const { canChangePayoutSettings } = platformAccess(
+    permissions.held,
+    !permissions.isLoading && !permissions.isError
+  );
   const {
     control,
     register,
@@ -192,6 +202,12 @@ export default function AdminSiteSettingsPage() {
               <CardDescription>
                 Set the platform default used for fundraiser payout scheduling and retry policy.
               </CardDescription>
+              {canChangePayoutSettings ? null : (
+                <p className="text-sm text-black/65" data-testid="payout-fields-read-only">
+                  The payout mode, cadence, hold and minimum can only be changed by an admin who can
+                  approve payouts.
+                </p>
+              )}
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
@@ -202,6 +218,7 @@ export default function AdminSiteSettingsPage() {
                   render={({ field }) => (
                     <Select
                       value={field.value}
+                      disabled={!canChangePayoutSettings}
                       onValueChange={(val) => field.onChange(val as PayoutMode)}
                     >
                       <SelectTrigger id="payoutMode" className="h-11 w-full rounded-xl">
@@ -225,6 +242,7 @@ export default function AdminSiteSettingsPage() {
                   type="number"
                   min="0"
                   step="0.01"
+                  readOnly={!canChangePayoutSettings}
                   {...register('minimumPayoutAmount')}
                   placeholder="Leave blank for no minimum"
                 />
@@ -236,6 +254,7 @@ export default function AdminSiteSettingsPage() {
                   type="number"
                   min="1"
                   max="90"
+                  readOnly={!canChangePayoutSettings}
                   {...register('payoutCadenceDays')}
                 />
               </div>
@@ -246,6 +265,7 @@ export default function AdminSiteSettingsPage() {
                   type="number"
                   min="0"
                   max="365"
+                  readOnly={!canChangePayoutSettings}
                   {...register('payoutSettlementHoldDays')}
                 />
               </div>
@@ -386,5 +406,19 @@ export default function AdminSiteSettingsPage() {
         </div>
       </div>
     </AdminShell>
+  );
+}
+
+export default function AdminSiteSettingsPage() {
+  return (
+    <PageAccessGate
+      activeNav="settings"
+      title="Site settings"
+      description="Control VAT defaults and platform-wide payout policy from one admin workspace."
+      allowed={(held) => held.has('settings.manage')}
+      noAccessMessage='Changing the site settings needs the "Site settings" permission. Ask an admin who can edit roles.'
+    >
+      <AdminSiteSettingsPageContent />
+    </PageAccessGate>
   );
 }

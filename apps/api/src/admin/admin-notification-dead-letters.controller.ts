@@ -16,12 +16,14 @@ import {
   ApiOperation,
   ApiParam,
   ApiQuery,
+  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import {
@@ -40,6 +42,11 @@ import {
 @Controller('admin/notification-dead-letters')
 @UseGuards(JwtAuthGuard, RolesGuard, ThrottlerGuard)
 @Roles(UserRole.ADMIN)
+@RequirePermission('notifications.manage')
+@ApiResponse({
+  status: 403,
+  description: 'Forbidden: the admin role does not hold notifications.manage',
+})
 export class AdminNotificationDeadLettersController {
   constructor(private readonly deadLetters: NotificationDeadLetterService) {}
 

@@ -35,7 +35,31 @@ describe('admin permissions (TTW-317)', () => {
       'admins.invite',
       'admins.manage',
       'admins.reset_mfa',
+      'admins.view',
     ]);
+  });
+
+  it('knows the seven TTW-326 codes: Super admin holds all, Admin manager only admins.view', () => {
+    const codes = [
+      'analytics.view',
+      'analytics.export',
+      'notifications.manage',
+      'notifications.broadcast',
+      'settings.manage',
+      'users.view',
+      'admins.view',
+    ];
+    for (const code of codes) {
+      expect(isAdminPermission(code)).toBe(true);
+      const holders = SYSTEM_ADMIN_ROLES.filter((r) =>
+        (r.permissions as readonly string[]).includes(code),
+      ).map((r) => r.id);
+      expect(holders).toEqual(
+        code === 'admins.view'
+          ? [SUPER_ADMIN_ROLE_ID, ADMIN_MANAGER_ROLE_ID]
+          : [SUPER_ADMIN_ROLE_ID],
+      );
+    }
   });
 
   it('knows shipping.manage (TTW-324) and gives it to Super admin only', () => {

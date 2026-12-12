@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type AdminNavKey =
+export type AdminNavKey =
   | 'overview'
   | 'orders'
   | 'campaigns'
@@ -47,8 +47,8 @@ interface AdminNavItem {
   label: string;
   href: string;
   hint: string;
-  /** Admin permission that shows this entry (TTW-321). No code: every admin sees it. */
-  permission?: string;
+  /** Admin permission that shows this entry (TTW-321); a list shows it for any one of them (TTW-326). No code: every admin sees it. */
+  permission?: string | readonly string[];
 }
 
 const primaryNavItems: AdminNavItem[] = [
@@ -95,9 +95,22 @@ const secondaryNavItems: AdminNavItem[] = [
     label: 'Notifications',
     href: '/admin/notifications',
     hint: 'Operational alerts',
+    permission: ['notifications.manage', 'notifications.broadcast'],
   },
-  { key: 'users', label: 'Users', href: '/admin/users', hint: 'Customers & organisers' },
-  { key: 'team', label: 'Admin team', href: '/admin/team', hint: 'Staff & access' },
+  {
+    key: 'users',
+    label: 'Users',
+    href: '/admin/users',
+    hint: 'Customers & organisers',
+    permission: 'users.view',
+  },
+  {
+    key: 'team',
+    label: 'Admin team',
+    href: '/admin/team',
+    hint: 'Staff & access',
+    permission: ['admins.view', 'admins.invite', 'roles.manage'],
+  },
   {
     key: 'activity-log',
     label: 'Activity journal',
@@ -105,7 +118,13 @@ const secondaryNavItems: AdminNavItem[] = [
     hint: 'Who changed what',
     permission: 'audit.view',
   },
-  { key: 'settings', label: 'Settings', href: '/admin/settings/site', hint: 'Site policies' },
+  {
+    key: 'settings',
+    label: 'Settings',
+    href: '/admin/settings/site',
+    hint: 'Site policies',
+    permission: 'settings.manage',
+  },
 ];
 
 /** On the dark sidebar the theme ring colour is too faint: keyboard focus gets a white outline. */
@@ -219,7 +238,9 @@ export function AdminShell({ activeNav, title, description, actions, children }:
     items.filter(
       (item) =>
         !item.permission ||
-        (!permissions.isLoading && !permissions.isError && permissions.can(item.permission))
+        (!permissions.isLoading &&
+          !permissions.isError &&
+          [item.permission].flat().some((code) => permissions.can(code)))
     );
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
