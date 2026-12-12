@@ -3,6 +3,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -60,6 +61,7 @@ describe('Product option edits and variant data (TTW-332, e2e)', () => {
         email,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role: UserRole.ADMIN,
+        adminRoleId: SUPER_ADMIN_ROLE_ID,
         status: UserStatus.ACTIVE,
         emailVerifiedAt: new Date(),
         firstName: 'Variant',

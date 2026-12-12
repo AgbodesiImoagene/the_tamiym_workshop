@@ -4,6 +4,7 @@
 
 import { formatAdminCurrency } from '@/components/admin-shell';
 import { NewVariantsNotice, VariantDataLossDialog } from '@/components/product-variant-loss';
+import type { CatalogAccess } from '@/lib/catalog-access';
 import {
   createAdminOptionValue,
   createAdminProductImageRole,
@@ -40,7 +41,15 @@ import {
   upsertAdminVariantPrice,
   uploadAdminProductImage,
 } from '@/lib/products';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   Button,
@@ -70,6 +79,20 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const CURRENCIES = ['NGN'] as const;
+
+/**
+ * TTW-323: what the signed-in admin may change on this product, set once by
+ * `ProductMerchandisingPanels`. The API refuses the calls anyway; this only hides the controls
+ * that would be refused. Nothing is granted by default.
+ */
+const NO_ACCESS: CatalogAccess = {
+  canManageCatalog: false,
+  canManagePricing: false,
+  canManageStock: false,
+  canToggleAvailability: false,
+};
+const CatalogAccessContext = createContext<CatalogAccess>(NO_ACCESS);
+const useAccess = () => useContext(CatalogAccessContext);
 
 /** Select value for an image not tied to a variant: a Select item cannot have an empty value. */
 const ALL_VARIANTS = 'all';
@@ -101,6 +124,7 @@ function BasePricesSection({
   prices: AdminProductPrice[];
   onChanged: () => void;
 }) {
+  const { canManagePricing } = useAccess();
   const queryClient = useQueryClient();
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ['admin-product-detail', productId] });
@@ -145,49 +169,51 @@ function BasePricesSection({
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-end gap-3 border-t border-border pt-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="h-10 rounded-lg text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        {canManagePricing ? (
+          <div className="flex flex-wrap items-end gap-3 border-t border-border pt-4">
+            <div className="space-y-1">
+              <Label className="text-xs">Currency</Label>
+              <Select value={currency} onValueChange={setCurrency}>
+                <SelectTrigger className="h-10 rounded-lg text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Amount</Label>
+              <Input
+                className="h-10 w-32"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Compare-at (optional)</Label>
+              <Input
+                className="h-10 w-32"
+                inputMode="decimal"
+                value={compareAt}
+                onChange={(e) => setCompareAt(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={addMut.isPending || amount === '' || Number.isNaN(Number(amount))}
+              onClick={() => addMut.mutate()}
+            >
+              {addMut.isPending ? 'Adding…' : 'Upsert base price'}
+            </Button>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Amount</Label>
-            <Input
-              className="h-10 w-32"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Compare-at (optional)</Label>
-            <Input
-              className="h-10 w-32"
-              inputMode="decimal"
-              value={compareAt}
-              onChange={(e) => setCompareAt(e.target.value)}
-            />
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={addMut.isPending || amount === '' || Number.isNaN(Number(amount))}
-            onClick={() => addMut.mutate()}
-          >
-            {addMut.isPending ? 'Adding…' : 'Upsert base price'}
-          </Button>
-        </div>
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -202,6 +228,7 @@ function BasePriceRow({
   price: AdminProductPrice;
   onSaved: () => void;
 }) {
+  const { canManagePricing } = useAccess();
   const [amount, setAmount] = useState(String(Number(price.amount)));
   const [compareAt, setCompareAt] = useState(
     price.compareAt != null ? String(Number(price.compareAt)) : ''
@@ -231,6 +258,7 @@ function BasePriceRow({
           className="h-9 w-28"
           inputMode="decimal"
           value={amount}
+          disabled={!canManagePricing}
           onChange={(e) => setAmount(e.target.value)}
         />
       </div>
@@ -240,21 +268,26 @@ function BasePriceRow({
           className="h-9 w-28"
           inputMode="decimal"
           value={compareAt}
+          disabled={!canManagePricing}
           onChange={(e) => setCompareAt(e.target.value)}
         />
       </div>
-      <Button type="button" size="sm" variant="secondary" onClick={() => saveMut.mutate()}>
-        Save
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="text-red-600"
-        onClick={() => setConfirmOpen(true)}
-      >
-        Remove
-      </Button>
+      {canManagePricing ? (
+        <>
+          <Button type="button" size="sm" variant="secondary" onClick={() => saveMut.mutate()}>
+            Save
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-red-600"
+            onClick={() => setConfirmOpen(true)}
+          >
+            Remove
+          </Button>
+        </>
+      ) : null}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -1200,6 +1233,7 @@ function VariantDeepCard({
   variant: AdminProductVariant;
   onChanged: () => void;
 }) {
+  const { canManageCatalog, canManagePricing, canManageStock, canToggleAvailability } = useAccess();
   const [name, setName] = useState(variant.name);
   const [sku, setSku] = useState(variant.sku);
   const [weight, setWeight] = useState(
@@ -1312,32 +1346,44 @@ function VariantDeepCard({
             · ID {variant.id.slice(0, 10)}…
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="text-red-600"
-          onClick={() => setConfirmDeleteVariant(true)}
-        >
-          Delete variant
-        </Button>
+        {canManageCatalog ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-red-600"
+            onClick={() => setConfirmDeleteVariant(true)}
+          >
+            Delete variant
+          </Button>
+        ) : null}
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1">
           <Label className="text-xs">Display name</Label>
-          <Input className="h-9" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            className="h-9"
+            value={name}
+            disabled={!canManageCatalog}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">SKU</Label>
           <Input
             className="h-9 font-mono text-sm"
             value={sku}
+            disabled={!canManageCatalog}
             onChange={(e) => setSku(e.target.value)}
           />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={avail} onCheckedChange={(checked) => setAvail(checked as boolean)} />
+          <Checkbox
+            checked={avail}
+            disabled={!canToggleAvailability}
+            onCheckedChange={(checked) => setAvail(checked as boolean)}
+          />
           Available for sale
         </label>
         <div className="space-y-1">
@@ -1346,6 +1392,7 @@ function VariantDeepCard({
             className="h-9"
             inputMode="numeric"
             value={weight}
+            disabled={!canManageCatalog}
             onChange={(e) => setWeight(e.target.value)}
           />
         </div>
@@ -1356,27 +1403,32 @@ function VariantDeepCard({
               className="h-9"
               inputMode="numeric"
               value={len}
+              disabled={!canManageCatalog}
               onChange={(e) => setLen(e.target.value)}
             />
             <Input
               className="h-9"
               inputMode="numeric"
               value={wid}
+              disabled={!canManageCatalog}
               onChange={(e) => setWid(e.target.value)}
             />
             <Input
               className="h-9"
               inputMode="numeric"
               value={hei}
+              disabled={!canManageCatalog}
               onChange={(e) => setHei(e.target.value)}
             />
           </div>
         </div>
-        <div className="flex items-end">
-          <Button type="button" size="sm" onClick={() => saveCatalog.mutate()}>
-            Save catalog fields
-          </Button>
-        </div>
+        {canManageCatalog ? (
+          <div className="flex items-end">
+            <Button type="button" size="sm" onClick={() => saveCatalog.mutate()}>
+              Save catalog fields
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-6 border-t border-border pt-4">
@@ -1392,85 +1444,91 @@ function VariantDeepCard({
             />
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Select value={pcurrency} onValueChange={setPcurrency}>
-            <SelectTrigger className="h-9 rounded-lg text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CURRENCIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Input
-            className="h-9 w-28"
-            placeholder="amount"
-            inputMode="decimal"
-            value={pamount}
-            onChange={(e) => setPamount(e.target.value)}
-          />
-          <Input
-            className="h-9 w-28"
-            placeholder="compare"
-            inputMode="decimal"
-            value={pcompare}
-            onChange={(e) => setPcompare(e.target.value)}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={addPrice.isPending || pamount === ''}
-            onClick={() => addPrice.mutate()}
-          >
-            Upsert price
-          </Button>
-        </div>
+        {canManagePricing ? (
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <Select value={pcurrency} onValueChange={setPcurrency}>
+              <SelectTrigger className="h-9 rounded-lg text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CURRENCIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              className="h-9 w-28"
+              placeholder="amount"
+              inputMode="decimal"
+              value={pamount}
+              onChange={(e) => setPamount(e.target.value)}
+            />
+            <Input
+              className="h-9 w-28"
+              placeholder="compare"
+              inputMode="decimal"
+              value={pcompare}
+              onChange={(e) => setPcompare(e.target.value)}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={addPrice.isPending || pamount === ''}
+              onClick={() => addPrice.mutate()}
+            >
+              Upsert price
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-6 border-t border-border pt-4">
         <p className="mb-2 text-sm font-medium">Inventory</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Stock on hand</Label>
-            <Input
-              inputMode="numeric"
-              value={stockOnHand}
-              onChange={(e) => setStockOnHand(e.target.value)}
-            />
+        <fieldset disabled={!canManageStock} className="min-w-0 border-0 p-0">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <Label className="text-xs">Stock on hand</Label>
+              <Input
+                inputMode="numeric"
+                value={stockOnHand}
+                onChange={(e) => setStockOnHand(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Reserved</Label>
+              <Input
+                inputMode="numeric"
+                value={reserved}
+                onChange={(e) => setReserved(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Low-stock threshold</Label>
+              <Input inputMode="numeric" value={lowTh} onChange={(e) => setLowTh(e.target.value)} />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={trackInv}
+                onCheckedChange={(checked) => setTrackInv(checked as boolean)}
+              />
+              Track inventory
+            </label>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Reserved</Label>
-            <Input
-              inputMode="numeric"
-              value={reserved}
-              onChange={(e) => setReserved(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Low-stock threshold</Label>
-            <Input inputMode="numeric" value={lowTh} onChange={(e) => setLowTh(e.target.value)} />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={trackInv}
-              onCheckedChange={(checked) => setTrackInv(checked as boolean)}
-            />
-            Track inventory
-          </label>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          className="mt-3"
-          variant="secondary"
-          onClick={() => saveInv.mutate()}
-        >
-          Save inventory
-        </Button>
+        </fieldset>
+        {canManageStock ? (
+          <Button
+            type="button"
+            size="sm"
+            className="mt-3"
+            variant="secondary"
+            onClick={() => saveInv.mutate()}
+          >
+            Save inventory
+          </Button>
+        ) : null}
       </div>
       <ConfirmDialog
         open={confirmDeleteVariant}
@@ -1496,6 +1554,7 @@ function VariantPriceRow({
   price: AdminProductVariant['prices'][0];
   onSaved: () => void;
 }) {
+  const { canManagePricing } = useAccess();
   const [amount, setAmount] = useState(String(Number(price.amount)));
   const [compareAt, setCompareAt] = useState(
     price.compareAt != null ? String(Number(price.compareAt)) : ''
@@ -1523,6 +1582,7 @@ function VariantPriceRow({
         className="h-9 w-28"
         inputMode="decimal"
         value={amount}
+        disabled={!canManagePricing}
         onChange={(e) => setAmount(e.target.value)}
       />
       <Input
@@ -1530,23 +1590,28 @@ function VariantPriceRow({
         inputMode="decimal"
         placeholder="compare"
         value={compareAt}
+        disabled={!canManagePricing}
         onChange={(e) => setCompareAt(e.target.value)}
       />
       <span className="text-xs text-muted-foreground">
         {formatAdminCurrency(Number(price.amount), price.currency)}
       </span>
-      <Button type="button" size="sm" variant="secondary" onClick={() => save.mutate()}>
-        Save
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="text-red-600"
-        onClick={() => setConfirmOpen(true)}
-      >
-        Remove
-      </Button>
+      {canManagePricing ? (
+        <>
+          <Button type="button" size="sm" variant="secondary" onClick={() => save.mutate()}>
+            Save
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-red-600"
+            onClick={() => setConfirmOpen(true)}
+          >
+            Remove
+          </Button>
+        </>
+      ) : null}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -1610,9 +1675,12 @@ function VariantsDeepSection({
 
 export function ProductMerchandisingPanels({
   product,
+  access,
   onChanged,
 }: {
   product: AdminProductDetail;
+  /** What the signed-in admin may change (TTW-323). */
+  access: CatalogAccess;
   onChanged: () => void;
 }) {
   const prices = product.prices ?? [];
@@ -1630,24 +1698,62 @@ export function ProductMerchandisingPanels({
   }, []);
 
   return (
-    <div className="space-y-8">
-      <BasePricesSection productId={product.id} prices={prices} onChanged={onChanged} />
-      <OptionsSection
-        productId={product.id}
-        options={options}
-        onChanged={optionsChanged}
-        onVariantsCreated={rememberNewVariants}
-      />
-      {newVariantIds.length > 0 && (
-        <NewVariantsNotice
-          productId={product.id}
-          variantIds={newVariantIds}
-          onChanged={onChanged}
-          onDismiss={() => setNewVariantIds([])}
-        />
-      )}
-      <CatalogMediaSection product={product} onChanged={onChanged} />
-      <VariantsDeepSection productId={product.id} onChanged={onChanged} />
-    </div>
+    <CatalogAccessContext.Provider value={access}>
+      <div className="space-y-8">
+        <BasePricesSection productId={product.id} prices={prices} onChanged={onChanged} />
+        {access.canManageCatalog ? (
+          <>
+            <OptionsSection
+              productId={product.id}
+              options={options}
+              onChanged={optionsChanged}
+              onVariantsCreated={rememberNewVariants}
+            />
+            {newVariantIds.length > 0 && (
+              <NewVariantsNotice
+                productId={product.id}
+                variantIds={newVariantIds}
+                onChanged={onChanged}
+                onDismiss={() => setNewVariantIds([])}
+              />
+            )}
+            <CatalogMediaSection product={product} onChanged={onChanged} />
+          </>
+        ) : (
+          <ReadOnlyOptionsAndMedia product={product} />
+        )}
+        <VariantsDeepSection productId={product.id} onChanged={onChanged} />
+      </div>
+    </CatalogAccessContext.Provider>
+  );
+}
+
+/** What an admin without `catalog.manage` sees instead of the option and photo editors (TTW-323). */
+function ReadOnlyOptionsAndMedia({ product }: { product: AdminProductDetail }) {
+  const options = product.options ?? [];
+  return (
+    <Card className="rounded-[1.75rem] border-border shadow-xs" data-testid="options-readonly">
+      <CardHeader>
+        <CardTitle>Options and photos</CardTitle>
+        <CardDescription>
+          Changing options, values and photos needs the catalog permission.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {options.length === 0 ? (
+          <p className="text-muted-foreground">No options yet.</p>
+        ) : (
+          options.map((option) => (
+            <p key={option.id}>
+              <span className="font-medium">{option.name}</span>:{' '}
+              {option.values.map((value) => value.displayName).join(', ') || 'no values'}
+            </p>
+          ))
+        )}
+        <p className="text-muted-foreground">
+          {(product.images ?? []).length} photo{(product.images ?? []).length === 1 ? '' : 's'}.
+        </p>
+      </CardContent>
+    </Card>
   );
 }

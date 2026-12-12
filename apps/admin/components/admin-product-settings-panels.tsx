@@ -70,9 +70,12 @@ function formFromProduct(product: AdminProductDetail): ProductForm {
 
 export function ProductSettingsPanel({
   product,
+  canEdit,
   onUpdated,
 }: {
   product: AdminProductDetail;
+  /** `catalog.manage` (TTW-323): without it the fields are shown but disabled and Save and Delete are hidden. */
+  canEdit: boolean;
   onUpdated: () => void;
 }) {
   const router = useRouter();
@@ -139,124 +142,130 @@ export function ProductSettingsPanel({
           <CardDescription>Name, slug, category, and lifecycle status.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="prod-name">Name</Label>
-              <Input
-                id="prod-name"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="prod-slug">Slug</Label>
-              <Input
-                id="prod-slug"
-                value={form.slug}
-                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="prod-desc">Description</Label>
-            <Textarea
-              id="prod-desc"
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            />
-          </div>
-          {categoriesQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading categories…</p>
-          ) : !categoriesQuery.data?.length ? (
-            <p className="text-sm text-red-600">
-              Add a category in{' '}
-              <Link href="/admin/catalog/categories" className="underline">
-                Catalog → Categories
-              </Link>{' '}
-              before editing this product.
-            </p>
-          ) : null}
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="prod-status">Status</Label>
-              <Select
-                value={form.status}
-                onValueChange={(val) => setForm((f) => ({ ...f, status: val }))}
-              >
-                <SelectTrigger id="prod-status" className="h-11 w-full rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DRAFT">Draft</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="prod-cat">Category</Label>
-              <Select
-                value={form.categoryId}
-                onValueChange={(val) => setForm((f) => ({ ...f, categoryId: val }))}
-                disabled={!categoriesQuery.data?.length}
-              >
-                <SelectTrigger id="prod-cat" className="h-11 w-full rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(categoriesQuery.data ?? []).map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <fieldset className="space-y-3">
-            <legend className="mb-3 text-sm font-medium">Catalogue badges</legend>
-            {BADGE_SWITCHES.map(({ field, id, label, help }) => (
-              <div key={field} className="flex items-start gap-3">
-                <Switch
-                  id={id}
-                  aria-describedby={`${id}-help`}
-                  className="mt-0.5"
-                  checked={form[field]}
-                  onCheckedChange={(checked) => setForm((f) => ({ ...f, [field]: checked }))}
+          <fieldset disabled={!canEdit} className="min-w-0 space-y-4 border-0 p-0">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="prod-name">Name</Label>
+                <Input
+                  id="prod-name"
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 />
-                <div className="space-y-1">
-                  <Label htmlFor={id}>{label}</Label>
-                  <p id={`${id}-help`} className="text-sm text-muted-foreground">
-                    {help}
-                  </p>
-                </div>
               </div>
-            ))}
+              <div className="space-y-2">
+                <Label htmlFor="prod-slug">Slug</Label>
+                <Input
+                  id="prod-slug"
+                  value={form.slug}
+                  onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="prod-desc">Description</Label>
+              <Textarea
+                id="prod-desc"
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              />
+            </div>
+            {categoriesQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading categories…</p>
+            ) : !categoriesQuery.data?.length ? (
+              <p className="text-sm text-red-600">
+                Add a category in{' '}
+                <Link href="/admin/catalog/categories" className="underline">
+                  Catalog → Categories
+                </Link>{' '}
+                before editing this product.
+              </p>
+            ) : null}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="prod-status">Status</Label>
+                <Select
+                  value={form.status}
+                  onValueChange={(val) => setForm((f) => ({ ...f, status: val }))}
+                >
+                  <SelectTrigger id="prod-status" className="h-11 w-full rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DRAFT">Draft</SelectItem>
+                    <SelectItem value="ACTIVE">Active</SelectItem>
+                    <SelectItem value="ARCHIVED">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="prod-cat">Category</Label>
+                <Select
+                  value={form.categoryId}
+                  onValueChange={(val) => setForm((f) => ({ ...f, categoryId: val }))}
+                  disabled={!categoriesQuery.data?.length}
+                >
+                  <SelectTrigger id="prod-cat" className="h-11 w-full rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(categoriesQuery.data ?? []).map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <fieldset className="space-y-3">
+              <legend className="mb-3 text-sm font-medium">Catalogue badges</legend>
+              {BADGE_SWITCHES.map(({ field, id, label, help }) => (
+                <div key={field} className="flex items-start gap-3">
+                  <Switch
+                    id={id}
+                    aria-describedby={`${id}-help`}
+                    className="mt-0.5"
+                    checked={form[field]}
+                    onCheckedChange={(checked) => setForm((f) => ({ ...f, [field]: checked }))}
+                  />
+                  <div className="space-y-1">
+                    <Label htmlFor={id}>{label}</Label>
+                    <p id={`${id}-help`} className="text-sm text-muted-foreground">
+                      {help}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </fieldset>
           </fieldset>
           {message ? <p className="text-sm text-green-700">{message}</p> : null}
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <div className="flex flex-wrap gap-3">
-            <Button
-              type="button"
-              onClick={() => saveMutation.mutate()}
-              disabled={
-                saveMutation.isPending ||
-                !form.name.trim() ||
-                !form.categoryId ||
-                !categoriesQuery.data?.length
-              }
-            >
-              {saveMutation.isPending ? 'Saving…' : 'Save product'}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={confirmDelete}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? 'Deleting…' : 'Delete product'}
-            </Button>
+            {canEdit ? (
+              <Button
+                type="button"
+                onClick={() => saveMutation.mutate()}
+                disabled={
+                  saveMutation.isPending ||
+                  !form.name.trim() ||
+                  !form.categoryId ||
+                  !categoriesQuery.data?.length
+                }
+              >
+                {saveMutation.isPending ? 'Saving…' : 'Save product'}
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={confirmDelete}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete product'}
+              </Button>
+            ) : null}
             <Link href="/admin/catalog/categories">
               <Button type="button" variant="ghost" size="sm">
                 Manage categories

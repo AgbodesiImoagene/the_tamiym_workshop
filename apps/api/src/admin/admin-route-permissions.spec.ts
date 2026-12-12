@@ -219,6 +219,106 @@ describe('admin route permissions (TTW-317)', () => {
     }
   });
 
+  it('guards the catalog, pricing and inventory routes (TTW-323)', () => {
+    const expected: Record<string, string> = {
+      'POST /admin/categories': 'catalog.manage',
+      'PATCH /admin/categories/:id': 'catalog.manage',
+      'DELETE /admin/categories/:id': 'catalog.manage',
+      'POST /admin/products': 'catalog.manage',
+      'PATCH /admin/products/:id': 'catalog.manage',
+      'DELETE /admin/products/:id': 'catalog.manage',
+      'POST /admin/products/:productId/options': 'catalog.manage',
+      'PATCH /admin/products/:productId/options/:optionId': 'catalog.manage',
+      'DELETE /admin/products/:productId/options/:optionId': 'catalog.manage',
+      'POST /admin/products/:productId/options/:optionId/values':
+        'catalog.manage',
+      'PATCH /admin/products/:productId/options/:optionId/values/:valueId':
+        'catalog.manage',
+      'DELETE /admin/products/:productId/options/:optionId/values/:valueId':
+        'catalog.manage',
+      'PATCH /admin/products/:productId/variants/:variantId': 'catalog.manage',
+      'DELETE /admin/products/:productId/variants/:variantId': 'catalog.manage',
+      'POST /admin/products/:productId/images': 'catalog.manage',
+      'POST /admin/products/:productId/images/upload': 'catalog.manage',
+      'PATCH /admin/products/:productId/images/:imageId': 'catalog.manage',
+      'DELETE /admin/products/:productId/images/:imageId': 'catalog.manage',
+      'POST /admin/products/:productId/images/:imageId/roles': 'catalog.manage',
+      'PATCH /admin/products/:productId/image-roles/:roleId': 'catalog.manage',
+      'DELETE /admin/products/:productId/image-roles/:roleId': 'catalog.manage',
+      'POST /admin/products/:productId/views': 'catalog.manage',
+      'PATCH /admin/products/:productId/views/:viewId': 'catalog.manage',
+      'DELETE /admin/products/:productId/views/:viewId': 'catalog.manage',
+      'POST /admin/products/:productId/views/:viewId/print-area':
+        'catalog.manage',
+      'PATCH /admin/products/:productId/views/:viewId/print-area':
+        'catalog.manage',
+      'POST /admin/products/:productId/views/:viewId/layers': 'catalog.manage',
+      'PATCH /admin/products/:productId/views/:viewId/layers/:layerId':
+        'catalog.manage',
+      'DELETE /admin/products/:productId/views/:viewId/layers/:layerId':
+        'catalog.manage',
+      'POST /admin/products/:productId/views/:viewId/effects': 'catalog.manage',
+      'PATCH /admin/products/:productId/views/:viewId/effects/:effectId':
+        'catalog.manage',
+      'DELETE /admin/products/:productId/views/:viewId/effects/:effectId':
+        'catalog.manage',
+      'POST /admin/products/:productId/prices': 'pricing.manage',
+      'PATCH /admin/products/:productId/prices/:priceId': 'pricing.manage',
+      'DELETE /admin/products/:productId/prices/:priceId': 'pricing.manage',
+      'POST /admin/products/:productId/variants/:variantId/prices':
+        'pricing.manage',
+      'PATCH /admin/products/:productId/variants/:variantId/prices/:priceId':
+        'pricing.manage',
+      'DELETE /admin/products/:productId/variants/:variantId/prices/:priceId':
+        'pricing.manage',
+      'PUT /admin/products/:productId/options/:optionId/values/:valueId/upcharges/:currency':
+        'pricing.manage',
+      'DELETE /admin/products/:productId/options/:optionId/values/:valueId/upcharges/:currency':
+        'pricing.manage',
+      'PUT /admin/products/:productId/views/:viewId/surcharges/:currency':
+        'pricing.manage',
+      'DELETE /admin/products/:productId/views/:viewId/surcharges/:currency':
+        'pricing.manage',
+      'POST /admin/bulk-pricing': 'pricing.manage',
+      'PATCH /admin/bulk-pricing/:id': 'pricing.manage',
+      'DELETE /admin/bulk-pricing/:id': 'pricing.manage',
+      'POST /admin/discounts': 'pricing.manage',
+      'PATCH /admin/discounts/:id': 'pricing.manage',
+      'PATCH /admin/inventory/variant/:variantId': 'inventory.manage',
+    };
+    expect(Object.keys(expected)).toHaveLength(48);
+    for (const [route, code] of Object.entries(expected)) {
+      expect({ route, code: ADMIN_ROUTE_PERMISSIONS[route] }).toEqual({
+        route,
+        code,
+      });
+      expect({ route, code: discovered.get(route) }).toEqual({ route, code });
+    }
+  });
+
+  it('keeps the nine catalog, pricing and stock reads open to any admin (TTW-323)', () => {
+    for (const route of [
+      'GET /admin/categories',
+      'GET /admin/products',
+      'GET /admin/products/:id',
+      'GET /admin/products/:productId/options',
+      'GET /admin/products/:productId/variants',
+      'GET /admin/products/:productId/surcharges',
+      'GET /admin/bulk-pricing',
+      'GET /admin/discounts',
+      'GET /admin/discounts/:id',
+    ]) {
+      expect({ route, code: ADMIN_ROUTE_PERMISSIONS[route] }).toEqual({
+        route,
+        code: 'ANY_ADMIN',
+      });
+      expect({ route, code: discovered.get(route) ?? 'ANY_ADMIN' }).toEqual({
+        route,
+        code: 'ANY_ADMIN',
+      });
+    }
+  });
+
   it('uses every permission on at least one route', () => {
     const used = new Set(Object.values(ADMIN_ROUTE_PERMISSIONS));
     for (const code of Object.keys(ADMIN_PERMISSIONS)) {

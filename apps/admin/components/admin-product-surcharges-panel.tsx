@@ -48,6 +48,8 @@ type SurchargeRowProps = {
   save: (amount: number) => Promise<unknown>;
   remove: () => Promise<unknown>;
   onChanged: () => void;
+  /** `pricing.manage` (TTW-323): without it the amount is shown but not editable. */
+  canEdit: boolean;
 };
 
 function SurchargeRow({
@@ -58,6 +60,7 @@ function SurchargeRow({
   save,
   remove,
   onChanged,
+  canEdit,
 }: SurchargeRowProps) {
   const [notice, setNotice] = useState<{
     kind: 'saved' | 'removed' | 'error';
@@ -125,7 +128,7 @@ function SurchargeRow({
             className="h-10 w-32"
             inputMode="decimal"
             autoComplete="off"
-            disabled={busy}
+            disabled={busy || !canEdit}
             {...register('amount', { onChange: () => setNotice(null) })}
           />
         </div>
@@ -141,24 +144,26 @@ function SurchargeRow({
           {fieldError ?? notice?.text ?? ''}
         </p>
       </div>
-      <div className="flex gap-2 pt-1">
-        <Button type="submit" size="sm" disabled={busy} aria-label={`Save ${subject} surcharge`}>
-          {saveMutation.isPending ? 'Saving…' : 'Save'}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label={`Remove ${subject} surcharge`}
-          disabled={busy || savedAmount === null}
-          onClick={() => {
-            setNotice(null);
-            removeMutation.mutate();
-          }}
-        >
-          {removeMutation.isPending ? 'Removing…' : 'Remove'}
-        </Button>
-      </div>
+      {canEdit ? (
+        <div className="flex gap-2 pt-1">
+          <Button type="submit" size="sm" disabled={busy} aria-label={`Save ${subject} surcharge`}>
+            {saveMutation.isPending ? 'Saving…' : 'Save'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Remove ${subject} surcharge`}
+            disabled={busy || savedAmount === null}
+            onClick={() => {
+              setNotice(null);
+              removeMutation.mutate();
+            }}
+          >
+            {removeMutation.isPending ? 'Removing…' : 'Remove'}
+          </Button>
+        </div>
+      ) : null}
     </form>
   );
 }
@@ -168,7 +173,14 @@ function SurchargeRow({
  * product, in naira (TTW-094). Saved amounts apply to new quotes and orders;
  * existing orders keep the price they were created with.
  */
-export function ProductSurchargesPanel({ product }: { product: AdminProductDetail }) {
+export function ProductSurchargesPanel({
+  product,
+  canEdit,
+}: {
+  product: AdminProductDetail;
+  /** `pricing.manage` (TTW-323). */
+  canEdit: boolean;
+}) {
   const queryClient = useQueryClient();
   const queryKey = ['admin-product-surcharges', product.id];
   const surcharges = useQuery({
@@ -247,6 +259,7 @@ export function ProductSurchargesPanel({ product }: { product: AdminProductDetai
                           deleteAdminOptionValueUpcharge(product.id, option.id, value.id)
                         }
                         onChanged={refresh}
+                        canEdit={canEdit}
                       />
                     ))}
                   </div>
@@ -280,6 +293,7 @@ export function ProductSurchargesPanel({ product }: { product: AdminProductDetai
                     save={(amount) => setAdminViewSurcharge(product.id, view.id, amount)}
                     remove={() => deleteAdminViewSurcharge(product.id, view.id)}
                     onChanged={refresh}
+                    canEdit={canEdit}
                   />
                 ))
               )}

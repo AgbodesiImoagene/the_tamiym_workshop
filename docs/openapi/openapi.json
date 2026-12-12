@@ -7371,6 +7371,9 @@
           },
           "400": {
             "description": "Overlap, invalid range, a quantity above the limit, or a variant that does not belong to the product"
+          },
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -7404,6 +7407,9 @@
         "responses": {
           "200": {
             "description": "Tier deleted"
+          },
+          "403": {
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "Tier not found"
@@ -7483,6 +7489,9 @@
           },
           "400": {
             "description": "Overlap, invalid range, or a quantity above the limit"
+          },
+          "403": {
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "Tier not found"
@@ -8082,7 +8091,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -8121,7 +8130,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Category not found"
@@ -8185,7 +8194,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Category not found"
@@ -8486,7 +8495,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -8647,6 +8656,9 @@
           "400": {
             "description": "Validation failed"
           },
+          "403": {
+            "description": "Missing the pricing.manage permission"
+          },
           "404": {
             "description": "Discount not found"
           }
@@ -8779,7 +8791,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the inventory.manage permission"
           },
           "404": {
             "description": "Variant not found"
@@ -10907,7 +10919,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -10946,7 +10958,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Product not found"
@@ -11151,7 +11163,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Product not found"
@@ -11185,8 +11197,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11243,8 +11255,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11307,8 +11319,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11364,8 +11376,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11396,8 +11408,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11454,8 +11466,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11526,8 +11538,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -11632,6 +11644,9 @@
           "201": {
             "description": "Option created"
           },
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "The product already has an option with this code, or already has a color option"
           }
@@ -11682,6 +11697,9 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option."
           }
@@ -11757,6 +11775,9 @@
         "responses": {
           "200": {
             "description": "Option updated"
+          },
+          "403": {
+            "description": "Missing the catalog.manage permission"
           },
           "409": {
             "description": "The product already has an option with this code, or already has a color option"
@@ -11849,6 +11870,9 @@
           "400": {
             "description": "Invalid request, such as a bad `metadata.hex` on a color value"
           },
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option."
           }
@@ -11899,6 +11923,9 @@
           }
         ],
         "responses": {
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option."
           }
@@ -11984,6 +12011,9 @@
           "400": {
             "description": "Invalid request, such as a bad `metadata.hex` on a color value"
           },
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "VARIANT_DATA_LOSS: the change would delete or disable variants holding data (prices, stock, tiers, discounts, images), or delete upcharges or template effects. Body: { code, planHash, totals, plan }. Nothing is written. Repeat the request with confirmPlanHash=planHash to confirm. Other 409s: duplicate option code, second color option."
           }
@@ -12057,7 +12087,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "Option value not found for this product"
@@ -12187,7 +12217,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "Option value not found for this product"
@@ -12252,8 +12282,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12284,8 +12314,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12340,8 +12370,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12558,6 +12588,9 @@
           "400": {
             "description": "VARIANTS_NOT_ELIGIBLE: an id is unknown, already available, retired, or has an order or stock history"
           },
+          "403": {
+            "description": "Missing the catalog.manage permission"
+          },
           "409": {
             "description": "VARIANTS_NOT_READY: some variants have no own price or no tracked stock. Body: { code, readyIds, notReady }"
           }
@@ -12598,7 +12631,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Variant not found"
@@ -12678,7 +12711,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the catalog.manage permission"
           },
           "404": {
             "description": "Variant not found"
@@ -12743,8 +12776,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12775,8 +12808,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12831,8 +12864,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the pricing.manage permission"
           }
         },
         "security": [
@@ -12899,8 +12932,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -12931,8 +12964,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -12993,8 +13026,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13086,8 +13119,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13118,8 +13151,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13195,8 +13228,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13301,8 +13334,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13333,8 +13366,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13423,8 +13456,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13503,8 +13536,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13587,8 +13620,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": ""
+          "403": {
+            "description": "Missing the catalog.manage permission"
           }
         },
         "security": [
@@ -13651,7 +13684,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "View not found for this product"
@@ -13767,7 +13800,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden"
+            "description": "Missing the pricing.manage permission"
           },
           "404": {
             "description": "View not found for this product"
