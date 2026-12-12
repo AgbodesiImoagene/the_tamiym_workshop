@@ -293,6 +293,23 @@ export class ProductsService {
             },
           },
         },
+        // TTW-336: picture of the card when no THUMBNAIL role is set; never returned as such.
+        images: {
+          where: { variantId: null },
+          take: 1,
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            mediaAssetId: true,
+            altText: true,
+            mediaAsset: {
+              select: {
+                status: true,
+                derivatives: { select: { type: true, url: true } },
+              },
+            },
+          },
+        },
         // TTW-204: only to derive the card summary; never returned as such.
         variants: {
           where: { isAvailable: true },
@@ -318,16 +335,32 @@ export class ProductsService {
         },
       },
     });
-    return products.map(({ variants, bulkPricingTiers, ...product }) => ({
-      ...product,
-      ...summarizeProductCard({ variants, bulkPricingTiers }),
-      productImageRoles: product.productImageRoles.map((role) => ({
-        ...role,
-        image: role.image
-          ? this.attachImageUrl(role.image, MediaDerivativeType.THUMB)
-          : null,
-      })),
-    }));
+    return products.map(
+      ({ variants, bulkPricingTiers, images, ...product }) => {
+        const thumbnails = product.productImageRoles.map((role) => ({
+          ...role,
+          image: role.image
+            ? this.attachImageUrl(role.image, MediaDerivativeType.THUMB)
+            : null,
+        }));
+        // TTW-336: the THUMBNAIL role wins; else the first product image, same shape.
+        const fallback = images[0]
+          ? [
+              {
+                image: this.attachImageUrl(
+                  images[0],
+                  MediaDerivativeType.THUMB,
+                ),
+              },
+            ]
+          : [];
+        return {
+          ...product,
+          ...summarizeProductCard({ variants, bulkPricingTiers }),
+          productImageRoles: thumbnails.length > 0 ? thumbnails : fallback,
+        };
+      },
+    );
   }
 
   /**

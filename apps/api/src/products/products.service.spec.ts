@@ -11,7 +11,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductSort } from './dto/products-query.dto';
 import { ProductStatus } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
-import { ImageRole } from '../generated/prisma/enums';
+import { ImageRole, MediaDerivativeType } from '../generated/prisma/enums';
 import { TemplateEffectType } from '../generated/prisma/enums';
 import { TemplateLayerType } from '../generated/prisma/enums';
 import {
@@ -280,6 +280,64 @@ describe('ProductsService', () => {
       });
       expect(result[0]).not.toHaveProperty('variants');
       expect(result[0]).not.toHaveProperty('bulkPricingTiers');
+    });
+
+    // TTW-336: a product with images but no THUMBNAIL role still needs a card picture.
+    const imageRow = (id: string, url: string) => ({
+      id,
+      altText: null,
+      mediaAssetId: `asset-${id}`,
+      mediaAsset: {
+        status: 'READY',
+        derivatives: [{ type: MediaDerivativeType.THUMB, url }],
+      },
+    });
+
+    it('falls back to the first product image when there is no thumbnail role', async () => {
+      (prisma.product.findMany as jest.Mock).mockResolvedValue([
+        {
+          ...mockProduct,
+          productImageRoles: [],
+          images: [imageRow('img-1', 'https://cdn/first.webp')],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result[0].productImageRoles).toHaveLength(1);
+      expect(result[0].productImageRoles[0].image?.url).toBe(
+        'https://cdn/first.webp',
+      );
+      expect(result[0]).not.toHaveProperty('images');
+    });
+
+    it('keeps the thumbnail role over the fallback image', async () => {
+      (prisma.product.findMany as jest.Mock).mockResolvedValue([
+        {
+          ...mockProduct,
+          productImageRoles: [
+            { image: imageRow('img-thumb', 'https://cdn/thumb.webp') },
+          ],
+          images: [imageRow('img-1', 'https://cdn/first.webp')],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result[0].productImageRoles).toHaveLength(1);
+      expect(result[0].productImageRoles[0].image?.url).toBe(
+        'https://cdn/thumb.webp',
+      );
+    });
+
+    it('returns no picture when the product has no image at all', async () => {
+      (prisma.product.findMany as jest.Mock).mockResolvedValue([
+        { ...mockProduct, productImageRoles: [], images: [] },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result[0].productImageRoles).toEqual([]);
     });
 
     it('should keep a product without variants or tiers, with an empty summary', async () => {
