@@ -7,6 +7,7 @@ import {
   IsArray,
   Min,
   Max,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DiscountScope, DiscountType } from '../../generated/prisma/enums';
@@ -31,7 +32,8 @@ export class CreateDiscountDto {
   status?: string;
 
   @ApiPropertyOptional({ description: 'For PERCENTAGE: 0–100', example: 10 })
-  @IsOptional()
+  // null is rejected: this field cannot be cleared (TTW-333)
+  @ValidateIf((_, value) => value !== undefined)
   @IsNumber()
   @Min(0)
   @Max(100)
@@ -42,7 +44,8 @@ export class CreateDiscountDto {
     description: 'For FIXED: amount; requires currency',
     example: 500,
   })
-  @IsOptional()
+  // null is rejected: this field cannot be cleared (TTW-333)
+  @ValidateIf((_, value) => value !== undefined)
   @IsNumber()
   @Min(0)
   @Type(() => Number)
@@ -52,7 +55,8 @@ export class CreateDiscountDto {
     description: 'Required when type is FIXED',
     example: 'NGN',
   })
-  @IsOptional()
+  // null is rejected: this field cannot be cleared (TTW-333)
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   currency?: string;
 

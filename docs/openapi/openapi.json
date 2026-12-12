@@ -4511,8 +4511,10 @@
             "type": "array"
           },
           "code": {
+            "description": "null removes the code",
             "example": "SAVE10",
-            "type": "string"
+            "nullable": true,
+            "type": "object"
           },
           "currency": {
             "description": "Required when type is FIXED",
@@ -4520,13 +4522,19 @@
             "type": "string"
           },
           "endAt": {
-            "type": "string"
+            "description": "null removes the end date",
+            "nullable": true,
+            "type": "object"
           },
           "maxRedemptions": {
-            "type": "number"
+            "description": "null removes the limit (unlimited)",
+            "nullable": true,
+            "type": "object"
           },
           "minOrderAmount": {
-            "type": "number"
+            "description": "null removes the minimum order amount",
+            "nullable": true,
+            "type": "object"
           },
           "productIds": {
             "description": "Product IDs when scope is PRODUCT",
@@ -4545,7 +4553,9 @@
             "type": "string"
           },
           "startAt": {
-            "type": "string"
+            "description": "null removes the start date",
+            "nullable": true,
+            "type": "object"
           },
           "status": {
             "default": "ACTIVE",
@@ -8545,8 +8555,10 @@
                     "type": "array"
                   },
                   "code": {
+                    "description": "null removes the code",
                     "example": "SAVE10",
-                    "type": "string"
+                    "nullable": true,
+                    "type": "object"
                   },
                   "currency": {
                     "description": "Required when type is FIXED",
@@ -8554,13 +8566,19 @@
                     "type": "string"
                   },
                   "endAt": {
-                    "type": "string"
+                    "description": "null removes the end date",
+                    "nullable": true,
+                    "type": "object"
                   },
                   "maxRedemptions": {
-                    "type": "number"
+                    "description": "null removes the limit (unlimited)",
+                    "nullable": true,
+                    "type": "object"
                   },
                   "minOrderAmount": {
-                    "type": "number"
+                    "description": "null removes the minimum order amount",
+                    "nullable": true,
+                    "type": "object"
                   },
                   "productIds": {
                     "description": "Product IDs when scope is PRODUCT",
@@ -8579,7 +8597,9 @@
                     "type": "string"
                   },
                   "startAt": {
-                    "type": "string"
+                    "description": "null removes the start date",
+                    "nullable": true,
+                    "type": "object"
                   },
                   "status": {
                     "default": "ACTIVE",

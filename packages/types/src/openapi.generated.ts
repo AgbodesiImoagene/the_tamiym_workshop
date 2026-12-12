@@ -5728,21 +5728,28 @@ export interface components {
         UpdateDiscountDto: {
             /** @description Campaign IDs when scope is CAMPAIGN */
             campaignIds?: string[];
-            /** @example SAVE10 */
-            code?: string;
+            /**
+             * @description null removes the code
+             * @example SAVE10
+             */
+            code?: Record<string, never> | null;
             /**
              * @description Required when type is FIXED
              * @example NGN
              */
             currency?: string;
-            endAt?: string;
-            maxRedemptions?: number;
-            minOrderAmount?: number;
+            /** @description null removes the end date */
+            endAt?: Record<string, never> | null;
+            /** @description null removes the limit (unlimited) */
+            maxRedemptions?: Record<string, never> | null;
+            /** @description null removes the minimum order amount */
+            minOrderAmount?: Record<string, never> | null;
             /** @description Product IDs when scope is PRODUCT */
             productIds?: string[];
             /** @enum {string} */
             scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
-            startAt?: string;
+            /** @description null removes the start date */
+            startAt?: Record<string, never> | null;
             /**
              * @default ACTIVE
              * @enum {string}
@@ -7935,21 +7942,28 @@ export interface operations {
                 "application/json": {
                     /** @description Campaign IDs when scope is CAMPAIGN */
                     campaignIds?: string[];
-                    /** @example SAVE10 */
-                    code?: string;
+                    /**
+                     * @description null removes the code
+                     * @example SAVE10
+                     */
+                    code?: Record<string, never> | null;
                     /**
                      * @description Required when type is FIXED
                      * @example NGN
                      */
                     currency?: string;
-                    endAt?: string;
-                    maxRedemptions?: number;
-                    minOrderAmount?: number;
+                    /** @description null removes the end date */
+                    endAt?: Record<string, never> | null;
+                    /** @description null removes the limit (unlimited) */
+                    maxRedemptions?: Record<string, never> | null;
+                    /** @description null removes the minimum order amount */
+                    minOrderAmount?: Record<string, never> | null;
                     /** @description Product IDs when scope is PRODUCT */
                     productIds?: string[];
                     /** @enum {string} */
                     scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
-                    startAt?: string;
+                    /** @description null removes the start date */
+                    startAt?: Record<string, never> | null;
                     /**
                      * @default ACTIVE
                      * @enum {string}
