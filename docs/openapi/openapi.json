@@ -4819,7 +4819,9 @@
             "type": "array"
           },
           "code": {
+            "description": "null removes the code",
             "example": "SAVE10",
+            "nullable": true,
             "type": "string"
           },
           "currency": {
@@ -4828,12 +4830,18 @@
             "type": "string"
           },
           "endAt": {
+            "description": "null removes the end date",
+            "nullable": true,
             "type": "string"
           },
           "maxRedemptions": {
+            "description": "null removes the limit (unlimited)",
+            "nullable": true,
             "type": "number"
           },
           "minOrderAmount": {
+            "description": "null removes the minimum order amount",
+            "nullable": true,
             "type": "number"
           },
           "productIds": {
@@ -4853,6 +4861,8 @@
             "type": "string"
           },
           "startAt": {
+            "description": "null removes the start date",
+            "nullable": true,
             "type": "string"
           },
           "status": {
@@ -9152,7 +9162,9 @@
                     "type": "array"
                   },
                   "code": {
+                    "description": "null removes the code",
                     "example": "SAVE10",
+                    "nullable": true,
                     "type": "string"
                   },
                   "currency": {
@@ -9161,12 +9173,18 @@
                     "type": "string"
                   },
                   "endAt": {
+                    "description": "null removes the end date",
+                    "nullable": true,
                     "type": "string"
                   },
                   "maxRedemptions": {
+                    "description": "null removes the limit (unlimited)",
+                    "nullable": true,
                     "type": "number"
                   },
                   "minOrderAmount": {
+                    "description": "null removes the minimum order amount",
+                    "nullable": true,
                     "type": "number"
                   },
                   "productIds": {
@@ -9186,6 +9204,8 @@
                     "type": "string"
                   },
                   "startAt": {
+                    "description": "null removes the start date",
+                    "nullable": true,
                     "type": "string"
                   },
                   "status": {

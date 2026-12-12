@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamiym/ui';
+import { buildDiscountFormPayload } from '@/lib/discount-form-payload';
 import { CurrencyCode, DiscountScope, DiscountStatus, DiscountType } from '@tamiym/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -74,10 +75,6 @@ function toDateTimeInput(value?: string | null) {
   const offset = date.getTimezoneOffset();
   const localDate = new Date(date.getTime() - offset * 60_000);
   return localDate.toISOString().slice(0, 16);
-}
-
-function fromDateTimeInput(value: string) {
-  return value ? new Date(value).toISOString() : undefined;
 }
 
 function toFormState(discount: AdminDiscount): DiscountFormState {
@@ -223,31 +220,21 @@ export default function AdminPricingDiscountsPage() {
         (form.scope === DiscountScope.VARIANT && form.variantId ? [form.variantId] : []);
 
       const commonPayload = {
-        code: form.code.trim() || undefined,
         status: form.status,
-        valuePercent:
-          form.type === DiscountType.PERCENTAGE && form.valuePercent
-            ? Number(form.valuePercent)
-            : undefined,
-        valueAmount:
-          form.type !== DiscountType.PERCENTAGE && form.valueAmount
-            ? Number(form.valueAmount)
-            : undefined,
-        currency: form.type === DiscountType.FIXED ? CurrencyCode.NGN : undefined,
-        minOrderAmount: form.minOrderAmount ? Number(form.minOrderAmount) : undefined,
-        startAt: fromDateTimeInput(form.startAt),
-        endAt: fromDateTimeInput(form.endAt),
-        maxRedemptions: form.maxRedemptions ? Number(form.maxRedemptions) : undefined,
         campaignIds,
         productIds,
         variantIds,
       };
 
       if (selectedDiscount) {
-        return updateAdminDiscount(selectedDiscount.id, commonPayload);
+        return updateAdminDiscount(selectedDiscount.id, {
+          ...buildDiscountFormPayload(form, true),
+          ...commonPayload,
+        });
       }
 
       return createAdminDiscount({
+        ...buildDiscountFormPayload(form, false),
         ...commonPayload,
         type: form.type,
         scope: form.scope,

@@ -5860,21 +5860,28 @@ export interface components {
         UpdateDiscountDto: {
             /** @description Campaign IDs when scope is CAMPAIGN */
             campaignIds?: string[];
-            /** @example SAVE10 */
-            code?: string;
+            /**
+             * @description null removes the code
+             * @example SAVE10
+             */
+            code?: string | null;
             /**
              * @description Required when type is FIXED
              * @example NGN
              */
             currency?: string;
-            endAt?: string;
-            maxRedemptions?: number;
-            minOrderAmount?: number;
+            /** @description null removes the end date */
+            endAt?: string | null;
+            /** @description null removes the limit (unlimited) */
+            maxRedemptions?: number | null;
+            /** @description null removes the minimum order amount */
+            minOrderAmount?: number | null;
             /** @description Product IDs when scope is PRODUCT */
             productIds?: string[];
             /** @enum {string} */
             scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
-            startAt?: string;
+            /** @description null removes the start date */
+            startAt?: string | null;
             /**
              * @default ACTIVE
              * @enum {string}
@@ -8189,21 +8196,28 @@ export interface operations {
                 "application/json": {
                     /** @description Campaign IDs when scope is CAMPAIGN */
                     campaignIds?: string[];
-                    /** @example SAVE10 */
-                    code?: string;
+                    /**
+                     * @description null removes the code
+                     * @example SAVE10
+                     */
+                    code?: string | null;
                     /**
                      * @description Required when type is FIXED
                      * @example NGN
                      */
                     currency?: string;
-                    endAt?: string;
-                    maxRedemptions?: number;
-                    minOrderAmount?: number;
+                    /** @description null removes the end date */
+                    endAt?: string | null;
+                    /** @description null removes the limit (unlimited) */
+                    maxRedemptions?: number | null;
+                    /** @description null removes the minimum order amount */
+                    minOrderAmount?: number | null;
                     /** @description Product IDs when scope is PRODUCT */
                     productIds?: string[];
                     /** @enum {string} */
                     scope?: "CAMPAIGN" | "ORDER" | "PRODUCT" | "VARIANT";
-                    startAt?: string;
+                    /** @description null removes the start date */
+                    startAt?: string | null;
                     /**
                      * @default ACTIVE
                      * @enum {string}

@@ -107,15 +107,15 @@ export async function createAdminDiscount(input: {
 export async function updateAdminDiscount(
   id: string,
   input: {
-    code?: string;
+    code?: string | null;
     status?: DiscountStatus;
     valuePercent?: number;
     valueAmount?: number;
     currency?: CurrencyCode;
-    minOrderAmount?: number;
-    startAt?: string;
-    endAt?: string;
-    maxRedemptions?: number;
+    minOrderAmount?: number | null;
+    startAt?: string | null;
+    endAt?: string | null;
+    maxRedemptions?: number | null;
     campaignIds?: string[];
     productIds?: string[];
     variantIds?: string[];

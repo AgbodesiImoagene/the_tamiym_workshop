@@ -183,6 +183,60 @@ describe('DiscountsService active locks', () => {
     expect(prisma.discountActiveLock.create).not.toHaveBeenCalled();
   });
 
+  describe('TTW-333: clearing optional fields on update', () => {
+    const existing = {
+      id: 'd1',
+      type: 'PERCENTAGE',
+      scope: 'CAMPAIGN',
+      status: 'ACTIVE',
+      currency: null,
+      campaigns: [{ campaignId: 'c1' }],
+      products: [],
+      variants: [],
+    };
+
+    it('writes null for startAt, endAt, maxRedemptions and minOrderAmount', async () => {
+      prisma.discount.findUnique.mockResolvedValue(existing);
+      prisma.discount.update.mockResolvedValue({});
+
+      await service.update('d1', {
+        startAt: null,
+        endAt: null,
+        maxRedemptions: null,
+        minOrderAmount: null,
+        code: null,
+      });
+
+      const data = (
+        prisma.discount.update.mock.calls[0] as [
+          { data: Record<string, unknown> },
+        ]
+      )[0].data;
+      expect(data.startAt).toBeNull();
+      expect(data.endAt).toBeNull();
+      expect(data.maxRedemptions).toBeNull();
+      expect(data.minOrderAmount).toBeNull();
+      expect(data.code).toBeNull();
+    });
+
+    it('leaves omitted fields untouched (undefined)', async () => {
+      prisma.discount.findUnique.mockResolvedValue(existing);
+      prisma.discount.update.mockResolvedValue({});
+
+      await service.update('d1', { status: 'INACTIVE' });
+
+      const data = (
+        prisma.discount.update.mock.calls[0] as [
+          { data: Record<string, unknown> },
+        ]
+      )[0].data;
+      expect(data.startAt).toBeUndefined();
+      expect(data.endAt).toBeUndefined();
+      expect(data.maxRedemptions).toBeUndefined();
+      expect(data.minOrderAmount).toBeUndefined();
+    });
+  });
+
   it('throws NotFoundException when updating missing discount', async () => {
     prisma.discount.findUnique.mockResolvedValue(null);
     await expect(
@@ -238,5 +292,90 @@ describe('DiscountsService active locks', () => {
         variantIds: [],
       }),
     ).rejects.toThrow('unexpected db');
+  });
+});
+
+/**
+ * TTW-335: the transaction client is a different object from the service's
+ * own PrismaService, like in production (a separate connection). A read made
+ * through `prisma` cannot see rows written inside the transaction.
+ */
+describe('DiscountsService reads inside its transaction (TTW-335)', () => {
+  let service: DiscountsService;
+  let prisma: {
+    discount: { findUnique: jest.Mock; findFirst: jest.Mock };
+    $transaction: jest.Mock;
+  };
+  let tx: {
+    discount: { create: jest.Mock; update: jest.Mock; findUnique: jest.Mock };
+    discountCampaign: { create: jest.Mock; deleteMany: jest.Mock };
+    discountProduct: { create: jest.Mock; deleteMany: jest.Mock };
+    discountVariant: { create: jest.Mock; deleteMany: jest.Mock };
+    discountActiveLock: { deleteMany: jest.Mock; create: jest.Mock };
+  };
+
+  const saved = {
+    id: 'd1',
+    type: 'PERCENTAGE',
+    scope: 'ORDER',
+    status: 'ACTIVE',
+    currency: null,
+    campaigns: [],
+    products: [],
+    variants: [],
+  };
+
+  beforeEach(async () => {
+    tx = {
+      discount: {
+        create: jest.fn().mockResolvedValue({ id: 'd1' }),
+        update: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn().mockResolvedValue(saved),
+      },
+      discountCampaign: { create: jest.fn(), deleteMany: jest.fn() },
+      discountProduct: { create: jest.fn(), deleteMany: jest.fn() },
+      discountVariant: { create: jest.fn(), deleteMany: jest.fn() },
+      discountActiveLock: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: jest.fn().mockResolvedValue({ id: 'lock-1' }),
+      },
+    };
+    prisma = {
+      discount: {
+        // Outside the transaction the new row is not visible yet.
+        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        DiscountsService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    service = module.get(DiscountsService);
+  });
+
+  it('create returns the discount written in its transaction', async () => {
+    const result = await service.create({
+      type: 'PERCENTAGE',
+      scope: 'ORDER',
+      status: 'ACTIVE',
+      valuePercent: 10,
+    });
+    expect(result).toMatchObject({ id: 'd1' });
+  });
+
+  it('update returns the state read inside its transaction, not the old one', async () => {
+    const before = { ...saved, valuePercent: 5 };
+    const after = { ...saved, valuePercent: 20 };
+    // Outside the transaction: the pre-update state only.
+    prisma.discount.findUnique.mockResolvedValue(before);
+    // Inside: first the existence check after the write, then the final read.
+    tx.discount.findUnique.mockResolvedValue(after);
+
+    const result = await service.update('d1', { valuePercent: 20 });
+    expect(result).toMatchObject({ valuePercent: 20 });
   });
 });
