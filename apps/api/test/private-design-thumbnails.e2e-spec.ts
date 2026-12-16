@@ -91,6 +91,13 @@ describe('Private design thumbnails (e2e, TTW-237)', () => {
   });
 
   afterAll(async () => {
+    // The pictures live in a memory store that disappears with this run: leave no row of the
+    // shared database pointing at a picture that no longer exists (the admin pages would ask
+    // the API for it and get a 404).
+    await prisma.design.updateMany({
+      where: { productId },
+      data: { thumbnailUrl: null },
+    });
     await closeE2eApp(app);
   });
 

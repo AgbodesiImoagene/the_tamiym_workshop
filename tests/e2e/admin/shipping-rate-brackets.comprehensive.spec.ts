@@ -91,6 +91,12 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
         'CUSTOMER'
       );
       csrf = csrfToken;
+      // TTW-221: a Nigerian state that has LGAs needs one on the address, or the quote answers
+      // 400 ADDRESS_LGA_REQUIRED. The zone maps the whole state, so any of its LGAs will do.
+      const lgasRes = await customerApi.get('geo/states/YO/lgas');
+      expect(lgasRes.ok(), await lgasRes.text()).toBe(true);
+      const [lga] = (await lgasRes.json()) as Array<{ id: string }>;
+      expect(lga, 'Yobe has LGAs in the test database').toBeDefined();
       const created = await customerApi.post('users/addresses', {
         headers: { 'x-csrf-token': csrfToken },
         data: {
@@ -98,6 +104,7 @@ test.describe('Admin shipping rate brackets @comprehensive @admin', () => {
           city: 'Damaturu',
           state: 'Yobe',
           stateCode: 'YO',
+          lgaId: lga!.id,
           country: 'Nigeria',
           isDefault: false,
         },

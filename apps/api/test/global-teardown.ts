@@ -1,6 +1,7 @@
 import Redis from 'ioredis';
 import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
+import { purgeSpecLeftovers } from './purge-spec-leftovers';
 
 export default async function globalTeardown(): Promise<void> {
   loadEnv({
@@ -32,5 +33,20 @@ export default async function globalTeardown(): Promise<void> {
     );
   } finally {
     redis.disconnect();
+  }
+
+  // The specs leave their products, categories and designs behind: remove the ones this run
+  // created, so the shared database does not grow (see purge-spec-leftovers.ts).
+  const startedAt = process.env.E2E_RUN_STARTED_AT;
+  if (process.env.DATABASE_URL && startedAt) {
+    try {
+      await purgeSpecLeftovers(process.env.DATABASE_URL, {
+        since: new Date(startedAt),
+      });
+    } catch (err) {
+      console.warn(
+        `[e2e globalTeardown] Leftover purge skipped: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 }

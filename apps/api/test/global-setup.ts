@@ -42,6 +42,8 @@ export default async function globalSetup(): Promise<void> {
     throw new Error('DATABASE_URL is required for API e2e globalSetup');
   }
   assertTestDatabaseUrl(databaseUrl);
+  // globalTeardown runs in this same process: it removes only what this run created.
+  process.env.E2E_RUN_STARTED_AT = new Date().toISOString();
 
   const apiRoot = resolve(__dirname, '..');
   await execFileAsync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {

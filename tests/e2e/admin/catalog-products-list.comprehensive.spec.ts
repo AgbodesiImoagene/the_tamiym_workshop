@@ -36,10 +36,15 @@ test.describe('Admin products list @comprehensive @admin', () => {
     await adminPage.getByRole('button', { name: 'Clear filters' }).click();
     await expect(count).toContainText(`of ${total}`);
 
-    // Status: Archived has no seeded product, Active keeps the bulk ones.
+    // Status: none of the seeded bulk products is archived, so Archived plus their slug matches
+    // nothing. (Other specs and journeys may leave archived products of their own in the shared
+    // database, so "Archived alone is empty" is not a fact this test can rely on.)
+    const search = adminPage.getByRole('searchbox', { name: 'Search products' });
+    await search.fill('bulk-item');
     await adminPage.getByRole('combobox', { name: 'Status' }).click();
     await adminPage.getByRole('option', { name: 'Archived' }).click();
     await expect(adminPage.getByText('No product matches these filters')).toBeVisible();
+    await search.fill('');
     await adminPage.getByRole('combobox', { name: 'Status' }).click();
     await adminPage.getByRole('option', { name: 'Active' }).click();
     const rows = adminPage.getByTestId('product-row');

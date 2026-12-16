@@ -141,6 +141,12 @@ describe('Design moderation across saves (e2e, TTW-286)', () => {
   });
 
   afterAll(async () => {
+    // The uploads are stubbed, so no picture exists behind a thumbnail path: leave no row of
+    // the shared database pointing at one (the admin pages would get a 404 for it).
+    await prisma.design.updateMany({
+      where: { productId },
+      data: { thumbnailUrl: null },
+    });
     await closeE2eApp(app);
     if (previousScreening === undefined) {
       delete process.env.AI_SCREENING_ENABLED;

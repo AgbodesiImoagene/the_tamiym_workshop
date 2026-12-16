@@ -22,7 +22,7 @@ test.describe('Admin team: layout @comprehensive @admin', () => {
     const dialog = adminPage.getByRole('dialog', { name: 'Invite an admin' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Email', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(/gives full admin access/)).toBeVisible();
+    await expect(dialog.getByText(/gives admin access, with the role you choose/)).toBeVisible();
 
     await adminPage.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
