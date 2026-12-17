@@ -1,7 +1,10 @@
 'use client';
 
+import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { PageAccessGate } from '@/components/page-access-gate';
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { OrganizerReasonField, isValidReason } from '@/components/users/organizer-reason';
+import { UserDetailsDrawer } from '@/components/users/user-details-drawer';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { getAdminUsersPage, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
 import { UserRole } from '@tamiym/types';
@@ -25,13 +28,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Textarea,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-
-const REASON_MIN = 10;
-const REASON_MAX = 500;
+import { useState, type MouseEvent } from 'react';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
 type RoleFilter = 'ALL' | typeof UserRole.CUSTOMER | typeof UserRole.ORGANIZER;
@@ -52,6 +51,9 @@ function AdminUsersPageContent() {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // The account stays while the drawer closes, so it does not empty during the animation.
+  const [detailUser, setDetailUser] = useState<AdminDirectoryUser | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', 'page', page, appliedQuery, roleFilter, statusFilter],
@@ -73,9 +75,12 @@ function AdminUsersPageContent() {
   const promoteMutation = useMutation({
     mutationFn: ({ id, why }: { id: string; why: string }) =>
       updateAdminUserRole(id, UserRole.ORGANIZER, why),
-    onSuccess: (updated) => {
-      setPromotingId(null);
-      setReason('');
+    onSuccess: (updated, { id }) => {
+      // A promotion made from the drawer leaves what is being typed on another row.
+      if (promotingId === id) {
+        setPromotingId(null);
+        setReason('');
+      }
       setError(null);
       setMessage(`${updated.email} is now an organizer.`);
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -114,8 +119,22 @@ function AdminUsersPageContent() {
     setPromotingId(user.id);
   }
 
-  const trimmedReason = reason.trim();
-  const reasonValid = trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
+  function openDetails(user: AdminDirectoryUser) {
+    // Resetting a promotion in progress would re-enable its buttons and lose its outcome.
+    if (!promoteMutation.isPending) promoteMutation.reset();
+    setDetailUser(user);
+    setDrawerOpen(true);
+  }
+
+  // A click on a row opens its account, unless it was on one of the row's own controls.
+  function openFromRow(event: MouseEvent<HTMLElement>, user: AdminDirectoryUser) {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, input, textarea, label, [data-row-ignore]')) return;
+    openDetails(user);
+  }
+
+  const reasonValid = isValidReason(reason);
+  const isForDrawer = detailUser !== null && promoteMutation.variables?.id === detailUser.id;
   const items = usersQuery.data?.items ?? [];
 
   return (
@@ -238,8 +257,8 @@ function AdminUsersPageContent() {
                         <TableHead className="px-4 py-3 font-semibold">Role</TableHead>
                         <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
                         <TableHead className="px-4 py-3 font-semibold">Joined</TableHead>
-                        <TableHead className="px-4 py-3 font-semibold">
-                          <span className="sr-only">Actions</span>
+                        <TableHead className="px-4 py-3 text-right font-semibold">
+                          Actions
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -247,29 +266,24 @@ function AdminUsersPageContent() {
                       {items.map((u) => {
                         const promoting = promotingId === u.id && u.role === UserRole.CUSTOMER;
                         return (
-                          <TableRow key={u.id} className="border-b border-black/6 last:border-0">
+                          <TableRow
+                            key={u.id}
+                            className="cursor-pointer border-b border-black/6 last:border-0"
+                            onClick={(event) => openFromRow(event, u)}
+                          >
                             <TableCell className="px-4 py-3 align-top">
                               <div className="font-medium text-tamiym-blue">{u.email}</div>
                               <div className="text-black/55">
                                 {u.firstName} {u.lastName}
                               </div>
                               {promoting ? (
-                                <div className="mt-3 max-w-md space-y-2">
-                                  <Label htmlFor={`reason-${u.id}`}>
-                                    Reason for making {u.email} an organizer
-                                  </Label>
-                                  <Textarea
+                                <div className="mt-3 max-w-md cursor-auto" data-row-ignore>
+                                  <OrganizerReasonField
                                     id={`reason-${u.id}`}
+                                    email={u.email}
                                     value={reason}
-                                    maxLength={REASON_MAX}
-                                    onChange={(e) => setReason(e.target.value)}
-                                    className="rounded-xl"
-                                    rows={3}
+                                    onChange={setReason}
                                   />
-                                  <p className="text-xs text-black/55">
-                                    {REASON_MIN}–{REASON_MAX} characters. It is kept with the
-                                    approved organizer application.
-                                  </p>
                                 </div>
                               ) : null}
                             </TableCell>
@@ -277,49 +291,66 @@ function AdminUsersPageContent() {
                               {roleLabel(u.role)}
                             </TableCell>
                             <TableCell className="px-4 py-3 align-top text-black/70">
-                              {u.status}
+                              <AdminStatusBadge value={u.status} />
                             </TableCell>
                             <TableCell className="px-4 py-3 align-top text-black/70">
                               {formatAdminDate(u.createdAt)}
                             </TableCell>
-                            <TableCell className="px-4 py-3 text-right align-top">
-                              {u.role !== UserRole.CUSTOMER ||
-                              !permissions.can('users.manage') ? null : promoting ? (
-                                <div className="flex items-center justify-end gap-2">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    className="rounded-lg"
-                                    disabled={!reasonValid || promoteMutation.isPending}
-                                    onClick={() =>
-                                      promoteMutation.mutate({ id: u.id, why: trimmedReason })
-                                    }
-                                  >
-                                    Confirm
-                                  </Button>
+                            {/* A greyed-out button lets the click through to the cell. */}
+                            <TableCell
+                              className="cursor-auto px-4 py-3 text-right align-top"
+                              data-row-ignore
+                            >
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="rounded-lg"
+                                  data-detail-trigger={u.id}
+                                  aria-label={`View details for ${u.email}`}
+                                  onClick={() => openDetails(u)}
+                                >
+                                  View
+                                </Button>
+                                {u.role !== UserRole.CUSTOMER ||
+                                !permissions.can('users.manage') ? null : promoting ? (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      className="rounded-lg"
+                                      disabled={!reasonValid || promoteMutation.isPending}
+                                      onClick={() =>
+                                        promoteMutation.mutate({ id: u.id, why: reason.trim() })
+                                      }
+                                    >
+                                      Confirm
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="rounded-lg"
+                                      disabled={promoteMutation.isPending}
+                                      onClick={() => setPromotingId(null)}
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </>
+                                ) : (
                                   <Button
                                     type="button"
                                     size="sm"
                                     variant="outline"
                                     className="rounded-lg"
                                     disabled={promoteMutation.isPending}
-                                    onClick={() => setPromotingId(null)}
+                                    onClick={() => startPromotion(u)}
                                   >
-                                    Cancel
+                                    Make organizer
                                   </Button>
-                                </div>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="rounded-lg"
-                                  disabled={promoteMutation.isPending}
-                                  onClick={() => startPromotion(u)}
-                                >
-                                  Make organizer
-                                </Button>
-                              )}
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -354,6 +385,17 @@ function AdminUsersPageContent() {
           </CardContent>
         </Card>
       </div>
+
+      <UserDetailsDrawer
+        user={detailUser}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        canManage={permissions.can('users.manage')}
+        busy={promoteMutation.isPending}
+        onMakeOrganizer={(id, why) => promoteMutation.mutate({ id, why })}
+        error={isForDrawer && promoteMutation.isError ? error : null}
+        message={isForDrawer && promoteMutation.isSuccess ? message : null}
+      />
     </AdminShell>
   );
 }

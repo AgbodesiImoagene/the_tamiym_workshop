@@ -32,6 +32,7 @@ import {
   deleteLoginCredentialsTx,
   tombstoneUserRowTx,
 } from '../privacy/user-tombstone';
+import type { AdminUserDetailsDto } from './dto/admin-user-details.dto';
 
 /**
  * TTW-320: serialises every deletion of an admin account, so two admins removing each other at
@@ -204,6 +205,78 @@ export class AdminUsersService {
       page,
       limit,
       totalPages: Math.max(Math.ceil(total / limit), 1),
+    };
+  }
+
+  /**
+   * TTW-339: one customer or organiser, for the Users page drawer. Every field is selected by
+   * name, so a new column on `User` or its relations is never exposed by default.
+   *
+   * @throws NotFoundException (404) for an unknown, deleted or admin account
+   */
+  async getUserDetails(userId: string): Promise<AdminUserDetailsDto> {
+    const row = await this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        role: { not: UserRole.ADMIN },
+        status: { not: UserStatus.DELETED },
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        emailVerifiedAt: true,
+        phone: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        lastLoginAt: true,
+        _count: {
+          select: {
+            orders: true,
+            campaigns: true,
+            designs: true,
+            payouts: true,
+          },
+        },
+        organizerApplications: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: {
+            status: true,
+            organisationName: true,
+            intendedUse: true,
+            createdAt: true,
+            reviewedAt: true,
+            customerVisibleReason: true,
+          },
+        },
+        addresses: {
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+          select: {
+            id: true,
+            recipientName: true,
+            phone: true,
+            addressLine1: true,
+            addressLine2: true,
+            city: true,
+            state: true,
+            postalCode: true,
+            country: true,
+            landmark: true,
+            isDefault: true,
+          },
+        },
+      },
+    });
+    if (!row) throw new NotFoundException('User not found');
+
+    const { _count, organizerApplications, ...account } = row;
+    return {
+      ...account,
+      counts: _count,
+      organizerApplication: organizerApplications[0] ?? null,
     };
   }
 

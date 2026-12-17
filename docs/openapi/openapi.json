@@ -179,6 +179,341 @@
         ],
         "type": "object"
       },
+      "AdminUserAddressDto": {
+        "properties": {
+          "addressLine1": {
+            "type": "string"
+          },
+          "addressLine2": {
+            "nullable": true,
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "landmark": {
+            "nullable": true,
+            "type": "string"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "postalCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recipientName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "addressLine1",
+          "addressLine2",
+          "city",
+          "country",
+          "id",
+          "isDefault",
+          "landmark",
+          "phone",
+          "postalCode",
+          "recipientName",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AdminUserCountsDto": {
+        "properties": {
+          "campaigns": {
+            "description": "Campaigns the account organises",
+            "type": "number"
+          },
+          "designs": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "payouts": {
+            "description": "Payouts the account receives",
+            "type": "number"
+          }
+        },
+        "required": [
+          "campaigns",
+          "designs",
+          "orders",
+          "payouts"
+        ],
+        "type": "object"
+      },
+      "AdminUserDetailsDto": {
+        "properties": {
+          "addresses": {
+            "description": "Default address first, then newest",
+            "items": {
+              "properties": {
+                "addressLine1": {
+                  "type": "string"
+                },
+                "addressLine2": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "isDefault": {
+                  "type": "boolean"
+                },
+                "landmark": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "phone": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "postalCode": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "recipientName": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "addressLine1",
+                "addressLine2",
+                "city",
+                "country",
+                "id",
+                "isDefault",
+                "landmark",
+                "phone",
+                "postalCode",
+                "recipientName",
+                "state"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "properties": {
+              "campaigns": {
+                "description": "Campaigns the account organises",
+                "type": "number"
+              },
+              "designs": {
+                "type": "number"
+              },
+              "orders": {
+                "type": "number"
+              },
+              "payouts": {
+                "description": "Payouts the account receives",
+                "type": "number"
+              }
+            },
+            "required": [
+              "campaigns",
+              "designs",
+              "orders",
+              "payouts"
+            ],
+            "type": "object"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerifiedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "organizerApplication": {
+            "allOf": [
+              {
+                "properties": {
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "customerVisibleReason": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "intendedUse": {
+                    "type": "string"
+                  },
+                  "organisationName": {
+                    "type": "string"
+                  },
+                  "reviewedAt": {
+                    "format": "date-time",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "status": {
+                    "allOf": [
+                      {
+                        "enum": [
+                          "APPROVED",
+                          "PENDING",
+                          "REJECTED",
+                          "WITHDRAWN"
+                        ],
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "createdAt",
+                  "customerVisibleReason",
+                  "intendedUse",
+                  "organisationName",
+                  "reviewedAt",
+                  "status"
+                ],
+                "type": "object"
+              }
+            ],
+            "nullable": true
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "enum": [
+                  "ADMIN",
+                  "CUSTOMER",
+                  "ORGANIZER"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DELETED",
+                  "SUSPENDED"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "addresses",
+          "counts",
+          "createdAt",
+          "email",
+          "emailVerifiedAt",
+          "firstName",
+          "id",
+          "lastLoginAt",
+          "lastName",
+          "organizerApplication",
+          "phone",
+          "role",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AdminUserOrganizerApplicationDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerVisibleReason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "intendedUse": {
+            "type": "string"
+          },
+          "organisationName": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "PENDING",
+                  "REJECTED",
+                  "WITHDRAWN"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "customerVisibleReason",
+          "intendedUse",
+          "organisationName",
+          "reviewedAt",
+          "status"
+        ],
+        "type": "object"
+      },
       "ApproveManualAdjustmentDto": {
         "properties": {
           "approvalReason": {
@@ -3045,6 +3380,15 @@
         ],
         "type": "object"
       },
+      "OrganizerApplicationStatus": {
+        "enum": [
+          "APPROVED",
+          "PENDING",
+          "REJECTED",
+          "WITHDRAWN"
+        ],
+        "type": "string"
+      },
       "PrivacyReauthDto": {
         "properties": {
           "password": {
@@ -5646,6 +5990,14 @@
           "ADMIN",
           "CUSTOMER",
           "ORGANIZER"
+        ],
+        "type": "string"
+      },
+      "UserStatus": {
+        "enum": [
+          "ACTIVE",
+          "DELETED",
+          "SUSPENDED"
         ],
         "type": "string"
       },
@@ -16898,6 +17250,262 @@
           }
         ],
         "summary": "List customers and organisers, one page at a time (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}": {
+      "get": {
+        "description": "TTW-339: profile, record counts, latest organizer application and postal addresses. Never returns a password hash, token, storage key or bank data.",
+        "operationId": "AdminUsersController_details",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addresses": {
+                      "description": "Default address first, then newest",
+                      "items": {
+                        "properties": {
+                          "addressLine1": {
+                            "type": "string"
+                          },
+                          "addressLine2": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "city": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          },
+                          "landmark": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "phone": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "postalCode": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "recipientName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "addressLine1",
+                          "addressLine2",
+                          "city",
+                          "country",
+                          "id",
+                          "isDefault",
+                          "landmark",
+                          "phone",
+                          "postalCode",
+                          "recipientName",
+                          "state"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "counts": {
+                      "properties": {
+                        "campaigns": {
+                          "description": "Campaigns the account organises",
+                          "type": "number"
+                        },
+                        "designs": {
+                          "type": "number"
+                        },
+                        "orders": {
+                          "type": "number"
+                        },
+                        "payouts": {
+                          "description": "Payouts the account receives",
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "campaigns",
+                        "designs",
+                        "orders",
+                        "payouts"
+                      ],
+                      "type": "object"
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailVerifiedAt": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "lastLoginAt": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "organizerApplication": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "createdAt": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "customerVisibleReason": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "intendedUse": {
+                              "type": "string"
+                            },
+                            "organisationName": {
+                              "type": "string"
+                            },
+                            "reviewedAt": {
+                              "format": "date-time",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "status": {
+                              "allOf": [
+                                {
+                                  "enum": [
+                                    "APPROVED",
+                                    "PENDING",
+                                    "REJECTED",
+                                    "WITHDRAWN"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "createdAt",
+                            "customerVisibleReason",
+                            "intendedUse",
+                            "organisationName",
+                            "reviewedAt",
+                            "status"
+                          ],
+                          "type": "object"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "phone": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "role": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "ADMIN",
+                            "CUSTOMER",
+                            "ORGANIZER"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "ACTIVE",
+                            "DELETED",
+                            "SUSPENDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "addresses",
+                    "counts",
+                    "createdAt",
+                    "email",
+                    "emailVerifiedAt",
+                    "firstName",
+                    "id",
+                    "lastLoginAt",
+                    "lastName",
+                    "organizerApplication",
+                    "phone",
+                    "role",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, deleted account or admin account"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "One customer or organiser account (admin)",
         "tags": [
           "Admin"
         ]

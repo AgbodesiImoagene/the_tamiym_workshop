@@ -321,6 +321,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-205](ttw-205-put-figma-colours-in-the-theme-and-drop-hard-coded-hex.md)       | P2       | Low      | Scoped      | Put the Figma colours in the theme and replace hard-coded hex values                                       | Not in review (Figma gap) |
 | [TTW-206](ttw-206-align-the-organiser-fundraiser-dashboard-with-figma.md)          | P2       | Standard | Scoped      | Align the organiser fundraiser dashboard with Figma                                                        | Not in review (Figma gap) |
 | [TTW-207](ttw-207-align-public-site-visuals-with-figma.md)                         | P2       | Standard | Scoped      | Align the public site visuals with Figma (arcs, shapes, call-to-action card, footer, About banner, mobile) | Not in review (Figma gap) |
+| [TTW-339](ttw-339-admin-user-details-drawer.md)                                    | P1       | High     | In progress | Show an account's details and actions on the admin Users page                                              | Not in review             |
 
 ## Explicitly deferred post-v1 backlog
 

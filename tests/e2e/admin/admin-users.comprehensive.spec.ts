@@ -1,5 +1,6 @@
-import { expect, e2eUsers, test } from '../fixtures/test';
+import { attachStrictPageGuards, authDir, expect, e2eUsers, test, urls } from '../fixtures/test';
 import type { Page } from '@playwright/test';
+import path from 'node:path';
 
 /**
  * TTW-313: the Users page lists customers and organisers, never admins.
@@ -75,5 +76,225 @@ test.describe('Admin users @comprehensive @admin', () => {
     await expect(reason).toHaveCount(0);
     await expect(row.getByText('Customer', { exact: true })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Make organizer' })).toBeVisible();
+  });
+});
+
+/** TTW-339: the account drawer and the Actions column. Never confirms a promotion either. */
+test.describe('Admin user details @comprehensive @admin', () => {
+  const rowOf = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email });
+  const viewButton = (page: Page, email: string) =>
+    page.getByRole('button', { name: `View details for ${email}` });
+  const drawerOf = (page: Page) => page.getByRole('dialog');
+
+  async function openCustomer(page: Page) {
+    await page.goto('/admin/users');
+    await search(page, e2eUsers.customer.email);
+    await expect(rowOf(page, e2eUsers.customer.email)).toBeVisible();
+  }
+
+  test('clicking a row opens the drawer with the account; closing returns the focus', async ({
+    adminPage,
+  }) => {
+    await openCustomer(adminPage);
+    await rowOf(adminPage, e2eUsers.customer.email).getByText('Customer', { exact: true }).click();
+
+    const drawer = drawerOf(adminPage);
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText(e2eUsers.customer.email);
+    for (const label of [
+      'First name',
+      'Last name',
+      'Phone',
+      'Email confirmed',
+      'Last sign-in',
+      'Orders',
+      'Campaigns',
+      'Designs',
+      'Payouts',
+      'Organizer application',
+      'Addresses',
+    ]) {
+      await expect(drawer.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(drawer.getByRole('button', { name: /Delete|Suspend/ })).toHaveCount(0);
+
+    await adminPage.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(viewButton(adminPage, e2eUsers.customer.email)).toBeFocused();
+  });
+
+  test('the Actions column has View for everyone and no Delete or Suspend', async ({
+    adminPage,
+  }) => {
+    await openCustomer(adminPage);
+    await expect(adminPage.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
+    const row = rowOf(adminPage, e2eUsers.customer.email);
+    await expect(row.getByRole('button', { name: 'Make organizer' })).toBeVisible();
+    await expect(row.getByRole('button', { name: /Delete|Suspend/ })).toHaveCount(0);
+
+    await viewButton(adminPage, e2eUsers.customer.email).click();
+    await expect(drawerOf(adminPage)).toContainText(e2eUsers.customer.email);
+  });
+
+  test('the row promotion controls do not open the drawer', async ({ adminPage }) => {
+    await openCustomer(adminPage);
+    const row = rowOf(adminPage, e2eUsers.customer.email);
+    await row.getByRole('button', { name: 'Make organizer' }).click();
+    const reason = row.getByLabel(`Reason for making ${e2eUsers.customer.email} an organizer`);
+    await reason.click();
+    await reason.fill('Verified by phone, runs a local club.');
+    await row.getByText(/It is kept with the approved organizer application/).click();
+    await row.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawerOf(adminPage)).toHaveCount(0);
+  });
+
+  test('the drawer offers Make organizer with a reason, to customers only', async ({
+    adminPage,
+  }) => {
+    await openCustomer(adminPage);
+    await viewButton(adminPage, e2eUsers.customer.email).click();
+    const drawer = drawerOf(adminPage);
+    await drawer.getByRole('button', { name: 'Make organizer' }).click();
+    const confirm = drawer.getByRole('button', { name: 'Confirm' });
+    const reason = drawer.getByLabel(`Reason for making ${e2eUsers.customer.email} an organizer`);
+    await expect(confirm).toBeDisabled();
+    await reason.fill('too short');
+    await expect(confirm).toBeDisabled();
+    await reason.fill('Verified by phone, runs a local club.');
+    await expect(confirm).toBeEnabled();
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(reason).toHaveCount(0);
+
+    await adminPage.keyboard.press('Escape');
+    await search(adminPage, e2eUsers.organiser.email);
+    await viewButton(adminPage, e2eUsers.organiser.email).click();
+    await expect(drawer).toContainText('Organizer');
+    await expect(drawer.getByRole('button', { name: 'Make organizer' })).toHaveCount(0);
+  });
+
+  test('a failed load shows an error and Retry loads the account', async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL: urls.admin,
+      storageState: path.join(authDir, 'admin.json'),
+    });
+    const page = await context.newPage();
+    const detailsUrl = /\/v1\/admin\/users\/(?!page|admins)[^/?]+$/;
+    const assertClean = attachStrictPageGuards(page, {
+      allowConsoleError: (msg) => detailsUrl.test(msg.location().url),
+    });
+    await page.route(detailsUrl, (route) => route.fulfill({ status: 500, body: '{}' }));
+    await openCustomer(page);
+    await viewButton(page, e2eUsers.customer.email).click();
+    const drawer = drawerOf(page);
+    await expect(drawer.getByRole('alert')).toContainText('We could not load this account.');
+
+    await page.unroute(detailsUrl);
+    await drawer.getByRole('button', { name: 'Retry' }).click();
+    await expect(drawer.getByText('Addresses', { exact: true })).toBeVisible();
+    assertClean();
+    await context.close();
+  });
+
+  const detailsUrl = /\/v1\/admin\/users\/(?!page|admins)[^/?]+$/;
+  const roleUrl = /\/v1\/admin\/users\/[^/?]+\/role$/;
+  /** The promotion is answered by the test, so no seeded account ever changes. */
+  const promoted = { status: 200, contentType: 'application/json' };
+
+  test('a click on a greyed-out row button does not open the drawer', async ({ adminPage }) => {
+    await openCustomer(adminPage);
+    const row = rowOf(adminPage, e2eUsers.customer.email);
+    await row.getByRole('button', { name: 'Make organizer' }).click();
+    const box = await row.getByRole('button', { name: 'Confirm' }).boundingBox();
+    await adminPage.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(drawerOf(adminPage)).toHaveCount(0);
+  });
+
+  test('opening a drawer does not re-enable a promotion still in progress', async ({
+    adminPage,
+  }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await adminPage.route(roleUrl, async (route) => {
+      await held;
+      await route.fulfill({
+        ...promoted,
+        body: JSON.stringify({ email: e2eUsers.customer.email }),
+      });
+    });
+    await openCustomer(adminPage);
+    const row = rowOf(adminPage, e2eUsers.customer.email);
+    await row.getByRole('button', { name: 'Make organizer' }).click();
+    await row.getByRole('textbox').fill('Verified by phone, runs a local club.');
+    await row.getByRole('button', { name: 'Confirm' }).click();
+    await viewButton(adminPage, e2eUsers.customer.email).click();
+    await adminPage.keyboard.press('Escape');
+    await expect(drawerOf(adminPage)).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    release();
+    await expect(row.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+  });
+
+  test('a promotion from the drawer reports success, removes the form and keeps another draft', async ({
+    adminPage,
+  }) => {
+    await adminPage.route(roleUrl, (route) =>
+      route.fulfill({ ...promoted, body: JSON.stringify({ email: 'x@tamiym.test' }) })
+    );
+    await adminPage.goto('/admin/users');
+    await search(adminPage, 'e2e');
+    await expect(rowOf(adminPage, 'e2e')).not.toHaveCount(0);
+    // Two customers of the page: one keeps a draft, the other is promoted from its drawer.
+    const customers = adminPage
+      .getByRole('row')
+      .filter({ has: adminPage.getByRole('button', { name: 'Make organizer' }) });
+    const emailOf = async (index: number) =>
+      (await customers
+        .nth(index)
+        .getByRole('button', { name: /^View details for/ })
+        .getAttribute('aria-label'))!.replace('View details for ', '');
+    await expect(customers.nth(1)).toBeVisible();
+    const [draftEmail, target] = [await emailOf(0), await emailOf(1)];
+    const draftRow = rowOf(adminPage, draftEmail);
+    await draftRow.getByRole('button', { name: 'Make organizer' }).click();
+    await draftRow.getByRole('textbox').fill('A draft that must survive.');
+
+    await viewButton(adminPage, target).click();
+    const drawer = drawerOf(adminPage);
+    await drawer.getByRole('button', { name: 'Make organizer' }).click();
+    await expect(drawer.getByRole('textbox')).toBeFocused();
+    await drawer.getByRole('textbox').fill('Verified by phone, runs a local club.');
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer.getByRole('status')).toContainText('is now an organizer');
+    await expect(drawer.getByRole('button', { name: /Confirm|Make organizer/ })).toHaveCount(0);
+
+    await adminPage.keyboard.press('Escape');
+    await expect(draftRow.getByRole('textbox')).toHaveValue('A draft that must survive.');
+  });
+
+  test('an account that can no longer be read shows the error, not the old details', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      baseURL: urls.admin,
+      storageState: path.join(authDir, 'admin.json'),
+    });
+    const page = await context.newPage();
+    const assertClean = attachStrictPageGuards(page, {
+      allowConsoleError: (msg) => detailsUrl.test(msg.location().url),
+    });
+    await openCustomer(page);
+    await viewButton(page, e2eUsers.customer.email).click();
+    const drawer = drawerOf(page);
+    await expect(drawer.getByText('Addresses', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+
+    await page.route(detailsUrl, (route) => route.fulfill({ status: 404, body: '{}' }));
+    await viewButton(page, e2eUsers.customer.email).click();
+    await expect(drawer.getByRole('alert')).toContainText('We could not load this account.');
+    await expect(drawer.getByText('Addresses', { exact: true })).toHaveCount(0);
+    assertClean();
+    await context.close();
   });
 });

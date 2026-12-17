@@ -7,6 +7,7 @@ import {
   PayoutStatus,
   UserRole,
 } from '@tamiym/types';
+import type { components } from '@tamiym/types';
 import { apiClient } from './api';
 import { TEAM_PAGE_SIZE } from './team-view';
 import type { PrintFiles, ProductPreview } from './print-files';
@@ -652,6 +653,13 @@ export async function getAdminUsersPage(params: {
   if (params.role) sp.set('role', params.role);
   if (params.status) sp.set('status', params.status);
   return apiClient.get<AdminUsersPage>(`/admin/users/page?${sp.toString()}`);
+}
+
+export type AdminUserDetails = components['schemas']['AdminUserDetailsDto'];
+
+/** TTW-339: one customer or organiser account. */
+export async function getAdminUserDetails(userId: string) {
+  return apiClient.get<AdminUserDetails>(`/admin/users/${encodeURIComponent(userId)}`);
 }
 
 /** TTW-318: row of the Admin team table (`GET /admin/users/admins`). */
