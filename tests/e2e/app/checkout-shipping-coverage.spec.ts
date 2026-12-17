@@ -15,8 +15,10 @@ import { authDir, expect, test, urls, attachStrictPageGuards } from '../fixtures
  * message instead of a ₦0 delivery fee, the cart survives, and a covered
  * address quotes again.
  *
- * Quotes hit the real API. seed:e2e has a single zone (Lagos, ₦2,000) and
- * also seeds the FCT state, which no zone covers. The organiser account is used
+ * Quotes hit the real API. The checkout does not let a customer pick a state we
+ * do not deliver to (TTW-301), so the refusal is reached as a customer still can:
+ * the zone of Zamfara (a state used by this journey alone) is removed while the
+ * checkout is open. Lagos is covered by seed:e2e. The organiser account is used
  * because checkout saves the form as the primary address, and the customer
  * account's address is shared with checkout-idempotency.spec.ts, which runs
  * in parallel.
@@ -129,11 +131,16 @@ test.describe('Checkout shipping coverage @app @journey', () => {
   test('refuses an uncovered state, keeps the cart, then quotes a covered state', async ({
     browser,
   }) => {
+    const admin = await createAdminApi();
+    const zone = await createShippingZone(admin, `TTW-086 zone ${Date.now()}`);
     const context = await browser.newContext({
       baseURL: urls.app,
       storageState: path.join(authDir, 'organiser.json'),
     });
     try {
+      await addZoneArea(admin, zone.id, await stateCodeByName(admin, 'Zamfara'));
+      await addZoneRate(admin, zone.id, 1500);
+
       const page = await context.newPage();
       const assertClean = attachStrictPageGuards(page, {
         allowConsoleError: (message) =>
@@ -172,7 +179,9 @@ test.describe('Checkout shipping coverage @app @journey', () => {
       await page.getByLabel('City').fill('Abuja');
       // TTW-087: the state is chosen from our list, so it cannot be misspelled.
       await expect(page.getByLabel('State')).not.toHaveJSProperty('tagName', 'INPUT');
-      await page.getByLabel('State').selectOption({ label: 'Abuja Federal Capital Territory' });
+      await page.getByLabel('State').selectOption({ label: 'Zamfara' });
+      // We stop delivering there while the customer is still on the page.
+      await deleteShippingZone(admin, zone.id);
       await page.getByRole('button', { name: 'Review quote' }).click();
 
       await expect(refusal).toBeVisible();
@@ -187,6 +196,10 @@ test.describe('Checkout shipping coverage @app @journey', () => {
       await page.getByLabel('City').fill('Ikeja');
       await page.getByLabel('State').selectOption({ label: 'Lagos' });
       await page.getByLabel('LGA').selectOption({ label: 'Ikeja' });
+      // TTW-301: the reloaded list no longer offers the state we stopped delivering to.
+      await expect(
+        page.getByLabel('State').locator('option', { hasText: 'Zamfara - Not delivered yet' })
+      ).toBeDisabled();
       await page.getByRole('button', { name: 'Review quote' }).click();
 
       await expect(page.getByRole('button', { name: 'Place order and pay' })).toBeEnabled();
@@ -197,6 +210,8 @@ test.describe('Checkout shipping coverage @app @journey', () => {
       assertClean();
     } finally {
       await context.close();
+      await deleteShippingZone(admin, zone.id);
+      await admin.dispose();
     }
   });
 });
