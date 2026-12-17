@@ -1,7 +1,7 @@
 # TTW-337 — Make CI green again on `main`
 
 **Epic:** 0 — Delivery quality  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -48,7 +48,7 @@ CI run 49985941066 (push of `main`, 2026-12-17) failed three jobs; all others pa
 
 - [x] `pnpm format:check` (changed files), `pnpm docs:validate` and `pnpm audit:prod` pass.
 - [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass.
-- [ ] CI is green on the pushed branch.
+- [x] CI is green on the pushed branch.
 
 ## Out of scope
 
@@ -75,4 +75,4 @@ The lockfile update also moved minor versions of `@babel/runtime`, `@babel/code-
 
 ## Completion summary
 
-Format fixed, `Superseded` accepted as a ticket state, `ws` and `cross-spawn` raised. Waiting for commit, push and a green CI.
+Format fixed, `Superseded` accepted as a ticket state, `ws` and `cross-spawn` raised. CI run 50006252826 on the branch: all 19 jobs passed, including API integration and Playwright smoke (2026-12-17). API integration took 14m50s against a 15-minute job timeout. Merged into `main`.
