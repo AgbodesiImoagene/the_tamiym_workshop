@@ -31,6 +31,7 @@ export type AdminNavKey =
   | 'notifications'
   | 'users'
   | 'team'
+  | 'roles'
   | 'activity-log'
   | 'settings';
 
@@ -109,6 +110,13 @@ const secondaryNavItems: AdminNavItem[] = [
     label: 'Admin team',
     href: '/admin/team',
     hint: 'Staff & access',
+    permission: ['admins.view', 'admins.invite', 'roles.manage'],
+  },
+  {
+    key: 'roles',
+    label: 'Roles',
+    href: '/admin/team/roles',
+    hint: 'Permissions',
     permission: ['admins.view', 'admins.invite', 'roles.manage'],
   },
   {

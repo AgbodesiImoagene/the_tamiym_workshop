@@ -16,7 +16,6 @@ import {
 } from '@/lib/team-view';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@tamiym/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 
@@ -101,11 +100,6 @@ function AdminTeamPageContent() {
       activeNav="team"
       title="Admin team"
       description="Staff who can sign in to this console. New admins are invited by email and set their own password. Each admin has one role that decides what they may do. Removing an admin deletes their account and signs them out everywhere. The last admin cannot be removed."
-      actions={
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/admin/team/roles">Roles</Link>
-        </Button>
-      }
     >
       <div className="space-y-4">
         {inviteSent ? (

@@ -15,6 +15,7 @@ const SIDEBAR_ROUTES = [
   { href: '/admin/notifications', heading: /Notifications/i },
   { href: '/admin/users', heading: /^Users$/i },
   { href: '/admin/team', heading: /Admin team/i },
+  { href: '/admin/team/roles', heading: /Admin roles/i },
   { href: '/admin/settings/site', heading: /Site settings/i },
 ] as const;
 

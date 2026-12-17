@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createAdminApi } from '../fixtures/admin-api';
+import { clickAdminSidebarLink } from '../fixtures/interactions';
 import { E2E_ORDER_PAID_ID } from '../fixtures/seed-data';
 import { expect, test } from '../fixtures/test';
 
@@ -46,6 +47,21 @@ test.describe('Admin roles and permissions @comprehensive @admin', () => {
     await row.getByRole('button', { name: `Delete ${name}` }).click();
     await row.getByRole('button', { name: 'Confirm delete' }).click();
     await expect(adminPage.getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
+  });
+
+  test('Roles is its own sidebar entry, not a button of the Admin team page', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/team');
+    await expect(adminPage.getByRole('button', { name: 'Invite an admin' })).toBeVisible();
+    await expect(adminPage.locator('header').getByRole('link', { name: 'Roles' })).toHaveCount(0);
+
+    await clickAdminSidebarLink(adminPage, '/admin/team/roles');
+    await expect(adminPage.getByRole('heading', { name: 'Admin roles' })).toBeVisible();
+    await expect(adminPage.locator('aside a[aria-current="page"]')).toHaveAttribute(
+      'href',
+      '/admin/team/roles'
+    );
   });
 
   test('a Super admin sees every admin with a role they can change', async ({ adminPage }) => {
