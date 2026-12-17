@@ -198,6 +198,10 @@ const IDS = {
     fitRegular: 'e2e-variant-fit-regular',
   },
   shipping: {
+    fctZone: 'e2e-shipping-zone-fct',
+    fctArea: 'e2e-shipping-zone-area-fct',
+    fctRule: 'e2e-shipping-zone-rule-fct',
+    fctRate: 'e2e-shipping-rate-fct',
     lagosZone: 'e2e-shipping-zone-lagos',
     lagosArea: 'e2e-shipping-zone-area-lagos',
     lagosRule: 'e2e-shipping-zone-rule-lagos-admin1',
@@ -343,8 +347,8 @@ async function main() {
       update: { name: 'Lagos', isActive: true },
       create: { code: 'LA', name: 'Lagos', isActive: true },
     });
-    // TTW-086: a real state with no shipping zone, so checkout can show the
-    // "not covered" refusal. Same name as prisma/seed.ts.
+    // TTW-341: a second delivered state, so the fundraiser checkout can switch
+    // between two states (its zone is created below). Same name as prisma/seed.ts.
     await prisma.geoState.upsert({
       where: { code: 'FC' },
       update: { isActive: true },
@@ -354,6 +358,14 @@ async function main() {
         isActive: true,
       },
     });
+    // TTW-086 / TTW-341: a real state with no shipping zone. The checkout coverage
+    // spec alone covers it with a throwaway zone, then removes it, to get the "not
+    // covered" refusal. Same code and name as prisma/seed.ts.
+    await prisma.geoState.upsert({
+      where: { code: 'ZA' },
+      update: { name: 'Zamfara', isActive: true },
+      create: { code: 'ZA', name: 'Zamfara', isActive: true },
+    });
     // TTW-097: a state no zone and no other spec uses, so the shipping
     // corrections spec can make it the only coverage of a zone and see the
     // warning. Same code and name as prisma/seed.ts.
@@ -362,13 +374,19 @@ async function main() {
       update: { name: 'Kebbi', isActive: true },
       create: { code: 'KE', name: 'Kebbi', isActive: true },
     });
-    // TTW-098: a state of its own, with no LGAs, so the shipping brackets spec
-    // can cover it with a throwaway zone and quote a shopper's address there.
-    // Same code and name as prisma/seed.ts.
+    // TTW-098: a state of its own, so the shipping brackets spec can cover it with
+    // a throwaway zone and quote a shopper's address there. Same code and name as
+    // prisma/seed.ts.
     await prisma.geoState.upsert({
       where: { code: 'YO' },
       update: { name: 'Yobe', isActive: true },
       create: { code: 'YO', name: 'Yobe', isActive: true },
+    });
+    // TTW-341: an address in a state that has LGAs needs one (TTW-221).
+    await prisma.geoLga.upsert({
+      where: { stateCode_name: { stateCode: 'YO', name: 'Damaturu' } },
+      update: { isActive: true },
+      create: { stateCode: 'YO', name: 'Damaturu', isActive: true },
     });
     // TTW-153: a state of its own, with no LGAs, so the delivery options journey can
     // cover it with a throwaway zone that offers two service levels. Same code and
@@ -493,6 +511,43 @@ async function main() {
         serviceLevel: 'STANDARD',
         currency: CurrencyCode.NGN,
         flatFee: toAmount(2000),
+        priority: 100,
+        isActive: true,
+        minDeliveryDays: 2,
+        maxDeliveryDays: 4,
+      },
+    });
+
+    // TTW-341: the Federal Capital Territory is delivered too.
+    await prisma.shippingZone.create({
+      data: { id: IDS.shipping.fctZone, name: 'Abuja FCT', isActive: true },
+    });
+    await prisma.shippingZoneArea.create({
+      data: {
+        id: IDS.shipping.fctArea,
+        zoneId: IDS.shipping.fctZone,
+        stateCode: 'FC',
+      },
+    });
+    await prisma.shippingZoneRule.create({
+      data: {
+        id: IDS.shipping.fctRule,
+        zoneId: IDS.shipping.fctZone,
+        countryCode: 'NG',
+        matchType: ShippingRuleMatchType.ADMIN1,
+        matchValue: 'FC',
+        priority: 100,
+        isActive: true,
+      },
+    });
+    await prisma.shippingRate.create({
+      data: {
+        id: IDS.shipping.fctRate,
+        zoneId: IDS.shipping.fctZone,
+        provider: ShippingRateProvider.INTERNAL,
+        serviceLevel: 'STANDARD',
+        currency: CurrencyCode.NGN,
+        flatFee: toAmount(2500),
         priority: 100,
         isActive: true,
         minDeliveryDays: 2,
