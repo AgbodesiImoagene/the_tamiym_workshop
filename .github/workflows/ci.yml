@@ -153,10 +153,18 @@ jobs:
             apps/api/coverage/lcov-report
           if-no-files-found: error
 
+  # TTW-338: the suite is split in two halves (`jest --shard`), one job each, each with
+  # its own Postgres and Redis. `strategy.job-total` keeps the number of halves equal to
+  # the number of jobs, so no spec file can be left out. Each half still runs twice on
+  # the same database.
   integration:
-    name: API Integration
+    name: API Integration (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:16-alpine
@@ -227,18 +235,18 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          pnpm --filter api test:e2e 2>&1 | tee apps/api/e2e-pass-1.log
+          pnpm --filter api test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | tee apps/api/e2e-pass-1.log
       - name: Run API e2e (pass 2)
         timeout-minutes: 8
         shell: bash
         run: |
           set -o pipefail
-          pnpm --filter api test:e2e 2>&1 | tee apps/api/e2e-pass-2.log
+          pnpm --filter api test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | tee apps/api/e2e-pass-2.log
       - name: Upload e2e logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: api-e2e-logs
+          name: api-e2e-logs-${{ matrix.shard }}
           path: |
             apps/api/e2e-pass-1.log
             apps/api/e2e-pass-2.log
@@ -249,9 +257,13 @@ jobs:
   # its own job, with its own Postgres and Redis, in parallel with passes 1 and 2. It does
   # not read what the passes leave in the database: it starts on a freshly migrated one.
   integration-open-handles:
-    name: API Open Handles
+    name: API Open Handles (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:16-alpine
@@ -331,12 +343,12 @@ jobs:
           E2E_OPEN_HANDLE_TIMEOUT_MS: '480000'
         run: |
           set -o pipefail
-          node scripts/quality/prove-e2e-open-handles.mjs 2>&1 | tee apps/api/e2e-open-handles.log
+          node scripts/quality/prove-e2e-open-handles.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | tee apps/api/e2e-open-handles.log
       - name: Upload open-handle log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: api-e2e-open-handles-log
+          name: api-e2e-open-handles-log-${{ matrix.shard }}
           path: apps/api/e2e-open-handles.log
           if-no-files-found: ignore
 

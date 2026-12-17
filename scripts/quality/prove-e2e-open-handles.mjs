@@ -7,6 +7,8 @@
  * the whole tree: killing `pnpm` alone leaves `jest` holding the output pipes,
  * and the `close` event then never fires.
  *
+ * Command-line arguments are added to the test command (CI passes `--shard=1/2`).
+ *
  * E2E_OPEN_HANDLE_TIMEOUT_MS: time allowed for the suite (default 120000).
  * E2E_OPEN_HANDLE_GRACE_MS: wait after the kill before exiting (default 5000).
  * E2E_OPEN_HANDLE_COMMAND: JSON array replacing the command (used by tests).
@@ -31,7 +33,7 @@ const [command, ...args] = process.env.E2E_OPEN_HANDLE_COMMAND
   ? JSON.parse(process.env.E2E_OPEN_HANDLE_COMMAND)
   : defaultCommand;
 
-const child = spawn(command, args, {
+const child = spawn(command, [...args, ...process.argv.slice(2)], {
   cwd: apiRoot,
   detached: true,
   env: {

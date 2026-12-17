@@ -92,9 +92,9 @@ function writeTreeFixture(dir, pidFile, { leaderExits = false, escapesGroup = fa
   );
 }
 
-function startProof(fixture, env = {}) {
+function startProof(fixture, env = {}, args = []) {
   const startedAt = Date.now();
-  const child = spawn(process.execPath, [scriptPath], {
+  const child = spawn(process.execPath, [scriptPath, ...args], {
     env: {
       ...process.env,
       E2E_OPEN_HANDLE_COMMAND: JSON.stringify([process.execPath, fixture]),
@@ -253,4 +253,14 @@ test('open handles reported by Jest fail the proof', async (t) => {
   assert.equal(result.code, 1);
   assert.match(result.stderr, /Jest reported open handles/);
   assert.doesNotMatch(result.stdout, /Open-handle proof passed/);
+});
+
+test('arguments of the proof, such as a Jest shard, reach the test command', async (t) => {
+  const { dir } = setup(t);
+  const fixture = writeFixture(dir, 'console.log(JSON.stringify(process.argv.slice(2)));');
+
+  const result = await startProof(fixture, {}, ['--shard=1/2']).finished;
+
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /\["--shard=1\/2"\]/);
 });
