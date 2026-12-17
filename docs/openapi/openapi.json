@@ -833,6 +833,17 @@
         ],
         "type": "object"
       },
+      "CampaignStatus": {
+        "enum": [
+          "ACTIVE",
+          "DISABLED",
+          "DRAFT",
+          "ENDED",
+          "PAUSED",
+          "REVIEW"
+        ],
+        "type": "string"
+      },
       "ChangePasswordDto": {
         "properties": {
           "currentPassword": {
@@ -3147,6 +3158,202 @@
         ],
         "type": "object"
       },
+      "FrozenCampaignDto": {
+        "properties": {
+          "endDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "resumable": {
+            "description": "False once the end date has passed",
+            "type": "boolean"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DISABLED",
+                  "DRAFT",
+                  "ENDED",
+                  "PAUSED",
+                  "REVIEW"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endDate",
+          "id",
+          "resumable",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "FrozenRecordsDto": {
+        "properties": {
+          "campaigns": {
+            "items": {
+              "properties": {
+                "endDate": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "resumable": {
+                  "description": "False once the end date has passed",
+                  "type": "boolean"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "ACTIVE",
+                        "DISABLED",
+                        "DRAFT",
+                        "ENDED",
+                        "PAUSED",
+                        "REVIEW"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "endDate",
+                "id",
+                "resumable",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "relation": {
+                  "enum": [
+                    "CAMPAIGN",
+                    "PURCHASE"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "CANCELLED",
+                        "DELIVERED",
+                        "DRAFT",
+                        "FULFILLED",
+                        "PAID",
+                        "PARTIALLY_REFUNDED",
+                        "PENDING_PAYMENT",
+                        "PROCESSING",
+                        "REFUNDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "totalAmount": {
+                  "description": "Decimal amount in NGN",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "relation",
+                "status",
+                "totalAmount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "payouts": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal amount in NGN",
+                  "type": "string"
+                },
+                "campaignTitle": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "state": {
+                  "description": "SENT: already with Paystack, cannot be recalled",
+                  "enum": [
+                    "AWAITING_APPROVAL",
+                    "NOT_SENT",
+                    "SENT"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "APPROVED",
+                        "CANCELLED",
+                        "DRAFT",
+                        "FAILED",
+                        "INITIATED",
+                        "PENDING_APPROVAL",
+                        "PROCESSING",
+                        "QUEUED",
+                        "REVERSED",
+                        "SUCCEEDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "amount",
+                "campaignTitle",
+                "id",
+                "state",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaigns",
+          "orders",
+          "payouts"
+        ],
+        "type": "object"
+      },
       "GeoLgaResponseDto": {
         "properties": {
           "deliverable": {
@@ -3380,12 +3587,41 @@
         ],
         "type": "object"
       },
+      "OrderStatus": {
+        "enum": [
+          "CANCELLED",
+          "DELIVERED",
+          "DRAFT",
+          "FULFILLED",
+          "PAID",
+          "PARTIALLY_REFUNDED",
+          "PENDING_PAYMENT",
+          "PROCESSING",
+          "REFUNDED"
+        ],
+        "type": "string"
+      },
       "OrganizerApplicationStatus": {
         "enum": [
           "APPROVED",
           "PENDING",
           "REJECTED",
           "WITHDRAWN"
+        ],
+        "type": "string"
+      },
+      "PayoutStatus": {
+        "enum": [
+          "APPROVED",
+          "CANCELLED",
+          "DRAFT",
+          "FAILED",
+          "INITIATED",
+          "PENDING_APPROVAL",
+          "PROCESSING",
+          "QUEUED",
+          "REVERSED",
+          "SUCCEEDED"
         ],
         "type": "string"
       },
@@ -4534,6 +4770,33 @@
         ],
         "type": "object"
       },
+      "ReinstateUserDto": {
+        "properties": {
+          "campaignIds": {
+            "description": "Paused campaigns to restart. Needs `campaigns.review`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "orderIds": {
+            "description": "Frozen orders to release",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "RejectCampaignDto": {
         "properties": {
           "notes": {
@@ -4567,6 +4830,431 @@
         },
         "required": [
           "customerVisibleReason"
+        ],
+        "type": "object"
+      },
+      "ReleaseFailureDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ReleaseFrozenDto": {
+        "properties": {
+          "campaignIds": {
+            "description": "Paused campaigns to restart. Needs `campaigns.review`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "orderIds": {
+            "description": "Frozen orders to release",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ReleaseResultDto": {
+        "properties": {
+          "failed": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "overview": {
+            "properties": {
+              "campaigns": {
+                "description": "Campaigns in review, active or paused",
+                "items": {
+                  "properties": {
+                    "endDate": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "ACTIVE",
+                            "DISABLED",
+                            "DRAFT",
+                            "ENDED",
+                            "PAUSED",
+                            "REVIEW"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "endDate",
+                    "id",
+                    "status",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "demotionBlockers": {
+                "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "frozen": {
+                "properties": {
+                  "campaigns": {
+                    "items": {
+                      "properties": {
+                        "endDate": {
+                          "format": "date-time",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "resumable": {
+                          "description": "False once the end date has passed",
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "allOf": [
+                            {
+                              "enum": [
+                                "ACTIVE",
+                                "DISABLED",
+                                "DRAFT",
+                                "ENDED",
+                                "PAUSED",
+                                "REVIEW"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "endDate",
+                        "id",
+                        "resumable",
+                        "status",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "orders": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "relation": {
+                          "enum": [
+                            "CAMPAIGN",
+                            "PURCHASE"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "allOf": [
+                            {
+                              "enum": [
+                                "CANCELLED",
+                                "DELIVERED",
+                                "DRAFT",
+                                "FULFILLED",
+                                "PAID",
+                                "PARTIALLY_REFUNDED",
+                                "PENDING_PAYMENT",
+                                "PROCESSING",
+                                "REFUNDED"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "totalAmount": {
+                          "description": "Decimal amount in NGN",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "relation",
+                        "status",
+                        "totalAmount"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "payouts": {
+                    "items": {
+                      "properties": {
+                        "amount": {
+                          "description": "Decimal amount in NGN",
+                          "type": "string"
+                        },
+                        "campaignTitle": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "SENT: already with Paystack, cannot be recalled",
+                          "enum": [
+                            "AWAITING_APPROVAL",
+                            "NOT_SENT",
+                            "SENT"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "allOf": [
+                            {
+                              "enum": [
+                                "APPROVED",
+                                "CANCELLED",
+                                "DRAFT",
+                                "FAILED",
+                                "INITIATED",
+                                "PENDING_APPROVAL",
+                                "PROCESSING",
+                                "QUEUED",
+                                "REVERSED",
+                                "SUCCEEDED"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "campaignTitle",
+                        "id",
+                        "state",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "campaigns",
+                  "orders",
+                  "payouts"
+                ],
+                "type": "object"
+              },
+              "orders": {
+                "description": "Paid orders with no parcel on its way yet",
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "CAMPAIGN",
+                        "PURCHASE"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "CANCELLED",
+                            "DELIVERED",
+                            "DRAFT",
+                            "FULFILLED",
+                            "PAID",
+                            "PARTIALLY_REFUNDED",
+                            "PENDING_PAYMENT",
+                            "PROCESSING",
+                            "REFUNDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "totalAmount": {
+                      "description": "Decimal amount in NGN",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "relation",
+                    "status",
+                    "totalAmount"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "payouts": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Decimal amount in NGN",
+                      "type": "string"
+                    },
+                    "campaignTitle": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "SENT: already with Paystack, cannot be recalled",
+                      "enum": [
+                        "AWAITING_APPROVAL",
+                        "NOT_SENT",
+                        "SENT"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "APPROVED",
+                            "CANCELLED",
+                            "DRAFT",
+                            "FAILED",
+                            "INITIATED",
+                            "PENDING_APPROVAL",
+                            "PROCESSING",
+                            "QUEUED",
+                            "REVERSED",
+                            "SUCCEEDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "campaignTitle",
+                    "id",
+                    "state",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "suspension": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "orderPolicy": {
+                        "allOf": [
+                          {
+                            "enum": [
+                              "DELIVER",
+                              "FREEZE"
+                            ],
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "suspendedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "orderPolicy",
+                      "reason",
+                      "suspendedAt"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "nullable": true
+              },
+              "unpaidOrderCount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "campaigns",
+              "demotionBlockers",
+              "frozen",
+              "orders",
+              "payouts",
+              "suspension",
+              "unpaidOrderCount"
+            ],
+            "type": "object"
+          },
+          "resumed": {
+            "description": "Restarted campaign ids",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "failed",
+          "overview",
+          "resumed"
         ],
         "type": "object"
       },
@@ -4780,6 +5468,557 @@
         ],
         "type": "object"
       },
+      "SuspendUserDto": {
+        "properties": {
+          "orderPolicy": {
+            "allOf": [
+              {
+                "enum": [
+                  "DELIVER",
+                  "FREEZE"
+                ],
+                "type": "string"
+              }
+            ],
+            "description": "What happens to already paid, unshipped orders: DELIVER keeps them going, FREEZE stops preparation and shipping."
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderPolicy",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SuspensionCampaignDto": {
+        "properties": {
+          "endDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DISABLED",
+                  "DRAFT",
+                  "ENDED",
+                  "PAUSED",
+                  "REVIEW"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endDate",
+          "id",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SuspensionOrderDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "CAMPAIGN",
+              "PURCHASE"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "CANCELLED",
+                  "DELIVERED",
+                  "DRAFT",
+                  "FULFILLED",
+                  "PAID",
+                  "PARTIALLY_REFUNDED",
+                  "PENDING_PAYMENT",
+                  "PROCESSING",
+                  "REFUNDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal amount in NGN",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "relation",
+          "status",
+          "totalAmount"
+        ],
+        "type": "object"
+      },
+      "SuspensionOrderPolicy": {
+        "enum": [
+          "DELIVER",
+          "FREEZE"
+        ],
+        "type": "string"
+      },
+      "SuspensionOverviewDto": {
+        "properties": {
+          "campaigns": {
+            "description": "Campaigns in review, active or paused",
+            "items": {
+              "properties": {
+                "endDate": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "ACTIVE",
+                        "DISABLED",
+                        "DRAFT",
+                        "ENDED",
+                        "PAUSED",
+                        "REVIEW"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "endDate",
+                "id",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "demotionBlockers": {
+            "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "frozen": {
+            "properties": {
+              "campaigns": {
+                "items": {
+                  "properties": {
+                    "endDate": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "resumable": {
+                      "description": "False once the end date has passed",
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "ACTIVE",
+                            "DISABLED",
+                            "DRAFT",
+                            "ENDED",
+                            "PAUSED",
+                            "REVIEW"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "endDate",
+                    "id",
+                    "resumable",
+                    "status",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "orders": {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "CAMPAIGN",
+                        "PURCHASE"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "CANCELLED",
+                            "DELIVERED",
+                            "DRAFT",
+                            "FULFILLED",
+                            "PAID",
+                            "PARTIALLY_REFUNDED",
+                            "PENDING_PAYMENT",
+                            "PROCESSING",
+                            "REFUNDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "totalAmount": {
+                      "description": "Decimal amount in NGN",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "relation",
+                    "status",
+                    "totalAmount"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "payouts": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Decimal amount in NGN",
+                      "type": "string"
+                    },
+                    "campaignTitle": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "SENT: already with Paystack, cannot be recalled",
+                      "enum": [
+                        "AWAITING_APPROVAL",
+                        "NOT_SENT",
+                        "SENT"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "APPROVED",
+                            "CANCELLED",
+                            "DRAFT",
+                            "FAILED",
+                            "INITIATED",
+                            "PENDING_APPROVAL",
+                            "PROCESSING",
+                            "QUEUED",
+                            "REVERSED",
+                            "SUCCEEDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "campaignTitle",
+                    "id",
+                    "state",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "campaigns",
+              "orders",
+              "payouts"
+            ],
+            "type": "object"
+          },
+          "orders": {
+            "description": "Paid orders with no parcel on its way yet",
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "relation": {
+                  "enum": [
+                    "CAMPAIGN",
+                    "PURCHASE"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "CANCELLED",
+                        "DELIVERED",
+                        "DRAFT",
+                        "FULFILLED",
+                        "PAID",
+                        "PARTIALLY_REFUNDED",
+                        "PENDING_PAYMENT",
+                        "PROCESSING",
+                        "REFUNDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "totalAmount": {
+                  "description": "Decimal amount in NGN",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "relation",
+                "status",
+                "totalAmount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "payouts": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal amount in NGN",
+                  "type": "string"
+                },
+                "campaignTitle": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "state": {
+                  "description": "SENT: already with Paystack, cannot be recalled",
+                  "enum": [
+                    "AWAITING_APPROVAL",
+                    "NOT_SENT",
+                    "SENT"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "APPROVED",
+                        "CANCELLED",
+                        "DRAFT",
+                        "FAILED",
+                        "INITIATED",
+                        "PENDING_APPROVAL",
+                        "PROCESSING",
+                        "QUEUED",
+                        "REVERSED",
+                        "SUCCEEDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "amount",
+                "campaignTitle",
+                "id",
+                "state",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "orderPolicy": {
+                    "allOf": [
+                      {
+                        "enum": [
+                          "DELIVER",
+                          "FREEZE"
+                        ],
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "suspendedAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "orderPolicy",
+                  "reason",
+                  "suspendedAt"
+                ],
+                "type": "object"
+              }
+            ],
+            "nullable": true
+          },
+          "unpaidOrderCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "campaigns",
+          "demotionBlockers",
+          "frozen",
+          "orders",
+          "payouts",
+          "suspension",
+          "unpaidOrderCount"
+        ],
+        "type": "object"
+      },
+      "SuspensionPayoutDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal amount in NGN",
+            "type": "string"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "description": "SENT: already with Paystack, cannot be recalled",
+            "enum": [
+              "AWAITING_APPROVAL",
+              "NOT_SENT",
+              "SENT"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "CANCELLED",
+                  "DRAFT",
+                  "FAILED",
+                  "INITIATED",
+                  "PENDING_APPROVAL",
+                  "PROCESSING",
+                  "QUEUED",
+                  "REVERSED",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "campaignTitle",
+          "id",
+          "state",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SuspensionSummaryDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderPolicy": {
+            "allOf": [
+              {
+                "enum": [
+                  "DELIVER",
+                  "FREEZE"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "suspendedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderPolicy",
+          "reason",
+          "suspendedAt"
+        ],
+        "type": "object"
+      },
       "UpdateAddressDto": {
         "properties": {
           "addressLine1": {
@@ -4968,7 +6207,7 @@
       "UpdateAdminUserRoleDto": {
         "properties": {
           "reason": {
-            "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation.",
+            "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) and when setting CUSTOMER. The ADMIN role is refused with 400: admins are added by invitation.",
             "maxLength": 500,
             "minLength": 10,
             "type": "string"
@@ -17566,6 +18805,953 @@
         ]
       }
     },
+    "/v1/admin/users/{id}/reinstate": {
+      "post": {
+        "description": "TTW-111: the account can sign in again. Only the listed campaigns and orders restart; campaigns go through the usual resume checks and need `campaigns.review`.",
+        "operationId": "AdminUserSuspensionController_reinstate",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "campaignIds": {
+                    "description": "Paused campaigns to restart. Needs `campaigns.review`.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "orderIds": {
+                    "description": "Frozen orders to release",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 10,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "overview": {
+                      "properties": {
+                        "campaigns": {
+                          "description": "Campaigns in review, active or paused",
+                          "items": {
+                            "properties": {
+                              "endDate": {
+                                "format": "date-time",
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "ACTIVE",
+                                      "DISABLED",
+                                      "DRAFT",
+                                      "ENDED",
+                                      "PAUSED",
+                                      "REVIEW"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "endDate",
+                              "id",
+                              "status",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "demotionBlockers": {
+                          "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "frozen": {
+                          "properties": {
+                            "campaigns": {
+                              "items": {
+                                "properties": {
+                                  "endDate": {
+                                    "format": "date-time",
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "resumable": {
+                                    "description": "False once the end date has passed",
+                                    "type": "boolean"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "ACTIVE",
+                                          "DISABLED",
+                                          "DRAFT",
+                                          "ENDED",
+                                          "PAUSED",
+                                          "REVIEW"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "endDate",
+                                  "id",
+                                  "resumable",
+                                  "status",
+                                  "title"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "orders": {
+                              "items": {
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "relation": {
+                                    "enum": [
+                                      "CAMPAIGN",
+                                      "PURCHASE"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "CANCELLED",
+                                          "DELIVERED",
+                                          "DRAFT",
+                                          "FULFILLED",
+                                          "PAID",
+                                          "PARTIALLY_REFUNDED",
+                                          "PENDING_PAYMENT",
+                                          "PROCESSING",
+                                          "REFUNDED"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "totalAmount": {
+                                    "description": "Decimal amount in NGN",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "relation",
+                                  "status",
+                                  "totalAmount"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "payouts": {
+                              "items": {
+                                "properties": {
+                                  "amount": {
+                                    "description": "Decimal amount in NGN",
+                                    "type": "string"
+                                  },
+                                  "campaignTitle": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "description": "SENT: already with Paystack, cannot be recalled",
+                                    "enum": [
+                                      "AWAITING_APPROVAL",
+                                      "NOT_SENT",
+                                      "SENT"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "APPROVED",
+                                          "CANCELLED",
+                                          "DRAFT",
+                                          "FAILED",
+                                          "INITIATED",
+                                          "PENDING_APPROVAL",
+                                          "PROCESSING",
+                                          "QUEUED",
+                                          "REVERSED",
+                                          "SUCCEEDED"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "campaignTitle",
+                                  "id",
+                                  "state",
+                                  "status"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "campaigns",
+                            "orders",
+                            "payouts"
+                          ],
+                          "type": "object"
+                        },
+                        "orders": {
+                          "description": "Paid orders with no parcel on its way yet",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "relation": {
+                                "enum": [
+                                  "CAMPAIGN",
+                                  "PURCHASE"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "CANCELLED",
+                                      "DELIVERED",
+                                      "DRAFT",
+                                      "FULFILLED",
+                                      "PAID",
+                                      "PARTIALLY_REFUNDED",
+                                      "PENDING_PAYMENT",
+                                      "PROCESSING",
+                                      "REFUNDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "totalAmount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "relation",
+                              "status",
+                              "totalAmount"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "payouts": {
+                          "items": {
+                            "properties": {
+                              "amount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              },
+                              "campaignTitle": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "description": "SENT: already with Paystack, cannot be recalled",
+                                "enum": [
+                                  "AWAITING_APPROVAL",
+                                  "NOT_SENT",
+                                  "SENT"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "APPROVED",
+                                      "CANCELLED",
+                                      "DRAFT",
+                                      "FAILED",
+                                      "INITIATED",
+                                      "PENDING_APPROVAL",
+                                      "PROCESSING",
+                                      "QUEUED",
+                                      "REVERSED",
+                                      "SUCCEEDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "campaignTitle",
+                              "id",
+                              "state",
+                              "status"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "suspension": {
+                          "allOf": [
+                            {
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "orderPolicy": {
+                                  "allOf": [
+                                    {
+                                      "enum": [
+                                        "DELIVER",
+                                        "FREEZE"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "suspendedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "orderPolicy",
+                                "reason",
+                                "suspendedAt"
+                              ],
+                              "type": "object"
+                            }
+                          ],
+                          "nullable": true
+                        },
+                        "unpaidOrderCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "campaigns",
+                        "demotionBlockers",
+                        "frozen",
+                        "orders",
+                        "payouts",
+                        "suspension",
+                        "unpaidOrderCount"
+                      ],
+                      "type": "object"
+                    },
+                    "resumed": {
+                      "description": "Restarted campaign ids",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "failed",
+                    "overview",
+                    "resumed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid reason or list"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, deleted account or admin account"
+          },
+          "409": {
+            "description": "Not suspended"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Lift a suspension (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/release": {
+      "post": {
+        "operationId": "AdminUserSuspensionController_release",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "campaignIds": {
+                    "description": "Paused campaigns to restart. Needs `campaigns.review`.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "orderIds": {
+                    "description": "Frozen orders to release",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "overview": {
+                      "properties": {
+                        "campaigns": {
+                          "description": "Campaigns in review, active or paused",
+                          "items": {
+                            "properties": {
+                              "endDate": {
+                                "format": "date-time",
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "ACTIVE",
+                                      "DISABLED",
+                                      "DRAFT",
+                                      "ENDED",
+                                      "PAUSED",
+                                      "REVIEW"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "endDate",
+                              "id",
+                              "status",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "demotionBlockers": {
+                          "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "frozen": {
+                          "properties": {
+                            "campaigns": {
+                              "items": {
+                                "properties": {
+                                  "endDate": {
+                                    "format": "date-time",
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "resumable": {
+                                    "description": "False once the end date has passed",
+                                    "type": "boolean"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "ACTIVE",
+                                          "DISABLED",
+                                          "DRAFT",
+                                          "ENDED",
+                                          "PAUSED",
+                                          "REVIEW"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "endDate",
+                                  "id",
+                                  "resumable",
+                                  "status",
+                                  "title"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "orders": {
+                              "items": {
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "relation": {
+                                    "enum": [
+                                      "CAMPAIGN",
+                                      "PURCHASE"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "CANCELLED",
+                                          "DELIVERED",
+                                          "DRAFT",
+                                          "FULFILLED",
+                                          "PAID",
+                                          "PARTIALLY_REFUNDED",
+                                          "PENDING_PAYMENT",
+                                          "PROCESSING",
+                                          "REFUNDED"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "totalAmount": {
+                                    "description": "Decimal amount in NGN",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "relation",
+                                  "status",
+                                  "totalAmount"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "payouts": {
+                              "items": {
+                                "properties": {
+                                  "amount": {
+                                    "description": "Decimal amount in NGN",
+                                    "type": "string"
+                                  },
+                                  "campaignTitle": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "description": "SENT: already with Paystack, cannot be recalled",
+                                    "enum": [
+                                      "AWAITING_APPROVAL",
+                                      "NOT_SENT",
+                                      "SENT"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "allOf": [
+                                      {
+                                        "enum": [
+                                          "APPROVED",
+                                          "CANCELLED",
+                                          "DRAFT",
+                                          "FAILED",
+                                          "INITIATED",
+                                          "PENDING_APPROVAL",
+                                          "PROCESSING",
+                                          "QUEUED",
+                                          "REVERSED",
+                                          "SUCCEEDED"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "campaignTitle",
+                                  "id",
+                                  "state",
+                                  "status"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "campaigns",
+                            "orders",
+                            "payouts"
+                          ],
+                          "type": "object"
+                        },
+                        "orders": {
+                          "description": "Paid orders with no parcel on its way yet",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "relation": {
+                                "enum": [
+                                  "CAMPAIGN",
+                                  "PURCHASE"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "CANCELLED",
+                                      "DELIVERED",
+                                      "DRAFT",
+                                      "FULFILLED",
+                                      "PAID",
+                                      "PARTIALLY_REFUNDED",
+                                      "PENDING_PAYMENT",
+                                      "PROCESSING",
+                                      "REFUNDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "totalAmount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "relation",
+                              "status",
+                              "totalAmount"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "payouts": {
+                          "items": {
+                            "properties": {
+                              "amount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              },
+                              "campaignTitle": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "description": "SENT: already with Paystack, cannot be recalled",
+                                "enum": [
+                                  "AWAITING_APPROVAL",
+                                  "NOT_SENT",
+                                  "SENT"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "APPROVED",
+                                      "CANCELLED",
+                                      "DRAFT",
+                                      "FAILED",
+                                      "INITIATED",
+                                      "PENDING_APPROVAL",
+                                      "PROCESSING",
+                                      "QUEUED",
+                                      "REVERSED",
+                                      "SUCCEEDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "campaignTitle",
+                              "id",
+                              "state",
+                              "status"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "suspension": {
+                          "allOf": [
+                            {
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "orderPolicy": {
+                                  "allOf": [
+                                    {
+                                      "enum": [
+                                        "DELIVER",
+                                        "FREEZE"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "suspendedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "orderPolicy",
+                                "reason",
+                                "suspendedAt"
+                              ],
+                              "type": "object"
+                            }
+                          ],
+                          "nullable": true
+                        },
+                        "unpaidOrderCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "campaigns",
+                        "demotionBlockers",
+                        "frozen",
+                        "orders",
+                        "payouts",
+                        "suspension",
+                        "unpaidOrderCount"
+                      ],
+                      "type": "object"
+                    },
+                    "resumed": {
+                      "description": "Restarted campaign ids",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "failed",
+                    "overview",
+                    "resumed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid list"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, deleted account or admin account"
+          },
+          "409": {
+            "description": "The account is still suspended"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Restart what an earlier suspension left frozen (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/users/{id}/role": {
       "patch": {
         "operationId": "AdminUsersController_updateRole",
@@ -17586,7 +19772,7 @@
               "schema": {
                 "properties": {
                   "reason": {
-                    "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation.",
+                    "description": "Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) and when setting CUSTOMER. The ADMIN role is refused with 400: admins are added by invitation.",
                     "maxLength": 500,
                     "minLength": 10,
                     "type": "string"
@@ -17635,6 +19821,851 @@
           }
         ],
         "summary": "Change a user role (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/suspend": {
+      "post": {
+        "description": "TTW-111: revokes every session, pauses active campaigns, cancels payout run lines that were not sent, blocks approval of manual adjustments and, with FREEZE, holds paid unshipped orders. A transfer already with Paystack is not recalled.",
+        "operationId": "AdminUserSuspensionController_suspend",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "orderPolicy": {
+                    "allOf": [
+                      {
+                        "enum": [
+                          "DELIVER",
+                          "FREEZE"
+                        ],
+                        "type": "string"
+                      }
+                    ],
+                    "description": "What happens to already paid, unshipped orders: DELIVER keeps them going, FREEZE stops preparation and shipping."
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 10,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orderPolicy",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "campaigns": {
+                      "description": "Campaigns in review, active or paused",
+                      "items": {
+                        "properties": {
+                          "endDate": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ACTIVE",
+                                  "DISABLED",
+                                  "DRAFT",
+                                  "ENDED",
+                                  "PAUSED",
+                                  "REVIEW"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "endDate",
+                          "id",
+                          "status",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "demotionBlockers": {
+                      "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "frozen": {
+                      "properties": {
+                        "campaigns": {
+                          "items": {
+                            "properties": {
+                              "endDate": {
+                                "format": "date-time",
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "resumable": {
+                                "description": "False once the end date has passed",
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "ACTIVE",
+                                      "DISABLED",
+                                      "DRAFT",
+                                      "ENDED",
+                                      "PAUSED",
+                                      "REVIEW"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "endDate",
+                              "id",
+                              "resumable",
+                              "status",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "orders": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "relation": {
+                                "enum": [
+                                  "CAMPAIGN",
+                                  "PURCHASE"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "CANCELLED",
+                                      "DELIVERED",
+                                      "DRAFT",
+                                      "FULFILLED",
+                                      "PAID",
+                                      "PARTIALLY_REFUNDED",
+                                      "PENDING_PAYMENT",
+                                      "PROCESSING",
+                                      "REFUNDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "totalAmount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "relation",
+                              "status",
+                              "totalAmount"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "payouts": {
+                          "items": {
+                            "properties": {
+                              "amount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              },
+                              "campaignTitle": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "description": "SENT: already with Paystack, cannot be recalled",
+                                "enum": [
+                                  "AWAITING_APPROVAL",
+                                  "NOT_SENT",
+                                  "SENT"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "APPROVED",
+                                      "CANCELLED",
+                                      "DRAFT",
+                                      "FAILED",
+                                      "INITIATED",
+                                      "PENDING_APPROVAL",
+                                      "PROCESSING",
+                                      "QUEUED",
+                                      "REVERSED",
+                                      "SUCCEEDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "campaignTitle",
+                              "id",
+                              "state",
+                              "status"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "campaigns",
+                        "orders",
+                        "payouts"
+                      ],
+                      "type": "object"
+                    },
+                    "orders": {
+                      "description": "Paid orders with no parcel on its way yet",
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "relation": {
+                            "enum": [
+                              "CAMPAIGN",
+                              "PURCHASE"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "CANCELLED",
+                                  "DELIVERED",
+                                  "DRAFT",
+                                  "FULFILLED",
+                                  "PAID",
+                                  "PARTIALLY_REFUNDED",
+                                  "PENDING_PAYMENT",
+                                  "PROCESSING",
+                                  "REFUNDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "totalAmount": {
+                            "description": "Decimal amount in NGN",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "relation",
+                          "status",
+                          "totalAmount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "payouts": {
+                      "items": {
+                        "properties": {
+                          "amount": {
+                            "description": "Decimal amount in NGN",
+                            "type": "string"
+                          },
+                          "campaignTitle": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "SENT: already with Paystack, cannot be recalled",
+                            "enum": [
+                              "AWAITING_APPROVAL",
+                              "NOT_SENT",
+                              "SENT"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "CANCELLED",
+                                  "DRAFT",
+                                  "FAILED",
+                                  "INITIATED",
+                                  "PENDING_APPROVAL",
+                                  "PROCESSING",
+                                  "QUEUED",
+                                  "REVERSED",
+                                  "SUCCEEDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "campaignTitle",
+                          "id",
+                          "state",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "suspension": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "orderPolicy": {
+                              "allOf": [
+                                {
+                                  "enum": [
+                                    "DELIVER",
+                                    "FREEZE"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "suspendedAt": {
+                              "format": "date-time",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "orderPolicy",
+                            "reason",
+                            "suspendedAt"
+                          ],
+                          "type": "object"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "unpaidOrderCount": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "campaigns",
+                    "demotionBlockers",
+                    "frozen",
+                    "orders",
+                    "payouts",
+                    "suspension",
+                    "unpaidOrderCount"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid reason or order choice"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, deleted account or admin account"
+          },
+          "409": {
+            "description": "Already suspended"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Suspend a customer or organiser (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/suspension": {
+      "get": {
+        "description": "TTW-111: what a suspension would freeze, and what an earlier one froze and has not been restarted.",
+        "operationId": "AdminUserSuspensionController_overview",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "campaigns": {
+                      "description": "Campaigns in review, active or paused",
+                      "items": {
+                        "properties": {
+                          "endDate": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ACTIVE",
+                                  "DISABLED",
+                                  "DRAFT",
+                                  "ENDED",
+                                  "PAUSED",
+                                  "REVIEW"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "endDate",
+                          "id",
+                          "status",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "demotionBlockers": {
+                      "description": "Why an organiser cannot be turned back into a customer (empty when nothing is open)",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "frozen": {
+                      "properties": {
+                        "campaigns": {
+                          "items": {
+                            "properties": {
+                              "endDate": {
+                                "format": "date-time",
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "resumable": {
+                                "description": "False once the end date has passed",
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "ACTIVE",
+                                      "DISABLED",
+                                      "DRAFT",
+                                      "ENDED",
+                                      "PAUSED",
+                                      "REVIEW"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "endDate",
+                              "id",
+                              "resumable",
+                              "status",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "orders": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "relation": {
+                                "enum": [
+                                  "CAMPAIGN",
+                                  "PURCHASE"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "CANCELLED",
+                                      "DELIVERED",
+                                      "DRAFT",
+                                      "FULFILLED",
+                                      "PAID",
+                                      "PARTIALLY_REFUNDED",
+                                      "PENDING_PAYMENT",
+                                      "PROCESSING",
+                                      "REFUNDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "totalAmount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "relation",
+                              "status",
+                              "totalAmount"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "payouts": {
+                          "items": {
+                            "properties": {
+                              "amount": {
+                                "description": "Decimal amount in NGN",
+                                "type": "string"
+                              },
+                              "campaignTitle": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "description": "SENT: already with Paystack, cannot be recalled",
+                                "enum": [
+                                  "AWAITING_APPROVAL",
+                                  "NOT_SENT",
+                                  "SENT"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "allOf": [
+                                  {
+                                    "enum": [
+                                      "APPROVED",
+                                      "CANCELLED",
+                                      "DRAFT",
+                                      "FAILED",
+                                      "INITIATED",
+                                      "PENDING_APPROVAL",
+                                      "PROCESSING",
+                                      "QUEUED",
+                                      "REVERSED",
+                                      "SUCCEEDED"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "campaignTitle",
+                              "id",
+                              "state",
+                              "status"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "campaigns",
+                        "orders",
+                        "payouts"
+                      ],
+                      "type": "object"
+                    },
+                    "orders": {
+                      "description": "Paid orders with no parcel on its way yet",
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "relation": {
+                            "enum": [
+                              "CAMPAIGN",
+                              "PURCHASE"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "CANCELLED",
+                                  "DELIVERED",
+                                  "DRAFT",
+                                  "FULFILLED",
+                                  "PAID",
+                                  "PARTIALLY_REFUNDED",
+                                  "PENDING_PAYMENT",
+                                  "PROCESSING",
+                                  "REFUNDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "totalAmount": {
+                            "description": "Decimal amount in NGN",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "relation",
+                          "status",
+                          "totalAmount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "payouts": {
+                      "items": {
+                        "properties": {
+                          "amount": {
+                            "description": "Decimal amount in NGN",
+                            "type": "string"
+                          },
+                          "campaignTitle": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "description": "SENT: already with Paystack, cannot be recalled",
+                            "enum": [
+                              "AWAITING_APPROVAL",
+                              "NOT_SENT",
+                              "SENT"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "CANCELLED",
+                                  "DRAFT",
+                                  "FAILED",
+                                  "INITIATED",
+                                  "PENDING_APPROVAL",
+                                  "PROCESSING",
+                                  "QUEUED",
+                                  "REVERSED",
+                                  "SUCCEEDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "campaignTitle",
+                          "id",
+                          "state",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "suspension": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "orderPolicy": {
+                              "allOf": [
+                                {
+                                  "enum": [
+                                    "DELIVER",
+                                    "FREEZE"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "suspendedAt": {
+                              "format": "date-time",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "orderPolicy",
+                            "reason",
+                            "suspendedAt"
+                          ],
+                          "type": "object"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "unpaidOrderCount": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "campaigns",
+                    "demotionBlockers",
+                    "frozen",
+                    "orders",
+                    "payouts",
+                    "suspension",
+                    "unpaidOrderCount"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, deleted account or admin account"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Open business and suspension state of an account (admin)",
         "tags": [
           "Admin"
         ]

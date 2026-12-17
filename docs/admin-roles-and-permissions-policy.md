@@ -16,7 +16,7 @@ Status: **Implemented-unverified** (see `docs/00-package-state.md`).
 | `admins.invite`           | Invite admins by email, list and revoke pending invitations                                                                                                                        |
 | `admins.manage`           | Change an admin's role; delete an admin account (TTW-320)                                                                                                                          |
 | `admins.reset_mfa`        | Reset an admin's two-factor authentication                                                                                                                                         |
-| `users.manage`            | Change the role of customers and organisers                                                                                                                                        |
+| `users.manage`            | Change the role of customers and organisers, suspend and reinstate them (TTW-111; restarting a paused campaign also needs `campaigns.review`)                                      |
 | `roles.manage`            | Create, edit and delete custom roles                                                                                                                                               |
 | `orders.view`             | See orders, their shipments and invoices (customer name, e-mail, address, phone, print files). Opening an invoice issues it when none exists yet                                   |
 | `orders.manage`           | Change an order's status, cancel an unpaid order, create a shipment and add shipment events                                                                                        |

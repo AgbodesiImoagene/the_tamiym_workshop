@@ -53,6 +53,19 @@ enum UserStatus {
   DELETED
 }
 
+/// TTW-111: what happens to already paid orders while an account is suspended.
+enum SuspensionOrderPolicy {
+  DELIVER
+  FREEZE
+}
+
+/// TTW-111: kind of record a suspension froze.
+enum SuspensionItemKind {
+  CAMPAIGN
+  PAYOUT
+  ORDER
+}
+
 /// TTW-025 data-subject request kinds.
 enum PrivacyRequestType {
   EXPORT
@@ -582,6 +595,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   orders               Order[]
+  suspensions          AccountSuspension[]
   addresses            Address[]
   campaigns            Campaign[]           @relation("OrganizerCampaigns")
   designs              Design[]
@@ -3099,3 +3113,47 @@ model ReconciliationRepairRequest {
 //     }
 //   }
 // }
+
+/// TTW-111: one suspension of a customer or organiser account. Never deleted.
+model AccountSuspension {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  /// Equals userId while the suspension is open, null once lifted: the unique
+  /// index refuses a second open suspension of the same account.
+  openUserId String? @unique
+
+  reason      String
+  orderPolicy SuspensionOrderPolicy
+
+  suspendedByUserId String
+  suspendedAt       DateTime  @default(now())
+  liftedByUserId    String?
+  liftedAt          DateTime?
+  liftReason        String?
+
+  items AccountSuspensionItem[]
+
+  @@index([userId])
+  @@map("account_suspensions")
+}
+
+/// TTW-111: a campaign, payout or order frozen by a suspension, and whether the admin restarted it.
+model AccountSuspensionItem {
+  id           String             @id @default(cuid())
+  suspensionId String
+  suspension   AccountSuspension  @relation(fields: [suspensionId], references: [id], onDelete: Cascade)
+  kind         SuspensionItemKind
+  targetId     String
+
+  /// Status of the target just before the suspension froze it.
+  previousStatus String
+
+  releasedAt       DateTime?
+  releasedByUserId String?
+
+  @@unique([suspensionId, kind, targetId])
+  @@index([kind, targetId])
+  @@map("account_suspension_items")
+}

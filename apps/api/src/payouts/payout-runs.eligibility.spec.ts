@@ -95,6 +95,7 @@ describe('PayoutRunsService eligibility gates', () => {
       siteSettings: {
         findUnique: jest.fn().mockResolvedValue({ minimumPayoutAmount: 1000 }),
       },
+      accountSuspensionItem: { findMany: jest.fn().mockResolvedValue([]) },
       campaign: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -162,6 +163,7 @@ describe('PayoutRunsService eligibility gates', () => {
       siteSettings: {
         findUnique: jest.fn().mockResolvedValue({ minimumPayoutAmount: 0 }),
       },
+      accountSuspensionItem: { findMany: jest.fn().mockResolvedValue([]) },
       campaign: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -192,6 +194,9 @@ describe('PayoutRunsService eligibility gates', () => {
       },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+            Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+          ),
           payoutRun: {
             create: jest.fn().mockResolvedValue({
               id: 'run-1',
@@ -263,6 +268,9 @@ describe('PayoutRunsService eligibility gates', () => {
       },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+            Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+          ),
           payoutRun: { update: jest.fn() },
           payout: { updateMany: jest.fn() },
         }),
@@ -318,7 +326,7 @@ describe('PayoutRunsService eligibility gates', () => {
   it('executeSinglePayout initiates transfer from snapshot recipient', async () => {
     const payoutUpdate = jest.fn();
     const resolveRecipient = jest.fn();
-    const prisma = {
+    const prisma: Record<string, unknown> = {
       payout: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'pay-1',
@@ -334,7 +342,16 @@ describe('PayoutRunsService eligibility gates', () => {
           idempotencyKey: null,
         }),
         update: payoutUpdate,
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      // TTW-111: the line is claimed under the recipient's lock.
+      $transaction: jest.fn(
+        async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
+          fn(prisma),
+      ),
+      $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+        Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+      ),
       user: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'org-1',

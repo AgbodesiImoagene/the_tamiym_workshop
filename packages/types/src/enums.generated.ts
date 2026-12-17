@@ -27,6 +27,19 @@ export enum UserStatus {
   DELETED = 'DELETED',
 }
 
+// TTW-111: what happens to already paid orders while an account is suspended.
+export enum SuspensionOrderPolicy {
+  DELIVER = 'DELIVER',
+  FREEZE = 'FREEZE',
+}
+
+// TTW-111: kind of record a suspension froze.
+export enum SuspensionItemKind {
+  CAMPAIGN = 'CAMPAIGN',
+  PAYOUT = 'PAYOUT',
+  ORDER = 'ORDER',
+}
+
 // TTW-025 data-subject request kinds.
 export enum PrivacyRequestType {
   EXPORT = 'EXPORT',

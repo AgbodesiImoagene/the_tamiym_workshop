@@ -30,6 +30,8 @@ import { AdminEmailBroadcastService } from './admin-email-broadcast.service';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminInvitationsController } from './admin-invitations.controller';
 import { AdminUsersService } from './admin-users.service';
+import { AdminUserSuspensionController } from './admin-user-suspension.controller';
+import { AdminUserSuspensionService } from './admin-user-suspension.service';
 import { AdminRolesService } from './admin-roles.service';
 import { AdminRolesController } from './admin-roles.controller';
 import { AdminAuditLogsService } from './admin-audit-logs.service';
@@ -75,6 +77,7 @@ import { AdminNotificationDeadLettersController } from './admin-notification-dea
   providers: [
     AdminEmailBroadcastService,
     AdminUsersService,
+    AdminUserSuspensionService,
     AdminRolesService,
     AdminAuditLogsService,
   ],
@@ -101,6 +104,7 @@ import { AdminNotificationDeadLettersController } from './admin-notification-dea
     AdminNotificationDeadLettersController,
     AdminReconciliationController,
     AdminUsersController,
+    AdminUserSuspensionController,
     AdminInvitationsController,
     AdminRolesController,
     AdminAuditLogsController,

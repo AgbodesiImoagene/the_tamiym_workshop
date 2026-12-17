@@ -23,10 +23,13 @@ import { OrganizerApplicationsService } from '../organizer/organizer-application
 import {
   AuditAction,
   AuditSource,
+  OrganizerApplicationStatus,
   TokenType,
   UserRole,
 } from '../generated/prisma/enums';
 import { UserStatus } from '../generated/prisma/client';
+import { lockAccounts } from '../suspensions/account-locks';
+import { organiserDemotionBlockers } from '../suspensions/open-business';
 import { UserAvatarService } from '../users/user-avatar.service';
 import {
   deleteLoginCredentialsTx,
@@ -347,6 +350,17 @@ export class AdminUsersService {
       );
     }
 
+    // TTW-111: taking the organiser role away is as deliberate as granting it.
+    if (
+      target.role === UserRole.ORGANIZER &&
+      newRole === UserRole.CUSTOMER &&
+      (reason?.trim().length ?? 0) < 10
+    ) {
+      throw new BadRequestException(
+        'ORGANIZER→CUSTOMER requires a reason (10–500 characters)',
+      );
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
       if (target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER) {
         await this.organizerApplications.ensureApprovedApplicationForOverride(
@@ -357,6 +371,32 @@ export class AdminUsersService {
             reason: reason ?? '',
           },
         );
+      }
+
+      // TTW-111: an organiser goes back to customer only once nothing is left open, and has to
+      // apply again afterwards.
+      if (target.role === UserRole.ORGANIZER && newRole === UserRole.CUSTOMER) {
+        await lockAccounts(tx, [targetUserId]);
+        const blockers = await organiserDemotionBlockers(tx, targetUserId);
+        if (blockers.length > 0) {
+          throw new ConflictException({
+            message: `This organiser still has open business. ${blockers.join('. ')}.`,
+            code: 'ORGANIZER_HAS_OPEN_BUSINESS',
+            blockers,
+          });
+        }
+        await tx.organizerApplication.updateMany({
+          where: {
+            userId: targetUserId,
+            status: {
+              in: [
+                OrganizerApplicationStatus.APPROVED,
+                OrganizerApplicationStatus.PENDING,
+              ],
+            },
+          },
+          data: { status: OrganizerApplicationStatus.WITHDRAWN },
+        });
       }
 
       const row = await tx.user.update({
@@ -388,6 +428,7 @@ export class AdminUsersService {
       targetId: targetUserId,
       before: { role: target.role },
       after: { role: newRole },
+      metadata: { reason: reason?.trim() || null },
       note:
         target.role === UserRole.CUSTOMER && newRole === UserRole.ORGANIZER
           ? 'Admin CUSTOMER→ORGANIZER override'

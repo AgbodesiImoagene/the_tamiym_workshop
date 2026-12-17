@@ -1,3 +1,4 @@
+import { assertAccountActive } from '../suspensions/account-locks';
 import {
   Injectable,
   NotFoundException,
@@ -1548,6 +1549,8 @@ export class CampaignsService {
     const mode = scheduled ? 'scheduled' : 'live';
 
     const { updated, outboxId } = await this.prisma.$transaction(async (tx) => {
+      // TTW-111: a campaign cannot go live once its organiser is suspended.
+      await assertAccountActive(tx, campaign.organizerId);
       const claimed = await tx.campaign.updateMany({
         where: {
           id,
@@ -1642,6 +1645,8 @@ export class CampaignsService {
     }
 
     const { updated, outboxId } = await this.prisma.$transaction(async (tx) => {
+      // TTW-111: a campaign cannot go live once its organiser is suspended.
+      await assertAccountActive(tx, campaign.organizerId);
       const claimed = await tx.campaign.updateMany({
         where: {
           id,
@@ -1655,6 +1660,11 @@ export class CampaignsService {
           'Campaign could not be resumed (status or revision changed)',
         );
       }
+      // TTW-111: running again, so no suspension holds it any more.
+      await tx.accountSuspensionItem.updateMany({
+        where: { kind: 'CAMPAIGN', targetId: id, releasedAt: null },
+        data: { releasedAt: new Date(), releasedByUserId: actorUserId ?? null },
+      });
       const outboxId = await this.enqueueOrganiserCampaignMail(tx, {
         eventName: OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED,
         dedupeKey: `${OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED}:${id}:rev:${campaign.draftRevision}:pausedAt:${campaign.updatedAt.toISOString()}`,

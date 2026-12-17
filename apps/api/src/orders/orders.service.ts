@@ -1,3 +1,4 @@
+import { assertOrderNotFrozen } from '../suspensions/account-locks';
 import {
   Injectable,
   NotFoundException,
@@ -1513,18 +1514,24 @@ export class OrdersService {
         });
       });
     } else {
-      updated = await this.prisma.order.update({
-        where: { id },
-        data: { status: newStatus },
-        include: {
-          items: {
-            omit: { designSnapshot: true },
-            include: {
-              product: { select: { id: true, name: true } },
-              variant: { select: { id: true, name: true } },
+      updated = await this.prisma.$transaction(async (tx) => {
+        // TTW-111: a frozen order is not prepared.
+        if (newStatus === OrderStatus.PROCESSING) {
+          await assertOrderNotFrozen(tx, id);
+        }
+        return tx.order.update({
+          where: { id },
+          data: { status: newStatus },
+          include: {
+            items: {
+              omit: { designSnapshot: true },
+              include: {
+                product: { select: { id: true, name: true } },
+                variant: { select: { id: true, name: true } },
+              },
             },
           },
-        },
+        });
       });
     }
 
