@@ -2253,6 +2253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One customer or organiser account (admin)
+         * @description TTW-339: profile, record counts, latest organizer application and postal addresses. Never returns a password hash, token, storage key or bank data.
+         */
+        get: operations["AdminUsersController_details"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/mfa/reset": {
         parameters: {
             query?: never;
@@ -3978,6 +3998,84 @@ export interface components {
              */
             status: "PENDING_VERIFICATION" | "REJECTED" | "SUPERSEDED" | "SUSPENDED" | "VERIFIED";
         };
+        AdminUserAddressDto: {
+            addressLine1: string;
+            addressLine2: string | null;
+            city: string;
+            country: string;
+            id: string;
+            isDefault: boolean;
+            landmark: string | null;
+            phone: string | null;
+            postalCode: string | null;
+            recipientName: string | null;
+            state: string;
+        };
+        AdminUserCountsDto: {
+            /** @description Campaigns the account organises */
+            campaigns: number;
+            designs: number;
+            orders: number;
+            /** @description Payouts the account receives */
+            payouts: number;
+        };
+        AdminUserDetailsDto: {
+            /** @description Default address first, then newest */
+            addresses: {
+                addressLine1: string;
+                addressLine2: string | null;
+                city: string;
+                country: string;
+                id: string;
+                isDefault: boolean;
+                landmark: string | null;
+                phone: string | null;
+                postalCode: string | null;
+                recipientName: string | null;
+                state: string;
+            }[];
+            counts: {
+                /** @description Campaigns the account organises */
+                campaigns: number;
+                designs: number;
+                orders: number;
+                /** @description Payouts the account receives */
+                payouts: number;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            /** Format: date-time */
+            emailVerifiedAt: string | null;
+            firstName: string;
+            id: string;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+            lastName: string;
+            organizerApplication: {
+                /** Format: date-time */
+                createdAt: string;
+                customerVisibleReason: string | null;
+                intendedUse: string;
+                organisationName: string;
+                /** Format: date-time */
+                reviewedAt: string | null;
+                status: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
+            } | null;
+            phone: string | null;
+            role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+            status: "ACTIVE" | "DELETED" | "SUSPENDED";
+        };
+        AdminUserOrganizerApplicationDto: {
+            /** Format: date-time */
+            createdAt: string;
+            customerVisibleReason: string | null;
+            intendedUse: string;
+            organisationName: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            status: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
+        };
         ApproveManualAdjustmentDto: {
             /** @description Approver note */
             approvalReason?: string;
@@ -5119,6 +5217,8 @@ export interface components {
             /** @description Option value the upcharge applies to */
             valueId: string;
         };
+        /** @enum {string} */
+        OrganizerApplicationStatus: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
         PrivacyReauthDto: {
             password: string;
         };
@@ -6270,6 +6370,8 @@ export interface components {
         };
         /** @enum {string} */
         UserRole: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+        /** @enum {string} */
+        UserStatus: "ACTIVE" | "DELETED" | "SUSPENDED";
         VerifyEmailDto: {
             /**
              * @description Email verification token
@@ -13554,6 +13656,95 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUsersController_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Default address first, then newest */
+                        addresses: {
+                            addressLine1: string;
+                            addressLine2: string | null;
+                            city: string;
+                            country: string;
+                            id: string;
+                            isDefault: boolean;
+                            landmark: string | null;
+                            phone: string | null;
+                            postalCode: string | null;
+                            recipientName: string | null;
+                            state: string;
+                        }[];
+                        counts: {
+                            /** @description Campaigns the account organises */
+                            campaigns: number;
+                            designs: number;
+                            orders: number;
+                            /** @description Payouts the account receives */
+                            payouts: number;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                        email: string;
+                        /** Format: date-time */
+                        emailVerifiedAt: string | null;
+                        firstName: string;
+                        id: string;
+                        /** Format: date-time */
+                        lastLoginAt: string | null;
+                        lastName: string;
+                        organizerApplication: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            customerVisibleReason: string | null;
+                            intendedUse: string;
+                            organisationName: string;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            status: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
+                        } | null;
+                        phone: string | null;
+                        role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                        status: "ACTIVE" | "DELETED" | "SUSPENDED";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, deleted account or admin account */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

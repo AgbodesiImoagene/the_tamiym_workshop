@@ -204,6 +204,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/users/:id/mfa/reset': 'admins.reset_mfa',
   'PATCH /admin/users/:id/role': 'users.manage',
   'GET /admin/users/page': 'users.view',
+  'GET /admin/users/:id': 'users.view',
   'GET /admin/users/admins': 'admins.view',
   'DELETE /admin/users/admins/:id': 'admins.manage',
   'GET /banks': 'ANY_ADMIN',

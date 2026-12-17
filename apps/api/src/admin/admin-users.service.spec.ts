@@ -803,4 +803,52 @@ describe('AdminUsersService', () => {
       }),
     );
   });
+
+  describe('getUserDetails', () => {
+    const row = {
+      id: 'u1',
+      email: 'ada@example.com',
+      _count: { orders: 1, campaigns: 0, designs: 2, payouts: 0 },
+      organizerApplications: [] as unknown[],
+      addresses: [],
+    };
+
+    it('never reads an admin or a deleted account, and renames the counts', async () => {
+      prisma.user.findFirst.mockResolvedValue(row);
+      await expect(service.getUserDetails('u1')).resolves.toEqual({
+        id: 'u1',
+        email: 'ada@example.com',
+        counts: row._count,
+        organizerApplication: null,
+        addresses: [],
+      });
+      expect(prisma.user.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'u1',
+            role: { not: UserRole.ADMIN },
+            status: { not: UserStatus.DELETED },
+          },
+        }),
+      );
+    });
+
+    it('returns the latest organizer application', async () => {
+      const application = { status: 'PENDING' };
+      prisma.user.findFirst.mockResolvedValue({
+        ...row,
+        organizerApplications: [application],
+      });
+      await expect(service.getUserDetails('u1')).resolves.toMatchObject({
+        organizerApplication: application,
+      });
+    });
+
+    it('answers 404 when there is no such account', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.getUserDetails('nope')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
 });

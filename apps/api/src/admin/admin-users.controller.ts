@@ -32,6 +32,7 @@ import { DeleteAdminUserQueryDto } from './dto/delete-admin-user.dto';
 import { ListAdminUsersQueryDto } from './dto/list-admin-users-query.dto';
 import { ListAdminUsersPageQueryDto } from './dto/list-admin-users-page-query.dto';
 import { ListAdminsPageQueryDto } from './dto/list-admins-page-query.dto';
+import { AdminUserDetailsDto } from './dto/admin-user-details.dto';
 
 @ApiTags('Admin')
 @Controller('admin/users')
@@ -155,6 +156,28 @@ export class AdminUsersController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async listAdmins(@Query() query: ListAdminsPageQueryDto) {
     return this.adminUsers.listAdminsPage(query);
+  }
+
+  // Declared after `page` and `admins`, so `:id` never captures them.
+  @Get(':id')
+  @RequirePermission('users.view')
+  @ApiOperation({
+    summary: 'One customer or organiser account (admin)',
+    description:
+      'TTW-339: profile, record counts, latest organizer application and postal addresses. Never returns a password hash, token, storage key or bank data.',
+  })
+  @ApiParam({ name: 'id', description: 'User id' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, type: AdminUserDetailsDto })
+  @ApiResponse({
+    status: 404,
+    description: 'Unknown id, deleted account or admin account',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async details(@Param('id') id: string): Promise<AdminUserDetailsDto> {
+    return this.adminUsers.getUserDetails(id);
   }
 
   @Patch(':id/role')
