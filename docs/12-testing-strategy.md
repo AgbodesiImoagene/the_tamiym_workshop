@@ -161,7 +161,7 @@ On every PR:
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm test`
-- `pnpm --filter api test:e2e` (GitHub Actions **API Integration** job with Postgres 16 + Redis 7 services; two passes in this job; the open-handle proof runs in its own **API Open Handles** job, in parallel)
+- `pnpm --filter api test:e2e` (GitHub Actions **API Integration** job with Postgres 16 + Redis 7 services; the suite is split in two halves with `jest --shard`, one job per half, each half run twice on its own database; the open-handle proof runs in two **API Open Handles** jobs split the same way, in parallel)
 - `pnpm test:coverage` + coverage ratchet / diff-coverage
 - `pnpm build`
 
