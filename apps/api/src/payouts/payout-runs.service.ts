@@ -1,4 +1,9 @@
 import {
+  assertAccountActive,
+  lockAccounts,
+} from '../suspensions/account-locks';
+import { Prisma } from '../generated/prisma/client';
+import {
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -140,12 +145,27 @@ export class PayoutRunsService {
     const minimumPayoutAmount =
       site?.minimumPayoutAmount != null ? Number(site.minimumPayoutAmount) : 0;
 
+    const owedAfterSuspension = await this.campaignsWithCancelledPayouts();
     const campaigns = await this.prisma.campaign.findMany({
       where: {
-        status: 'ACTIVE',
-        OR: [
-          { payoutProfileId: { not: null } },
-          { organizer: { payoutProfiles: { some: { isDefault: true } } } },
+        AND: [
+          // TTW-111: a run also pays what a suspension cancelled, even if the
+          // campaign has ended or is still paused since.
+          {
+            OR: [
+              { status: 'ACTIVE' },
+              {
+                status: { in: ['PAUSED', 'ENDED'] },
+                id: { in: owedAfterSuspension },
+              },
+            ],
+          },
+          {
+            OR: [
+              { payoutProfileId: { not: null } },
+              { organizer: { payoutProfiles: { some: { isDefault: true } } } },
+            ],
+          },
         ],
       },
       include: {
@@ -217,6 +237,44 @@ export class PayoutRunsService {
       items,
       totalAmount,
     };
+  }
+
+  /**
+   * Campaigns where a suspension cancelled a payout that no later one has replaced: once paid
+   * again, the campaign follows the usual rule. Whether the organiser may be paid at all is
+   * still the eligibility gate's call.
+   */
+  private async campaignsWithCancelledPayouts(): Promise<string[]> {
+    const items = await this.prisma.accountSuspensionItem.findMany({
+      where: { kind: 'PAYOUT' },
+      select: { targetId: true },
+    });
+    if (items.length === 0) return [];
+    const cancelled = await this.prisma.payout.findMany({
+      where: {
+        id: { in: items.map((item) => item.targetId) },
+        status: PayoutStatus.CANCELLED,
+      },
+      select: { campaignId: true, createdAt: true },
+    });
+    if (cancelled.length === 0) return [];
+    const later = await this.prisma.payout.findMany({
+      where: {
+        campaignId: { in: cancelled.map((payout) => payout.campaignId) },
+        isManualAdjustment: false,
+        status: { notIn: [PayoutStatus.CANCELLED, PayoutStatus.FAILED] },
+      },
+      select: { campaignId: true, createdAt: true },
+    });
+    const owed = cancelled.filter(
+      (payout) =>
+        !later.some(
+          (other) =>
+            other.campaignId === payout.campaignId &&
+            other.createdAt > payout.createdAt,
+        ),
+    );
+    return [...new Set(owed.map((payout) => payout.campaignId))];
   }
 
   /**
@@ -304,6 +362,11 @@ export class PayoutRunsService {
     }
 
     const run = await this.prisma.$transaction(async (tx) => {
+      // TTW-111: a suspension cannot commit between the eligibility read and the insert.
+      await lockAccounts(
+        tx,
+        eligibleItems.map((item) => item.organizerId),
+      );
       const runRow = await tx.payoutRun.create({
         data: {
           scheduledFor,
@@ -487,7 +550,13 @@ export class PayoutRunsService {
 
     this.assertAutoExecuteAllowed(run.mode);
 
-    for (const payout of run.payouts) {
+    // TTW-111: lines cancelled by a suspension stay cancelled and do not block the others.
+    const live = run.payouts.filter((p) => p.status !== PayoutStatus.CANCELLED);
+    if (run.payouts.length > 0 && live.length === 0) {
+      throw new BadRequestException('This payout run has nothing left to pay');
+    }
+
+    for (const payout of live) {
       const organiser = await loadPayoutEligibilityOrganiser(
         this.prisma,
         payout.recipientUserId,
@@ -513,20 +582,34 @@ export class PayoutRunsService {
       assertPayoutEligible(eligibility);
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.payoutRun.update({
-        where: { id: runId },
-        data: {
-          status: PayoutRunStatus.APPROVED,
-          approvedByUserId,
-          approvedAt: new Date(),
-        },
-      });
-      await tx.payout.updateMany({
-        where: { payoutRunId: runId },
-        data: { status: PayoutStatus.QUEUED },
-      });
-    });
+    await this.refusingAChangedRun(() =>
+      this.prisma.$transaction(async (tx) => {
+        await lockAccounts(
+          tx,
+          live.map((p) => p.recipientUserId),
+        );
+        await tx.payoutRun.update({
+          where: {
+            id: runId,
+            status: {
+              in: [PayoutRunStatus.DRAFT, PayoutRunStatus.PENDING_APPROVAL],
+            },
+          },
+          data: {
+            status: PayoutRunStatus.APPROVED,
+            approvedByUserId,
+            approvedAt: new Date(),
+          },
+        });
+        await tx.payout.updateMany({
+          where: {
+            payoutRunId: runId,
+            status: { not: PayoutStatus.CANCELLED },
+          },
+          data: { status: PayoutStatus.QUEUED },
+        });
+      }),
+    );
 
     await this.audit.log({
       eventName: 'admin.payout-run.approved',
@@ -569,18 +652,31 @@ export class PayoutRunsService {
         );
         let processed = 0;
 
-        await this.prisma.payoutRun.update({
-          where: { id: runId },
-          data: { status: PayoutRunStatus.EXECUTING },
-        });
+        // TTW-111: a suspension may have closed the run since it was read.
+        await this.refusingAChangedRun(() =>
+          this.prisma.payoutRun.update({
+            where: { id: runId, status: PayoutRunStatus.APPROVED },
+            data: { status: PayoutRunStatus.EXECUTING },
+          }),
+        );
 
         for (const payout of queued) {
           try {
             await this.executeSinglePayout(payout.id);
             processed++;
           } catch (err) {
-            await this.prisma.payout.update({
-              where: { id: payout.id },
+            // TTW-111: a line cancelled in the meantime stays cancelled.
+            await this.prisma.payout.updateMany({
+              where: {
+                id: payout.id,
+                status: {
+                  in: [
+                    PayoutStatus.DRAFT,
+                    PayoutStatus.QUEUED,
+                    PayoutStatus.PROCESSING,
+                  ],
+                },
+              },
               data: {
                 status: PayoutStatus.FAILED,
                 failureReason: err instanceof Error ? err.message : String(err),
@@ -683,17 +779,28 @@ export class PayoutRunsService {
     const amount = Number(payout.amount);
     const currency = payout.currency;
 
-    await this.prisma.payout.update({
-      where: { id: payoutId },
-      data: { status: PayoutStatus.PROCESSING },
+    // TTW-111: claim and reserve together, so a suspension either sees this transfer as sent
+    // or stops it. Paystack is called after the commit, never under the lock.
+    await this.prisma.$transaction(async (tx) => {
+      await assertAccountActive(tx, payout.recipientUserId);
+      const claimed = await tx.payout.updateMany({
+        where: {
+          id: payoutId,
+          status: { in: [PayoutStatus.QUEUED, PayoutStatus.DRAFT] },
+        },
+        data: { status: PayoutStatus.PROCESSING },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Payout is no longer queued');
+      }
+      await this.campaignLedger.createPayoutReserved(
+        payout.campaignId,
+        payoutId,
+        amount,
+        currency,
+        tx,
+      );
     });
-
-    await this.campaignLedger.createPayoutReserved(
-      payout.campaignId,
-      payoutId,
-      amount,
-      currency,
-    );
 
     try {
       const recipientCode = payout.snapshotRecipientCode;
@@ -740,6 +847,13 @@ export class PayoutRunsService {
    */
   async retryPayout(payoutId: string): Promise<{ id: string; status: string }> {
     const retry = await this.prisma.$transaction(async (tx) => {
+      const recipient = await tx.payout.findUnique({
+        where: { id: payoutId },
+        select: { recipientUserId: true },
+      });
+      if (recipient) {
+        await assertAccountActive(tx, recipient.recipientUserId);
+      }
       await tx.$executeRaw`
         SELECT id FROM "payouts" WHERE id = ${payoutId} FOR UPDATE
       `;
@@ -825,6 +939,23 @@ export class PayoutRunsService {
       where: { id: retry.id },
     });
     return { id: retry.id, status: updated?.status ?? PayoutStatus.QUEUED };
+  }
+
+  /** A conditional run update that matched nothing is a refusal, not a server error. */
+  private async refusingAChangedRun<T>(change: () => Promise<T>): Promise<T> {
+    try {
+      return await change();
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new BadRequestException(
+          'This payout run changed in the meantime. Reload it and try again.',
+        );
+      }
+      throw error;
+    }
   }
 
   private async markRunCompletedIfAllTerminal(runId: string): Promise<void> {

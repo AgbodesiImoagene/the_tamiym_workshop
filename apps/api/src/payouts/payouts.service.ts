@@ -56,6 +56,9 @@ import {
   snapshotFromResult,
   toEligibilityProfile,
 } from './payout-eligibility.helpers';
+import { assertAccountActive } from '../suspensions/account-locks';
+
+const MANUAL_CLAIM_TIMEOUT_MS = 5 * 60_000;
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -319,38 +322,41 @@ export class PayoutsService {
                 });
         }
 
-        // Create the payout row in PROCESSING so it is visible before hitting Paystack.
-        const payout = await this.prisma.payout.create({
-          data: {
+        // Create the payout row in PROCESSING so it is visible before hitting Paystack, and
+        // reserve the balance immediately so a concurrent payout cannot double-spend it.
+        // TTW-111: both under the recipient's lock, so a suspension sees this transfer or stops it.
+        const payout = await this.prisma.$transaction(async (tx) => {
+          await assertAccountActive(tx, campaign.organizerId);
+          const row = await tx.payout.create({
+            data: {
+              campaignId,
+              recipientUserId: campaign.organizerId,
+              provider: PaymentProvider.PAYSTACK,
+              status: PayoutStatus.PROCESSING,
+              currency,
+              amount,
+              snapshotBankCode: profile.bankCode,
+              snapshotAccountName: profile.accountName,
+              snapshotAccountMask: maskAccountNumber(profile.accountNumber),
+              snapshotRecipientCode,
+              snapshotProfileId: profile.id,
+              snapshotDestinationVersion: profile.destinationVersion,
+              policyVersion: PAYOUT_ELIGIBILITY_POLICY_VERSION,
+              eligibilitySnapshot: snapshotFromResult(
+                eligibility,
+                campaign.organizerId,
+              ),
+            },
+          });
+          await this.campaignLedger.createPayoutReserved(
             campaignId,
-            recipientUserId: campaign.organizerId,
-            provider: PaymentProvider.PAYSTACK,
-            status: PayoutStatus.PROCESSING,
-            currency,
+            row.id,
             amount,
-            snapshotBankCode: profile.bankCode,
-            snapshotAccountName: profile.accountName,
-            snapshotAccountMask: maskAccountNumber(profile.accountNumber),
-            snapshotRecipientCode,
-            snapshotProfileId: profile.id,
-            snapshotDestinationVersion: profile.destinationVersion,
-            policyVersion: PAYOUT_ELIGIBILITY_POLICY_VERSION,
-            eligibilitySnapshot: snapshotFromResult(
-              eligibility,
-              campaign.organizerId,
-            ),
-          },
+            currency,
+            tx,
+          );
+          return row;
         });
-
-        // Reserve the balance immediately — eligible balance must be reduced
-        // before the external transfer is initiated, so a concurrent payout
-        // cannot double-spend the same balance.
-        await this.campaignLedger.createPayoutReserved(
-          campaignId,
-          payout.id,
-          amount,
-          currency,
-        );
 
         try {
           const idempotencyKey = `payout-${payout.id}`;
@@ -772,7 +778,9 @@ export class PayoutsService {
     if (!payout.isManualAdjustment) {
       throw new BadRequestException('Not a manual adjustment payout');
     }
-    if (payout.status !== PayoutStatus.PENDING_APPROVAL) {
+    const abandoned =
+      payout.status === PayoutStatus.PROCESSING && !payout.providerRef;
+    if (payout.status !== PayoutStatus.PENDING_APPROVAL && !abandoned) {
       throw new BadRequestException(`Payout status is ${payout.status}`);
     }
     if (payout.requestedByUserId === approvedByUserId) {
@@ -791,19 +799,34 @@ export class PayoutsService {
     const amount = Number(payout.amount);
     const currency = payout.currency;
 
-    // Resolve recipient and call Paystack BEFORE writing to the ledger.
-    // If the transfer fails we must NOT debit the ledger — the payout remains
-    // PENDING_APPROVAL so an admin can investigate and retry.
-    const recipientCode = await this.resolveRecipient(profile.id);
-    // Stable key: no Date.now() so Paystack can deduplicate on retry.
-    const idempotencyKey = `manual-${payoutId}`;
-    const result = await this.initiateTransfer(
-      recipientCode,
-      amount,
-      currency,
-      `Manual adjustment ${payout.campaignId}`,
-      idempotencyKey,
-    );
+    // TTW-111: claim the adjustment under the recipient's lock before any money moves. A claim
+    // left behind by a crash (no provider reference) can be taken again after a few minutes;
+    // the stable idempotency key stops Paystack sending it twice.
+    await this.claimManualAdjustment(payout.id, payout.recipientUserId);
+
+    // Call Paystack BEFORE writing to the ledger. If the transfer fails we must NOT debit
+    // the ledger — the payout goes back to PENDING_APPROVAL so an admin can retry.
+    let recipientCode: string;
+    let result: Awaited<ReturnType<PayoutsService['initiateTransfer']>>;
+    let idempotencyKey: string;
+    try {
+      recipientCode = await this.resolveRecipient(profile.id);
+      // Stable key: no Date.now() so Paystack can deduplicate on retry.
+      idempotencyKey = `manual-${payoutId}`;
+      result = await this.initiateTransfer(
+        recipientCode,
+        amount,
+        currency,
+        `Manual adjustment ${payout.campaignId}`,
+        idempotencyKey,
+      );
+    } catch (error) {
+      await this.prisma.payout.updateMany({
+        where: { id: payoutId, status: PayoutStatus.PROCESSING },
+        data: { status: PayoutStatus.PENDING_APPROVAL },
+      });
+      throw error;
+    }
 
     // Transfer succeeded — atomically debit ledger and mark payout INITIATED.
     await this.prisma.$transaction(async (tx) => {
@@ -845,5 +868,34 @@ export class PayoutsService {
       status: PayoutStatus.INITIATED,
       providerRef: result.reference,
     };
+  }
+
+  private async claimManualAdjustment(
+    payoutId: string,
+    recipientUserId: string,
+  ): Promise<void> {
+    const abandonedBefore = new Date(Date.now() - MANUAL_CLAIM_TIMEOUT_MS);
+    await this.prisma.$transaction(async (tx) => {
+      await assertAccountActive(tx, recipientUserId);
+      const claimed = await tx.payout.updateMany({
+        where: {
+          id: payoutId,
+          OR: [
+            { status: PayoutStatus.PENDING_APPROVAL },
+            {
+              status: PayoutStatus.PROCESSING,
+              providerRef: null,
+              updatedAt: { lt: abandonedBefore },
+            },
+          ],
+        },
+        data: { status: PayoutStatus.PROCESSING },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException(
+          'This adjustment is already being processed',
+        );
+      }
+    });
   }
 }

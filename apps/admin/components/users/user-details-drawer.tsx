@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountAccess } from '@/components/users/account-access';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
 import { DetailItem, DetailList, TeamDetailDrawer } from '@/components/team/team-detail-drawer';
@@ -17,6 +18,8 @@ interface UserDetailsDrawerProps {
   onClose: () => void;
   /** The signed-in admin holds `users.manage`. */
   canManage: boolean;
+  /** The row action that opened the drawer. */
+  startWith: 'suspend' | 'reinstate' | null;
   busy: boolean;
   onMakeOrganizer: (id: string, reason: string) => void;
   /** Outcome of a promotion made for this account. */
@@ -24,12 +27,13 @@ interface UserDetailsDrawerProps {
   message: string | null;
 }
 
-/** TTW-339: the account drawer of the Users page. Suspend and delete arrive with later tickets. */
+/** TTW-339: the account drawer of the Users page. Delete arrives with a later ticket. */
 export function UserDetailsDrawer({
   user,
   open,
   onClose,
   canManage,
+  startWith,
   busy,
   onMakeOrganizer,
   error,
@@ -59,7 +63,11 @@ export function UserDetailsDrawer({
       returnFocusId={userId}
       error={error}
       actions={
-        details && canManage && details.role === UserRole.CUSTOMER && !message ? (
+        details &&
+        canManage &&
+        details.status === 'ACTIVE' &&
+        details.role === UserRole.CUSTOMER &&
+        !message ? (
           <MakeOrganizer
             key={`${details.id}-${open}`}
             user={details}
@@ -75,7 +83,16 @@ export function UserDetailsDrawer({
         </p>
       ) : null}
       {details ? (
-        <Details details={details} />
+        <>
+          <Details details={details} />
+          {canManage ? (
+            <AccountAccess
+              key={`${details.id}-${open}-${startWith}`}
+              details={details}
+              startWith={startWith}
+            />
+          ) : null}
+        </>
       ) : query.isError ? (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-destructive">

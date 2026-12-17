@@ -105,6 +105,13 @@ describe('CampaignsService', () => {
     mockPrisma.$transaction = jest.fn(
       async (fn: (tx: unknown) => Promise<unknown>) => fn(mockPrisma),
     );
+    // TTW-111: the organiser row is locked and must be ACTIVE.
+    mockPrisma.$queryRaw = jest.fn((_sql: unknown, ids: { values: string[] }) =>
+      Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+    );
+    mockPrisma.accountSuspensionItem = {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
     mockPrisma.campaign = {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),

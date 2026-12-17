@@ -1,3 +1,4 @@
+import { assertOrderNotFrozen } from '../suspensions/account-locks';
 import {
   BadRequestException,
   ConflictException,
@@ -105,6 +106,8 @@ export class ShipmentsService {
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
+        // TTW-111: nothing new ships for a frozen order.
+        await assertOrderNotFrozen(tx, orderId);
         const shipment = await tx.shipment.create({
           data: {
             orderId,
@@ -361,6 +364,10 @@ export class ShipmentsService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
+        // TTW-111: a parcel already on its way keeps being tracked; one still here does not leave.
+        if (!existing.dispatchedAt && nextStatus !== ShipmentStatus.CANCELLED) {
+          await assertOrderNotFrozen(tx, existing.orderId);
+        }
         await tx.shipmentEvent.create({
           data: {
             shipmentId,

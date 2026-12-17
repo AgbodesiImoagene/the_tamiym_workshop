@@ -146,6 +146,8 @@ const IDS = {
     checkoutNote: 'e2e-user-checkout-note',
     designOrder: 'e2e-user-design-order',
     orderCancel: 'e2e-user-order-cancel',
+    // TTW-111: really suspended and reinstated by the admin journey; no other spec signs in as it.
+    suspendable: 'e2e-user-suspendable',
   },
   address: 'e2e-address-customer-main',
   addressUndeliverable: 'e2e-address-customer-undeliverable',
@@ -618,6 +620,17 @@ async function main() {
           firstName: 'Lola',
           lastName: 'Undeliverable',
           phone: '+2348000000009',
+          emailVerifiedAt: daysAgo(10),
+        },
+        {
+          id: IDS.users.suspendable,
+          email: 'suspendable.e2e@tamiym.test',
+          passwordHash: hashedPassword,
+          role: UserRole.CUSTOMER,
+          status: UserStatus.ACTIVE,
+          firstName: 'Sade',
+          lastName: 'Suspendable',
+          phone: '+2348000000020',
           emailVerifiedAt: daysAgo(10),
         },
         ...CHECKOUT_CUSTOMERS.map(([key, emailName, phone]) => ({

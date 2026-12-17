@@ -13,6 +13,7 @@ import {
   OrderStatus,
   PaymentStatus,
   PaymentProvider,
+  UserStatus,
 } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import { DEFAULT_CURRENCY } from '../constants';
@@ -194,7 +195,10 @@ export class PaymentsService {
       async () => {
         const order = await this.prisma.order.findUnique({
           where: { id: orderId },
-          include: { user: { select: { email: true } } },
+          include: {
+            user: { select: { email: true } },
+            campaign: { select: { organizer: { select: { status: true } } } },
+          },
         });
         if (!order || order.userId !== userId) {
           throw new NotFoundException('Order not found');
@@ -217,6 +221,14 @@ export class PaymentsService {
                   message: 'Order payment window has expired',
                 },
           );
+        }
+        // TTW-111: no new charge for the campaign of a suspended organiser. A charge already at
+        // Paystack still settles, and the order then follows the suspension's order choice.
+        if (order.campaign?.organizer.status === UserStatus.SUSPENDED) {
+          throw new BadRequestException({
+            code: 'ORDER_CAMPAIGN_UNAVAILABLE',
+            message: 'This campaign is not accepting payments',
+          });
         }
         const amountKobo = Math.round(Number(order.totalAmount) * 100);
         if (amountKobo <= 0) {

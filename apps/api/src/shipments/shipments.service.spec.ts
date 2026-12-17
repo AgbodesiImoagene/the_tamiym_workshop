@@ -60,6 +60,8 @@ describe('ShipmentsService', () => {
       updateMany: jest.Mock;
     };
     shipmentEvent: { create: jest.Mock; findFirst: jest.Mock };
+    accountSuspension: { findFirst: jest.Mock };
+    accountSuspensionItem: { findFirst: jest.Mock };
     notificationOutbox: { create: jest.Mock; createMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -70,6 +72,9 @@ describe('ShipmentsService', () => {
   beforeEach(async () => {
     prisma = {
       order: { findUnique: jest.fn(), updateMany: jest.fn() },
+      // TTW-111: no suspension freezes these orders.
+      accountSuspension: { findFirst: jest.fn().mockResolvedValue(null) },
+      accountSuspensionItem: { findFirst: jest.fn().mockResolvedValue(null) },
       shipment: {
         create: jest.fn(),
         findUnique: jest.fn(),

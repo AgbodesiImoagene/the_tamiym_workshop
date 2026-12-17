@@ -32,6 +32,9 @@ describe('AdminUsersService', () => {
     payout: { count: jest.Mock };
     design: { count: jest.Mock };
     $executeRaw: jest.Mock;
+    $queryRaw: jest.Mock;
+    campaignBalanceLedgerEntry: { groupBy: jest.Mock };
+    organizerApplication: { updateMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let avatars: { purgeObject: jest.Mock };
@@ -60,6 +63,12 @@ describe('AdminUsersService', () => {
       payout: { count: jest.fn().mockResolvedValue(0) },
       design: { count: jest.fn().mockResolvedValue(0) },
       $executeRaw: jest.fn().mockResolvedValue(undefined),
+      // TTW-111: an organiser going back to customer is locked and has nothing open.
+      $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+        Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+      ),
+      campaignBalanceLedgerEntry: { groupBy: jest.fn().mockResolvedValue([]) },
+      organizerApplication: { updateMany: jest.fn().mockResolvedValue({}) },
       $transaction: jest.fn((fn: (tx: typeof prisma) => Promise<unknown>) =>
         fn(prisma),
       ),
@@ -473,6 +482,7 @@ describe('AdminUsersService', () => {
       UserRole.ADMIN,
       'u2',
       UserRole.CUSTOMER,
+      'No longer runs any fundraiser',
     );
 
     expect(result.role).toBe(UserRole.CUSTOMER);

@@ -15,11 +15,14 @@ export class UpdateAdminUserRoleDto {
 
   @ApiPropertyOptional({
     description:
-      'Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation.',
+      'Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) and when setting CUSTOMER. The ADMIN role is refused with 400: admins are added by invitation.',
     minLength: 10,
     maxLength: 500,
   })
-  @ValidateIf((o: UpdateAdminUserRoleDto) => o.role === UserRole.ORGANIZER)
+  @ValidateIf(
+    (o: UpdateAdminUserRoleDto) =>
+      o.role === UserRole.ORGANIZER || o.role === UserRole.CUSTOMER,
+  )
   @IsString()
   @MinLength(10)
   @MaxLength(500)

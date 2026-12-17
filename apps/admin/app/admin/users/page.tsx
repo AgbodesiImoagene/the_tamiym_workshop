@@ -54,6 +54,7 @@ function AdminUsersPageContent() {
   // The account stays while the drawer closes, so it does not empty during the animation.
   const [detailUser, setDetailUser] = useState<AdminDirectoryUser | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerStart, setDrawerStart] = useState<'suspend' | 'reinstate' | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', 'page', page, appliedQuery, roleFilter, statusFilter],
@@ -119,10 +120,11 @@ function AdminUsersPageContent() {
     setPromotingId(user.id);
   }
 
-  function openDetails(user: AdminDirectoryUser) {
+  function openDetails(user: AdminDirectoryUser, startWith: 'suspend' | 'reinstate' | null = null) {
     // Resetting a promotion in progress would re-enable its buttons and lose its outcome.
     if (!promoteMutation.isPending) promoteMutation.reset();
     setDetailUser(user);
+    setDrawerStart(startWith);
     setDrawerOpen(true);
   }
 
@@ -314,6 +316,7 @@ function AdminUsersPageContent() {
                                   View
                                 </Button>
                                 {u.role !== UserRole.CUSTOMER ||
+                                u.status !== 'ACTIVE' ||
                                 !permissions.can('users.manage') ? null : promoting ? (
                                   <>
                                     <Button
@@ -350,6 +353,23 @@ function AdminUsersPageContent() {
                                     Make organizer
                                   </Button>
                                 )}
+                                {permissions.can('users.manage') && !promoting ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="rounded-lg"
+                                    aria-label={`${u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'} ${u.email}`}
+                                    onClick={() =>
+                                      openDetails(
+                                        u,
+                                        u.status === 'SUSPENDED' ? 'reinstate' : 'suspend'
+                                      )
+                                    }
+                                  >
+                                    {u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'}
+                                  </Button>
+                                ) : null}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -391,6 +411,7 @@ function AdminUsersPageContent() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         canManage={permissions.can('users.manage')}
+        startWith={drawerStart}
         busy={promoteMutation.isPending}
         onMakeOrganizer={(id, why) => promoteMutation.mutate({ id, why })}
         error={isForDrawer && promoteMutation.isError ? error : null}

@@ -116,21 +116,22 @@ test.describe('Admin user details @comprehensive @admin', () => {
     ]) {
       await expect(drawer.getByText(label, { exact: true })).toBeVisible();
     }
-    await expect(drawer.getByRole('button', { name: /Delete|Suspend/ })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: /Delete/ })).toHaveCount(0);
 
     await adminPage.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(viewButton(adminPage, e2eUsers.customer.email)).toBeFocused();
   });
 
-  test('the Actions column has View for everyone and no Delete or Suspend', async ({
-    adminPage,
-  }) => {
+  test('the Actions column has View and Suspend, and no Delete', async ({ adminPage }) => {
     await openCustomer(adminPage);
     await expect(adminPage.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
     const row = rowOf(adminPage, e2eUsers.customer.email);
     await expect(row.getByRole('button', { name: 'Make organizer' })).toBeVisible();
-    await expect(row.getByRole('button', { name: /Delete|Suspend/ })).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: `Suspend ${e2eUsers.customer.email}` })
+    ).toBeVisible();
+    await expect(row.getByRole('button', { name: /Delete/ })).toHaveCount(0);
 
     await viewButton(adminPage, e2eUsers.customer.email).click();
     await expect(drawerOf(adminPage)).toContainText(e2eUsers.customer.email);
@@ -296,5 +297,72 @@ test.describe('Admin user details @comprehensive @admin', () => {
     await expect(drawer.getByText('Addresses', { exact: true })).toHaveCount(0);
     assertClean();
     await context.close();
+  });
+});
+
+/**
+ * TTW-111: suspend and reinstate. Only the real journey changes an account, on a customer that no
+ * other spec signs in as.
+ */
+test.describe('Admin account suspension @comprehensive @admin', () => {
+  const target = 'suspendable.e2e@tamiym.test';
+  const reason = 'Checked by the suspension journey.';
+
+  test('an admin suspends an account from its row, then reinstates it', async ({ adminPage }) => {
+    await adminPage.goto('/admin/users');
+    await search(adminPage, target);
+    const row = adminPage.getByRole('row').filter({ hasText: target });
+    const drawer = adminPage.getByRole('dialog');
+    const suspendRow = row.getByRole('button', { name: `Suspend ${target}` });
+    const reinstateRow = row.getByRole('button', { name: `Reinstate ${target}` });
+
+    await expect(suspendRow.or(reinstateRow)).toBeVisible();
+    // A retry may find the account left suspended by the attempt before.
+    if (await reinstateRow.isVisible()) {
+      await reinstateRow.click();
+      await drawer.getByLabel('Reason for reinstating this account').fill(reason);
+      await drawer.getByRole('button', { name: 'Confirm reinstatement' }).click();
+      await expect(drawer.getByText('The suspension is lifted.')).toBeVisible();
+      await adminPage.keyboard.press('Escape');
+    }
+
+    await suspendRow.click();
+    const confirm = drawer.getByRole('button', { name: 'Confirm suspension' });
+    await expect(confirm).toBeDisabled();
+    await drawer.getByLabel('Reason for suspending this account').fill(reason);
+    await expect(confirm).toBeDisabled();
+    await drawer.getByLabel('Freeze them: no preparation, no shipping').check();
+    await confirm.click();
+    await expect(drawer.getByText('The account is suspended.')).toBeVisible();
+    await expect(drawer).toContainText(`Reason: ${reason}`);
+    await adminPage.keyboard.press('Escape');
+    await expect(row.getByText('SUSPENDED', { exact: true })).toBeVisible();
+
+    await reinstateRow.click();
+    await drawer.getByLabel('Reason for reinstating this account').fill(reason);
+    await drawer.getByRole('button', { name: 'Confirm reinstatement' }).click();
+    await expect(drawer.getByText('The suspension is lifted.')).toBeVisible();
+    await adminPage.keyboard.press('Escape');
+    await expect(row.getByText('ACTIVE', { exact: true })).toBeVisible();
+  });
+
+  test('an organizer with open business cannot become a customer; Cancel changes nothing', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/users');
+    await search(adminPage, e2eUsers.organiser.email);
+    await adminPage
+      .getByRole('button', { name: `View details for ${e2eUsers.organiser.email}` })
+      .click();
+    const drawer = adminPage.getByRole('dialog');
+    await drawer.getByRole('button', { name: 'Make customer' }).click();
+    await expect(drawer.getByText('This organizer cannot become a customer yet:')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer.getByRole('button', { name: 'Make customer' })).toBeVisible();
+
+    await drawer.getByRole('button', { name: 'Suspend account' }).click();
+    await expect(drawer.getByText(/active campaigns? will be paused/)).toBeVisible();
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer.getByRole('button', { name: 'Suspend account' })).toBeVisible();
   });
 });

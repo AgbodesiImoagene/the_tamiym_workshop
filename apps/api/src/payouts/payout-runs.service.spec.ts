@@ -20,6 +20,10 @@ describe('PayoutRunsService.retryPayout', () => {
 
   const tx = {
     $executeRaw: jest.fn().mockResolvedValue(0),
+    // TTW-111: the recipient row is locked and is ACTIVE.
+    $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+      Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+    ),
     payout: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -277,6 +281,9 @@ describe('PayoutRunsService.createPayoutRun AUTO_EXECUTE gate', () => {
 describe('PayoutRunsService.approvePayoutRun: creator cannot approve (TTW-322 Q1)', () => {
   async function build(requestedByUserId: string | null) {
     const tx = {
+      $queryRaw: jest.fn((_sql: unknown, ids: { values: string[] }) =>
+        Promise.resolve(ids.values.map((id) => ({ id, status: 'ACTIVE' }))),
+      ),
       payoutRun: { update: jest.fn() },
       payout: { updateMany: jest.fn() },
     };

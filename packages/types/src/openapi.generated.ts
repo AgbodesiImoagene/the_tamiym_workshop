@@ -2290,6 +2290,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a suspension (admin)
+         * @description TTW-111: the account can sign in again. Only the listed campaigns and orders restart; campaigns go through the usual resume checks and need `campaigns.review`.
+         */
+        post: operations["AdminUserSuspensionController_reinstate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart what an earlier suspension left frozen (admin) */
+        post: operations["AdminUserSuspensionController_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/role": {
         parameters: {
             query?: never;
@@ -2305,6 +2342,46 @@ export interface paths {
         head?: never;
         /** Change a user role (admin) */
         patch: operations["AdminUsersController_updateRole"];
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a customer or organiser (admin)
+         * @description TTW-111: revokes every session, pauses active campaigns, cancels payout run lines that were not sent, blocks approval of manual adjustments and, with FREEZE, holds paid unshipped orders. A transfer already with Paystack is not recalled.
+         */
+        post: operations["AdminUserSuspensionController_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open business and suspension state of an account (admin)
+         * @description TTW-111: what a suspension would freeze, and what an earlier one froze and has not been restarted.
+         */
+        get: operations["AdminUserSuspensionController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/auth/admin/accept-invitation": {
@@ -4173,6 +4250,8 @@ export interface components {
             }[];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        CampaignStatus: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
         ChangePasswordDto: {
             /** @description Current password */
             currentPassword: string;
@@ -5109,6 +5188,46 @@ export interface components {
             /** @example user@example.com */
             email: string;
         };
+        FrozenCampaignDto: {
+            /** Format: date-time */
+            endDate: string | null;
+            id: string;
+            /** @description False once the end date has passed */
+            resumable: boolean;
+            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+            title: string;
+        };
+        FrozenRecordsDto: {
+            campaigns: {
+                /** Format: date-time */
+                endDate: string | null;
+                id: string;
+                /** @description False once the end date has passed */
+                resumable: boolean;
+                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                title: string;
+            }[];
+            orders: {
+                id: string;
+                /** @enum {string} */
+                relation: "CAMPAIGN" | "PURCHASE";
+                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                /** @description Decimal amount in NGN */
+                totalAmount: string;
+            }[];
+            payouts: {
+                /** @description Decimal amount in NGN */
+                amount: string;
+                campaignTitle: string;
+                id: string;
+                /**
+                 * @description SENT: already with Paystack, cannot be recalled
+                 * @enum {string}
+                 */
+                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+            }[];
+        };
         GeoLgaResponseDto: {
             /**
              * @description True when an active shipping zone with an active rate delivers to this LGA, or to its whole state (TTW-301).
@@ -5218,7 +5337,11 @@ export interface components {
             valueId: string;
         };
         /** @enum {string} */
+        OrderStatus: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+        /** @enum {string} */
         OrganizerApplicationStatus: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
+        /** @enum {string} */
+        PayoutStatus: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
         PrivacyReauthDto: {
             password: string;
         };
@@ -5679,6 +5802,13 @@ export interface components {
             /** @example +2348012345678 */
             phone?: string;
         };
+        ReinstateUserDto: {
+            /** @description Paused campaigns to restart. Needs `campaigns.review`. */
+            campaignIds?: string[];
+            /** @description Frozen orders to release */
+            orderIds?: string[];
+            reason: string;
+        };
         RejectCampaignDto: {
             /**
              * @description Internal admin notes (not shown to organiser)
@@ -5695,6 +5825,96 @@ export interface components {
             /** @description Customer-safe rejection reason (no internal notes) */
             customerVisibleReason: string;
             internalNotes?: string;
+        };
+        ReleaseFailureDto: {
+            id: string;
+            message: string;
+        };
+        ReleaseFrozenDto: {
+            /** @description Paused campaigns to restart. Needs `campaigns.review`. */
+            campaignIds?: string[];
+            /** @description Frozen orders to release */
+            orderIds?: string[];
+        };
+        ReleaseResultDto: {
+            failed: {
+                id: string;
+                message: string;
+            }[];
+            overview: {
+                /** @description Campaigns in review, active or paused */
+                campaigns: {
+                    /** Format: date-time */
+                    endDate: string | null;
+                    id: string;
+                    status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                    title: string;
+                }[];
+                /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+                demotionBlockers: string[];
+                frozen: {
+                    campaigns: {
+                        /** Format: date-time */
+                        endDate: string | null;
+                        id: string;
+                        /** @description False once the end date has passed */
+                        resumable: boolean;
+                        status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                        title: string;
+                    }[];
+                    orders: {
+                        id: string;
+                        /** @enum {string} */
+                        relation: "CAMPAIGN" | "PURCHASE";
+                        status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                        /** @description Decimal amount in NGN */
+                        totalAmount: string;
+                    }[];
+                    payouts: {
+                        /** @description Decimal amount in NGN */
+                        amount: string;
+                        campaignTitle: string;
+                        id: string;
+                        /**
+                         * @description SENT: already with Paystack, cannot be recalled
+                         * @enum {string}
+                         */
+                        state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                        status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                    }[];
+                };
+                /** @description Paid orders with no parcel on its way yet */
+                orders: {
+                    id: string;
+                    /** @enum {string} */
+                    relation: "CAMPAIGN" | "PURCHASE";
+                    status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                    /** @description Decimal amount in NGN */
+                    totalAmount: string;
+                }[];
+                payouts: {
+                    /** @description Decimal amount in NGN */
+                    amount: string;
+                    campaignTitle: string;
+                    id: string;
+                    /**
+                     * @description SENT: already with Paystack, cannot be recalled
+                     * @enum {string}
+                     */
+                    state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                    status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                }[];
+                suspension: {
+                    id: string;
+                    orderPolicy: "DELIVER" | "FREEZE";
+                    reason: string;
+                    /** Format: date-time */
+                    suspendedAt: string;
+                } | null;
+                unpaidOrderCount: number;
+            };
+            /** @description Restarted campaign ids */
+            resumed: string[];
         };
         RemoveCampaignOfferDto: {
             /**
@@ -5789,6 +6009,119 @@ export interface components {
             /** @example organiser-terms/v1-interim-2026-08-21 */
             termsVersion: string;
         };
+        SuspendUserDto: {
+            /** @description What happens to already paid, unshipped orders: DELIVER keeps them going, FREEZE stops preparation and shipping. */
+            orderPolicy: "DELIVER" | "FREEZE";
+            reason: string;
+        };
+        SuspensionCampaignDto: {
+            /** Format: date-time */
+            endDate: string | null;
+            id: string;
+            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+            title: string;
+        };
+        SuspensionOrderDto: {
+            id: string;
+            /** @enum {string} */
+            relation: "CAMPAIGN" | "PURCHASE";
+            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+            /** @description Decimal amount in NGN */
+            totalAmount: string;
+        };
+        /** @enum {string} */
+        SuspensionOrderPolicy: "DELIVER" | "FREEZE";
+        SuspensionOverviewDto: {
+            /** @description Campaigns in review, active or paused */
+            campaigns: {
+                /** Format: date-time */
+                endDate: string | null;
+                id: string;
+                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                title: string;
+            }[];
+            /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+            demotionBlockers: string[];
+            frozen: {
+                campaigns: {
+                    /** Format: date-time */
+                    endDate: string | null;
+                    id: string;
+                    /** @description False once the end date has passed */
+                    resumable: boolean;
+                    status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                    title: string;
+                }[];
+                orders: {
+                    id: string;
+                    /** @enum {string} */
+                    relation: "CAMPAIGN" | "PURCHASE";
+                    status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                    /** @description Decimal amount in NGN */
+                    totalAmount: string;
+                }[];
+                payouts: {
+                    /** @description Decimal amount in NGN */
+                    amount: string;
+                    campaignTitle: string;
+                    id: string;
+                    /**
+                     * @description SENT: already with Paystack, cannot be recalled
+                     * @enum {string}
+                     */
+                    state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                    status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                }[];
+            };
+            /** @description Paid orders with no parcel on its way yet */
+            orders: {
+                id: string;
+                /** @enum {string} */
+                relation: "CAMPAIGN" | "PURCHASE";
+                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                /** @description Decimal amount in NGN */
+                totalAmount: string;
+            }[];
+            payouts: {
+                /** @description Decimal amount in NGN */
+                amount: string;
+                campaignTitle: string;
+                id: string;
+                /**
+                 * @description SENT: already with Paystack, cannot be recalled
+                 * @enum {string}
+                 */
+                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+            }[];
+            suspension: {
+                id: string;
+                orderPolicy: "DELIVER" | "FREEZE";
+                reason: string;
+                /** Format: date-time */
+                suspendedAt: string;
+            } | null;
+            unpaidOrderCount: number;
+        };
+        SuspensionPayoutDto: {
+            /** @description Decimal amount in NGN */
+            amount: string;
+            campaignTitle: string;
+            id: string;
+            /**
+             * @description SENT: already with Paystack, cannot be recalled
+             * @enum {string}
+             */
+            state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+            status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+        };
+        SuspensionSummaryDto: {
+            id: string;
+            orderPolicy: "DELIVER" | "FREEZE";
+            reason: string;
+            /** Format: date-time */
+            suspendedAt: string;
+        };
         UpdateAddressDto: {
             /** @example 123 Main Street */
             addressLine1?: string;
@@ -5867,7 +6200,7 @@ export interface components {
             permissions?: string[];
         };
         UpdateAdminUserRoleDto: {
-            /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation. */
+            /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) and when setting CUSTOMER. The ADMIN role is refused with 400: admins are added by invitation. */
             reason?: string;
             /** @enum {string} */
             role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -13799,6 +14132,297 @@ export interface operations {
             };
         };
     };
+    AdminUserSuspensionController_reinstate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Paused campaigns to restart. Needs `campaigns.review`. */
+                    campaignIds?: string[];
+                    /** @description Frozen orders to release */
+                    orderIds?: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        failed: {
+                            id: string;
+                            message: string;
+                        }[];
+                        overview: {
+                            /** @description Campaigns in review, active or paused */
+                            campaigns: {
+                                /** Format: date-time */
+                                endDate: string | null;
+                                id: string;
+                                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                title: string;
+                            }[];
+                            /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+                            demotionBlockers: string[];
+                            frozen: {
+                                campaigns: {
+                                    /** Format: date-time */
+                                    endDate: string | null;
+                                    id: string;
+                                    /** @description False once the end date has passed */
+                                    resumable: boolean;
+                                    status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                    title: string;
+                                }[];
+                                orders: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    relation: "CAMPAIGN" | "PURCHASE";
+                                    status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                    /** @description Decimal amount in NGN */
+                                    totalAmount: string;
+                                }[];
+                                payouts: {
+                                    /** @description Decimal amount in NGN */
+                                    amount: string;
+                                    campaignTitle: string;
+                                    id: string;
+                                    /**
+                                     * @description SENT: already with Paystack, cannot be recalled
+                                     * @enum {string}
+                                     */
+                                    state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                    status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                                }[];
+                            };
+                            /** @description Paid orders with no parcel on its way yet */
+                            orders: {
+                                id: string;
+                                /** @enum {string} */
+                                relation: "CAMPAIGN" | "PURCHASE";
+                                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                /** @description Decimal amount in NGN */
+                                totalAmount: string;
+                            }[];
+                            payouts: {
+                                /** @description Decimal amount in NGN */
+                                amount: string;
+                                campaignTitle: string;
+                                id: string;
+                                /**
+                                 * @description SENT: already with Paystack, cannot be recalled
+                                 * @enum {string}
+                                 */
+                                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                            }[];
+                            suspension: {
+                                id: string;
+                                orderPolicy: "DELIVER" | "FREEZE";
+                                reason: string;
+                                /** Format: date-time */
+                                suspendedAt: string;
+                            } | null;
+                            unpaidOrderCount: number;
+                        };
+                        /** @description Restarted campaign ids */
+                        resumed: string[];
+                    };
+                };
+            };
+            /** @description Invalid reason or list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, deleted account or admin account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUserSuspensionController_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Paused campaigns to restart. Needs `campaigns.review`. */
+                    campaignIds?: string[];
+                    /** @description Frozen orders to release */
+                    orderIds?: string[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        failed: {
+                            id: string;
+                            message: string;
+                        }[];
+                        overview: {
+                            /** @description Campaigns in review, active or paused */
+                            campaigns: {
+                                /** Format: date-time */
+                                endDate: string | null;
+                                id: string;
+                                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                title: string;
+                            }[];
+                            /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+                            demotionBlockers: string[];
+                            frozen: {
+                                campaigns: {
+                                    /** Format: date-time */
+                                    endDate: string | null;
+                                    id: string;
+                                    /** @description False once the end date has passed */
+                                    resumable: boolean;
+                                    status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                    title: string;
+                                }[];
+                                orders: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    relation: "CAMPAIGN" | "PURCHASE";
+                                    status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                    /** @description Decimal amount in NGN */
+                                    totalAmount: string;
+                                }[];
+                                payouts: {
+                                    /** @description Decimal amount in NGN */
+                                    amount: string;
+                                    campaignTitle: string;
+                                    id: string;
+                                    /**
+                                     * @description SENT: already with Paystack, cannot be recalled
+                                     * @enum {string}
+                                     */
+                                    state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                    status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                                }[];
+                            };
+                            /** @description Paid orders with no parcel on its way yet */
+                            orders: {
+                                id: string;
+                                /** @enum {string} */
+                                relation: "CAMPAIGN" | "PURCHASE";
+                                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                /** @description Decimal amount in NGN */
+                                totalAmount: string;
+                            }[];
+                            payouts: {
+                                /** @description Decimal amount in NGN */
+                                amount: string;
+                                campaignTitle: string;
+                                id: string;
+                                /**
+                                 * @description SENT: already with Paystack, cannot be recalled
+                                 * @enum {string}
+                                 */
+                                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                            }[];
+                            suspension: {
+                                id: string;
+                                orderPolicy: "DELIVER" | "FREEZE";
+                                reason: string;
+                                /** Format: date-time */
+                                suspendedAt: string;
+                            } | null;
+                            unpaidOrderCount: number;
+                        };
+                        /** @description Restarted campaign ids */
+                        resumed: string[];
+                    };
+                };
+            };
+            /** @description Invalid list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, deleted account or admin account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account is still suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminUsersController_updateRole: {
         parameters: {
             query?: never;
@@ -13812,7 +14436,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER). The ADMIN role is refused with 400: admins are added by invitation. */
+                    /** @description Required when granting ORGANIZER (creates an equivalent APPROVED application from CUSTOMER) and when setting CUSTOMER. The ADMIN role is refused with 400: admins are added by invitation. */
                     reason?: string;
                     /** @enum {string} */
                     role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
@@ -13849,6 +14473,256 @@ export interface operations {
                 content?: never;
             };
             /** @description User not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUserSuspensionController_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What happens to already paid, unshipped orders: DELIVER keeps them going, FREEZE stops preparation and shipping. */
+                    orderPolicy: "DELIVER" | "FREEZE";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Campaigns in review, active or paused */
+                        campaigns: {
+                            /** Format: date-time */
+                            endDate: string | null;
+                            id: string;
+                            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                            title: string;
+                        }[];
+                        /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+                        demotionBlockers: string[];
+                        frozen: {
+                            campaigns: {
+                                /** Format: date-time */
+                                endDate: string | null;
+                                id: string;
+                                /** @description False once the end date has passed */
+                                resumable: boolean;
+                                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                title: string;
+                            }[];
+                            orders: {
+                                id: string;
+                                /** @enum {string} */
+                                relation: "CAMPAIGN" | "PURCHASE";
+                                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                /** @description Decimal amount in NGN */
+                                totalAmount: string;
+                            }[];
+                            payouts: {
+                                /** @description Decimal amount in NGN */
+                                amount: string;
+                                campaignTitle: string;
+                                id: string;
+                                /**
+                                 * @description SENT: already with Paystack, cannot be recalled
+                                 * @enum {string}
+                                 */
+                                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                            }[];
+                        };
+                        /** @description Paid orders with no parcel on its way yet */
+                        orders: {
+                            id: string;
+                            /** @enum {string} */
+                            relation: "CAMPAIGN" | "PURCHASE";
+                            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                            /** @description Decimal amount in NGN */
+                            totalAmount: string;
+                        }[];
+                        payouts: {
+                            /** @description Decimal amount in NGN */
+                            amount: string;
+                            campaignTitle: string;
+                            id: string;
+                            /**
+                             * @description SENT: already with Paystack, cannot be recalled
+                             * @enum {string}
+                             */
+                            state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                            status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                        }[];
+                        suspension: {
+                            id: string;
+                            orderPolicy: "DELIVER" | "FREEZE";
+                            reason: string;
+                            /** Format: date-time */
+                            suspendedAt: string;
+                        } | null;
+                        unpaidOrderCount: number;
+                    };
+                };
+            };
+            /** @description Invalid reason or order choice */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, deleted account or admin account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUserSuspensionController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Campaigns in review, active or paused */
+                        campaigns: {
+                            /** Format: date-time */
+                            endDate: string | null;
+                            id: string;
+                            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                            title: string;
+                        }[];
+                        /** @description Why an organiser cannot be turned back into a customer (empty when nothing is open) */
+                        demotionBlockers: string[];
+                        frozen: {
+                            campaigns: {
+                                /** Format: date-time */
+                                endDate: string | null;
+                                id: string;
+                                /** @description False once the end date has passed */
+                                resumable: boolean;
+                                status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                                title: string;
+                            }[];
+                            orders: {
+                                id: string;
+                                /** @enum {string} */
+                                relation: "CAMPAIGN" | "PURCHASE";
+                                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                                /** @description Decimal amount in NGN */
+                                totalAmount: string;
+                            }[];
+                            payouts: {
+                                /** @description Decimal amount in NGN */
+                                amount: string;
+                                campaignTitle: string;
+                                id: string;
+                                /**
+                                 * @description SENT: already with Paystack, cannot be recalled
+                                 * @enum {string}
+                                 */
+                                state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                                status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                            }[];
+                        };
+                        /** @description Paid orders with no parcel on its way yet */
+                        orders: {
+                            id: string;
+                            /** @enum {string} */
+                            relation: "CAMPAIGN" | "PURCHASE";
+                            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                            /** @description Decimal amount in NGN */
+                            totalAmount: string;
+                        }[];
+                        payouts: {
+                            /** @description Decimal amount in NGN */
+                            amount: string;
+                            campaignTitle: string;
+                            id: string;
+                            /**
+                             * @description SENT: already with Paystack, cannot be recalled
+                             * @enum {string}
+                             */
+                            state: "AWAITING_APPROVAL" | "NOT_SENT" | "SENT";
+                            status: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
+                        }[];
+                        suspension: {
+                            id: string;
+                            orderPolicy: "DELIVER" | "FREEZE";
+                            reason: string;
+                            /** Format: date-time */
+                            suspendedAt: string;
+                        } | null;
+                        unpaidOrderCount: number;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, deleted account or admin account */
             404: {
                 headers: {
                     [name: string]: unknown;
