@@ -1,7 +1,7 @@
 # TTW-338 — Give the API e2e jobs room again in CI
 
 **Epic:** 0 — Delivery quality  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -113,6 +113,8 @@ CI on the branch, run 50122433151 (commit 457d52f, 2026-12-17): success, all job
 
 The counts add up to 103 suites and 1495 tests. The smallest margin is about 4 min 20 s (the proof of half 2 against its 480 s budget). One run only: the speed of the runner varies.
 
+On `main` (commit ee67646, 2026-12-17): run 50124374588 (`CI`) success. `API Integration` 5 min 17 s and 6 min 46 s, `API Open Handles` 4 min 28 s and 5 min 17 s. Run 50124374452 (`Playwright Comprehensive`) failed on three specs that also failed on the previous `main` commit cac551c (run 50116852972); this ticket touches none of them.
+
 ## Completion summary
 
-`API Integration` and `API Open Handles` each run as two jobs, one per half of the suite. No spec, limit or assertion changed. Pending: merge into `main` and its CI run; an independent implementation review (the one above was made in the implementing session).
+`API Integration` and `API Open Handles` each run as two jobs, one per half of the suite. No spec, limit or assertion changed. Merged into `main`. No independent implementation review was made: the owner chose to merge without one (the review above was made in the implementing session).
