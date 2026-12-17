@@ -65,7 +65,7 @@ Use these labels when describing capability state. Do not mark **Verified** or *
 | **Verified**               | Observable evidence (tests, CI gate, or cited code path) proves the behaviour  |
 | **Release-ready**          | Verified plus no unresolved P0/P1 blocker for the affected journey             |
 
-Ticket backlog rows in `docs/tickets/README.md` use a separate delivery vocabulary (`Complete`, `Scoped`, `Deferred`, `In progress`) for epic tracking; map those to the taxonomy above when reconciling milestones.
+Ticket backlog rows in `docs/tickets/README.md` use a separate delivery vocabulary (`Complete`, `Scoped`, `Deferred`, `In progress`, `Superseded`) for epic tracking; map those to the taxonomy above when reconciling milestones.
 
 Validation: `pnpm docs:validate` (also runs in CI).
 

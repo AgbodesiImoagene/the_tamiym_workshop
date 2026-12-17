@@ -74,7 +74,8 @@
     "overrides": {
       "fast-xml-parser": ">=5.3.5",
       "protobufjs": ">=7.5.5",
-      "ws": "^8.21.0",
+      "ws": "^8.23.0",
+      "cross-spawn": "^7.1.2",
       "multer": "^2.5.0",
       "path-to-regexp": ">=8.4.0",
       "js-yaml": ">=4.3.0",

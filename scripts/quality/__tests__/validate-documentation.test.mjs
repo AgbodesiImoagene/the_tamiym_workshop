@@ -198,6 +198,13 @@ test('parseTicketStateColumn accepts the approved state set', () => {
   }
 });
 
+test('parseTicketStateColumn accepts Superseded tickets', () => {
+  assert.deepEqual(
+    parseTicketStateColumn('| Ticket | State |\n| --- | --- |\n| TTW-001 | Superseded |'),
+    []
+  );
+});
+
 test('validateDocumentation aggregates all documentation failures', () => {
   const root = createFixture();
   try {

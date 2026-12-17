@@ -40,7 +40,11 @@ describe('getDashboardProducts', () => {
 describe('getDashboardProducts search (TTW-307)', () => {
   it('sends the search term with the other filters, encoded', async () => {
     getMock.mockResolvedValue([]);
-    await getDashboardProducts({ categorySlug: 'apparel', nameContains: 'campus hoodie', limit: 13 });
+    await getDashboardProducts({
+      categorySlug: 'apparel',
+      nameContains: 'campus hoodie',
+      limit: 13,
+    });
     expect(getMock).toHaveBeenCalledWith(
       '/products?categorySlug=apparel&nameContains=campus+hoodie&limit=13'
     );
