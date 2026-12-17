@@ -63,9 +63,9 @@ Known limit of A: pass 2 replays each half on the rows left by that half only, n
 
 ## Acceptance criteria
 
-- [ ] `API Integration` and `API Open Handles` keep a margin of at least 3 minutes under each of their limits on a green run.
-- [ ] No spec was removed, skipped or weakened.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] `API Integration` and `API Open Handles` keep a margin of at least 3 minutes under each of their limits on a green run.
+- [x] No spec was removed, skipped or weakened.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -102,6 +102,17 @@ After the fast-forward to `cac551c`: `pnpm docs:validate`, `pnpm format:check`, 
 
 Not run: the open-handle proof on a half, and any run on GitHub. The margins under the CI limits are therefore still estimates.
 
+CI on the branch, run 50122433151 (commit 457d52f, 2026-12-17): success, all jobs.
+
+| Job                      | Suites / tests | Suite time   | Job duration | Limit that applies |
+| ------------------------ | -------------- | ------------ | ------------ | ------------------ |
+| `API Integration (1/2)`  | 52 / 748       | 173 s, 167 s | 6 min 35 s   | job 15, pass 8     |
+| `API Integration (2/2)`  | 51 / 747       | 184 s, 172 s | 7 min 4 s    | job 15, pass 8     |
+| `API Open Handles (1/2)` | 52 / 748       | 157 s        | 3 min 26 s   | job 15, proof 8    |
+| `API Open Handles (2/2)` | 51 / 747       | 219 s        | 4 min 48 s   | job 15, proof 8    |
+
+The counts add up to 103 suites and 1495 tests. The smallest margin is about 4 min 20 s (the proof of half 2 against its 480 s budget). One run only: the speed of the runner varies.
+
 ## Completion summary
 
-`API Integration` and `API Open Handles` each run as two jobs, one per half of the suite. No spec, limit or assertion changed. Pending: commit, push, CI durations.
+`API Integration` and `API Open Handles` each run as two jobs, one per half of the suite. No spec, limit or assertion changed. Pending: merge into `main` and its CI run; an independent implementation review (the one above was made in the implementing session).
