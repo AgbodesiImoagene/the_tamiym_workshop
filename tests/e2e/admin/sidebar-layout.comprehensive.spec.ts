@@ -135,13 +135,19 @@ test.describe('Admin sidebar layout @comprehensive @admin', () => {
   test('stays in view while a long page scrolls', async ({ adminPage }) => {
     await adminPage.setViewportSize(DESKTOP);
     const sidebar = await openSiteSettings(adminPage);
+    // The menu can be taller than the window: it then opens scrolled to the current page's entry,
+    // so that entry is the one to follow, whatever the fonts make of the menu's height.
+    const current = sidebar.locator('a[aria-current="page"]');
+    await expect(current).toBeInViewport({ ratio: 1 });
+    const before = await current.boundingBox();
 
     await scrollPageToEnd(adminPage);
 
     const box = await sidebar.boundingBox();
     expect(box?.y).toBe(0);
     expect(box?.height).toBe(DESKTOP.height);
-    await expect(sidebar.getByRole('link', { name: /Overview/ })).toBeInViewport();
+    await expect(current).toBeInViewport({ ratio: 1 });
+    expect(await current.boundingBox()).toEqual(before);
   });
 
   test('scrolls by itself to its last entry in a short window', async ({ adminPage }) => {
