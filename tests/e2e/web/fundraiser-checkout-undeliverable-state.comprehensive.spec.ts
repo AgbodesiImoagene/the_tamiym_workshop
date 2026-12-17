@@ -154,7 +154,10 @@ test.describe('Fundraiser checkout address in a deactivated state @comprehensive
       await page.getByRole('button', { name: 'Review authoritative quote' }).click();
 
       await expect(page.getByRole('alert').filter({ hasText: MESSAGE })).toBeVisible();
-      expect(quotes).toEqual([{ status: 400, code: 'ADDRESS_STATE_NOT_DELIVERABLE' }]);
+      // The alert can show before the response body has been read into `quotes`.
+      await expect
+        .poll(() => quotes)
+        .toEqual([{ status: 400, code: 'ADDRESS_STATE_NOT_DELIVERABLE' }]);
       expect(await page.evaluate((key) => window.localStorage.getItem(key), CART_KEY)).not.toBe(
         null
       );

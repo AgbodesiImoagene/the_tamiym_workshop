@@ -47,6 +47,7 @@ The working order for this review lives in `ROADMAP.md`, a local file that is no
 | [TTW-187](ttw-187-make-infra-validate-survive-network-errors.md)   | P2       | Standard | Scoped   | Make the Infra Validate CI job survive transient network errors                          | Not in review |
 | [TTW-188](ttw-188-ignore-cancelled-prefetches-in-firefox.md)       | P1       | Low      | Complete | Stop the page guard flagging prefetches that Firefox cancels (flaky nightly matrix)      | Not in review |
 | [TTW-338](ttw-338-give-the-api-e2e-jobs-room-again.md)             | P2       | Low      | Complete | Give the API e2e jobs room again in CI                                                   | Not in review |
+| [TTW-341](ttw-341-playwright-comprehensive-green-again.md)         | P2       | Low      | Scoped   | Make Playwright Comprehensive green again on `main`                                      | Not in review |
 
 ## Epic 1 — Financial and inventory integrity
 
