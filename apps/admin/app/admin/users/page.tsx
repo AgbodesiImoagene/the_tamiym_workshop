@@ -2,7 +2,7 @@
 
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { PageAccessGate } from '@/components/page-access-gate';
-import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { formatAdminDate } from '@/components/admin-shell';
 import { OrganizerReasonField, isValidReason } from '@/components/users/organizer-reason';
 import { DeletedAccounts } from '@/components/users/deleted-accounts';
 import { UserDetailsDrawer } from '@/components/users/user-details-drawer';
@@ -146,11 +146,7 @@ function AdminUsersPageContent() {
   const items = usersQuery.data?.items ?? [];
 
   return (
-    <AdminShell
-      activeNav="users"
-      title="Users"
-      description="Find customers and organizers. Admin access is managed on the Admin team page."
-    >
+    <>
       <div className="space-y-6">
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
@@ -450,7 +446,7 @@ function AdminUsersPageContent() {
         error={isForDrawer && promoteMutation.isError ? error : null}
         message={isForDrawer && promoteMutation.isSuccess ? message : null}
       />
-    </AdminShell>
+    </>
   );
 }
 
@@ -459,7 +455,7 @@ export default function AdminUsersPage() {
     <PageAccessGate
       activeNav="users"
       title="Users"
-      description="Customers and organisers."
+      description="Find customers and organizers. Admin access is managed on the Admin team page."
       allowed={(held) => held.has('users.view')}
       noAccessMessage='Seeing the list of customers and organisers needs the "See users" permission. Ask an admin who can edit roles.'
     >

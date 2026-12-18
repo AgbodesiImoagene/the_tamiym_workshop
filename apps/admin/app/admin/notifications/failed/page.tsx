@@ -1,7 +1,7 @@
 'use client';
 
 import { PageAccessGate } from '@/components/page-access-gate';
-import { AdminShell, formatAdminDate } from '@/components/admin-shell';
+import { formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import {
   DEAD_LETTER_BULK_MAX,
@@ -149,261 +149,241 @@ function AdminFailedNotificationsPageContent() {
   }
 
   return (
-    <AdminShell
-      activeNav="notifications"
-      title="Failed notifications"
-      description="Notifications that could not be delivered. Acknowledge a failure, then resend it."
-      actions={
-        <Button asChild variant="secondary" className="text-gray-950">
-          <Link href="/admin/notifications">Back to notification routes</Link>
-        </Button>
-      }
-    >
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
-        <Card
-          className="rounded-[1.75rem] border-border shadow-none"
-          data-testid="dead-letter-list"
-        >
-          <CardHeader>
-            <CardTitle>Failures</CardTitle>
-            <CardDescription>
-              Recipients and error messages are masked by the API. Only acknowledged failures can be
-              resent.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <form
-              className="grid gap-4 md:grid-cols-[180px_200px_minmax(0,1fr)_auto]"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setAppliedEventName(eventName.trim());
-                setSelectedIds([]);
-              }}
-            >
-              <div className="space-y-2">
-                <Label htmlFor="dl-channel">Channel</Label>
-                <Select
-                  value={channel}
-                  onValueChange={(value) => {
-                    setChannel(value);
-                    setSelectedIds([]);
-                  }}
-                >
-                  <SelectTrigger id="dl-channel" className="h-11 w-full rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>All channels</SelectItem>
-                    <SelectItem value="EMAIL">Email</SelectItem>
-                    <SelectItem value="SMS">SMS</SelectItem>
-                    <SelectItem value="SLACK">Slack</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="dl-ack">Acknowledgement</Label>
-                <Select
-                  value={ackStatus}
-                  onValueChange={(value) => {
-                    setAckStatus(value);
-                    setSelectedIds([]);
-                  }}
-                >
-                  <SelectTrigger id="dl-ack" className="h-11 w-full rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>All</SelectItem>
-                    <SelectItem value="OPEN">Not acknowledged</SelectItem>
-                    <SelectItem value="ACKNOWLEDGED">Acknowledged</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="dl-event">Event name</Label>
-                <Input
-                  id="dl-event"
-                  value={eventName}
-                  onChange={(event) => setEventName(event.target.value)}
-                  placeholder="PaymentConfirmed"
-                />
-              </div>
-              <div className="flex items-end">
-                <Button type="submit" variant="secondary" className="h-11">
-                  Apply filters
-                </Button>
-              </div>
-            </form>
-
-            <form
-              className="grid gap-3 rounded-2xl border border-border bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
-              onSubmit={bulkForm.handleSubmit((values) => bulkMutation.mutate(values.reason))}
-              noValidate
-            >
-              <div className="space-y-2">
-                <Label htmlFor="dl-bulk-reason">Reason for resending the selected failures</Label>
-                <Input
-                  id="dl-bulk-reason"
-                  placeholder="Provider outage is over"
-                  aria-invalid={bulkForm.formState.errors.reason ? true : undefined}
-                  {...bulkForm.register('reason')}
-                />
-                {bulkForm.formState.errors.reason ? (
-                  <p className="text-sm text-destructive">
-                    {bulkForm.formState.errors.reason.message}
-                  </p>
-                ) : null}
-              </div>
-              <Button type="submit" disabled={!canBulkResend} className="md:mt-[1.625rem]">
-                {bulkMutation.isPending ? 'Resending...' : `Resend selected (${chosenIds.length})`}
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
+      <Card className="rounded-[1.75rem] border-border shadow-none" data-testid="dead-letter-list">
+        <CardHeader>
+          <CardTitle>Failures</CardTitle>
+          <CardDescription>
+            Recipients and error messages are masked by the API. Only acknowledged failures can be
+            resent.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <form
+            className="grid gap-4 md:grid-cols-[180px_200px_minmax(0,1fr)_auto]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setAppliedEventName(eventName.trim());
+              setSelectedIds([]);
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="dl-channel">Channel</Label>
+              <Select
+                value={channel}
+                onValueChange={(value) => {
+                  setChannel(value);
+                  setSelectedIds([]);
+                }}
+              >
+                <SelectTrigger id="dl-channel" className="h-11 w-full rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All channels</SelectItem>
+                  <SelectItem value="EMAIL">Email</SelectItem>
+                  <SelectItem value="SMS">SMS</SelectItem>
+                  <SelectItem value="SLACK">Slack</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dl-ack">Acknowledgement</Label>
+              <Select
+                value={ackStatus}
+                onValueChange={(value) => {
+                  setAckStatus(value);
+                  setSelectedIds([]);
+                }}
+              >
+                <SelectTrigger id="dl-ack" className="h-11 w-full rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All</SelectItem>
+                  <SelectItem value="OPEN">Not acknowledged</SelectItem>
+                  <SelectItem value="ACKNOWLEDGED">Acknowledged</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dl-event">Event name</Label>
+              <Input
+                id="dl-event"
+                value={eventName}
+                onChange={(event) => setEventName(event.target.value)}
+                placeholder="PaymentConfirmed"
+              />
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" variant="secondary" className="h-11">
+                Apply filters
               </Button>
-              {chosenIds.length > DEAD_LETTER_BULK_MAX ? (
-                <p className="text-sm text-destructive md:col-span-2">
-                  Select at most {DEAD_LETTER_BULK_MAX} failures at a time.
+            </div>
+          </form>
+
+          <form
+            className="grid gap-3 rounded-2xl border border-border bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
+            onSubmit={bulkForm.handleSubmit((values) => bulkMutation.mutate(values.reason))}
+            noValidate
+          >
+            <div className="space-y-2">
+              <Label htmlFor="dl-bulk-reason">Reason for resending the selected failures</Label>
+              <Input
+                id="dl-bulk-reason"
+                placeholder="Provider outage is over"
+                aria-invalid={bulkForm.formState.errors.reason ? true : undefined}
+                {...bulkForm.register('reason')}
+              />
+              {bulkForm.formState.errors.reason ? (
+                <p className="text-sm text-destructive">
+                  {bulkForm.formState.errors.reason.message}
                 </p>
               ) : null}
-            </form>
-
-            {bulkError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {bulkError}
+            </div>
+            <Button type="submit" disabled={!canBulkResend} className="md:mt-[1.625rem]">
+              {bulkMutation.isPending ? 'Resending...' : `Resend selected (${chosenIds.length})`}
+            </Button>
+            {chosenIds.length > DEAD_LETTER_BULK_MAX ? (
+              <p className="text-sm text-destructive md:col-span-2">
+                Select at most {DEAD_LETTER_BULK_MAX} failures at a time.
               </p>
             ) : null}
-            {bulkResults ? (
-              <div
-                className="space-y-2 rounded-2xl border border-border p-4"
-                data-testid="dead-letter-bulk-results"
-              >
-                <p className="text-sm font-semibold text-foreground">Resend results</p>
-                <ul className="space-y-1 text-sm">
-                  {bulkResults.map((result) => (
-                    <li
-                      key={result.id}
-                      className={
-                        result.error !== undefined ? 'text-destructive' : 'text-foreground'
-                      }
-                    >
-                      {result.error !== undefined
-                        ? `${labelFor(result.id)}: not resent. ${result.error}`
-                        : `${labelFor(result.id)}: resent as generation ${result.generation}.`}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+          </form>
 
-            {listQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading failed notifications...</p>
-            ) : listQuery.isError ? (
-              <div role="alert" className="space-y-3">
-                <p className="text-sm text-destructive">
-                  {errorText(listQuery.error, 'We could not load the failed notifications.')}
-                </p>
-                <Button variant="secondary" onClick={() => listQuery.refetch()}>
-                  Try again
-                </Button>
-              </div>
-            ) : items.length === 0 ? (
-              <EmptyState
-                title="No failed notifications"
-                description="Nothing matches these filters. Failures appear here after delivery gave up."
-              />
-            ) : (
-              <>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-10">
-                        <span className="sr-only">Select</span>
-                      </TableHead>
-                      <TableHead>Event</TableHead>
-                      <TableHead>Recipient</TableHead>
-                      <TableHead>Attempts</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Failed</TableHead>
-                      <TableHead>
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item) => {
-                      const acknowledged = item.deadLetterAckStatus === 'ACKNOWLEDGED';
-                      return (
-                        <TableRow
-                          key={item.id}
-                          data-testid="dead-letter-row"
-                          data-state={openId === item.id ? 'selected' : undefined}
-                        >
-                          <TableCell>
-                            <Checkbox
-                              aria-label={`Select ${item.eventName} to ${item.recipient}`}
-                              checked={chosenIds.includes(item.id)}
-                              disabled={!isSelectable(item)}
-                              onCheckedChange={(checked) =>
-                                toggleSelected(item.id, checked === true)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <p className="font-medium text-foreground">{item.eventName}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {item.channel} · generation {item.generation}
-                            </p>
-                          </TableCell>
-                          <TableCell className="break-all">{item.recipient}</TableCell>
-                          <TableCell>{item.attempts}</TableCell>
-                          <TableCell>
-                            <AdminStatusBadge
-                              value={acknowledged ? 'APPROVED' : 'NEEDS_ATTENTION'}
-                            />
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {acknowledged ? 'Acknowledged' : 'Not acknowledged'}
-                            </p>
-                            {item.replayCount > 0 ? (
-                              <p className="text-xs text-muted-foreground">Already resent</p>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {formatAdminDate(item.updatedAt)}
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              aria-label={`Open ${item.eventName} to ${item.recipient}`}
-                              onClick={() => setOpenId(item.id)}
-                            >
-                              Open
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-                {listQuery.hasNextPage ? (
-                  <Button
-                    variant="secondary"
-                    disabled={listQuery.isFetchingNextPage}
-                    onClick={() => listQuery.fetchNextPage()}
+          {bulkError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {bulkError}
+            </p>
+          ) : null}
+          {bulkResults ? (
+            <div
+              className="space-y-2 rounded-2xl border border-border p-4"
+              data-testid="dead-letter-bulk-results"
+            >
+              <p className="text-sm font-semibold text-foreground">Resend results</p>
+              <ul className="space-y-1 text-sm">
+                {bulkResults.map((result) => (
+                  <li
+                    key={result.id}
+                    className={result.error !== undefined ? 'text-destructive' : 'text-foreground'}
                   >
-                    {listQuery.isFetchingNextPage ? 'Loading...' : 'Load more'}
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </CardContent>
-        </Card>
+                    {result.error !== undefined
+                      ? `${labelFor(result.id)}: not resent. ${result.error}`
+                      : `${labelFor(result.id)}: resent as generation ${result.generation}.`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-        <DeadLetterDetailPanel
-          key={openId ?? 'none'}
-          id={openId}
-          onOpen={setOpenId}
-          onChanged={refreshAll}
-        />
-      </div>
-    </AdminShell>
+          {listQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading failed notifications...</p>
+          ) : listQuery.isError ? (
+            <div role="alert" className="space-y-3">
+              <p className="text-sm text-destructive">
+                {errorText(listQuery.error, 'We could not load the failed notifications.')}
+              </p>
+              <Button variant="secondary" onClick={() => listQuery.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : items.length === 0 ? (
+            <EmptyState
+              title="No failed notifications"
+              description="Nothing matches these filters. Failures appear here after delivery gave up."
+            />
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <span className="sr-only">Select</span>
+                    </TableHead>
+                    <TableHead>Event</TableHead>
+                    <TableHead>Recipient</TableHead>
+                    <TableHead>Attempts</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Failed</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => {
+                    const acknowledged = item.deadLetterAckStatus === 'ACKNOWLEDGED';
+                    return (
+                      <TableRow
+                        key={item.id}
+                        data-testid="dead-letter-row"
+                        data-state={openId === item.id ? 'selected' : undefined}
+                      >
+                        <TableCell>
+                          <Checkbox
+                            aria-label={`Select ${item.eventName} to ${item.recipient}`}
+                            checked={chosenIds.includes(item.id)}
+                            disabled={!isSelectable(item)}
+                            onCheckedChange={(checked) => toggleSelected(item.id, checked === true)}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <p className="font-medium text-foreground">{item.eventName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.channel} · generation {item.generation}
+                          </p>
+                        </TableCell>
+                        <TableCell className="break-all">{item.recipient}</TableCell>
+                        <TableCell>{item.attempts}</TableCell>
+                        <TableCell>
+                          <AdminStatusBadge value={acknowledged ? 'APPROVED' : 'NEEDS_ATTENTION'} />
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {acknowledged ? 'Acknowledged' : 'Not acknowledged'}
+                          </p>
+                          {item.replayCount > 0 ? (
+                            <p className="text-xs text-muted-foreground">Already resent</p>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatAdminDate(item.updatedAt)}
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-label={`Open ${item.eventName} to ${item.recipient}`}
+                            onClick={() => setOpenId(item.id)}
+                          >
+                            Open
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              {listQuery.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  disabled={listQuery.isFetchingNextPage}
+                  onClick={() => listQuery.fetchNextPage()}
+                >
+                  {listQuery.isFetchingNextPage ? 'Loading...' : 'Load more'}
+                </Button>
+              ) : null}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <DeadLetterDetailPanel
+        key={openId ?? 'none'}
+        id={openId}
+        onOpen={setOpenId}
+        onChanged={refreshAll}
+      />
+    </div>
   );
 }
 
@@ -690,7 +670,12 @@ export default function AdminFailedNotificationsPage() {
     <PageAccessGate
       activeNav="notifications"
       title="Failed notifications"
-      description="Notifications that could not be delivered."
+      description="Notifications that could not be delivered. Acknowledge a failure, then resend it."
+      actions={
+        <Button asChild variant="secondary" className="text-gray-950">
+          <Link href="/admin/notifications">Back to notification routes</Link>
+        </Button>
+      }
       allowed={(held) => held.has('notifications.manage')}
       noAccessMessage='Failed notifications need the "Manage notifications" permission. Ask an admin who can edit roles.'
     >

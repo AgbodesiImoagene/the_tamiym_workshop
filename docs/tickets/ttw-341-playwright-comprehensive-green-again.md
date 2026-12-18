@@ -93,8 +93,14 @@ zone with a ₦2,500 rate):
   sidebar spec (26 passed with setup). The MinIO specs are not verified locally.
 - `pnpm --filter api typecheck`: pass. `pnpm --filter api lint`: 0 errors, 14 warnings.
 
+2026-12-17, GitHub, commit `782b0e2`: CI run 50134061909 passed. Playwright Comprehensive run
+50134584523 (manual, on the branch): 414 passed, 1 failed, 3 skipped, 3 did not run. The four specs of
+this ticket passed. The failure is `admin/sidebar-layout.comprehensive.spec.ts:135` (the "Overview" link
+is out of view on Site settings). This branch also carries TTW-339 and TTW-340, not yet on
+`origin/main`; TTW-340 adds a sidebar entry, the likely cause. Outside this ticket.
+
 ## Completion summary
 
 The e2e seed now has the data the specs rely on, the coverage journey reaches the server refusal by
 removing a zone while the checkout is open, and the flaky assertion retries. No product code changed.
-Not pushed: the CI run is the final proof.
+Pushed to the branch, not merged: the run on `main` is the final proof.

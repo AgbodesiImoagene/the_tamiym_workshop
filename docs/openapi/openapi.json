@@ -10979,6 +10979,56 @@
         ]
       }
     },
+    "/v1/admin/discounts/page": {
+      "get": {
+        "operationId": "AdminDiscountsController_findPage",
+        "parameters": [
+          {
+            "description": "1-based page",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of discounts, newest first: `{ items, total, page, limit, totalPages }`. Items have the same shape as `GET /admin/discounts`."
+          },
+          "400": {
+            "description": "Invalid page or limit"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List discounts (admin), one page at a time",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/discounts/{id}": {
       "get": {
         "operationId": "AdminDiscountsController_findOne",

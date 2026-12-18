@@ -7,7 +7,11 @@ import {
   isAdverseOutcome,
   MODERATION_REASON,
 } from '../moderation/moderation.constants';
-import { sameDocument, sameScreenableContent } from './design-content-compare';
+import {
+  sameDocument,
+  samePrintedTexts,
+  sameScreenableContent,
+} from './design-content-compare';
 
 const STATUS_SEVERITY: Record<ModerationStatus, number> = {
   [ModerationStatus.APPROVED]: 0,
@@ -57,18 +61,19 @@ export function decisionAfterSave(
   if (sameDocument(current.designData, designData)) return null;
   const sameContent = sameScreenableContent(current.designData, designData);
   const adverse = isAdverseOutcome(current.status);
-  // A verdict stands when no text and no image changed.
-  if (adverse && sameContent) return null;
+  // Whether the screening judged other words or images than before, more strictly than the
+  // current status. TTW-287: showing or hiding words counts, they are screened and printed.
+  const screeningIsStricter =
+    (!sameContent || !samePrintedTexts(current.designData, designData)) &&
+    stricterStatus(current.status, screening.moderationStatus) !==
+      current.status;
+  // A verdict stands when no text and no image changed, unless that screening tightens it.
+  if (adverse && sameContent && !screeningIsStricter) return null;
 
-  // A decision taken during the screening stands too, unless the content changed and the
-  // screening of it is stricter than what was decided about the earlier content.
+  // A decision taken during the screening stands too, unless that screening is stricter.
   const movedMeanwhile =
     current.status !== read.status ||
     current.humanDecisionId !== read.humanDecisionId;
-  const screeningIsStricter =
-    !sameContent &&
-    stricterStatus(current.status, screening.moderationStatus) !==
-      current.status;
   if (movedMeanwhile && (adverse || sameContent) && !screeningIsStricter) {
     return null;
   }

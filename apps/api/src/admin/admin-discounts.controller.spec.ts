@@ -85,3 +85,32 @@ describe('AdminDiscountsController.update (TTW-333)', () => {
     expect(discounts.create.mock.calls[0][0].code).toBeUndefined();
   });
 });
+
+describe('AdminDiscountsController.findPage (TTW-346)', () => {
+  it('passes the query to the service and returns its page', async () => {
+    const page = { items: [], total: 0, page: 2, limit: 10, totalPages: 1 };
+    const discounts = { findPage: jest.fn().mockResolvedValue(page) };
+    const module = await Test.createTestingModule({
+      controllers: [AdminDiscountsController],
+      providers: [{ provide: DiscountsService, useValue: discounts }],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+    const controller = module.get(AdminDiscountsController);
+    await expect(controller.findPage({ page: 2, limit: 10 })).resolves.toBe(
+      page,
+    );
+    expect(discounts.findPage).toHaveBeenCalledWith({ page: 2, limit: 10 });
+  });
+
+  it('is declared before the :id route so "page" is not read as an id', () => {
+    const names = Object.getOwnPropertyNames(
+      AdminDiscountsController.prototype,
+    );
+    expect(names.indexOf('findPage')).toBeGreaterThan(-1);
+    expect(names.indexOf('findPage')).toBeLessThan(names.indexOf('findOne'));
+  });
+});

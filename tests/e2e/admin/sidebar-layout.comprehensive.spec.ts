@@ -15,7 +15,9 @@ const STATE_CONTRAST = 3;
 
 async function openSiteSettings(page: Page): Promise<Locator> {
   await page.goto('/admin/settings/site');
-  await expect(page.getByRole('heading', { name: /Site settings/i }).first()).toBeVisible();
+  // The heading is not enough: the access check draws it in a first shell, which is then thrown away
+  // for the page's own. Wait for the page's content, or the sidebar read next may be a removed one.
+  await expect(page.getByText('Pricing defaults')).toBeVisible();
   return page.locator('aside');
 }
 
@@ -157,6 +159,8 @@ test.describe('Admin sidebar layout @comprehensive @admin', () => {
     await expect(adminPage.getByRole('heading', { name: /Operations overview/i })).toBeVisible();
     const sidebar = adminPage.locator('aside');
     const lastEntry = sidebar.getByRole('link', { name: /Settings/ });
+    // It shows once the permissions are loaded: scrolling before that stops short of it.
+    await expect(lastEntry).toBeAttached();
     await expect(lastEntry).not.toBeInViewport();
 
     await sidebar.hover();

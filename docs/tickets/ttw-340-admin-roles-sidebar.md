@@ -73,4 +73,20 @@ Evidence (real spec, production builds, API on 3201, admin on 3203, throwaway da
 
 Not verified: a run on Linux (GitHub).
 
+### Flaky tests in the same spec (2026-12-17)
+
+The corrected test passed on Linux: Comprehensive run 50141776729 on `main`, 417 passed, 1 flaky, "shows no scrollbar while it can scroll". CI run 50141776632 passed.
+
+- Cause of that flake: on pages behind `PageAccessGate`, a first `AdminShell` shows the title while the permissions load, then is thrown away for the page's own shell. `openSiteSettings` waited for the title, so it could measure a removed sidebar. It now waits for the page's content ("Pricing defaults").
+- Second race, seen once locally: "scrolls by itself to its last entry" could scroll before the permission-gated "Settings" entry existed. It now waits for that entry.
+- No assertion removed or loosened.
+
+Evidence:
+
+- Production build, mocked API, CPU throttled: the old wait measured a non-scrolling sidebar 50 times out of 150; the new wait 0 out of 150.
+- Permissions delayed by 2 s: the short-window check fails without the new wait and passes with it.
+- Real specs (`setup` + `chromium-admin`, `tests/e2e/admin/sidebar*`, throwaway database): 37 passed; `sidebar-layout` with `--repeat-each=20`: 140 passed.
+
+Seen and not changed: the double shell is visible to users as a flash of the loading skeleton on those pages.
+
 ## Completion summary

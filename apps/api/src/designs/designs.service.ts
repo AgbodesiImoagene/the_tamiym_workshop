@@ -36,6 +36,7 @@ import {
   DESIGN_CONTENT_ERROR,
   inspectDesignContent,
 } from './design-content.validator';
+import { printableTextsOf } from '../orders/order-item-design-snapshot';
 import { sameDocument } from './design-content-compare';
 import {
   decisionAfterSave,
@@ -204,52 +205,6 @@ export class DesignsService {
   }
 
   /**
-   * Derive a human-readable text summary from designData to screen with the
-   * moderation API. Handles both Fabric.js format (objects array with type
-   * "i-text"/"textbox") and legacy format (layers array with type "text").
-   */
-  private extractTextFromDesignData(
-    designData: Record<string, unknown>,
-  ): string | undefined {
-    try {
-      const views = designData['views'];
-      if (!views || typeof views !== 'object' || Array.isArray(views)) {
-        return undefined;
-      }
-      const texts: string[] = [];
-      for (const view of Object.values(views)) {
-        const v = view as Record<string, unknown>;
-        // Fabric.js format: fabricJson.objects
-        const fabricJson = v['fabricJson'] as
-          | { objects?: unknown[] }
-          | undefined;
-        const objects = fabricJson?.objects ?? (v['layers'] as unknown[]);
-        if (!Array.isArray(objects)) continue;
-        for (const obj of objects) {
-          if (!obj || typeof obj !== 'object') continue;
-          const o = obj as Record<string, unknown>;
-          const type = o['type'];
-          // Fabric.js text types: i-text, textbox, text; legacy: "text"
-          if (
-            type === 'i-text' ||
-            type === 'textbox' ||
-            type === 'text' ||
-            type === 'IText'
-          ) {
-            const text = o['text'] ?? o['content'];
-            if (typeof text === 'string' && text.trim()) {
-              texts.push(text.trim());
-            }
-          }
-        }
-      }
-      return texts.length > 0 ? texts.join(' | ') : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
    * Sync DesignView rows from the views map in designData. Creates or updates
    * one row per view key that has a productViewId. Called after create/update.
    * Validates that each productViewId belongs to the design's product to
@@ -302,7 +257,7 @@ export class DesignsService {
   }
 
   /**
-   * Run AI moderation on a design's text layers and, when given, its thumbnail.
+   * Run AI moderation on a design's printable texts and, when given, its thumbnail.
    * The picture is sent inline as a data URL: no link, public or signed, leaves the
    * system (TTW-099, TTW-237). Returns the status and notes to store on the Design.
    */
@@ -328,7 +283,8 @@ export class DesignsService {
       };
     }
 
-    const text = this.extractTextFromDesignData(designData);
+    // TTW-287: exactly the texts the print copy of an order keeps.
+    const text = printableTextsOf(designData).join(' | ') || undefined;
     const imageUrl = thumbnail
       ? `data:${DESIGN_THUMBNAIL_CONTENT_TYPE};base64,${thumbnail.toString('base64')}`
       : undefined;
