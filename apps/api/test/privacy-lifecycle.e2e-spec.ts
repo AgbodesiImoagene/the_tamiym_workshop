@@ -2,6 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { Response } from 'supertest';
 import { App } from 'supertest/types';
+import {
+  OrderItemSnapshotSource,
+  OrderStatus,
+  PaymentStatus,
+} from '../src/generated/prisma/enums';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
 
 const CUSTOMER_ORIGIN = 'http://localhost:3000';
@@ -124,6 +130,87 @@ describe('Privacy lifecycle (e2e)', () => {
       .set('Origin', CUSTOMER_ORIGIN)
       .send({ email, password: PASSWORD })
       .expect(401);
+  });
+
+  describe('a partially refunded order (TTW-343)', () => {
+    async function partiallyRefundedOrder(userId: string) {
+      const prisma = app.get(PrismaService);
+      const tag = `ttw343-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+      const category = await prisma.category.create({
+        data: { name: tag, slug: tag },
+      });
+      const product = await prisma.product.create({
+        data: { categoryId: category.id, name: 'Tee', slug: tag },
+      });
+      const variant = await prisma.productVariant.create({
+        data: { productId: product.id, name: 'M', sku: tag },
+      });
+      const address = await prisma.address.create({
+        data: {
+          userId,
+          recipientName: 'Ada',
+          phone: '+2348031111111',
+          addressLine1: '1 Main Street',
+          city: 'Ikeja',
+          state: 'Lagos',
+        },
+      });
+      return prisma.order.create({
+        data: {
+          user: { connect: { id: userId } },
+          shippingAddress: { connect: { id: address.id } },
+          status: OrderStatus.PARTIALLY_REFUNDED,
+          paymentStatus: PaymentStatus.SUCCEEDED,
+          subtotalAmount: 5000,
+          totalAmount: 5000,
+          shipLine1: '1 Main Street',
+          shipCity: 'Ikeja',
+          shipState: 'Lagos',
+          items: {
+            create: {
+              productId: product.id,
+              variantId: variant.id,
+              quantity: 1,
+              unitBasePrice: 5000,
+              unitFinalPrice: 5000,
+              productNameSnapshot: 'Tee',
+              variantDisplaySnapshot: 'M',
+              snapshotSource: OrderItemSnapshotSource.PURCHASE,
+            },
+          },
+        },
+      });
+    }
+
+    const erase = (agent: ReturnType<typeof request.agent>, csrf: string) =>
+      agent
+        .post('/v1/privacy/erasure')
+        .set('Origin', CUSTOMER_ORIGIN)
+        .set('x-csrf-token', csrf)
+        .send({ password: PASSWORD });
+
+    it('blocks erasure while it has not shipped, and allows it once it has', async () => {
+      const { agent, csrf, userId } = await registerAgent(
+        `privacy-partial-${Date.now()}@example.com`,
+      );
+      const order = await partiallyRefundedOrder(userId);
+
+      const blocked = await erase(agent, csrf).expect(403);
+      expect(blocked.body).toMatchObject({
+        code: 'PRIVACY_OPEN_OBLIGATIONS',
+        openOrders: 1,
+      });
+
+      await app.get(PrismaService).shipment.create({
+        data: {
+          orderId: order.id,
+          status: 'DISPATCHED',
+          dispatchedAt: new Date(),
+          policyVersion: 'test',
+        },
+      });
+      await erase(agent, csrf).expect(200);
+    });
   });
 
   it('does not allow one user to download another user export', async () => {

@@ -325,6 +325,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-207](ttw-207-align-public-site-visuals-with-figma.md)                         | P2       | Standard | Scoped      | Align the public site visuals with Figma (arcs, shapes, call-to-action card, footer, About banner, mobile) | Not in review (Figma gap) |
 | [TTW-339](ttw-339-admin-user-details-drawer.md)                                    | P1       | High     | In progress | Show an account's details and actions on the admin Users page                                              | Not in review             |
 | [TTW-342](ttw-342-admin-delete-accounts.md)                                        | P1       | Critical | Scoped      | Let an admin delete a customer or organiser account                                                        | Not in review             |
+| [TTW-343](ttw-343-partially-refunded-orders-block-erasure.md)                      | P2       | High     | Scoped      | Stop a partially refunded, unshipped order from being erased under its buyer                               | Not in review             |
 
 ## Explicitly deferred post-v1 backlog
 

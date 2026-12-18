@@ -397,7 +397,7 @@ export class PrivacyService {
         throw new ForbiddenException({
           code: PRIVACY_OPEN_OBLIGATIONS,
           message:
-            'Account erasure is blocked while open orders, campaigns, or payouts remain.',
+            'Account erasure is blocked while open orders (including partially refunded orders not yet shipped), campaigns, or payouts remain.',
           openOrders,
           openCampaigns,
           openPayouts,
@@ -742,7 +742,7 @@ export class PrivacyService {
       throw new ForbiddenException({
         code: PRIVACY_OPEN_OBLIGATIONS,
         message:
-          'Account erasure is blocked while open orders, campaigns, or payouts remain.',
+          'Account erasure is blocked while open orders (including partially refunded orders not yet shipped), campaigns, or payouts remain.',
         openOrders,
         openCampaigns,
         openPayouts,

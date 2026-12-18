@@ -247,6 +247,18 @@ describe('Admin account deletion (TTW-342)', () => {
     });
   }
 
+  /** A parcel that has left for the order. */
+  function dispatchShipment(orderId: string) {
+    return prisma.shipment.create({
+      data: {
+        orderId,
+        status: 'DISPATCHED',
+        dispatchedAt: new Date(),
+        policyVersion: 'test',
+      },
+    });
+  }
+
   /** An upload of the account, with its two stored objects. */
   async function makeUpload(ownerUserId: string) {
     counter += 1;
@@ -502,6 +514,10 @@ describe('Admin account deletion (TTW-342)', () => {
     const cases: [string, (userId: string) => Promise<unknown>][] = [
       ['a paid order', (id) => makeOrder(id, OrderStatus.PAID)],
       ['an unpaid order', (id) => makeOrder(id, OrderStatus.PENDING_PAYMENT)],
+      [
+        'a partially refunded order not yet shipped',
+        (id) => makeOrder(id, OrderStatus.PARTIALLY_REFUNDED),
+      ],
       ['a draft campaign', (id) => makeCampaign(id, CampaignStatus.DRAFT)],
       ['an active campaign', (id) => makeCampaign(id, CampaignStatus.ACTIVE)],
       [
@@ -576,6 +592,13 @@ describe('Admin account deletion (TTW-342)', () => {
       );
       expect((await userRow(user.id)).status).toBe(UserStatus.ACTIVE);
       expect(await deletions(user.id)).toHaveLength(0);
+    });
+
+    it('lets a partially refunded order go once its parcel has left', async () => {
+      const user = await makeUser('shipped');
+      const order = await makeOrder(user.id, OrderStatus.PARTIALLY_REFUNDED);
+      await dispatchShipment(order.id);
+      await remove(user.id).expect(200);
     });
 
     it('refuses while an erasure request is on hold', async () => {
@@ -754,6 +777,20 @@ describe('Admin account deletion (TTW-342)', () => {
       await prisma.campaignBalanceLedgerEntry.delete({
         where: { id: entry.id },
       });
+      await purge.runOnce(later());
+      expect((await userRow(user.id)).firstName).toBe('Deleted');
+    });
+
+    it('waits for a partially refunded order that has not shipped', async () => {
+      const user = await makeUser('partial');
+      await remove(user.id).expect(200);
+      const order = await makeOrder(user.id, OrderStatus.PARTIALLY_REFUNDED);
+
+      await purge.runOnce(later());
+      expect((await userRow(user.id)).email).toBe(user.email);
+      expect((await deletions(user.id))[0].lastErrorCode).toBe('OPEN_BUSINESS');
+
+      await dispatchShipment(order.id);
       await purge.runOnce(later());
       expect((await userRow(user.id)).firstName).toBe('Deleted');
     });

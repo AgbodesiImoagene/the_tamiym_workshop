@@ -13,6 +13,14 @@ export const OPEN_ORDER_STATUSES: OrderStatus[] = [
   OrderStatus.PROCESSING,
 ];
 
+/**
+ * TTW-343: a partially refunded order can still go back to PROCESSING and be shipped (an admin
+ * moves it), so it is open until a parcel has left. After that nothing is left to address.
+ */
+const OPEN_UNLESS_DISPATCHED_ORDER_STATUSES: OrderStatus[] = [
+  OrderStatus.PARTIALLY_REFUNDED,
+];
+
 export const ERASURE_BLOCKING_CAMPAIGN_STATUSES: CampaignStatus[] = [
   CampaignStatus.DRAFT,
   CampaignStatus.REVIEW,
@@ -36,7 +44,16 @@ export async function countOpenObligations(
 ) {
   const [openOrders, openCampaigns, openPayouts] = await Promise.all([
     db.order.count({
-      where: { userId, status: { in: OPEN_ORDER_STATUSES } },
+      where: {
+        userId,
+        OR: [
+          { status: { in: OPEN_ORDER_STATUSES } },
+          {
+            status: { in: OPEN_UNLESS_DISPATCHED_ORDER_STATUSES },
+            shipments: { none: { dispatchedAt: { not: null } } },
+          },
+        ],
+      },
     }),
     db.campaign.count({
       where: {
