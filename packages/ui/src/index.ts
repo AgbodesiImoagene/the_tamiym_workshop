@@ -32,6 +32,13 @@ export {
   SelectValue,
 } from './components/ui/select';
 export { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './components/ui/dropdown-menu';
 export { Checkbox } from './components/ui/checkbox';
 export { Switch } from './components/ui/switch';
 export {
