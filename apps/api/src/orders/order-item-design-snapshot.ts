@@ -11,6 +11,7 @@
  * of deleted accounts) must keep the uploads named here.
  *
  * Pure functions: no database, no storage. `OrdersService` reads the rows and calls them.
+ * `printableTextsOf` is also what the moderation screening reads (TTW-287).
  */
 
 import { layerKindOf } from '../designs/design-content.validator';
@@ -317,6 +318,24 @@ function layersOfView(view: Record<string, unknown>): SnapshotLayer[] {
     if (layers.length > 0) return layers;
   }
   return [];
+}
+
+/**
+ * TTW-287: the texts the print copy keeps, side by side as the document holds them, blank
+ * ones left out. Moderation screens exactly these, so both follow one rule. Every side of
+ * the document counts, even one the product does not have today: its sides can change
+ * between the screening and the order.
+ */
+export function printableTextsOf(designData: unknown): string[] {
+  const views = isRecord(designData) ? designData['views'] : undefined;
+  if (!isRecord(views)) return [];
+  return Object.values(views).flatMap((view) =>
+    isRecord(view)
+      ? layersOfView(view).flatMap((layer) =>
+          layer.kind === 'text' && layer.text.trim() ? [layer.text.trim()] : [],
+        )
+      : [],
+  );
 }
 
 /**
