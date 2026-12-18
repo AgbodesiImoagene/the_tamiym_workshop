@@ -804,6 +804,46 @@ describe('PaystackWebhookService', () => {
       );
     });
 
+    describe('discount uses on a rejected charge (TTW-096)', () => {
+      const expiredPayment = () => ({
+        id: 'pay-1',
+        providerRef: 'ref-123',
+        status: PaymentStatus.INITIATED,
+        settlementClaim: null,
+        order: {
+          id: 'order-1',
+          status: OrderStatus.PENDING_PAYMENT,
+          expiresAt: new Date(Date.now() - 1000),
+          items: [{ id: 'oi-1', variantId: 'var-1', quantity: 1 }],
+        },
+      });
+      const event = {
+        event: 'charge.success',
+        data: { reference: 'ref-123', amount: 5000, currency: 'NGN' },
+      };
+
+      it('gives the discount uses back when it cancels the pending order', async () => {
+        (prisma.payment.findFirst as jest.Mock).mockResolvedValue(
+          expiredPayment(),
+        );
+
+        await service.processChargeSuccess(event);
+
+        expect(mockTx.orderDiscount.findMany).toHaveBeenCalled();
+      });
+
+      it('gives nothing back when the order was no longer pending payment', async () => {
+        (prisma.payment.findFirst as jest.Mock).mockResolvedValue(
+          expiredPayment(),
+        );
+        mockTx.order.updateMany.mockResolvedValueOnce({ count: 0 });
+
+        await service.processChargeSuccess(event);
+
+        expect(mockTx.orderDiscount.findMany).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject amount mismatches', async () => {
       (prisma.payment.findFirst as jest.Mock).mockResolvedValue({
         id: 'pay-1',

@@ -114,3 +114,14 @@ Pending implementation.
 ## Client decision (2026-11-24)
 
 Client answer (2026-11-24, Q12): the client is happy that discounts combine. Customer-entered promo codes stay out of launch.
+
+## Implementation review fixes (2026-12-18)
+
+Independent review (`/code-review high`) found 7 points. Fixed here:
+
+- The Paystack webhook's `cancelPendingAndReleaseInventory` now gives discount uses back only when its own update cancelled the order (`count === 1`); an order paid or cancelled meanwhile keeps them. Tests: `paystack-webhook.service.spec.ts`, "discount uses on a rejected charge". Stock release on that path is unchanged (same pre-existing gap, not in scope).
+- A discount that runs out when the order is placed no longer talks about a "code" when the customer typed none (`discountCodeErrorMessage(err, { hadCode })`, app and web). Test: `discount-code-errors-order.test.ts`.
+
+Left open: ORDER-scope FIXED per unit (product owner), legacy campaign OrderDiscount rows, per-line `appliedDiscountId`, unused `currency` parameter, test-first lapses.
+
+Checks: webhook spec 51 passed; app lib + checkout 372 passed; web 4 passed; typecheck api/app/web OK; api lint 0 errors; format:check OK.

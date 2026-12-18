@@ -479,7 +479,7 @@ export default function DashboardCheckoutPage() {
         return;
       }
       // TTW-096: the code stopped applying since the quote (limit reached); nothing was created.
-      const codeMessage = discountCodeErrorMessage(err);
+      const codeMessage = discountCodeErrorMessage(err, { hadCode: Boolean(appliedCode) });
       if (codeMessage !== null) {
         setQuote(null);
         setAppliedCode(undefined);

@@ -659,7 +659,7 @@ export class PaystackWebhookService {
     reason: string,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.order.updateMany({
+      const cancelled = await tx.order.updateMany({
         where: {
           id: order.id,
           status: OrderStatus.PENDING_PAYMENT,
@@ -679,7 +679,11 @@ export class PaystackWebhookService {
         tx,
         { reason },
       );
-      await releaseDiscountRedemptions(tx, order.id);
+      // TTW-096: only the call that cancelled the order gives its discount uses
+      // back; an order paid or cancelled meanwhile keeps them.
+      if (cancelled.count === 1) {
+        await releaseDiscountRedemptions(tx, order.id);
+      }
     });
   }
 

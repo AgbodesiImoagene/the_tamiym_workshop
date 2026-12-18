@@ -92,9 +92,20 @@ const DISCOUNT_CODE_ERRORS: Record<string, string> = {
   DISCOUNT_EXHAUSTED: 'This discount code has already been used the maximum number of times.',
 };
 
-/** The customer-facing message of a refused discount code, or null for any other error. */
-export function discountCodeErrorMessage(error: unknown): string | null {
+/**
+ * The customer-facing message of a refused discount code, or null for any other error.
+ * `hadCode: false` (an automatic discount ran out when the order was placed) never
+ * mentions a code the customer did not type.
+ */
+export function discountCodeErrorMessage(
+  error: unknown,
+  options: { hadCode?: boolean } = {}
+): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const code = (error as { code?: unknown }).code;
-  return typeof code === 'string' ? (DISCOUNT_CODE_ERRORS[code] ?? null) : null;
+  if (typeof code !== 'string') return null;
+  if (code === 'DISCOUNT_EXHAUSTED' && options.hadCode === false) {
+    return 'A discount on your order is no longer available.';
+  }
+  return DISCOUNT_CODE_ERRORS[code] ?? null;
 }
