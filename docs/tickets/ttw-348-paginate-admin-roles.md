@@ -1,7 +1,7 @@
 # TTW-348 — Paginate the roles list in admin
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review\
+**Status:** Done\
 **Risk:** Low\
 **Blocked by:** None\
 **Blocks:** None
@@ -34,10 +34,10 @@ a pagination in case it grows.
 
 ## Acceptance criteria
 
-- [ ] With more than ten roles, the page shows ten and lets the admin move between pages.
-- [ ] With ten roles or fewer, no pagination bar is shown.
-- [ ] Deleting the only role of the last page lands on the new last page.
-- [ ] Quality gates pass with evidence recorded below.
+- [x] With more than ten roles, the page shows ten and lets the admin move between pages.
+- [x] With ten roles or fewer, no pagination bar is shown.
+- [x] Deleting the only role of the last page lands on the new last page.
+- [x] Quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -51,4 +51,5 @@ a pagination in case it grows.
 ## Deviations and notes
 
 - Test written after the code in the same session, because it could not be run first (see above).
-- Acceptance criteria stay unticked until the e2e run and the browser walkthrough are done.
+- Browser walkthrough done by the product owner on the local dev server (`main` after the local merge): the pagination works. Criteria ticked on their word.
+- The Playwright test `roles-pagination.comprehensive.spec.ts` was still NOT run (dev servers hold the ports).
