@@ -21,6 +21,10 @@ export default function PrivacyPolicyPage() {
           documented product purposes within Nigeria-first fulfilment boundaries.
         </p>
         <p className="mt-4 text-sm leading-relaxed text-black">
+          An account closed by our team is kept for 90 days, during which we can restore it. After
+          that, its personal data is erased.
+        </p>
+        <p className="mt-4 text-sm leading-relaxed text-black">
           For interim data requests, contact{' '}
           <a href="mailto:info@tamiym.org" className="font-semibold text-tamiym-blue underline">
             info@tamiym.org

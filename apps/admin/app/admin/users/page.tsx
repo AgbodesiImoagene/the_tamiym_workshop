@@ -4,6 +4,7 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { PageAccessGate } from '@/components/page-access-gate';
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import { OrganizerReasonField, isValidReason } from '@/components/users/organizer-reason';
+import { DeletedAccounts } from '@/components/users/deleted-accounts';
 import { UserDetailsDrawer } from '@/components/users/user-details-drawer';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { getAdminUsersPage, updateAdminUserRole, type AdminDirectoryUser } from '@/lib/dashboard';
@@ -32,7 +33,7 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type MouseEvent } from 'react';
 
-type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
+type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED' | 'DELETED';
 type RoleFilter = 'ALL' | typeof UserRole.CUSTOMER | typeof UserRole.ORGANIZER;
 
 function roleLabel(role: UserRole) {
@@ -54,7 +55,8 @@ function AdminUsersPageContent() {
   // The account stays while the drawer closes, so it does not empty during the animation.
   const [detailUser, setDetailUser] = useState<AdminDirectoryUser | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerStart, setDrawerStart] = useState<'suspend' | 'reinstate' | null>(null);
+  const [drawerStart, setDrawerStart] = useState<'suspend' | 'reinstate' | 'delete' | null>(null);
+  const showDeleted = statusFilter === 'DELETED';
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', 'page', page, appliedQuery, roleFilter, statusFilter],
@@ -63,8 +65,9 @@ function AdminUsersPageContent() {
         page,
         q: appliedQuery || undefined,
         role: roleFilter === 'ALL' ? undefined : roleFilter,
-        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        status: statusFilter === 'ALL' || statusFilter === 'DELETED' ? undefined : statusFilter,
       }),
+    enabled: !showDeleted,
     placeholderData: keepPreviousData,
   });
   const totalPages = usersQuery.data?.totalPages ?? 1;
@@ -120,7 +123,10 @@ function AdminUsersPageContent() {
     setPromotingId(user.id);
   }
 
-  function openDetails(user: AdminDirectoryUser, startWith: 'suspend' | 'reinstate' | null = null) {
+  function openDetails(
+    user: AdminDirectoryUser,
+    startWith: 'suspend' | 'reinstate' | 'delete' | null = null
+  ) {
     // Resetting a promotion in progress would re-enable its buttons and lose its outcome.
     if (!promoteMutation.isPending) promoteMutation.reset();
     setDetailUser(user);
@@ -171,6 +177,8 @@ function AdminUsersPageContent() {
               <Label htmlFor="users-role-filter">Role</Label>
               <Select
                 value={roleFilter}
+                // The deleted list has no role filter.
+                disabled={showDeleted}
                 onValueChange={(value) => {
                   resetPaging();
                   setRoleFilter(value as RoleFilter);
@@ -202,6 +210,9 @@ function AdminUsersPageContent() {
                   <SelectItem value="ALL">All statuses</SelectItem>
                   <SelectItem value="ACTIVE">Active</SelectItem>
                   <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                  {permissions.can('users.delete') ? (
+                    <SelectItem value="DELETED">Deleted</SelectItem>
+                  ) : null}
                 </SelectContent>
               </Select>
             </div>
@@ -215,7 +226,9 @@ function AdminUsersPageContent() {
           <CardHeader>
             <CardTitle>Accounts</CardTitle>
             <CardDescription>
-              Making someone an organizer needs a reason and signs them out of their other sessions.
+              {showDeleted
+                ? 'Deleted accounts can be restored until the date shown, then they are erased.'
+                : 'Making someone an organizer needs a reason and signs them out of their other sessions.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -230,7 +243,9 @@ function AdminUsersPageContent() {
               </p>
             ) : null}
 
-            {usersQuery.isError ? (
+            {showDeleted ? (
+              <DeletedAccounts key={appliedQuery} query={appliedQuery} />
+            ) : usersQuery.isError ? (
               <div className="space-y-2">
                 <p role="alert" className="text-sm text-red-700">
                   We could not load accounts right now.
@@ -370,6 +385,18 @@ function AdminUsersPageContent() {
                                     {u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'}
                                   </Button>
                                 ) : null}
+                                {permissions.can('users.delete') && !promoting ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="rounded-lg text-destructive"
+                                    aria-label={`Delete ${u.email}`}
+                                    onClick={() => openDetails(u, 'delete')}
+                                  >
+                                    Delete
+                                  </Button>
+                                ) : null}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -411,6 +438,12 @@ function AdminUsersPageContent() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         canManage={permissions.can('users.manage')}
+        canDelete={permissions.can('users.delete')}
+        onDeleted={(text) => {
+          setDrawerOpen(false);
+          setError(null);
+          setMessage(text);
+        }}
         startWith={drawerStart}
         busy={promoteMutation.isPending}
         onMakeOrganizer={(id, why) => promoteMutation.mutate({ id, why })}

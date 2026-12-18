@@ -229,6 +229,14 @@ export async function clearFixtureData(prisma: PrismaClient): Promise<void> {
   await prisma.authSession.deleteMany({
     where: { userId: { startsWith: FIXTURE_PREFIX } },
   });
+  // TTW-111 / TTW-342: what the admin journeys write about an account keeps a
+  // Restrict foreign key to it. Suspension items go with their suspension.
+  await prisma.accountSuspension.deleteMany({
+    where: { userId: { startsWith: FIXTURE_PREFIX } },
+  });
+  await prisma.accountDeletion.deleteMany({
+    where: { userId: { startsWith: FIXTURE_PREFIX } },
+  });
   await prisma.user.deleteMany({
     where: { id: { startsWith: FIXTURE_PREFIX } },
   });

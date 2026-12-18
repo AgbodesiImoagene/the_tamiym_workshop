@@ -20,6 +20,7 @@ export const ADMIN_PERMISSIONS = {
   'admins.reset_mfa': "Reset an admin's two-factor authentication",
   'users.view': 'See the list of customers and organisers',
   'users.manage': 'Change the role of customers and organisers',
+  'users.delete': 'Delete and restore customer and organiser accounts',
   'roles.manage': 'Create, edit and delete admin roles',
   'orders.view': 'See orders, their shipments and invoices',
   'orders.manage':

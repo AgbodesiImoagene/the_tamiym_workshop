@@ -116,14 +116,14 @@ test.describe('Admin user details @comprehensive @admin', () => {
     ]) {
       await expect(drawer.getByText(label, { exact: true })).toBeVisible();
     }
-    await expect(drawer.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Delete account' })).toBeVisible();
 
     await adminPage.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(viewButton(adminPage, e2eUsers.customer.email)).toBeFocused();
   });
 
-  test('the Actions column has View and Suspend, and no Delete', async ({ adminPage }) => {
+  test('the Actions column has View, Suspend and Delete', async ({ adminPage }) => {
     await openCustomer(adminPage);
     await expect(adminPage.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
     const row = rowOf(adminPage, e2eUsers.customer.email);
@@ -131,7 +131,9 @@ test.describe('Admin user details @comprehensive @admin', () => {
     await expect(
       row.getByRole('button', { name: `Suspend ${e2eUsers.customer.email}` })
     ).toBeVisible();
-    await expect(row.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: `Delete ${e2eUsers.customer.email}` })
+    ).toBeVisible();
 
     await viewButton(adminPage, e2eUsers.customer.email).click();
     await expect(drawerOf(adminPage)).toContainText(e2eUsers.customer.email);
@@ -364,5 +366,82 @@ test.describe('Admin account suspension @comprehensive @admin', () => {
     await expect(drawer.getByText(/active campaigns? will be paused/)).toBeVisible();
     await drawer.getByRole('button', { name: 'Cancel' }).click();
     await expect(drawer.getByRole('button', { name: 'Suspend account' })).toBeVisible();
+  });
+});
+
+/**
+ * TTW-342: delete and restore. Only the real journey changes an account, on a customer that no
+ * other spec signs in as.
+ */
+test.describe('Admin account deletion @comprehensive @admin', () => {
+  const target = 'deletable.e2e@tamiym.test';
+  const reason = 'Checked by the deletion journey.';
+
+  async function filterByStatus(page: Page, name: string) {
+    await page.getByRole('combobox', { name: 'Status' }).click();
+    await page.getByRole('option', { name }).click();
+  }
+
+  test('an admin deletes an account, finds it under Deleted and restores it', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/users');
+    await search(adminPage, target);
+    const row = adminPage.getByRole('row').filter({ hasText: target });
+    const drawer = adminPage.getByRole('dialog');
+    const restore = adminPage.getByRole('button', { name: `Restore ${target}` });
+
+    // A retry may find the account left deleted by the attempt before.
+    await expect(row.or(adminPage.getByText('No account matches these filters.'))).toBeVisible();
+    if ((await row.count()) === 0) {
+      await filterByStatus(adminPage, 'Deleted');
+      await restore.click();
+      await adminPage.getByRole('button', { name: 'Restore account' }).click();
+      await expect(adminPage.getByText(`${target} is restored.`)).toBeVisible();
+      await filterByStatus(adminPage, 'All statuses');
+    }
+
+    await row.getByRole('button', { name: `Delete ${target}` }).click();
+    const confirm = drawer.getByRole('button', { name: 'Delete account' });
+    await expect(confirm).toBeDisabled();
+    await drawer.getByLabel('Reason for deleting').fill('too short');
+    await expect(confirm).toBeDisabled();
+    await drawer.getByLabel('Reason for deleting').fill(reason);
+    await confirm.click();
+    await expect(drawer).toHaveCount(0);
+    await expect(adminPage.getByRole('status')).toContainText(`${target} is deleted.`);
+    await expect(adminPage.getByText('No account matches these filters.')).toBeVisible();
+
+    await filterByStatus(adminPage, 'Deleted');
+    await expect(adminPage.getByRole('columnheader', { name: 'Erasure date' })).toBeVisible();
+    await restore.click();
+    await adminPage.getByRole('button', { name: 'Restore account' }).click();
+    await expect(adminPage.getByText(`${target} is restored.`)).toBeVisible();
+    await expect(adminPage.getByText('No deleted account matches.')).toBeVisible();
+
+    await filterByStatus(adminPage, 'All statuses');
+    await expect(row.getByText('ACTIVE', { exact: true })).toBeVisible();
+  });
+
+  test('deleting an account with open business is refused with the reason', async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL: urls.admin,
+      storageState: path.join(authDir, 'admin.json'),
+    });
+    const page = await context.newPage();
+    const assertClean = attachStrictPageGuards(page, {
+      allowConsoleError: (msg) => /\/v1\/admin\/users\/[^/?]+\/delete$/.test(msg.location().url),
+    });
+    await page.goto('/admin/users');
+    await search(page, e2eUsers.organiser.email);
+    await page.getByRole('button', { name: `Delete ${e2eUsers.organiser.email}` }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel('Reason for deleting').fill(reason);
+    await drawer.getByRole('button', { name: 'Delete account' }).click();
+    await expect(drawer.getByRole('alert')).toContainText('This account still has open business.');
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer.getByRole('button', { name: 'Delete account' })).toBeVisible();
+    assertClean();
+    await context.close();
   });
 });

@@ -17,9 +17,6 @@ import { UserAvatarService } from '../users/user-avatar.service';
 import {
   AuditAction,
   AuditSource,
-  CampaignStatus,
-  OrderStatus,
-  PayoutStatus,
   PrivacyRequestStatus,
   PrivacyRequestType,
   UserRole,
@@ -34,30 +31,20 @@ import {
 } from './privacy.constants';
 import { Prisma } from '../generated/prisma/client';
 import { deleteLoginCredentialsTx, tombstoneUserRowTx } from './user-tombstone';
+import { countOpenObligations } from './open-obligations';
 
-/** Orders still requiring customer/fulfilment activity before closure. */
-const OPEN_ORDER_STATUSES: OrderStatus[] = [
-  OrderStatus.DRAFT,
-  OrderStatus.PENDING_PAYMENT,
-  OrderStatus.PAID,
-  OrderStatus.PROCESSING,
-];
-
-const OPEN_CAMPAIGN_STATUSES: CampaignStatus[] = [
-  CampaignStatus.DRAFT,
-  CampaignStatus.REVIEW,
-  CampaignStatus.ACTIVE,
-  CampaignStatus.PAUSED,
-];
-
-const OPEN_PAYOUT_STATUSES: PayoutStatus[] = [
-  PayoutStatus.DRAFT,
-  PayoutStatus.PENDING_APPROVAL,
-  PayoutStatus.APPROVED,
-  PayoutStatus.QUEUED,
-  PayoutStatus.PROCESSING,
-  PayoutStatus.INITIATED,
-];
+/**
+ * TTW-342: what the scheduled erasure of an admin-deleted account adds around the executors.
+ * `before` runs first in the erasure transaction (lock, re-check), `after` once the row is
+ * a tombstone. Either one throwing rolls the whole erasure back.
+ */
+export interface ErasureHook {
+  before(tx: Prisma.TransactionClient): Promise<void>;
+  after(
+    tx: Prisma.TransactionClient,
+    erasedAvatarKey: string | null,
+  ): Promise<void>;
+}
 
 @Injectable()
 export class PrivacyService {
@@ -261,7 +248,62 @@ export class PrivacyService {
     return this.runErasure(userId, requestId);
   }
 
-  private async runErasure(userId: string, requestId: string) {
+  /**
+   * TTW-342: erasure of an account an admin deleted 90 days ago. Same executors as a
+   * self-erasure; the caller's hook decides inside the transaction whether it is still due.
+   */
+  async eraseDeletedAccount(userId: string, hook: ErasureHook): Promise<void> {
+    const active = {
+      userId,
+      type: PrivacyRequestType.ERASURE,
+      status: {
+        in: [
+          PrivacyRequestStatus.PENDING,
+          PrivacyRequestStatus.IN_PROGRESS,
+          PrivacyRequestStatus.HELD,
+        ],
+      },
+    };
+    let request = await this.prisma.privacyRequest.findFirst({ where: active });
+    if (!request) {
+      try {
+        request = await this.prisma.privacyRequest.create({
+          data: {
+            userId,
+            type: PrivacyRequestType.ERASURE,
+            status: PrivacyRequestStatus.IN_PROGRESS,
+            policyVersion: PRIVACY_POLICY_VERSION,
+          },
+        });
+      } catch (err) {
+        // Another run created it: the partial unique index allows one active erasure.
+        if (
+          !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+          err.code !== 'P2002'
+        ) {
+          throw err;
+        }
+        request = await this.prisma.privacyRequest.findFirst({ where: active });
+        if (!request) return;
+      }
+    }
+    try {
+      await this.runErasure(userId, request.id, hook);
+    } catch (err) {
+      // Nothing was erased: the attempt is not a failed request of the user.
+      await this.prisma.privacyRequest.updateMany({
+        where: { id: request.id, status: PrivacyRequestStatus.FAILED },
+        data: { status: PrivacyRequestStatus.CANCELLED },
+      });
+      throw err;
+    }
+  }
+
+  private async runErasure(
+    userId: string,
+    requestId: string,
+    hook?: ErasureHook,
+  ) {
     try {
       await this.assertNoOpenObligations(userId);
       await this.prisma.privacyRequest.updateMany({
@@ -277,7 +319,7 @@ export class PrivacyService {
         },
         data: { status: PrivacyRequestStatus.IN_PROGRESS, lastErrorCode: null },
       });
-      await this.executeErasure(userId, requestId);
+      await this.executeErasure(userId, requestId, hook);
       return this.getForUser(userId, requestId);
     } catch (err) {
       // Never overwrite COMPLETED/HELD if executors already finished.
@@ -325,7 +367,11 @@ export class PrivacyService {
     });
   }
 
-  private async executeErasure(userId: string, requestId: string) {
+  private async executeErasure(
+    userId: string,
+    requestId: string,
+    hook?: ErasureHook,
+  ) {
     const hold = await this.prisma.privacyRequest.findUnique({
       where: { id: requestId },
       select: { legalHoldUntil: true },
@@ -344,23 +390,9 @@ export class PrivacyService {
     let erasedAvatarKey: string | null = null;
 
     await this.prisma.$transaction(async (tx) => {
-      const [openOrders, openCampaigns, openPayouts] = await Promise.all([
-        tx.order.count({
-          where: { userId, status: { in: OPEN_ORDER_STATUSES } },
-        }),
-        tx.campaign.count({
-          where: {
-            organizerId: userId,
-            status: { in: OPEN_CAMPAIGN_STATUSES },
-          },
-        }),
-        tx.payout.count({
-          where: {
-            recipientUserId: userId,
-            status: { in: OPEN_PAYOUT_STATUSES },
-          },
-        }),
-      ]);
+      await hook?.before(tx);
+      const { openOrders, openCampaigns, openPayouts } =
+        await countOpenObligations(tx, userId);
       if (openOrders + openCampaigns + openPayouts > 0) {
         throw new ForbiddenException({
           code: PRIVACY_OPEN_OBLIGATIONS,
@@ -389,6 +421,7 @@ export class PrivacyService {
       // Disable login first so a mid-flight failure cannot leave an ACTIVE
       // password-authenticated account after sessions were revoked.
       erasedAvatarKey = await tombstoneUserRowTx(tx, userId);
+      await hook?.after(tx, erasedAvatarKey);
       await this.recordActionTx(tx, requestId, 'postgres.user', 'OK', {
         tombstone: true,
       });
@@ -576,8 +609,8 @@ export class PrivacyService {
         action: AuditAction.DELETE,
         entityType: 'PrivacyRequest',
         entityId: requestId,
-        actorUserId: userId,
-        source: AuditSource.PUBLIC_API,
+        actorUserId: hook ? null : userId,
+        source: hook ? AuditSource.CRON : AuditSource.PUBLIC_API,
         note: 'Account erasure completed under interim privacy policy',
       });
     } catch {
@@ -703,20 +736,8 @@ export class PrivacyService {
   }
 
   private async assertNoOpenObligations(userId: string) {
-    const [openOrders, openCampaigns, openPayouts] = await Promise.all([
-      this.prisma.order.count({
-        where: { userId, status: { in: OPEN_ORDER_STATUSES } },
-      }),
-      this.prisma.campaign.count({
-        where: { organizerId: userId, status: { in: OPEN_CAMPAIGN_STATUSES } },
-      }),
-      this.prisma.payout.count({
-        where: {
-          recipientUserId: userId,
-          status: { in: OPEN_PAYOUT_STATUSES },
-        },
-      }),
-    ]);
+    const { openOrders, openCampaigns, openPayouts } =
+      await countOpenObligations(this.prisma, userId);
     if (openOrders + openCampaigns + openPayouts > 0) {
       throw new ForbiddenException({
         code: PRIVACY_OPEN_OBLIGATIONS,
