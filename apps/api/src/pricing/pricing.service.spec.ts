@@ -1287,4 +1287,145 @@ describe('PricingService', () => {
       );
     });
   });
+
+  describe('bulk tier on the product total (TTW-095)', () => {
+    const tiers = [
+      { minQuantity: 1, maxQuantity: 19, pricePerUnit: 5000 },
+      { minQuantity: 20, maxQuantity: 49, pricePerUnit: 4500 },
+      { minQuantity: 50, maxQuantity: null, pricePerUnit: 4000 },
+    ];
+
+    /** A variant of `productId` priced 5000, with the product tiers unless told otherwise. */
+    function variantOf(
+      id: string,
+      productId: string,
+      extra: {
+        upcharge?: number;
+        ownTiers?: typeof tiers;
+        productTiers?: typeof tiers;
+      } = {},
+    ) {
+      return {
+        ...mockVariant,
+        id,
+        productId,
+        name: id,
+        sku: `SKU-${id}`,
+        optionValues: [
+          {
+            ...mockVariant.optionValues[0],
+            optionValue: {
+              ...mockVariant.optionValues[0].optionValue,
+              upcharges: extra.upcharge ? [{ amount: extra.upcharge }] : [],
+            },
+          },
+        ],
+        product: {
+          ...mockVariant.product,
+          bulkPricingTiers: extra.productTiers ?? tiers,
+        },
+        bulkPricing: extra.ownTiers ?? [],
+      };
+    }
+
+    function useVariants(variants: ReturnType<typeof variantOf>[]) {
+      (prisma.productVariant.findUnique as jest.Mock).mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve(variants.find((v) => v.id === where.id) ?? null),
+      );
+      (prisma.productVariant.findMany as jest.Mock).mockImplementation(
+        ({ where }: { where: { id: { in: string[] } } }) =>
+          Promise.resolve(
+            variants
+              .filter((v) => where.id.in.includes(v.id))
+              .map((v) => ({ id: v.id, productId: v.productId })),
+          ),
+      );
+    }
+
+    const quote = (items: { variantId: string; quantity: number }[]) =>
+      service.quoteStandard('user-1', { shippingAddressId: 'addr-1', items });
+
+    it('gives 20 S + 20 M + 20 L the 60-piece price (review row 8.5)', async () => {
+      useVariants([
+        variantOf('s', 'prod-1'),
+        variantOf('m', 'prod-1'),
+        variantOf('l', 'prod-1'),
+      ]);
+      const result = await quote([
+        { variantId: 's', quantity: 20 },
+        { variantId: 'm', quantity: 20 },
+        { variantId: 'l', quantity: 20 },
+      ]);
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([
+        4000, 4000, 4000,
+      ]);
+    });
+
+    it('keeps the size upcharge on top of the tier', async () => {
+      useVariants([
+        variantOf('s', 'prod-1'),
+        variantOf('xl', 'prod-1', { upcharge: 300 }),
+      ]);
+      const result = await quote([
+        { variantId: 's', quantity: 30 },
+        { variantId: 'xl', quantity: 30 },
+      ]);
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([4000, 4300]);
+    });
+
+    it('keeps two products separate: each reads its own total', async () => {
+      useVariants([variantOf('a', 'prod-1'), variantOf('b', 'prod-2')]);
+      const result = await quote([
+        { variantId: 'a', quantity: 20 },
+        { variantId: 'b', quantity: 10 },
+      ]);
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([4500, 5000]);
+    });
+
+    it('adds up two lines of the same variant', async () => {
+      useVariants([variantOf('a', 'prod-1')]);
+      const result = await quote([
+        { variantId: 'a', quantity: 10 },
+        { variantId: 'a', quantity: 10 },
+      ]);
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([4500, 4500]);
+    });
+
+    it('gives the same price whatever the order of the lines', async () => {
+      useVariants([variantOf('s', 'prod-1'), variantOf('m', 'prod-1')]);
+      const a = await quote([
+        { variantId: 's', quantity: 5 },
+        { variantId: 'm', quantity: 15 },
+      ]);
+      const b = await quote([
+        { variantId: 'm', quantity: 15 },
+        { variantId: 's', quantity: 5 },
+      ]);
+      expect(a.items.map((i) => i.unitFinalPrice)).toEqual([4500, 4500]);
+      expect(b.items.map((i) => i.unitFinalPrice)).toEqual([4500, 4500]);
+    });
+
+    it('applies no tier below the first threshold of the total', async () => {
+      useVariants([variantOf('s', 'prod-1'), variantOf('m', 'prod-1')]);
+      const result = await quote([
+        { variantId: 's', quantity: 9 },
+        { variantId: 'm', quantity: 10 },
+      ]);
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([5000, 5000]);
+    });
+
+    it("a variant's own tiers keep reading that variant's own quantity", async () => {
+      useVariants([
+        variantOf('s', 'prod-1', { ownTiers: tiers }),
+        variantOf('m', 'prod-1'),
+      ]);
+      const result = await quote([
+        { variantId: 's', quantity: 5 },
+        { variantId: 'm', quantity: 20 },
+      ]);
+      // S: its own tiers, 5 pieces. M: the product tiers, 25 pieces in total.
+      expect(result.items.map((i) => i.unitFinalPrice)).toEqual([5000, 4500]);
+    });
+  });
 });

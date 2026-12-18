@@ -1,7 +1,7 @@
 # TTW-095 — Compute bulk tiers on a product's total quantity
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In review (implemented and verified; not committed)\
 **Risk:** High\
 **Blocked by:** TTW-094\
 **Blocks:** TTW-240, TTW-096
@@ -54,9 +54,9 @@ Q38 asked for more context. Decision by the user, 2026-11-21: **no need to consu
 
 ## Acceptance criteria
 
-- [ ] The example from the review gets the 60-piece price.
-- [ ] Swagger, shared contracts, migrations and docs are updated where applicable.
-- [ ] Required quality gates pass, with evidence recorded below.
+- [x] The example from the review gets the 60-piece price.
+- [x] Swagger, shared contracts, migrations and docs are updated where applicable (no endpoint, DTO or migration change; `docs/pricing-strategy.md` updated).
+- [ ] Required quality gates pass, with evidence recorded below (partial: see Verification evidence).
 
 ## Out of scope
 
@@ -65,15 +65,26 @@ Q38 asked for more context. Decision by the user, 2026-11-21: **no need to consu
 
 ## Design review
 
-Pending.
+Confirmed on `main` (2026-12-18): `getBulkTier(variant, item.quantity)` read the quantity of one order line only.
+
+- `runPipeline` (standard mode only) first reads `productId` of every variant of the cart in one query and sums quantities per product; each line then looks its product tier up with that total. No schema change, no new endpoint.
+- **Decision to confirm (not settled by the ticket): a variant's own tiers** (`BulkPricing` with a `variantId`) keep reading that variant's own line quantity, because the admin set them for that variant. Only product-level tiers read the product total.
+- An unknown variant is skipped in the totals and refused by its own line, as before. Campaign orders ignore tiers, unchanged.
+- Concurrency/money: read-only pricing, nothing written, so no idempotency or locking concern.
 
 ## Implementation reviews
 
-Pending.
+Pending (independent review not yet done).
 
 ## Verification evidence
 
-Pending implementation.
+2026-12-18:
+
+- Tests first: the 4 new cases of `bulk tier on the product total (TTW-095)` failed (5000 instead of 4000/4500), the 3 others (upcharge on top, two products, own tiers, below threshold) pass by design.
+- `pnpm --filter api exec jest src/pricing`: 4 suites, 93 tests passed.
+- `pnpm --filter api test:e2e -- test/pricing-quote.e2e-spec.ts` (real Postgres/Redis): 15 passed, including the TTW-271 tier scope cases.
+- `pnpm --filter api typecheck`: OK. `pnpm --filter api lint`: 0 errors (warnings pre-existing in the spec). `pnpm format:check`, `pnpm docs:validate`: OK.
+- Not run: `pnpm verify` (coverage ratchet/diff), Playwright, independent implementation review. No real-Postgres test of the 60-piece example (covered by unit tests only).
 
 ## Completion summary
 

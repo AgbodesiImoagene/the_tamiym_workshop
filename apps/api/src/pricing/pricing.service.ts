@@ -301,6 +301,12 @@ export class PricingService {
     const siteSettings = await this.getSiteSettings();
     const currency = siteSettings.currency;
 
+    // TTW-095: product-level bulk tiers read the product's total quantity.
+    const productTotals =
+      mode === 'standard'
+        ? await this.sumQuantityPerProduct(items)
+        : new Map<string, number>();
+
     const lineOutputs: PricingLineItemOutput[] = [];
     const shipmentLines: ShipmentSummaryLine[] = [];
     for (const item of items) {
@@ -309,6 +315,7 @@ export class PricingService {
         mode,
         campaignId,
         currency,
+        productTotals,
       );
       lineOutputs.push(computed.output);
       shipmentLines.push(computed.shipment);
@@ -427,6 +434,7 @@ export class PricingService {
     mode: QuoteMode,
     campaignId: string | null,
     currency: string,
+    productTotals: Map<string, number> = new Map(),
   ): Promise<ComputedLineItem> {
     const variant = await this.prisma.productVariant.findUnique({
       where: { id: item.variantId },
@@ -541,7 +549,11 @@ export class PricingService {
     const optionUpcharge = this.sumOptionValueUpcharges(variant, currency);
     let bulkAdjustment = 0;
     if (mode === 'standard') {
-      const bulkTier = this.getBulkTier(variant, item.quantity);
+      const bulkTier = this.getBulkTier(
+        variant,
+        item.quantity,
+        productTotals.get(variant.productId) ?? item.quantity,
+      );
       if (bulkTier) {
         const tierPrice = Number(bulkTier.pricePerUnit);
         bulkAdjustment = roundToMinor(tierPrice - unitBasePrice, currency);
@@ -664,6 +676,25 @@ export class PricingService {
     return roundToMinor(sum, currency);
   }
 
+  /** Total ordered quantity per product, over every line of the cart (TTW-095). */
+  private async sumQuantityPerProduct(
+    items: PricingLineItemInput[],
+  ): Promise<Map<string, number>> {
+    const variantIds = [...new Set(items.map((i) => i.variantId))];
+    const rows = await this.prisma.productVariant.findMany({
+      where: { id: { in: variantIds } },
+      select: { id: true, productId: true },
+    });
+    const productOf = new Map(rows.map((r) => [r.id, r.productId]));
+    const totals = new Map<string, number>();
+    for (const item of items) {
+      const productId = productOf.get(item.variantId);
+      if (!productId) continue; // unknown variant: the line itself refuses it
+      totals.set(productId, (totals.get(productId) ?? 0) + item.quantity);
+    }
+    return totals;
+  }
+
   private getBulkTier(
     variant: {
       product: {
@@ -680,13 +711,16 @@ export class PricingService {
       }[];
     },
     quantity: number,
+    productQuantity: number = quantity,
   ): { pricePerUnit: unknown } | null {
-    const tiers = variant.bulkPricing.length
-      ? variant.bulkPricing
-      : variant.product.bulkPricingTiers;
+    // A variant's own tiers read the variant's quantity; product tiers read
+    // the product's total across sizes and colours (TTW-095).
+    const own = variant.bulkPricing.length > 0;
+    const tiers = own ? variant.bulkPricing : variant.product.bulkPricingTiers;
+    const tierQuantity = own ? quantity : productQuantity;
     for (const t of tiers) {
-      if (quantity < t.minQuantity) continue;
-      if (t.maxQuantity != null && quantity > t.maxQuantity) continue;
+      if (tierQuantity < t.minQuantity) continue;
+      if (t.maxQuantity != null && tierQuantity > t.maxQuantity) continue;
       return t;
     }
     return null;

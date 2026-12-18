@@ -166,7 +166,8 @@ Which tier a standard quote applies (TTW-271):
 
 - A variant with tiers of its own uses only those. When none covers the quantity, the base price applies, with no fallback to the product tiers
 - A variant without tiers of its own uses the product-level tiers (`variantId` empty), never another variant's
-- The quantity is that of the order line
+- Product-level tiers read the **total quantity of the product** in the cart, across sizes, colours and lines (TTW-095): 20 S + 20 M + 20 L get the 60-piece tier. Two products in one cart stay separate. The tier price replaces the base price; size and view surcharges are added after it
+- A variant's own tiers still read the quantity of that variant's order line
 - Campaign orders ignore bulk tiers
 
 ### Product view pricing
