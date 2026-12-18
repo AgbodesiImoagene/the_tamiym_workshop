@@ -72,7 +72,8 @@ Pending (independent review not yet done).
 - Existing assertions changed with the wording (not weakened): `product-detail-bulk-prices.test.tsx` now pins "Total quantity" and the new note instead of "Quantity per size" and the old note.
 - Added the component tests the checkout code field never had (TTW-096): the code is sent with the quote and the order, Remove sends none, a refused code shows its message and keeps the quote (`checkout-page.test.tsx`, "discount code").
 - `pnpm --filter app test`: 81 suites, 894 tests passed. `pnpm --filter app typecheck`: OK. `pnpm --filter app lint`: 0 errors.
-- Not done: replay in a browser, independent review.
+- Replayed in a browser (API on 3101, app on 3002, dev database): the cancelled discounted order shows "Discount −₦1,300" between Subtotal and Shipping, and the amounts add up (13,000 − 1,300 + 50 = 11,750, rounded 11,800); the product page shows "Total quantity" and the new note; the checkout shows "Code TTW096TEST applied." for a code typed in lowercase. Same session, TTW-095 end to end: 7 M + 5 S (12 pieces, two lines) are quoted at ₦6,000 each (the 10–29 tier of the whole product), not ₦6,500, and a 10% variant discount then takes ₦600 off each M (7 × 5,400 = 37,800).
+- Not done: independent review.
 
 ## Completion summary
 
