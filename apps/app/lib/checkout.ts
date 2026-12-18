@@ -147,6 +147,8 @@ export async function quoteOrder(input: {
   items: QuoteLineItem[];
   /** The delivery option chosen among the quote's options; left out, the server picks one. */
   serviceLevel?: string;
+  /** Discount code (TTW-096); left out, only discounts without a code apply. */
+  discountCode?: string;
 }) {
   return apiClient.post<OrderQuote>('/orders/quote', input);
 }
@@ -157,6 +159,7 @@ export async function createOrder(input: {
   idempotencyKey?: string;
   customerNote?: string;
   serviceLevel?: string;
+  discountCode?: string;
 }) {
   // A known idempotency key returns the existing order, whatever its state (TTW-037).
   return apiClient.post<{

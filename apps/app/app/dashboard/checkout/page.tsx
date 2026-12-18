@@ -18,6 +18,7 @@ import { createOrder, initiateOrderPayment, quoteOrder, type OrderQuote } from '
 import { deliveryDaysText, selectedServiceLevel, serviceLevelLabel } from '@/lib/delivery-options';
 import { ORDER_NOTE_MAX_LENGTH } from '@/lib/order-note';
 import {
+  discountCodeErrorMessage,
   ADDRESS_LGA_REQUIRED_MESSAGE,
   ADDRESS_STATE_NOT_DELIVERABLE_MESSAGE,
   isAddressStateNotDeliverable,
@@ -161,6 +162,11 @@ export default function DashboardCheckoutPage() {
   const [savedAddressJson, setSavedAddressJson] = useState<string | null>(null);
   // TTW-153: the delivery option the customer chose (null: the server picks one).
   const [serviceLevel, setServiceLevel] = useState<string | null>(null);
+  // TTW-096: the code being typed, the code the current quote was priced with, and why
+  // the last one was refused. Only the quoted code is sent with the order.
+  const [discountCodeInput, setDiscountCodeInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState<string | undefined>(undefined);
+  const [discountCodeError, setDiscountCodeError] = useState<string | null>(null);
   // Option sent with the order of the current cart revision. The API refuses a known key
   // with another option, so a changed option needs a new key (like the note).
   const [sentLevel, setSentLevel] = useState<{ key: string; level: string | undefined } | null>(
@@ -296,8 +302,12 @@ export default function DashboardCheckoutPage() {
     return address.id;
   }
 
-  async function handleReviewQuote(chosenLevel: string | null = serviceLevel) {
+  async function handleReviewQuote(
+    chosenLevel: string | null = serviceLevel,
+    code: string | null = appliedCode ?? null
+  ) {
     setError(null);
+    setDiscountCodeError(null);
     setSubmitMessage(null);
     setGoneVariantId(null);
     setIsQuoting(true);
@@ -312,11 +322,19 @@ export default function DashboardCheckoutPage() {
         shippingAddressId,
         items: orderItems,
         ...(chosenLevel ? { serviceLevel: chosenLevel } : {}),
+        ...(code ? { discountCode: code } : {}),
       });
       // The cart or the address changed meanwhile: this quote prices something else.
       if (edits !== addressEdits.current || revision !== getCart()?.idempotencyKey) return;
       setQuote(nextQuote);
+      setAppliedCode(code ?? undefined);
     } catch (err) {
+      // TTW-096: the code was refused; the previous quote and code stay as they were.
+      const codeMessage = discountCodeErrorMessage(err);
+      if (codeMessage !== null) {
+        setDiscountCodeError(codeMessage);
+        return;
+      }
       // TTW-153: the chosen option is gone; the customer reviews the quote again.
       if (isServiceLevelNotOffered(err)) {
         setServiceLevel(null);
@@ -405,6 +423,7 @@ export default function DashboardCheckoutPage() {
         idempotencyKey: cart.idempotencyKey,
         customerNote: note,
         ...(level ? { serviceLevel: level } : {}),
+        ...(appliedCode ? { discountCode: appliedCode } : {}),
       });
       setSentNote({ key: cart.idempotencyKey, note });
       setSentLevel({ key: cart.idempotencyKey, level });
@@ -457,6 +476,14 @@ export default function DashboardCheckoutPage() {
       if (goneId !== null) {
         setQuote(null);
         setGoneVariantId(goneId);
+        return;
+      }
+      // TTW-096: the code stopped applying since the quote (limit reached); nothing was created.
+      const codeMessage = discountCodeErrorMessage(err);
+      if (codeMessage !== null) {
+        setQuote(null);
+        setAppliedCode(undefined);
+        setSubmitMessage(`${codeMessage} Review your quote again.`);
         return;
       }
       const apiError = err as ApiError;
@@ -760,6 +787,54 @@ export default function DashboardCheckoutPage() {
                   <p role="status" className="text-xs text-amber-800">
                     Changing the note will create a new order. The previous unpaid order will expire
                     on its own.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2 border-t border-black/10 pt-4">
+                <label
+                  htmlFor="checkout-discount-code"
+                  className="text-sm font-semibold text-black"
+                >
+                  Discount code (optional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-discount-code"
+                    value={discountCodeInput}
+                    onChange={(event) => setDiscountCodeInput(event.target.value)}
+                    maxLength={64}
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-black/15 px-3 py-2 text-sm text-black"
+                  />
+                  <button
+                    type="button"
+                    disabled={isQuoting || !discountCodeInput.trim()}
+                    onClick={() => void handleReviewQuote(serviceLevel, discountCodeInput.trim())}
+                    className="rounded-lg border border-black/15 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {discountCodeError ? (
+                  <p role="alert" className="text-xs text-red-700">
+                    {discountCodeError}
+                  </p>
+                ) : null}
+                {appliedCode && quote ? (
+                  <p role="status" className="text-xs text-black/70">
+                    Code {appliedCode} applied.{' '}
+                    <button
+                      type="button"
+                      disabled={isQuoting}
+                      onClick={() => {
+                        setDiscountCodeInput('');
+                        void handleReviewQuote(serviceLevel, null);
+                      }}
+                      className="font-semibold underline"
+                    >
+                      Remove
+                    </button>
                   </p>
                 ) : null}
               </div>

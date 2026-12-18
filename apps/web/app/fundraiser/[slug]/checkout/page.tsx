@@ -41,6 +41,7 @@ import {
 import {
   ADDRESS_LGA_REQUIRED_MESSAGE,
   ADDRESS_STATE_NOT_DELIVERABLE_MESSAGE,
+  discountCodeErrorMessage,
   isAddressStateNotDeliverable,
   isAddressLgaRequired,
   isServiceLevelNotOffered,
@@ -111,6 +112,11 @@ export default function FundraiserCheckoutPage() {
   const [quoteAccepted, setQuoteAccepted] = useState(false);
   // TTW-153: the delivery option the customer chose (null: the server picks one).
   const [serviceLevel, setServiceLevel] = useState<string | null>(null);
+  // TTW-096: the code being typed, the code the current quote was priced with (the one
+  // sent with the order), and why the last one was refused.
+  const [discountCodeInput, setDiscountCodeInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState<string | undefined>(undefined);
+  const [discountCodeError, setDiscountCodeError] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<CheckoutFormState>(() => addressToForm());
@@ -293,18 +299,30 @@ export default function FundraiserCheckoutPage() {
   async function handleReviewQuote(chosenLevel: string | null = serviceLevel) {
     if (!cart) return;
     setError(null);
+    setDiscountCodeError(null);
     setGoneVariantId(null);
     setQuoteAccepted(false);
     setIsQuoting(true);
+    const code = discountCodeInput.trim() || undefined;
     try {
       const shippingAddressId = await ensureAddress();
       const nextQuote = await quoteCampaignOrder(cart.campaignId, {
         shippingAddressId,
         items: cartLinesToQuoteItems(cart.lines),
         ...(chosenLevel ? { serviceLevel: chosenLevel } : {}),
+        ...(code ? { discountCode: code } : {}),
       });
       setQuote(nextQuote);
+      setAppliedCode(code);
     } catch (err) {
+      // TTW-096: the code was refused; the customer fixes or clears it and reviews again.
+      const codeMessage = discountCodeErrorMessage(err);
+      if (codeMessage !== null) {
+        setQuote(null);
+        setAppliedCode(undefined);
+        setDiscountCodeError(codeMessage);
+        return;
+      }
       // TTW-153: the chosen option is gone; the customer reviews the quote again.
       if (isServiceLevelNotOffered(err)) {
         setServiceLevel(null);
@@ -359,6 +377,7 @@ export default function FundraiserCheckoutPage() {
         items: cartLinesToQuoteItems(cart.lines),
         idempotencyKey: cart.idempotencyKey,
         ...(currentLevel ? { serviceLevel: currentLevel } : {}),
+        ...(appliedCode ? { discountCode: appliedCode } : {}),
       });
       const withPending = setPendingOrderId(cart, createdOrder.id);
       saveCampaignCart(withPending);
@@ -373,6 +392,15 @@ export default function FundraiserCheckoutPage() {
         setQuote(null);
         setQuoteAccepted(false);
         setError(SERVICE_LEVEL_NOT_OFFERED_MESSAGE);
+        return;
+      }
+      // TTW-096: the code stopped applying since the quote (limit reached); nothing was created.
+      const codeMessage = discountCodeErrorMessage(err);
+      if (codeMessage !== null) {
+        setQuote(null);
+        setQuoteAccepted(false);
+        setAppliedCode(undefined);
+        setDiscountCodeError(codeMessage);
         return;
       }
       // Nothing was created: the customer corrects the address, the cart stays (TTW-086).
@@ -778,6 +806,22 @@ export default function FundraiserCheckoutPage() {
                   We deliver within Nigeria only.
                 </p>
               </div>
+            </div>
+            <div className="space-y-1 text-sm font-semibold text-black">
+              <label htmlFor="fundraiser-discount-code">Discount code (optional)</label>
+              <input
+                id="fundraiser-discount-code"
+                value={discountCodeInput}
+                onChange={(event) => setDiscountCodeInput(event.target.value)}
+                maxLength={64}
+                autoComplete="off"
+                className="h-11 w-full rounded-xl border border-black/15 px-4 font-normal text-black outline-none"
+              />
+              {discountCodeError ? (
+                <p role="alert" className="text-xs font-normal text-red-700">
+                  {discountCodeError}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"

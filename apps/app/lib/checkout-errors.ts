@@ -84,3 +84,17 @@ export function isServiceLevelNotOffered(error: unknown): boolean {
     (error as { code?: unknown }).code === SHIPPING_SERVICE_LEVEL_NOT_OFFERED
   );
 }
+
+/** TTW-096: the API refuses a discount code it cannot apply, with one of these codes. */
+const DISCOUNT_CODE_ERRORS: Record<string, string> = {
+  DISCOUNT_CODE_INVALID: 'This discount code is not valid for your order.',
+  DISCOUNT_MINIMUM_NOT_MET: 'Your order is below the minimum amount for this discount code.',
+  DISCOUNT_EXHAUSTED: 'This discount code has already been used the maximum number of times.',
+};
+
+/** The customer-facing message of a refused discount code, or null for any other error. */
+export function discountCodeErrorMessage(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? (DISCOUNT_CODE_ERRORS[code] ?? null) : null;
+}

@@ -98,7 +98,8 @@ Pending.
 
 ## Left to do (not done)
 
-- Customer checkouts (`apps/app/lib/checkout.ts`, `apps/web/lib/campaign-checkout.ts`): a "Discount code" field, error messages for the three codes, show the discount line. Without it a customer cannot enter a code; discounts without a code already apply by themselves.
+- Customer checkouts: **built, not played in a browser.** `apps/app` (`/dashboard/checkout`): a "Discount code" field with Apply / Remove, which prices the quote again; the code sent with the order is the one the current quote used; a refused code shows its message under the field and keeps the previous quote; a code that stops applying when the order is placed clears the quote. `apps/web` (fundraiser checkout): a field read when reviewing the quote. Messages come from `discountCodeErrorMessage` in each app's `lib/checkout-errors.ts`. Unit tests: `apps/app/__tests__/lib/discount-code-errors.test.ts` and `apps/web/__tests__/discount-code-errors.test.ts` (4 and 4 passed). Typecheck, lint and `format:check` of app and web: OK.
+- Play both journeys in a browser (dev servers run from the main checkout, so they need this branch merged or a build of it).
 - Admin discounts page: hint that an ORDER-scope FIXED amount is taken off each unit.
 - Playwright coverage and `pnpm playwright:validate` manifest for the checkout journey; `pnpm verify` (coverage ratchet/diff).
 - Independent implementation review (high risk) and security review.

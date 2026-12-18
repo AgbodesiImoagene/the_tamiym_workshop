@@ -62,6 +62,8 @@ export async function quoteCampaignOrder(
     items: CampaignQuoteLineItem[];
     /** The delivery option chosen among the quote's options; left out, the server picks one. */
     serviceLevel?: string;
+    /** Discount code (TTW-096); left out, only discounts without a code apply. */
+    discountCode?: string;
   }
 ) {
   return apiClient.post<CampaignOrderQuote>(`/campaigns/${campaignId}/orders/quote`, input);
@@ -74,6 +76,7 @@ export async function createCampaignOrder(
     items: CampaignQuoteLineItem[];
     idempotencyKey: string;
     serviceLevel?: string;
+    discountCode?: string;
   }
 ) {
   return apiClient.post<CustomerOrderDetail>(`/campaigns/${campaignId}/orders`, input);
