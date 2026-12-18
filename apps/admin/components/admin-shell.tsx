@@ -9,10 +9,11 @@ import {
   Button,
   Card,
   CardContent,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Skeleton,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   cn,
 } from '@tamiym/ui';
 import Link from 'next/link';
@@ -33,7 +34,8 @@ export type AdminNavKey =
   | 'team'
   | 'roles'
   | 'activity-log'
-  | 'settings';
+  | 'settings'
+  | 'account';
 
 interface AdminShellProps {
   activeNav: AdminNavKey;
@@ -485,18 +487,25 @@ export function AdminShell({ activeNav, title, description, actions, children }:
                     <span className="rounded-full bg-tamiym-blue px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
                       {user?.role}
                     </span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
                         <button
                           type="button"
-                          onClick={() => void handleLogout()}
+                          aria-label="Account menu"
                           className="text-xs font-semibold text-black/55 transition hover:text-black"
                         >
-                          Sign out
+                          Account ▾
                         </button>
-                      </TooltipTrigger>
-                      <TooltipContent>Sign out of admin</TooltipContent>
-                    </Tooltip>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => router.push('/admin/account')}>
+                          My account
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void handleLogout()}>
+                          Sign out
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </div>
