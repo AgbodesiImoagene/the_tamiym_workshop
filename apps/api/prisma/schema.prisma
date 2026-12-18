@@ -2632,6 +2632,9 @@ model OrderDiscount {
   currency      CurrencyCode @default(NGN)
   amountApplied Decimal      @db.Decimal(10, 2)
 
+  /// TTW-096: set once, when an unpaid order gave the use of a limited discount back.
+  releasedAt DateTime?
+
   createdAt DateTime @default(now())
 
   @@index([orderId])

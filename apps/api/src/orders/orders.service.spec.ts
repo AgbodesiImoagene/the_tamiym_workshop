@@ -45,6 +45,7 @@ const mockQuote = {
   currency: 'NGN',
   subtotalAmount: 10000,
   discountAmount: 0,
+  appliedDiscounts: [],
   shippingFee: 2500,
   vatAmount: 0,
   totalAmount: 12500,
@@ -2205,6 +2206,7 @@ describe('OrdersService', () => {
     let tx: {
       order: { updateMany: jest.Mock };
       payment: { updateMany: jest.Mock };
+      orderDiscount: { findMany: jest.Mock };
     };
     let release: jest.Mock;
     let detail: jest.SpyInstance;
@@ -2213,7 +2215,8 @@ describe('OrdersService', () => {
       tx = {
         order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
         payment: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      };
+        orderDiscount: { findMany: jest.fn().mockResolvedValue([]) },
+      } as typeof tx;
       (prisma.$transaction as jest.Mock).mockImplementation(
         (cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
@@ -2339,6 +2342,9 @@ describe('OrdersService', () => {
               $transaction: jest.fn(
                 async (cb: (tx: unknown) => Promise<unknown>) => {
                   const tx = {
+                    orderDiscount: {
+                      findMany: jest.fn().mockResolvedValue([]),
+                    },
                     order: {
                       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
                       findUniqueOrThrow: jest.fn().mockResolvedValue({

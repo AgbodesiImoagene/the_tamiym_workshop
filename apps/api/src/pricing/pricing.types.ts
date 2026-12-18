@@ -65,6 +65,8 @@ export interface QuoteResult {
   discountAmount: number;
   /** When a campaign discount was applied, its ID for persisting OrderDiscount. */
   appliedDiscountId?: string;
+  /** TTW-096: every discount applied, in cascade order, with the amount it took off. */
+  appliedDiscounts: Array<{ discountId: string; amountApplied: number }>;
   shippingFee: number;
   /** VAT amount (already included in prices if pricesIncludeVat). */
   vatAmount: number;

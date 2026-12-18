@@ -181,6 +181,7 @@ describe('PricingService', () => {
       designView: { findMany: jest.fn().mockResolvedValue([]) },
       productViewPricing: { findMany: jest.fn().mockResolvedValue([]) },
       discountCampaign: { findMany: jest.fn().mockResolvedValue([]) },
+      discount: { findMany: jest.fn().mockResolvedValue([]) },
     };
     // TTW-086: an address outside every zone is refused, so the default
     // fixture is a covered address with an explicit ₦0 rate. Price
@@ -1522,6 +1523,228 @@ describe('PricingService', () => {
         unitPrice(variant({ price: 100, productPrice: 5000 }), 20),
       ).rejects.toMatchObject({
         response: { code: 'BULK_TIER_PRICE_NOT_POSITIVE' },
+      });
+    });
+  });
+
+  describe('discounts at every scope (TTW-096)', () => {
+    type Row = Record<string, unknown>;
+    const base = {
+      type: 'PERCENTAGE',
+      status: 'ACTIVE',
+      code: null,
+      valuePercent: null,
+      valueAmount: null,
+      currency: null,
+      minOrderAmount: null,
+      maxRedemptions: null,
+      redeemedCount: 0,
+      variants: [],
+      products: [],
+    };
+    const variantPct = (pct: number, extra: Row = {}): Row => ({
+      ...base,
+      id: 'dv',
+      scope: 'VARIANT',
+      valuePercent: pct,
+      variants: [{ variantId: 'var-1' }],
+      ...extra,
+    });
+    const productPct = (pct: number, extra: Row = {}): Row => ({
+      ...base,
+      id: 'dp',
+      scope: 'PRODUCT',
+      valuePercent: pct,
+      products: [{ productId: 'prod-1' }],
+      ...extra,
+    });
+    const orderPct = (pct: number, extra: Row = {}): Row => ({
+      ...base,
+      id: 'do',
+      scope: 'ORDER',
+      valuePercent: pct,
+      ...extra,
+    });
+    const orderFixed = (amount: number, extra: Row = {}): Row => ({
+      ...base,
+      id: 'do',
+      scope: 'ORDER',
+      type: 'FIXED',
+      valueAmount: amount,
+      currency: 'NGN',
+      ...extra,
+    });
+
+    const quote = (quantity = 2, discountCode?: string) =>
+      service.quoteStandard('user-1', {
+        shippingAddressId: 'addr-1',
+        items: [{ variantId: 'var-1', quantity }],
+        ...(discountCode ? { discountCode } : {}),
+      });
+    const withDiscounts = (rows: Row[]) =>
+      (prisma.discount.findMany as jest.Mock).mockResolvedValue(rows);
+
+    it('applies a variant discount to the unit price and reports it', async () => {
+      withDiscounts([variantPct(10)]);
+      const result = await quote(2);
+      expect(result.items[0].unitDiscountAmount).toBe(500);
+      expect(result.items[0].unitFinalPrice).toBe(4500);
+      expect(result.discountAmount).toBe(1000);
+      expect(result.appliedDiscounts).toEqual([
+        { discountId: 'dv', amountApplied: 1000 },
+      ]);
+      expect(result.subtotalAmount - result.discountAmount).toBe(
+        result.items[0].lineTotal,
+      );
+    });
+
+    it('applies a product discount and an order discount', async () => {
+      withDiscounts([productPct(10)]);
+      expect((await quote(1)).items[0].unitFinalPrice).toBe(4500);
+      withDiscounts([orderPct(20)]);
+      expect((await quote(1)).items[0].unitFinalPrice).toBe(4000);
+    });
+
+    it('cascades variant, then product, then order on the reduced price', async () => {
+      withDiscounts([orderPct(10), productPct(10), variantPct(10)]);
+      const result = await quote(1);
+      expect(result.items[0].unitFinalPrice).toBe(3645);
+      expect(result.discountAmount).toBe(1355);
+      expect(result.appliedDiscounts).toEqual([
+        { discountId: 'dv', amountApplied: 500 },
+        { discountId: 'dp', amountApplied: 450 },
+        { discountId: 'do', amountApplied: 405 },
+      ]);
+    });
+
+    it('takes a FIXED amount off each unit, capped at the price left', async () => {
+      withDiscounts([orderFixed(500)]);
+      const result = await quote(3);
+      expect(result.items[0].unitDiscountAmount).toBe(500);
+      expect(result.discountAmount).toBe(1500);
+      withDiscounts([orderFixed(9000)]);
+      expect((await quote(1)).items[0].unitFinalPrice).toBe(0);
+    });
+
+    it('ignores a discount that is not linked to anything in the cart', async () => {
+      withDiscounts([
+        variantPct(10, { variants: [{ variantId: 'other' }] }),
+        productPct(10, { products: [{ productId: 'other' }] }),
+        orderPct(10, { variants: [{ variantId: 'var-1' }] }),
+      ]);
+      expect((await quote(1)).items[0].unitDiscountAmount).toBe(0);
+    });
+
+    it('skips an automatic discount below its minimum order amount', async () => {
+      withDiscounts([orderPct(10, { minOrderAmount: 20000 })]);
+      expect((await quote(2)).items[0].unitDiscountAmount).toBe(0);
+      expect((await quote(4)).items[0].unitDiscountAmount).toBe(500);
+    });
+
+    it('checks the minimum against the subtotal before any discount', async () => {
+      withDiscounts([variantPct(50), orderPct(10, { minOrderAmount: 10000 })]);
+      // 2 x 5000 = 10000 before discounts: the minimum is met.
+      expect((await quote(2)).appliedDiscounts).toHaveLength(2);
+    });
+
+    it('skips an automatic discount whose limit is reached', async () => {
+      withDiscounts([orderPct(10, { maxRedemptions: 5, redeemedCount: 5 })]);
+      expect((await quote(1)).items[0].unitDiscountAmount).toBe(0);
+    });
+
+    it('applies a coded discount only with its code, ignoring case and spaces', async () => {
+      withDiscounts([orderPct(10, { code: 'SAVE10' })]);
+      expect((await quote(1)).items[0].unitDiscountAmount).toBe(0);
+      expect((await quote(1, '  save10 ')).items[0].unitDiscountAmount).toBe(
+        500,
+      );
+    });
+
+    it('refuses an unknown code, and a code that does not apply to the cart', async () => {
+      withDiscounts([orderPct(10, { code: 'SAVE10' })]);
+      await expect(quote(1, 'NOPE')).rejects.toMatchObject({
+        response: { code: 'DISCOUNT_CODE_INVALID' },
+      });
+      withDiscounts([
+        productPct(10, { code: 'P', products: [{ productId: 'other' }] }),
+      ]);
+      await expect(quote(1, 'P')).rejects.toMatchObject({
+        response: { code: 'DISCOUNT_CODE_INVALID' },
+      });
+    });
+
+    it('refuses a code whose minimum is not met or whose limit is reached', async () => {
+      withDiscounts([orderPct(10, { code: 'BIG', minOrderAmount: 99999 })]);
+      await expect(quote(1, 'BIG')).rejects.toMatchObject({
+        response: { code: 'DISCOUNT_MINIMUM_NOT_MET' },
+      });
+      withDiscounts([
+        orderPct(10, { code: 'ONCE', maxRedemptions: 1, redeemedCount: 1 }),
+      ]);
+      await expect(quote(1, 'ONCE')).rejects.toMatchObject({
+        response: { code: 'DISCOUNT_EXHAUSTED' },
+      });
+    });
+
+    it('keeps a code that applies on top of automatic discounts', async () => {
+      withDiscounts([variantPct(10), orderPct(10, { code: 'SAVE10' })]);
+      const result = await quote(1, 'SAVE10');
+      expect(result.items[0].unitFinalPrice).toBe(4050);
+    });
+
+    it('never applies BULK discounts or other currencies', async () => {
+      withDiscounts([
+        orderPct(10, { type: 'BULK' }),
+        orderFixed(500, { currency: 'USD' }),
+      ]);
+      expect((await quote(1)).items[0].unitDiscountAmount).toBe(0);
+    });
+
+    describe('campaign discounts', () => {
+      const campaignDiscount = (extra: Row = {}) => ({
+        discountId: 'd1',
+        discount: {
+          ...base,
+          id: 'd1',
+          scope: 'CAMPAIGN',
+          valuePercent: 10,
+          ...extra,
+        },
+      });
+      const campaignQuote = (discountCode?: string) => {
+        (prisma.campaignProduct.findFirst as jest.Mock).mockResolvedValue({
+          id: 'cp-1',
+          prices: [{ amount: 10000 }],
+        });
+        return service.quoteCampaign('user-1', 'camp-1', {
+          shippingAddressId: 'addr-1',
+          items: [{ variantId: 'var-1', quantity: 1 }],
+          ...(discountCode ? { discountCode } : {}),
+        });
+      };
+      const withCampaign = (extra: Row = {}) =>
+        (prisma.discountCampaign.findMany as jest.Mock).mockResolvedValue([
+          campaignDiscount(extra),
+        ]);
+
+      it('reports the discount it applied', async () => {
+        withCampaign();
+        expect((await campaignQuote()).appliedDiscounts).toEqual([
+          { discountId: 'd1', amountApplied: 1000 },
+        ]);
+      });
+
+      it('checks the minimum, the limit and the code', async () => {
+        withCampaign({ minOrderAmount: 50000 });
+        expect((await campaignQuote()).discountAmount).toBe(0);
+        withCampaign({ maxRedemptions: 1, redeemedCount: 1 });
+        expect((await campaignQuote()).discountAmount).toBe(0);
+        withCampaign({ code: 'FUND' });
+        expect((await campaignQuote()).discountAmount).toBe(0);
+        expect((await campaignQuote('fund')).discountAmount).toBe(1000);
+        await expect(campaignQuote('WRONG')).rejects.toMatchObject({
+          response: { code: 'DISCOUNT_CODE_INVALID' },
+        });
       });
     });
   });

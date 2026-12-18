@@ -25,6 +25,22 @@ export class QuoteResponseDto {
   discountAmount!: number;
 
   @ApiProperty({
+    description:
+      'Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.',
+    example: [{ discountId: 'clx0discount', amountApplied: 500 }],
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        discountId: { type: 'string' },
+        amountApplied: { type: 'number' },
+      },
+      required: ['discountId', 'amountApplied'],
+    },
+  })
+  appliedDiscounts!: Array<{ discountId: string; amountApplied: number }>;
+
+  @ApiProperty({
     example: 1500,
     description: 'Delivery fee of the selected delivery option.',
   })

@@ -1421,6 +1421,12 @@
             "nullable": true,
             "type": "string"
           },
+          "discountCode": {
+            "description": "Discount code (TTW-096), priced again when the order is created. See the quote request.",
+            "example": "SAVE10",
+            "maxLength": 64,
+            "type": "string"
+          },
           "idempotencyKey": {
             "type": "string"
           },
@@ -4755,6 +4761,12 @@
       },
       "QuoteRequestDto": {
         "properties": {
+          "discountCode": {
+            "description": "Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.",
+            "example": "SAVE10",
+            "maxLength": 64,
+            "type": "string"
+          },
           "items": {
             "items": {
               "properties": {
@@ -4805,6 +4817,31 @@
       },
       "QuoteResponseDto": {
         "properties": {
+          "appliedDiscounts": {
+            "description": "Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.",
+            "example": [
+              {
+                "amountApplied": 500,
+                "discountId": "clx0discount"
+              }
+            ],
+            "items": {
+              "properties": {
+                "amountApplied": {
+                  "type": "number"
+                },
+                "discountId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amountApplied",
+                "discountId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "currency": {
             "example": "NGN",
             "type": "string"
@@ -4891,6 +4928,7 @@
           }
         },
         "required": [
+          "appliedDiscounts",
           "currency",
           "discountAmount",
           "items",
@@ -23439,6 +23477,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "discountCode": {
+                    "description": "Discount code (TTW-096), priced again when the order is created. See the quote request.",
+                    "example": "SAVE10",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
                   "idempotencyKey": {
                     "type": "string"
                   },
@@ -23549,6 +23593,12 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "discountCode": {
+                    "description": "Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.",
+                    "example": "SAVE10",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
                   "items": {
                     "items": {
                       "properties": {
@@ -23607,6 +23657,31 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "appliedDiscounts": {
+                      "description": "Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.",
+                      "example": [
+                        {
+                          "amountApplied": 500,
+                          "discountId": "clx0discount"
+                        }
+                      ],
+                      "items": {
+                        "properties": {
+                          "amountApplied": {
+                            "type": "number"
+                          },
+                          "discountId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amountApplied",
+                          "discountId"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "currency": {
                       "example": "NGN",
                       "type": "string"
@@ -23693,6 +23768,7 @@
                     }
                   },
                   "required": [
+                    "appliedDiscounts",
                     "currency",
                     "discountAmount",
                     "items",
@@ -25293,6 +25369,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "discountCode": {
+                    "description": "Discount code (TTW-096), priced again when the order is created. See the quote request.",
+                    "example": "SAVE10",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
                   "idempotencyKey": {
                     "type": "string"
                   },
@@ -25390,6 +25472,12 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "discountCode": {
+                    "description": "Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.",
+                    "example": "SAVE10",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
                   "items": {
                     "items": {
                       "properties": {
@@ -25448,6 +25536,31 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "appliedDiscounts": {
+                      "description": "Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.",
+                      "example": [
+                        {
+                          "amountApplied": 500,
+                          "discountId": "clx0discount"
+                        }
+                      ],
+                      "items": {
+                        "properties": {
+                          "amountApplied": {
+                            "type": "number"
+                          },
+                          "discountId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amountApplied",
+                          "discountId"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "currency": {
                       "example": "NGN",
                       "type": "string"
@@ -25534,6 +25647,7 @@
                     }
                   },
                   "required": [
+                    "appliedDiscounts",
                     "currency",
                     "discountAmount",
                     "items",

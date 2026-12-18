@@ -1,3 +1,4 @@
+import { releaseDiscountRedemptions } from '../discounts/discount-redemptions';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -110,6 +111,7 @@ export class OrderExpiryService {
                   tx,
                   { reason: 'order_expiry' },
                 );
+                await releaseDiscountRedemptions(tx, order.id);
                 didCancel = true;
               });
               if (didCancel) {

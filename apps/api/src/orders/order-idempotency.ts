@@ -26,6 +26,7 @@ export interface FingerprintAddress {
 }
 
 export interface FingerprintInput {
+  discountCode?: string | null;
   campaignId: string | null;
   address: FingerprintAddress | null;
   items: Array<{
@@ -74,6 +75,10 @@ export function computeOrderRequestFingerprint(
   // without one keeps its digest and cannot be confused with a note.
   if (input.serviceLevel) {
     base.push(['serviceLevel', input.serviceLevel]);
+  }
+  // Same for the discount code (TTW-096): a different code is a different request.
+  if (input.discountCode) {
+    base.push(['discountCode', input.discountCode.trim().toUpperCase()]);
   }
   const canonical = JSON.stringify(base);
   const digest = createHash('sha256').update(canonical).digest('hex');

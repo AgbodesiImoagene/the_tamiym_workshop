@@ -1,3 +1,7 @@
+import {
+  consumeDiscountRedemptions,
+  releaseDiscountRedemptions,
+} from '../discounts/discount-redemptions';
 import { assertOrderNotFrozen } from '../suspensions/account-locks';
 import {
   Injectable,
@@ -175,6 +179,7 @@ export class OrdersService {
           })),
           // TTW-153: the delivery option the customer chose; priced again here.
           serviceLevel: dto.serviceLevel,
+          discountCode: dto.discountCode,
         };
         const quote = await this.pricingService.quoteStandard(userId, quoteDto);
         this.assertShippingResolved(
@@ -264,6 +269,7 @@ export class OrdersService {
             })),
             tx,
           );
+          await this.recordAppliedDiscounts(tx, created.id, quote);
           return created;
         });
       },
@@ -369,6 +375,7 @@ export class OrdersService {
           })),
           // TTW-153: the delivery option the customer chose; priced again here.
           serviceLevel: dto.serviceLevel,
+          discountCode: dto.discountCode,
         };
         const quote = await this.pricingService.quoteCampaign(
           userId,
@@ -464,20 +471,7 @@ export class OrdersService {
             })),
             tx,
           );
-          if (
-            quote.discountAmount > 0 &&
-            quote.appliedDiscountId != null &&
-            quote.appliedDiscountId !== ''
-          ) {
-            await tx.orderDiscount.create({
-              data: {
-                orderId: created.id,
-                discountId: quote.appliedDiscountId,
-                currency: quote.currency as 'NGN',
-                amountApplied: quote.discountAmount,
-              },
-            });
-          }
+          await this.recordAppliedDiscounts(tx, created.id, quote);
           return created;
         });
       },
@@ -497,6 +491,35 @@ export class OrdersService {
     await this.notifyLowStockForOrderItems(order.items);
 
     return order;
+  }
+
+  /**
+   * TTW-096: one OrderDiscount per discount the quote applied, and one counted
+   * use of each, refused when a limit was reached since the quote.
+   */
+  private async recordAppliedDiscounts(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    quote: {
+      currency: string;
+      appliedDiscounts: Array<{ discountId: string; amountApplied: number }>;
+    },
+  ): Promise<void> {
+    if (quote.appliedDiscounts.length === 0) return;
+    await consumeDiscountRedemptions(
+      tx,
+      quote.appliedDiscounts.map((d) => d.discountId),
+    );
+    for (const applied of quote.appliedDiscounts) {
+      await tx.orderDiscount.create({
+        data: {
+          orderId,
+          discountId: applied.discountId,
+          currency: quote.currency as 'NGN',
+          amountApplied: applied.amountApplied,
+        },
+      });
+    }
   }
 
   private async notifyLowStockForOrderItems(
@@ -555,6 +578,7 @@ export class OrdersService {
       items: dto.items,
       customerNote: dto.customerNote,
       serviceLevel: dto.serviceLevel,
+      discountCode: dto.discountCode,
     });
   }
 
@@ -1609,6 +1633,7 @@ export class OrdersService {
       tx,
       { reason: opts.reason },
     );
+    await releaseDiscountRedemptions(tx, order.id);
   }
 
   /**

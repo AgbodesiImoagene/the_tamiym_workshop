@@ -31,6 +31,22 @@ export class CreateOrderDto {
   @ServiceLevelField()
   serviceLevel?: string;
 
+  @ApiProperty({
+    required: false,
+    example: 'SAVE10',
+    maxLength: 64,
+    description:
+      'Discount code (TTW-096), priced again when the order is created. See the quote request.',
+  })
+  @IsOptional()
+  @Type(() => Object)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  )
+  @IsString()
+  @MaxLength(64)
+  discountCode?: string;
+
   /** Idempotency key to avoid duplicate orders on retries. If provided and an order already exists with this key, that order is returned. */
   @ApiProperty({ required: false })
   @IsOptional()

@@ -48,6 +48,7 @@ describe('PaystackWebhookService', () => {
       update: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    orderDiscount: { findMany: jest.fn().mockResolvedValue([]) },
     campaign: { update: jest.fn().mockResolvedValue({}) },
     campaignBalanceLedgerEntry: { create: jest.fn().mockResolvedValue({}) },
     notificationOutbox: {

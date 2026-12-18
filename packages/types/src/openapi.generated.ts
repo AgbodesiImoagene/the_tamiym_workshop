@@ -4584,6 +4584,11 @@ export interface components {
         CreateOrderDto: {
             /** @example Please pack the two hoodies separately */
             customerNote?: string | null;
+            /**
+             * @description Discount code (TTW-096), priced again when the order is created. See the quote request.
+             * @example SAVE10
+             */
+            discountCode?: string;
             idempotencyKey?: string;
             items: {
                 /** @example campaign-1 */
@@ -5820,6 +5825,11 @@ export interface components {
             variantId: string;
         };
         QuoteRequestDto: {
+            /**
+             * @description Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.
+             * @example SAVE10
+             */
+            discountCode?: string;
             items: {
                 /** @example campaign-1 */
                 campaignId?: string;
@@ -5842,6 +5852,19 @@ export interface components {
             shippingAddressId: string;
         };
         QuoteResponseDto: {
+            /**
+             * @description Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.
+             * @example [
+             *       {
+             *         "amountApplied": 500,
+             *         "discountId": "clx0discount"
+             *       }
+             *     ]
+             */
+            appliedDiscounts: {
+                amountApplied: number;
+                discountId: string;
+            }[];
             /** @example NGN */
             currency: string;
             /** @example 0 */
@@ -16669,6 +16692,11 @@ export interface operations {
                 "application/json": {
                     /** @example Please pack the two hoodies separately */
                     customerNote?: string | null;
+                    /**
+                     * @description Discount code (TTW-096), priced again when the order is created. See the quote request.
+                     * @example SAVE10
+                     */
+                    discountCode?: string;
                     idempotencyKey?: string;
                     items: {
                         /** @example campaign-1 */
@@ -16755,6 +16783,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.
+                     * @example SAVE10
+                     */
+                    discountCode?: string;
                     items: {
                         /** @example campaign-1 */
                         campaignId?: string;
@@ -16786,6 +16819,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.
+                         * @example [
+                         *       {
+                         *         "amountApplied": 500,
+                         *         "discountId": "clx0discount"
+                         *       }
+                         *     ]
+                         */
+                        appliedDiscounts: {
+                            amountApplied: number;
+                            discountId: string;
+                        }[];
                         /** @example NGN */
                         currency: string;
                         /** @example 0 */
@@ -18111,6 +18157,11 @@ export interface operations {
                 "application/json": {
                     /** @example Please pack the two hoodies separately */
                     customerNote?: string | null;
+                    /**
+                     * @description Discount code (TTW-096), priced again when the order is created. See the quote request.
+                     * @example SAVE10
+                     */
+                    discountCode?: string;
                     idempotencyKey?: string;
                     items: {
                         /** @example campaign-1 */
@@ -18187,6 +18238,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.
+                     * @example SAVE10
+                     */
+                    discountCode?: string;
                     items: {
                         /** @example campaign-1 */
                         campaignId?: string;
@@ -18218,6 +18274,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Every discount applied (TTW-096), in cascade order (variant, product, order), with the amount each took off. Empty when none applied.
+                         * @example [
+                         *       {
+                         *         "amountApplied": 500,
+                         *         "discountId": "clx0discount"
+                         *       }
+                         *     ]
+                         */
+                        appliedDiscounts: {
+                            amountApplied: number;
+                            discountId: string;
+                        }[];
                         /** @example NGN */
                         currency: string;
                         /** @example 0 */

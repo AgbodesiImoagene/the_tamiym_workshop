@@ -5,8 +5,10 @@ import {
   IsArray,
   ArrayMinSize,
   ValidateNested,
+  IsOptional,
+  MaxLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ServiceLevelField } from '../../shipping/service-level-field';
 import { QuoteItemDto } from './quote-item.dto';
 
@@ -32,4 +34,20 @@ export class QuoteRequestDto {
 
   @ServiceLevelField()
   serviceLevel?: string;
+
+  @ApiProperty({
+    required: false,
+    example: 'SAVE10',
+    maxLength: 64,
+    description:
+      'Discount code (TTW-096). A discount that has a code applies only when its code is sent. Case and surrounding spaces are ignored. Refused with `DISCOUNT_CODE_INVALID`, `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED` when it cannot apply.',
+  })
+  @IsOptional()
+  @Type(() => Object)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  )
+  @IsString()
+  @MaxLength(64)
+  discountCode?: string;
 }

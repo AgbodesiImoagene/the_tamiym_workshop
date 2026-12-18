@@ -28,6 +28,7 @@ describe('OrderExpiryService', () => {
       },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          orderDiscount: { findMany: jest.fn().mockResolvedValue([]) },
           order: {
             update: jest.fn().mockResolvedValue({}),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -143,6 +144,9 @@ describe('OrderExpiryService', () => {
               $transaction: jest.fn(
                 async (cb: (tx: unknown) => Promise<unknown>) => {
                   const tx = {
+                    orderDiscount: {
+                      findMany: jest.fn().mockResolvedValue([]),
+                    },
                     order: {
                       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
                     },

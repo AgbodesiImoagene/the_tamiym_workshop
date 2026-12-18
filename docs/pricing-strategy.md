@@ -207,13 +207,14 @@ Discounts are stored in `Discount` and attached through join tables:
 - `DiscountVariant`
 - `DiscountCampaign`
 
-Current campaign discount resolution in `PricingService`:
+Discount resolution in `PricingService` (`discount-engine.ts`, TTW-096):
 
-- loads matching active `DiscountCampaign` rows (ordered by discount id for stable errors)
-- **fails closed** when more than one match is in effect
-- supports percentage or fixed discount
-- applies the discount per unit
-- returns `appliedDiscountId` on the quote so that order creation can persist an `OrderDiscount` record
+- **Standard quotes** read the active, in-date discounts of scope `VARIANT` (linked variants in the cart), `PRODUCT` (linked products in the cart) and `ORDER` with no links (sitewide). **Campaign quotes** read the one active `CAMPAIGN` discount of the campaign and **fail closed** when more than one is in effect (TTW-024). `BULK` discounts are never applied.
+- **Cascade.** Variant, then product, then order; each level applies to the unit price left by the previous one. Percentages and FIXED amounts are **per unit** at every scope (an ORDER-scope FIXED discount is therefore an amount off each unit). A FIXED amount is capped at the price left and must match the quote currency.
+- **Minimum order amount** is checked against the merchandise subtotal before any discount.
+- **Codes.** A discount with a code applies only when the quote or order request carries `discountCode` (trimmed, case-insensitive, one code per request). A discount without a code applies by itself. A coded discount that cannot apply refuses the request with 400 and a stable code: `DISCOUNT_CODE_INVALID` (unknown, inactive, outside its dates or not applicable to the cart, with the same answer), `DISCOUNT_MINIMUM_NOT_MET` or `DISCOUNT_EXHAUSTED`. An automatic discount that cannot apply is skipped. This also holds for campaign discounts: a campaign discount that has a code now needs it.
+- **Usage limit.** The quote reads `redeemedCount < maxRedemptions` as an advisory check. The order counts the use when it is created, in its transaction, with one conditional `UPDATE` (no pre-read): no row updated refuses the order with `DISCOUNT_EXHAUSTED`. When an unpaid order is cancelled or expires, each `OrderDiscount` is claimed once through `releasedAt` and the use is given back.
+- The quote returns `appliedDiscounts` (id and amount of each) and the order stores one `OrderDiscount` per discount; the line keeps the total unit discount in its price snapshot.
 
 Enforced at discount create/update (admin, `DiscountsService.validateActiveDiscountRules` + `discount_active_locks`):
 
@@ -224,7 +225,7 @@ Enforced at discount create/update (admin, `DiscountsService.validateActiveDisco
 
 OrderDiscount usage:
 
-- when a campaign order is created and a campaign discount was applied, an `OrderDiscount` row is created with `orderId`, `discountId`, `currency`, and `amountApplied` for audit and reporting.
+- when an order is created (standard or campaign), one `OrderDiscount` row per applied discount is created with `orderId`, `discountId`, `currency`, and `amountApplied` for audit and reporting, in the same transaction as the order. Before TTW-096 standard orders stored none.
 
 ## Campaign-Specific Economics
 

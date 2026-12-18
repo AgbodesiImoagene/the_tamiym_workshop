@@ -21,6 +21,7 @@ import {
   toMinorUnits,
 } from './currency-rounding';
 import { PRICING_POLICY_VERSION, type QuoteResult } from './pricing-policy';
+import { applyDiscounts, type DiscountRow } from './discount-engine';
 import {
   PUBLIC_CAMPAIGN_PRICE_DISCLOSURE,
   resolveCampaignLinePrice,
@@ -197,7 +198,14 @@ export class PricingService {
       campaignId: null,
       quantity: i.quantity,
     }));
-    return this.runPipeline(items, address, 'standard', null, dto.serviceLevel);
+    return this.runPipeline(
+      items,
+      address,
+      'standard',
+      null,
+      dto.serviceLevel,
+      dto.discountCode,
+    );
   }
 
   /**
@@ -237,6 +245,7 @@ export class PricingService {
       'campaign',
       campaignId,
       dto.serviceLevel,
+      dto.discountCode,
     );
     // TTW-286: after the pipeline, which refuses a design the campaign does not sell.
     await assertDesignsNotRejected(
@@ -293,6 +302,7 @@ export class PricingService {
     mode: QuoteMode,
     campaignId: string | null,
     serviceLevel?: string,
+    discountCode?: string | null,
   ): Promise<QuoteResult> {
     if (!items.length) {
       throw new BadRequestException('At least one item is required');
@@ -320,6 +330,15 @@ export class PricingService {
       lineOutputs.push(computed.output);
       shipmentLines.push(computed.shipment);
     }
+
+    // TTW-096: discounts of every scope, applied to the unit prices as a cascade.
+    const appliedDiscounts = await this.applyQuoteDiscounts(
+      lineOutputs,
+      mode,
+      campaignId,
+      currency,
+      discountCode,
+    );
 
     const subtotalAmount = roundToMinor(
       lineOutputs.reduce(
@@ -378,16 +397,15 @@ export class PricingService {
       currency,
     );
 
-    const appliedDiscountId = lineOutputs.find(
-      (l) => l.appliedDiscountId != null,
-    )?.appliedDiscountId;
+    const appliedDiscountId = appliedDiscounts[0]?.discountId;
 
     return {
       currency,
       items: lineOutputs,
       subtotalAmount,
       discountAmount,
-      appliedDiscountId: appliedDiscountId ?? undefined,
+      appliedDiscountId,
+      appliedDiscounts,
       shippingFee,
       vatAmount,
       totalAmount,
@@ -593,18 +611,9 @@ export class PricingService {
           unitBasePrice + optionUpcharge + bulkAdjustment + unitViewSurcharge,
           currency,
         );
-    let unitDiscountAmount = 0;
-    let appliedDiscountId: string | null = null;
-    if (mode === 'campaign' && campaignId) {
-      const discountResult = await this.computeCampaignDiscount(
-        campaignId,
-        item,
-        unitBeforeDiscount,
-        currency,
-      );
-      unitDiscountAmount = discountResult.amount;
-      appliedDiscountId = discountResult.discountId;
-    }
+    // Discounts are applied after every line is priced (applyQuoteDiscounts, TTW-096).
+    const unitDiscountAmount = 0;
+    const appliedDiscountId: string | null = null;
     if (mode === 'standard' && unitBeforeDiscount <= 0) {
       // TTW-240: a negative variant difference must not price at zero or less.
       throw new BadRequestException({
@@ -1058,30 +1067,71 @@ export class PricingService {
   }
 
   /**
-   * Find an active discount linked to this campaign and apply it to the unit price.
-   * Fail-closed when more than one active matching DiscountCampaign exists (TTW-024).
-   * Prefer deterministic order by discount id only for stable error messaging; never
-   * silently pick an arbitrary row under overlap.
+   * TTW-096: pick and apply the discounts of a quote, then rewrite the priced
+   * lines. Campaign quotes read the one active discount of the campaign (fail
+   * closed when several are in effect, TTW-024); standard quotes read the
+   * variant, product and sitewide order discounts that match the cart.
    */
-  private async computeCampaignDiscount(
-    campaignId: string,
-    item: PricingLineItemInput,
-    unitBeforeDiscount: number,
+  private async applyQuoteDiscounts(
+    lines: PricingLineItemOutput[],
+    mode: QuoteMode,
+    campaignId: string | null,
     currency: string,
-  ): Promise<{ amount: number; discountId: string | null }> {
-    const now = new Date();
+    discountCode?: string | null,
+  ): Promise<Array<{ discountId: string; amountApplied: number }>> {
+    const candidates =
+      mode === 'campaign' && campaignId
+        ? await this.loadCampaignDiscounts(campaignId)
+        : await this.loadStandardDiscounts(lines, currency);
+    const { lines: results, applied } = applyDiscounts({
+      candidates,
+      currency,
+      requestedCode: discountCode,
+      lines: lines.map((l) => ({
+        productId: l.productId,
+        variantId: l.variantId,
+        quantity: l.quantity,
+        unitBefore: l.unitFinalPrice,
+      })),
+    });
+    lines.forEach((line, i) => {
+      const result = results[i];
+      line.unitDiscountAmount = result.unitDiscountAmount;
+      line.unitFinalPrice = result.unitFinalPrice;
+      line.lineTotal = roundToMinor(
+        result.unitFinalPrice * line.quantity,
+        currency,
+      );
+      line.pricingBreakdown.unitDiscountAmount = result.unitDiscountAmount;
+      line.pricingBreakdown.unitFinalPrice = result.unitFinalPrice;
+      line.appliedDiscountId = applied[0]?.discountId ?? null;
+    });
+    return applied;
+  }
+
+  private activeWindow(now: Date) {
+    return [
+      { startAt: null, endAt: null },
+      { startAt: { lte: now }, endAt: null },
+      { startAt: null, endAt: { gte: now } },
+      { startAt: { lte: now }, endAt: { gte: now } },
+    ];
+  }
+
+  /**
+   * Fail-closed when more than one active matching DiscountCampaign exists
+   * (TTW-024): never silently pick an arbitrary row under overlap.
+   */
+  private async loadCampaignDiscounts(
+    campaignId: string,
+  ): Promise<DiscountRow[]> {
     const links = await this.prisma.discountCampaign.findMany({
       where: {
         campaignId,
         discount: {
           status: 'ACTIVE',
           scope: 'CAMPAIGN',
-          OR: [
-            { startAt: null, endAt: null },
-            { startAt: { lte: now }, endAt: null },
-            { startAt: null, endAt: { gte: now } },
-            { startAt: { lte: now }, endAt: { gte: now } },
-          ],
+          OR: this.activeWindow(new Date()),
         },
       },
       include: { discount: true },
@@ -1092,22 +1142,49 @@ export class PricingService {
         `Campaign ${campaignId} has ${links.length} active discounts in effect; exactly one is allowed. Resolve overlapping discounts before quoting.`,
       );
     }
-    const discount = links[0]?.discount;
-    if (!discount) return { amount: 0, discountId: null };
-    let amount = 0;
-    if (discount.valuePercent != null) {
-      amount = roundToMinor(
-        (unitBeforeDiscount * Number(discount.valuePercent)) / 100,
-        currency,
-      );
-    } else if (discount.valueAmount != null && discount.currency === currency) {
-      // FIXED is per-unit (pricing-strategy); cap at unit before discount.
-      amount = roundToMinor(
-        Math.min(Number(discount.valueAmount), unitBeforeDiscount),
-        currency,
-      );
-    }
-    return { amount, discountId: discount.id };
+    return links.map((l) => l.discount as DiscountRow);
+  }
+
+  private async loadStandardDiscounts(
+    lines: PricingLineItemOutput[],
+    currency: string,
+  ): Promise<DiscountRow[]> {
+    const variantIds = [...new Set(lines.map((l) => l.variantId))];
+    const productIds = [...new Set(lines.map((l) => l.productId))];
+    const rows = await this.prisma.discount.findMany({
+      where: {
+        status: 'ACTIVE',
+        type: { not: 'BULK' },
+        OR: this.activeWindow(new Date()).map((window) => ({ ...window })),
+        AND: [
+          {
+            OR: [
+              {
+                scope: 'VARIANT',
+                variants: { some: { variantId: { in: variantIds } } },
+              },
+              {
+                scope: 'PRODUCT',
+                products: { some: { productId: { in: productIds } } },
+              },
+              {
+                scope: 'ORDER',
+                variants: { none: {} },
+                products: { none: {} },
+                campaigns: { none: {} },
+              },
+            ],
+          },
+        ],
+      },
+      include: {
+        variants: { select: { variantId: true } },
+        products: { select: { productId: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    void currency;
+    return rows as DiscountRow[];
   }
 
   private buildShipmentSummary(lines: ShipmentSummaryLine[]): ShipmentSummary {

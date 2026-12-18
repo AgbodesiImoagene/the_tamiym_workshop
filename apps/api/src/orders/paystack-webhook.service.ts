@@ -1,3 +1,4 @@
+import { releaseDiscountRedemptions } from '../discounts/discount-redemptions';
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -678,6 +679,7 @@ export class PaystackWebhookService {
         tx,
         { reason },
       );
+      await releaseDiscountRedemptions(tx, order.id);
     });
   }
 
