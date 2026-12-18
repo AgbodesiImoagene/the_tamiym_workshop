@@ -2,8 +2,8 @@
 
 import { authApi, ApiError, type AdminMfaEnrollmentStart, type AdminMfaStatus } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -40,6 +40,19 @@ type TotpValues = z.infer<typeof totpSchema>;
 type RecoveryValues = z.infer<typeof recoverySchema>;
 
 type LoginStep = 'password' | 'enroll' | 'challenge';
+
+/** TTW-350: shown after "My account" changed the password (every session was ended). */
+function PasswordChangedNotice() {
+  const searchParams = useSearchParams();
+  if (searchParams.get('passwordChanged') !== '1') return null;
+  return (
+    <div role="status" className="mb-6 rounded-2xl border border-green-200 bg-green-50 p-4">
+      <p className="text-sm text-green-800">
+        Your password was changed. Sign in again with the new password.
+      </p>
+    </div>
+  );
+}
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -204,6 +217,9 @@ export default function AdminLoginPage() {
         </div>
       }
     >
+      <Suspense fallback={null}>
+        <PasswordChangedNotice />
+      </Suspense>
       {error ? (
         <div
           role="alert"
