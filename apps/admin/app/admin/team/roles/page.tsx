@@ -16,6 +16,8 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } fro
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
+const PAGE_SIZE = 10;
+
 const EMPTY_DRAFT: RoleDraft = { id: null, name: '', description: '', permissions: [] };
 
 export default function AdminRolesPage() {
@@ -35,6 +37,11 @@ export default function AdminRolesPage() {
     queryFn: () => getAdminPermissionCatalogue(),
   });
   const roles = rolesQuery.data ?? [];
+  // TTW-348: the API returns every role (other screens need the full list), so pages are cut here.
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(roles.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRoles = roles.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const catalogue = catalogueQuery.data ?? [];
 
   const refresh = () => {
@@ -179,7 +186,7 @@ export default function AdminRolesPage() {
               <p className="text-sm text-black/60">No roles found.</p>
             ) : (
               <ul className="space-y-3">
-                {roles.map((role: AdminRole) => {
+                {pageRoles.map((role: AdminRole) => {
                   const held = new Set(role.permissions);
                   const groups = groupPermissions(catalogue)
                     .map((g) => ({
@@ -315,6 +322,30 @@ export default function AdminRolesPage() {
                 })}
               </ul>
             )}
+            {roles.length > PAGE_SIZE ? (
+              <nav
+                aria-label="Role list pagination"
+                className="flex items-center justify-between gap-3 pt-4"
+              >
+                <Button
+                  variant="outline"
+                  onClick={() => setPage(Math.max(currentPage - 1, 1))}
+                  disabled={currentPage <= 1}
+                >
+                  Previous
+                </Button>
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  Page {currentPage} of {totalPages} · {roles.length} role(s)
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => setPage(Math.min(currentPage + 1, totalPages))}
+                  disabled={currentPage >= totalPages}
+                >
+                  Next
+                </Button>
+              </nav>
+            ) : null}
           </CardContent>
         </Card>
       </div>
