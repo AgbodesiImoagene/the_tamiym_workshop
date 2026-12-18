@@ -459,7 +459,9 @@ describe('Admin account suspension (TTW-111)', () => {
         balance: 10_000,
       });
       const draftCampaign = await makeCampaign(organiser, CampaignStatus.DRAFT);
-      const otherCampaign = await makeCampaign(other);
+      const otherCampaign = await makeCampaign(other, CampaignStatus.ACTIVE, {
+        balance: 10_000,
+      });
       const draftRun = await makeRun(PayoutRunStatus.DRAFT);
       const shared = await makeRun(PayoutRunStatus.APPROVED);
       const draft = await makePayout(organiser, active.id, PayoutStatus.DRAFT, {
@@ -537,7 +539,9 @@ describe('Admin account suspension (TTW-111)', () => {
       const organiser = await makeOrganiser();
       const other = await makeOrganiser();
       const campaign = await makeCampaign(organiser);
-      const otherCampaign = await makeCampaign(other);
+      const otherCampaign = await makeCampaign(other, CampaignStatus.ACTIVE, {
+        balance: 10_000,
+      });
       const run = await makeRun(PayoutRunStatus.DRAFT);
       const mine = await makePayout(
         organiser,

@@ -8,7 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CampaignLedgerService } from './campaign-ledger.service';
+import {
+  CampaignLedgerService,
+  insufficientBalance,
+  subtractMoney,
+  toKobo,
+} from './campaign-ledger.service';
 import {
   PaymentProvider,
   PayoutStatus,
@@ -327,6 +332,23 @@ export class PayoutsService {
         // TTW-111: both under the recipient's lock, so a suspension sees this transfer or stops it.
         const payout = await this.prisma.$transaction(async (tx) => {
           await assertAccountActive(tx, campaign.organizerId);
+          // TTW-344: the amount must fit what the campaign has left after the money promised to
+          // approved run lines, checked under the campaign lock.
+          await this.campaignLedger.lockCampaigns(tx, [campaignId]);
+          const held = await this.campaignLedger.getHeldByQueuedLines(
+            [campaignId],
+            { tx },
+          );
+          if (
+            toKobo(
+              subtractMoney(
+                await this.campaignLedger.getBalanceNow(campaignId, tx),
+                held.get(campaignId) ?? 0,
+              ),
+            ) < toKobo(amount)
+          ) {
+            throw insufficientBalance();
+          }
           const row = await tx.payout.create({
             data: {
               campaignId,

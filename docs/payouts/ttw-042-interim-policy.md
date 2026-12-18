@@ -107,6 +107,15 @@ Denial when blocked: `PAYOUT_AUTO_EXECUTE_DISABLED`.
 
 Settlement hold, cadence days, and minimum amount remain SiteSettings / campaign ledger (TTW-011). Slice 1 does not redefine fee allocation, per-day caps, or two-person approval thresholds (deferred).
 
+## Campaign balance is held, then checked (TTW-344)
+
+- A run line holds its money from the moment its run is **approved** (line `QUEUED`), not before. A draft run holds nothing.
+- Approving a run is refused (`PAYOUT_BALANCE_HELD`) if the campaign balance, minus the money already held by other approved runs, does not cover its lines. The run stays `DRAFT`.
+- The preview and run creation offer: the lower of the balance at the cutoff and the balance now, minus the money held by approved lines. A campaign with nothing left is not listed.
+- Whenever a payout is claimed (run execute, retry) the campaign row is locked and the balance now must cover the amount, else the line becomes `FAILED` (`PAYOUT_INSUFFICIENT_BALANCE`): nothing is reserved or sent, and never a partial amount. The admin direct payout is refused the same way, and also cannot take money held by approved lines.
+- Lock order: account row (`FOR SHARE`) → campaign row (`FOR UPDATE`) → payout and run rows.
+- Not covered: manual adjustments (off-ledger, debited after the transfer).
+
 ## Customer / admin safe messaging
 
 | Audience        | Content                                              |
