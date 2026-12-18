@@ -9,6 +9,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { PrivacyService } from './privacy.service';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthSessionService } from '../auth/auth-session.service';
 import { AuditService } from '../audit/audit.service';
@@ -589,5 +590,51 @@ describe('PrivacyService', () => {
     expect(payload.data.designs[0].hadShareLink).toBe(true);
     expect(payload.data.designs[0].activeShareLinkCount).toBe(1);
     expect(payload.checksum).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  describe('eraseDeletedAccount (TTW-342)', () => {
+    const hook = { before: jest.fn(), after: jest.fn() };
+    const duplicate = () =>
+      new Prisma.PrismaClientKnownRequestError('duplicate', {
+        code: 'P2002',
+        clientVersion: 'test',
+      });
+
+    beforeEach(() => {
+      prisma.order.count.mockResolvedValue(1);
+      prisma.campaign.count.mockResolvedValue(0);
+      prisma.payout.count.mockResolvedValue(0);
+    });
+
+    it('cancels its own request when the erasure does not happen', async () => {
+      prisma.privacyRequest.create.mockResolvedValue({ id: 'r' });
+
+      await expect(service.eraseDeletedAccount('u', hook)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.privacyRequest.updateMany).toHaveBeenLastCalledWith({
+        where: { id: 'r', status: PrivacyRequestStatus.FAILED },
+        data: { status: PrivacyRequestStatus.CANCELLED },
+      });
+    });
+
+    it('reuses the request another run created, or leaves it to that run', async () => {
+      prisma.privacyRequest.create.mockRejectedValue(duplicate());
+      prisma.privacyRequest.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'other' });
+      await expect(service.eraseDeletedAccount('u', hook)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      await expect(
+        service.eraseDeletedAccount('u', hook),
+      ).resolves.toBeUndefined();
+
+      prisma.privacyRequest.create.mockRejectedValue(new Error('database'));
+      await expect(service.eraseDeletedAccount('u', hook)).rejects.toThrow(
+        'database',
+      );
+    });
   });
 });

@@ -2236,6 +2236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleted accounts that are not erased yet (admin)
+         * @description The closest to erasure first.
+         */
+        get: operations["AdminUserDeletionController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/page": {
         parameters: {
             query?: never;
@@ -2267,6 +2287,26 @@ export interface paths {
         get: operations["AdminUsersController_details"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete a customer or organiser account (admin)
+         * @description TTW-342: blocks sign-in and revokes every session. The data is kept and the account can be restored for 90 days; a scheduled task then anonymises it and erases the files no order or sold campaign needs.
+         */
+        post: operations["AdminUserDeletionController_remove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2321,6 +2361,26 @@ export interface paths {
         put?: never;
         /** Restart what an earlier suspension left frozen (admin) */
         post: operations["AdminUserSuspensionController_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted account (admin)
+         * @description TTW-342: gives back the status the account had. Sessions stay revoked: the person signs in again.
+         */
+        post: operations["AdminUserDeletionController_restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5178,6 +5238,55 @@ export interface components {
             /** @description Operator reason recorded on acknowledgement. */
             reason: string;
         };
+        DeleteUserDto: {
+            reason: string;
+        };
+        DeleteUserResultDto: {
+            deleted: boolean;
+            /**
+             * Format: date-time
+             * @description Until then the account can be restored; after it is erased
+             */
+            purgeAfter: string;
+        };
+        DeletedUserDto: {
+            /** @description Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED */
+            blockedReason: string | null;
+            /** Format: date-time */
+            deletedAt: string;
+            email: string;
+            firstName: string;
+            id: string;
+            lastName: string;
+            previousStatus: "ACTIVE" | "DELETED" | "SUSPENDED";
+            /** Format: date-time */
+            purgeAfter: string;
+            /** @description False once the purge date has passed */
+            restorable: boolean;
+            role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+        };
+        DeletedUsersPageDto: {
+            items: {
+                /** @description Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED */
+                blockedReason: string | null;
+                /** Format: date-time */
+                deletedAt: string;
+                email: string;
+                firstName: string;
+                id: string;
+                lastName: string;
+                previousStatus: "ACTIVE" | "DELETED" | "SUSPENDED";
+                /** Format: date-time */
+                purgeAfter: string;
+                /** @description False once the purge date has passed */
+                restorable: boolean;
+                role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+            }[];
+            limit: number;
+            page: number;
+            total: number;
+            totalPages: number;
+        };
         EnableVariantsDto: {
             /** @description Set to true to also enable variants that have no own price (they would sell at the base price) or no tracked stock row (unlimited stock). Without it, the request is refused with 409 VARIANTS_NOT_READY and nothing is written. */
             acknowledgeUnpriced?: boolean;
@@ -5961,6 +6070,10 @@ export interface components {
              * @enum {string}
              */
             status?: "APPROVED" | "FLAGGED" | "REJECTED";
+        };
+        RestoreUserResultDto: {
+            restored: boolean;
+            status: "ACTIVE" | "DELETED" | "SUSPENDED";
         };
         SetSurchargeDto: {
             /**
@@ -13950,6 +14063,72 @@ export interface operations {
             };
         };
     };
+    AdminUserDeletionController_list: {
+        parameters: {
+            query?: {
+                /** @description Email or name substring */
+                q?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED */
+                            blockedReason: string | null;
+                            /** Format: date-time */
+                            deletedAt: string;
+                            email: string;
+                            firstName: string;
+                            id: string;
+                            lastName: string;
+                            previousStatus: "ACTIVE" | "DELETED" | "SUSPENDED";
+                            /** Format: date-time */
+                            purgeAfter: string;
+                            /** @description False once the purge date has passed */
+                            restorable: boolean;
+                            role: "ADMIN" | "CUSTOMER" | "ORGANIZER";
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminUsersController_listPage: {
         parameters: {
             query?: {
@@ -14078,6 +14257,76 @@ export interface operations {
             };
             /** @description Unknown id, deleted account or admin account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUserDeletionController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        /**
+                         * Format: date-time
+                         * @description Until then the account can be restored; after it is erased
+                         */
+                        purgeAfter: string;
+                    };
+                };
+            };
+            /** @description Invalid reason, or your own account */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id, erased account or admin account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already deleted, an erasure request is in progress, or open orders, campaigns, payouts or money owed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14415,6 +14664,59 @@ export interface operations {
                 content?: never;
             };
             /** @description The account is still suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUserDeletionController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        restored: boolean;
+                        status: "ACTIVE" | "DELETED" | "SUSPENDED";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No deleted account with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The 90 days are over, or the account is already erased */
             409: {
                 headers: {
                     [name: string]: unknown;

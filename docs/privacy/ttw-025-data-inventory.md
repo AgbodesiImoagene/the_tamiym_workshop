@@ -36,6 +36,15 @@ Design thumbnails (TTW-237) contain the customer's images, so they are private t
 - Download capability: 15 minutes from issue.
 - Erasure worker completion: target ≤ 72h; overdue alert after 72h.
 
+## Accounts deleted by an admin (TTW-342)
+
+To be stated in the privacy policy: **an account closed by our team is kept for 90 days, during which we can restore it, then its personal data is erased.** Erasure requested by the user stays immediate and is not affected.
+
+- During the 90 days nothing is erased. Sign-in, password reset and public design share links are closed, and the e-mail address stays reserved.
+- After 90 days a daily task (scheduler role, bounded, retried on failure) runs the same erasure executors as a user's request. It waits while obligations are open, money is owed or a legal hold is in force.
+- Files kept as a legal record: designs named by an order or by a campaign with at least one paid order (refunded ones included), the uploads those orders or designs use, and product pictures. Every other design, upload and thumbnail of the account, and the profile picture, is deleted. The deletion is marked complete only once no purgeable file is left.
+- Files of a user's own erasure are still not removed (TTW-120).
+
 ## Legal hold
 
 `PrivacyRequest.legalHoldUntil` (timestamptz). While in the future, erasure executors no-op with evidence `LEGAL_HOLD`. Admin-only mutation in later slice; schema present in slice 1.

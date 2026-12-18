@@ -62,12 +62,56 @@ export function countUnpaidOrders(db: Db, userId: string, now = new Date()) {
   });
 }
 
+/** Campaign money still owed to the organiser, over every campaign whatever its status. */
+export async function campaignMoneyOwed(db: Db, userId: string) {
+  const balances = await db.campaignBalanceLedgerEntry.groupBy({
+    by: ['campaignId'],
+    where: { campaign: { organizerId: userId } },
+    _sum: { amount: true },
+  });
+  return balances.reduce((total, row) => {
+    const amount = row._sum.amount;
+    return amount && amount.gt(0) ? total.add(amount) : total;
+  }, new Prisma.Decimal(0));
+}
+
+/** Buyers who can still pay an order on one of the organiser's campaigns. */
+export function countUnpaidCampaignOrders(
+  db: Db,
+  userId: string,
+  now = new Date(),
+) {
+  return db.order.count({
+    where: {
+      campaign: { organizerId: userId },
+      status: OrderStatus.PENDING_PAYMENT,
+      expiresAt: { gt: now },
+    },
+  });
+}
+
+/** Orders a suspension still holds: only an account that is not deleted can release them. */
+export async function countHeldOrders(db: Db, userId: string) {
+  const held = await db.accountSuspensionItem.findMany({
+    where: { kind: 'ORDER', releasedAt: null, suspension: { userId } },
+    select: { targetId: true },
+  });
+  if (held.length === 0) return 0;
+  return db.order.count({
+    where: {
+      id: { in: held.map((item) => item.targetId) },
+      status: { in: PAID_ORDER_STATUSES },
+      shipments: { none: { dispatchedAt: { not: null } } },
+    },
+  });
+}
+
 /** Why an organiser cannot go back to being a customer yet. Empty when nothing is open. */
 export async function organiserDemotionBlockers(
   db: Db,
   userId: string,
 ): Promise<string[]> {
-  const [campaigns, payouts, balances] = await Promise.all([
+  const [campaigns, payouts, owed] = await Promise.all([
     db.campaign.count({
       where: { organizerId: userId, status: { in: OPEN_CAMPAIGN_STATUSES } },
     }),
@@ -77,16 +121,8 @@ export async function organiserDemotionBlockers(
         status: { in: UNFINISHED_PAYOUT_STATUSES },
       },
     }),
-    db.campaignBalanceLedgerEntry.groupBy({
-      by: ['campaignId'],
-      where: { campaign: { organizerId: userId } },
-      _sum: { amount: true },
-    }),
+    campaignMoneyOwed(db, userId),
   ]);
-  const owed = balances.reduce((total, row) => {
-    const amount = row._sum.amount;
-    return amount && amount.gt(0) ? total.add(amount) : total;
-  }, new Prisma.Decimal(0));
 
   const blockers: string[] = [];
   if (campaigns > 0) {

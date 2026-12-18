@@ -3127,6 +3127,203 @@
         ],
         "type": "object"
       },
+      "DeleteUserDto": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "DeleteUserResultDto": {
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "purgeAfter": {
+            "description": "Until then the account can be restored; after it is erased",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "purgeAfter"
+        ],
+        "type": "object"
+      },
+      "DeletedUserDto": {
+        "properties": {
+          "blockedReason": {
+            "description": "Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED",
+            "nullable": true,
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "previousStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DELETED",
+                  "SUSPENDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "purgeAfter": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "restorable": {
+            "description": "False once the purge date has passed",
+            "type": "boolean"
+          },
+          "role": {
+            "allOf": [
+              {
+                "enum": [
+                  "ADMIN",
+                  "CUSTOMER",
+                  "ORGANIZER"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "blockedReason",
+          "deletedAt",
+          "email",
+          "firstName",
+          "id",
+          "lastName",
+          "previousStatus",
+          "purgeAfter",
+          "restorable",
+          "role"
+        ],
+        "type": "object"
+      },
+      "DeletedUsersPageDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "blockedReason": {
+                  "description": "Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "deletedAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                },
+                "previousStatus": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "ACTIVE",
+                        "DELETED",
+                        "SUSPENDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "purgeAfter": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "restorable": {
+                  "description": "False once the purge date has passed",
+                  "type": "boolean"
+                },
+                "role": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "ADMIN",
+                        "CUSTOMER",
+                        "ORGANIZER"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "blockedReason",
+                "deletedAt",
+                "email",
+                "firstName",
+                "id",
+                "lastName",
+                "previousStatus",
+                "purgeAfter",
+                "restorable",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "page",
+          "total",
+          "totalPages"
+        ],
+        "type": "object"
+      },
       "EnableVariantsDto": {
         "properties": {
           "acknowledgeUnpriced": {
@@ -5361,6 +5558,30 @@
         },
         "required": [
           "resolution"
+        ],
+        "type": "object"
+      },
+      "RestoreUserResultDto": {
+        "properties": {
+          "restored": {
+            "type": "boolean"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DELETED",
+                  "SUSPENDED"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "restored",
+          "status"
         ],
         "type": "object"
       },
@@ -18406,6 +18627,171 @@
         ]
       }
     },
+    "/v1/admin/users/deleted": {
+      "get": {
+        "description": "The closest to erasure first.",
+        "operationId": "AdminUserDeletionController_list",
+        "parameters": [
+          {
+            "description": "Email or name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "blockedReason": {
+                            "description": "Why the last scheduled erasure did not finish: OPEN_BUSINESS, LEGAL_HOLD or ERASURE_FAILED",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "deletedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "type": "string"
+                          },
+                          "previousStatus": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ACTIVE",
+                                  "DELETED",
+                                  "SUSPENDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "purgeAfter": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "restorable": {
+                            "description": "False once the purge date has passed",
+                            "type": "boolean"
+                          },
+                          "role": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ADMIN",
+                                  "CUSTOMER",
+                                  "ORGANIZER"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "blockedReason",
+                          "deletedAt",
+                          "email",
+                          "firstName",
+                          "id",
+                          "lastName",
+                          "previousStatus",
+                          "purgeAfter",
+                          "restorable",
+                          "role"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "type": "number"
+                    },
+                    "page": {
+                      "type": "number"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "totalPages": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid page or limit"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Deleted accounts that are not erased yet (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/users/page": {
       "get": {
         "operationId": "AdminUsersController_listPage",
@@ -18745,6 +19131,96 @@
           }
         ],
         "summary": "One customer or organiser account (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/delete": {
+      "post": {
+        "description": "TTW-342: blocks sign-in and revokes every session. The data is kept and the account can be restored for 90 days; a scheduled task then anonymises it and erases the files no order or sold campaign needs.",
+        "operationId": "AdminUserDeletionController_remove",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 10,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "purgeAfter": {
+                      "description": "Until then the account can be restored; after it is erased",
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "deleted",
+                    "purgeAfter"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid reason, or your own account"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown id, erased account or admin account"
+          },
+          "409": {
+            "description": "Already deleted, an erasure request is in progress, or open orders, campaigns, payouts or money owed"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete a customer or organiser account (admin)",
         "tags": [
           "Admin"
         ]
@@ -19747,6 +20223,80 @@
           }
         ],
         "summary": "Restart what an earlier suspension left frozen (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/restore": {
+      "post": {
+        "description": "TTW-342: gives back the status the account had. Sessions stay revoked: the person signs in again.",
+        "operationId": "AdminUserDeletionController_restore",
+        "parameters": [
+          {
+            "description": "User id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "restored": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "ACTIVE",
+                            "DELETED",
+                            "SUSPENDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "restored",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No deleted account with this id"
+          },
+          "409": {
+            "description": "The 90 days are over, or the account is already erased"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Restore a deleted account (admin)",
         "tags": [
           "Admin"
         ]

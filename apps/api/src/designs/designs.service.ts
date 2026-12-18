@@ -19,6 +19,7 @@ import {
   ModerationStatus,
   ModerationSubjectType,
   UserRole,
+  UserStatus,
 } from '../generated/prisma/enums';
 import {
   aiReasonCodesForOutcome,
@@ -1052,6 +1053,7 @@ export class DesignsService {
             designData: true,
             thumbnailUrl: true,
             moderationStatus: true,
+            user: { select: { status: true } },
             createdAt: true,
             product: { select: { id: true, name: true, slug: true } },
             views: {
@@ -1067,7 +1069,12 @@ export class DesignsService {
       },
     });
 
-    if (!link || !isShareLinkOpen(link)) {
+    // TTW-342: the links of a deleted account are closed until it is restored.
+    if (
+      !link ||
+      !isShareLinkOpen(link) ||
+      link.design.user?.status === UserStatus.DELETED
+    ) {
       throw new NotFoundException('Shared design not found');
     }
 
@@ -1076,8 +1083,9 @@ export class DesignsService {
       data: { lastAccessedAt: new Date() },
     });
 
-    const { moderationStatus: _status, ...safe } = link.design;
+    const { moderationStatus: _status, user: _owner, ...safe } = link.design;
     void _status;
+    void _owner;
     return safe;
   }
 

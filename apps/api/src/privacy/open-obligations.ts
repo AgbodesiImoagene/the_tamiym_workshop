@@ -1,0 +1,55 @@
+import { Prisma } from '../generated/prisma/client';
+import {
+  CampaignStatus,
+  OrderStatus,
+  PayoutStatus,
+} from '../generated/prisma/enums';
+
+/** Orders still requiring customer/fulfilment activity before closure. */
+export const OPEN_ORDER_STATUSES: OrderStatus[] = [
+  OrderStatus.DRAFT,
+  OrderStatus.PENDING_PAYMENT,
+  OrderStatus.PAID,
+  OrderStatus.PROCESSING,
+];
+
+export const ERASURE_BLOCKING_CAMPAIGN_STATUSES: CampaignStatus[] = [
+  CampaignStatus.DRAFT,
+  CampaignStatus.REVIEW,
+  CampaignStatus.ACTIVE,
+  CampaignStatus.PAUSED,
+];
+
+export const OPEN_PAYOUT_STATUSES: PayoutStatus[] = [
+  PayoutStatus.DRAFT,
+  PayoutStatus.PENDING_APPROVAL,
+  PayoutStatus.APPROVED,
+  PayoutStatus.QUEUED,
+  PayoutStatus.PROCESSING,
+  PayoutStatus.INITIATED,
+];
+
+/** What keeps an account from being erased, by its owner or (TTW-342) by an admin. */
+export async function countOpenObligations(
+  db: Prisma.TransactionClient,
+  userId: string,
+) {
+  const [openOrders, openCampaigns, openPayouts] = await Promise.all([
+    db.order.count({
+      where: { userId, status: { in: OPEN_ORDER_STATUSES } },
+    }),
+    db.campaign.count({
+      where: {
+        organizerId: userId,
+        status: { in: ERASURE_BLOCKING_CAMPAIGN_STATUSES },
+      },
+    }),
+    db.payout.count({
+      where: {
+        recipientUserId: userId,
+        status: { in: OPEN_PAYOUT_STATUSES },
+      },
+    }),
+  ]);
+  return { openOrders, openCampaigns, openPayouts };
+}

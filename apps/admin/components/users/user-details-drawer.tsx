@@ -1,6 +1,7 @@
 'use client';
 
 import { AccountAccess } from '@/components/users/account-access';
+import { DeleteAccount } from '@/components/users/delete-account';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
 import { DetailItem, DetailList, TeamDetailDrawer } from '@/components/team/team-detail-drawer';
@@ -18,8 +19,12 @@ interface UserDetailsDrawerProps {
   onClose: () => void;
   /** The signed-in admin holds `users.manage`. */
   canManage: boolean;
+  /** The signed-in admin holds `users.delete`. */
+  canDelete: boolean;
+  /** The account was deleted from the drawer. */
+  onDeleted: (message: string) => void;
   /** The row action that opened the drawer. */
-  startWith: 'suspend' | 'reinstate' | null;
+  startWith: 'suspend' | 'reinstate' | 'delete' | null;
   busy: boolean;
   onMakeOrganizer: (id: string, reason: string) => void;
   /** Outcome of a promotion made for this account. */
@@ -27,12 +32,14 @@ interface UserDetailsDrawerProps {
   message: string | null;
 }
 
-/** TTW-339: the account drawer of the Users page. Delete arrives with a later ticket. */
+/** TTW-339: the account drawer of the Users page. */
 export function UserDetailsDrawer({
   user,
   open,
   onClose,
   canManage,
+  canDelete,
+  onDeleted,
   startWith,
   busy,
   onMakeOrganizer,
@@ -40,6 +47,14 @@ export function UserDetailsDrawer({
   message,
 }: UserDetailsDrawerProps) {
   const userId = user?.id ?? '';
+  // Once deleted, the account can no longer be read: nothing may ask for it again while the
+  // drawer closes. Forgotten at the next opening (the account may have been restored).
+  const [deleted, setDeleted] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDeleted(false);
+  }
   const query = useQuery({
     queryKey: ['admin-users', 'detail', userId],
     queryFn: () => getAdminUserDetails(userId),
@@ -85,11 +100,22 @@ export function UserDetailsDrawer({
       {details ? (
         <>
           <Details details={details} />
-          {canManage ? (
+          {canManage && !deleted ? (
             <AccountAccess
               key={`${details.id}-${open}-${startWith}`}
               details={details}
-              startWith={startWith}
+              startWith={startWith === 'delete' ? null : startWith}
+            />
+          ) : null}
+          {canDelete && !deleted ? (
+            <DeleteAccount
+              key={`delete-${details.id}-${open}-${startWith}`}
+              user={details}
+              startOpen={startWith === 'delete'}
+              onDeleted={(message) => {
+                setDeleted(true);
+                onDeleted(message);
+              }}
             />
           ) : null}
         </>

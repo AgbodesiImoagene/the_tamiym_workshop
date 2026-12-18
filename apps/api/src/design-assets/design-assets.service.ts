@@ -17,6 +17,7 @@ import {
   ModerationStatus,
   UserRole,
   VirusScanStatus,
+  UserStatus,
 } from '../generated/prisma/enums';
 
 type UploadFile = {
@@ -158,13 +159,20 @@ export class DesignAssetsService {
         expiresAt: true,
         revokedAt: true,
         design: {
-          select: { userId: true, moderationStatus: true, designData: true },
+          select: {
+            userId: true,
+            moderationStatus: true,
+            designData: true,
+            user: { select: { status: true } },
+          },
         },
       },
     });
     if (
       !link ||
       !isShareLinkOpen(link) ||
+      // TTW-342: closed while the owner's account is deleted.
+      link.design.user?.status === UserStatus.DELETED ||
       !collectDesignAssetIds(link.design.designData).has(designAssetId)
     ) {
       throw new NotFoundException('File not found');

@@ -596,6 +596,7 @@ model User {
 
   orders               Order[]
   suspensions          AccountSuspension[]
+  deletions            AccountDeletion[]
   addresses            Address[]
   campaigns            Campaign[]           @relation("OrganizerCampaigns")
   designs              Design[]
@@ -3156,4 +3157,42 @@ model AccountSuspensionItem {
   @@unique([suspensionId, kind, targetId])
   @@index([kind, targetId])
   @@map("account_suspension_items")
+}
+
+/// TTW-342: an account deleted by an admin. The data stays for 90 days (restorable), then a
+/// scheduled task anonymises the account and erases the files nothing else needs.
+model AccountDeletion {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  /// Equals userId until the account is restored: the unique index refuses a second
+  /// deletion of an account that is already deleted.
+  openUserId String? @unique
+
+  reason         String
+  previousStatus UserStatus
+
+  deletedByUserId String
+  deletedAt       DateTime @default(now())
+  /// From this moment the account can no longer be restored and may be anonymised.
+  purgeAfter      DateTime
+
+  restoredByUserId String?
+  restoredAt       DateTime?
+
+  /// When the personal data was anonymised.
+  erasedAt         DateTime?
+  /// When the last file nothing else needs was removed from storage.
+  filesPurgedAt    DateTime?
+  /// Profile picture still to remove: the user row forgets its key at anonymisation.
+  pendingAvatarKey String?
+
+  lastAttemptAt DateTime?
+  /// Why the last scheduled attempt did not finish (code only, no personal data).
+  lastErrorCode String?
+
+  @@index([userId])
+  @@index([purgeAfter])
+  @@map("account_deletions")
 }
