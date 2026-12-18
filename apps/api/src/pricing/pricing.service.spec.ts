@@ -1428,4 +1428,101 @@ describe('PricingService', () => {
       expect(result.items.map((i) => i.unitFinalPrice)).toEqual([5000, 4500]);
     });
   });
+
+  describe("a variant's price difference stays on top of the tier (TTW-240)", () => {
+    const tiers = [
+      { minQuantity: 1, maxQuantity: 19, pricePerUnit: 5000 },
+      { minQuantity: 20, maxQuantity: null, pricePerUnit: 4500 },
+    ];
+
+    function variant(opts: {
+      price: number | null;
+      productPrice: number | null;
+      ownTiers?: typeof tiers;
+      upcharge?: number;
+    }) {
+      return {
+        ...mockVariant,
+        optionValues: [
+          {
+            ...mockVariant.optionValues[0],
+            optionValue: {
+              ...mockVariant.optionValues[0].optionValue,
+              upcharges: opts.upcharge ? [{ amount: opts.upcharge }] : [],
+            },
+          },
+        ],
+        prices: opts.price === null ? [] : [{ amount: opts.price }],
+        product: {
+          ...mockVariant.product,
+          prices:
+            opts.productPrice === null ? [] : [{ amount: opts.productPrice }],
+          bulkPricingTiers: tiers,
+        },
+        bulkPricing: opts.ownTiers ?? [],
+      };
+    }
+
+    async function unitPrice(v: ReturnType<typeof variant>, quantity: number) {
+      (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(v);
+      (prisma.productVariant.findMany as jest.Mock).mockResolvedValue([
+        { id: v.id, productId: v.productId },
+      ]);
+      const result = await service.quoteStandard('user-1', {
+        shippingAddressId: 'addr-1',
+        items: [{ variantId: v.id, quantity }],
+      });
+      return result.items[0].unitFinalPrice;
+    }
+
+    it('keeps a dearer variant premium: 20 black T-shirts cost 4,500 + 500', async () => {
+      expect(
+        await unitPrice(variant({ price: 5500, productPrice: 5000 }), 20),
+      ).toBe(5000);
+    });
+
+    it('keeps a negative difference too', async () => {
+      expect(
+        await unitPrice(variant({ price: 4800, productPrice: 5000 }), 20),
+      ).toBe(4300);
+    });
+
+    it('prices a variant with its own tiers by them alone, no difference added', async () => {
+      expect(
+        await unitPrice(
+          variant({ price: 5500, productPrice: 5000, ownTiers: tiers }),
+          20,
+        ),
+      ).toBe(4500);
+    });
+
+    it('applies the tier as before when the product has no product price', async () => {
+      expect(
+        await unitPrice(variant({ price: 5500, productPrice: null }), 20),
+      ).toBe(4500);
+    });
+
+    it('still adds the size upcharge on top', async () => {
+      expect(
+        await unitPrice(
+          variant({ price: 5500, productPrice: 5000, upcharge: 300 }),
+          20,
+        ),
+      ).toBe(5300);
+    });
+
+    it('leaves the variant price alone while the tier equals the product price', async () => {
+      expect(
+        await unitPrice(variant({ price: 5500, productPrice: 5000 }), 1),
+      ).toBe(5500);
+    });
+
+    it('refuses a quote that would price at zero or less, with a stable code', async () => {
+      await expect(
+        unitPrice(variant({ price: 100, productPrice: 5000 }), 20),
+      ).rejects.toMatchObject({
+        response: { code: 'BULK_TIER_PRICE_NOT_POSITIVE' },
+      });
+    });
+  });
 });

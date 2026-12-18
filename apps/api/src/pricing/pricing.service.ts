@@ -556,7 +556,16 @@ export class PricingService {
       );
       if (bulkTier) {
         const tierPrice = Number(bulkTier.pricePerUnit);
-        bulkAdjustment = roundToMinor(tierPrice - unitBasePrice, currency);
+        // TTW-240: a product tier is worked out for the product price; the
+        // variant's own difference (variant price - product price) stays on
+        // top. A variant's own tiers set the price, and with no product price
+        // there is nothing to compare with: the tier replaces the base price.
+        const productPrice = variant.product.prices[0];
+        const reference =
+          !bulkTier.isVariantTier && productPrice
+            ? Number(productPrice.amount)
+            : unitBasePrice;
+        bulkAdjustment = roundToMinor(tierPrice - reference, currency);
       }
     }
 
@@ -595,6 +604,14 @@ export class PricingService {
       );
       unitDiscountAmount = discountResult.amount;
       appliedDiscountId = discountResult.discountId;
+    }
+    if (mode === 'standard' && unitBeforeDiscount <= 0) {
+      // TTW-240: a negative variant difference must not price at zero or less.
+      throw new BadRequestException({
+        code: 'BULK_TIER_PRICE_NOT_POSITIVE',
+        message: `The bulk tier leaves no positive price for variant ${item.variantId}`,
+        variantId: item.variantId,
+      });
     }
     const unitFinalPrice = roundToMinor(
       Math.max(0, unitBeforeDiscount - unitDiscountAmount),
@@ -712,7 +729,7 @@ export class PricingService {
     },
     quantity: number,
     productQuantity: number = quantity,
-  ): { pricePerUnit: unknown } | null {
+  ): { pricePerUnit: unknown; isVariantTier: boolean } | null {
     // A variant's own tiers read the variant's quantity; product tiers read
     // the product's total across sizes and colours (TTW-095).
     const own = variant.bulkPricing.length > 0;
@@ -721,7 +738,7 @@ export class PricingService {
     for (const t of tiers) {
       if (tierQuantity < t.minQuantity) continue;
       if (t.maxQuantity != null && tierQuantity > t.maxQuantity) continue;
-      return t;
+      return { pricePerUnit: t.pricePerUnit, isVariantTier: own };
     }
     return null;
   }

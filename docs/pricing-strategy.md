@@ -168,6 +168,9 @@ Which tier a standard quote applies (TTW-271):
 - A variant without tiers of its own uses the product-level tiers (`variantId` empty), never another variant's
 - Product-level tiers read the **total quantity of the product** in the cart, across sizes, colours and lines (TTW-095): 20 S + 20 M + 20 L get the 60-piece tier. Two products in one cart stay separate. The tier price replaces the base price; size and view surcharges are added after it
 - A variant's own tiers still read the quantity of that variant's order line
+- A variant's price difference stays on top of a product tier (TTW-240): unit price = tier price + (variant price − product price) + size upcharge + view surcharge. Example: product ₦5,000, tier 20+ = ₦4,500, black variant ₦5,500 → ₦5,000 at 20 pieces. The difference may be negative
+- A variant's own tiers set the price alone, with no difference added. A product with no product price (variant prices only) has nothing to compare with: the tier replaces the base price
+- A quote whose unit price would be zero or less is refused with 400 `BULK_TIER_PRICE_NOT_POSITIVE`
 - Campaign orders ignore bulk tiers
 
 ### Product view pricing

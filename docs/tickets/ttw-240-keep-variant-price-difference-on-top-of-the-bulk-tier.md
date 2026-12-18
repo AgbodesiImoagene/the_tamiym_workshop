@@ -1,7 +1,7 @@
 # TTW-240 — Keep a variant's price difference on top of the bulk tier
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In review (implemented and verified; not committed)\
 **Risk:** High\
 **Blocked by:** TTW-095\
 **Blocks:** TTW-096
@@ -68,12 +68,12 @@ Rejected alternatives:
 
 ## Acceptance criteria
 
-- [ ] The example above gets ₦5,000 for 20 black T-shirts in M.
-- [ ] A variant with its own tiers is priced by them alone.
-- [ ] A quote that would price at zero or less is refused with a stable code.
-- [ ] `docs/pricing-strategy.md` states the rule.
-- [ ] Swagger, shared contracts, migrations and docs are updated where applicable.
-- [ ] Required quality gates pass, with evidence recorded below.
+- [x] The example above gets ₦5,000 for 20 black T-shirts in M.
+- [x] A variant with its own tiers is priced by them alone.
+- [x] A quote that would price at zero or less is refused with a stable code.
+- [x] `docs/pricing-strategy.md` states the rule.
+- [x] Swagger, shared contracts, migrations and docs are updated where applicable.
+- [ ] Required quality gates pass, with evidence recorded below (partial: see Verification evidence).
 
 ## Out of scope
 
@@ -83,15 +83,24 @@ Rejected alternatives:
 
 ## Design review
 
-Pending.
+Confirmed on the TTW-095 branch (2026-12-18): `bulkAdjustment = tier − unitBasePrice`, where `unitBasePrice` is the variant price when there is one.
+
+- `getBulkTier` now also says whether the tier is the variant's own. For a product tier with a product price, `bulkAdjustment = tier − product price`, so the unit price is tier + (variant price − product price). Own tiers and "no product price" keep `tier − unitBasePrice`.
+- Standard quotes whose pre-discount unit price is zero or less fail with 400 `BULK_TIER_PRICE_NOT_POSITIVE` (same error shape as `VARIANT_NOT_FOUND`). No schema, endpoint or DTO change; read-only pricing, no concurrency concern.
+- Built on the TTW-095 branch (`claude/ttw-095-bulk-tiers-total`) because both change the same function and TTW-095 is not merged to `main`.
 
 ## Implementation reviews
 
-Pending.
+Pending (independent review not yet done).
 
 ## Verification evidence
 
-Pending implementation.
+2026-12-18:
+
+- Tests first: 5 of the 7 new cases of `a variant's price difference stays on top of the tier (TTW-240)` failed on the old code (4500 instead of 5000, etc.); own tiers and no-product-price passed by design.
+- `pnpm --filter api exec jest src/pricing`: 100 passed. `pnpm --filter api typecheck`: OK.
+- `pnpm --filter api test:e2e -- test/pricing-quote.e2e-spec.ts test/bulk-pricing-quantity-limits.e2e-spec.ts` (real Postgres): 27 passed.
+- Not run: lint/format/docs gates after the last edit, `pnpm verify`, independent review. No real-Postgres test of the dearer-variant example or of an order keeping the frozen price.
 
 ## Completion summary
 
