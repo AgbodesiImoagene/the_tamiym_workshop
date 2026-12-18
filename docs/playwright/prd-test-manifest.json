@@ -520,6 +520,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-DISCOUNTS-PAGINATION",
+      "surface": "admin",
+      "feature": "Admin browses the discount list one page at a time and an edit started on page 2 survives page changes and saving",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/discounts-pagination.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-SHIPPING-BRACKETS",
       "surface": "admin",
       "feature": "Admin makes a shipping rate depend on the number of items or the weight (also when creating it), sees which rate quotes use, and a larger order is quoted a higher fee",
