@@ -17,6 +17,7 @@ import { UpdateDesignDto } from './dto/update-design.dto';
 import { ModerationStatus, UserRole } from '../generated/prisma/enums';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
 import { hashDesignShareToken } from './design-share.crypto';
+import { buildDesignSnapshot } from '../orders/order-item-design-snapshot';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1722,5 +1723,210 @@ describe('DesignsService', () => {
         expect(moderationService.moderate).toHaveBeenCalledTimes(1);
       },
     );
+  });
+
+  // -------------------------------------------------------------------------
+  // TTW-287: the screening reads exactly the texts the print copy keeps
+  // -------------------------------------------------------------------------
+
+  describe('screened texts (TTW-287)', () => {
+    const API = 'https://api.example.com/v1';
+    const text = (words: string, type = 'IText', extra: object = {}) => ({
+      type,
+      text: words,
+      ...extra,
+    });
+    const hidden = (words: string) => text(words, 'IText', { visible: false });
+    const image = {
+      type: 'Image',
+      src: `${API}/design-assets/da_1/file`,
+      data: { designAssetId: 'da_1', layerId: 'l-1' },
+    };
+    const side = (objects?: unknown[], layers?: unknown[]) => ({
+      ...(objects && { fabricJson: { objects } }),
+      ...(layers && { layers }),
+    });
+    const documentOf = (views: Record<string, unknown>) => ({
+      version: 1,
+      productId: 'prod-1',
+      views,
+    });
+
+    beforeEach(() => {
+      (prisma.product.findUnique as jest.Mock).mockResolvedValue({
+        id: 'prod-1',
+        status: 'ACTIVE',
+      });
+      (prisma.design.create as jest.Mock).mockResolvedValue(mockDesign);
+      (prisma.design.findUniqueOrThrow as jest.Mock).mockResolvedValue(
+        mockDesign,
+      );
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue({
+        ...mockDesign,
+        designData: documentOf({}),
+      });
+      (prisma.design.update as jest.Mock).mockResolvedValue(mockDesign);
+      (prisma.designAsset.findMany as jest.Mock).mockResolvedValue([
+        { id: 'da_1', mediaAsset: { status: 'READY' } },
+      ]);
+    });
+
+    /** What the AI is asked to read when this document is created. */
+    const screenedOnCreate = async (views: Record<string, unknown>) => {
+      moderationService.moderate.mockClear();
+      await service.create('user-1', {
+        name: 'D',
+        productId: 'prod-1',
+        designData: documentOf(views),
+      });
+      return moderationService.moderate.mock.calls[0]?.[0].text;
+    };
+
+    it.each([
+      'i-text',
+      'I-Text',
+      'IText',
+      'itext',
+      'ITEXT',
+      'textbox',
+      'Textbox',
+      'TextBox',
+      'TEXTBOX',
+      'text',
+      'Text',
+      'TEXT',
+    ])('screens a layer spelled %s, in both lists', async (type) => {
+      await expect(
+        screenedOnCreate({ front: side([text('Current', type)]) }),
+      ).resolves.toBe('Current');
+      await expect(
+        screenedOnCreate({
+          front: side(undefined, [{ type, content: 'Legacy' }]),
+        }),
+      ).resolves.toBe('Legacy');
+    });
+
+    it.each([
+      [
+        'an empty `objects` list beside `layers`',
+        { front: side([], [text('Printed')]) },
+        'Printed',
+      ],
+      [
+        'only hidden objects beside `layers`',
+        { front: side([hidden('Hidden')], [text('Printed')]) },
+        'Printed',
+      ],
+      [
+        'a hidden layer beside a visible one',
+        { front: side([text('Printed'), hidden('Hidden')]) },
+        'Printed',
+      ],
+      [
+        'a printable image beside `layers`',
+        {
+          front: side([image], [text('Shadowed')]),
+          back: side([text('Printed')]),
+        },
+        'Printed',
+      ],
+      [
+        'a legacy layer with both `text` and `content`',
+        {
+          front: side(undefined, [
+            { type: 'text', text: 'Printed', content: 'Ignored' },
+          ]),
+        },
+        'Printed',
+      ],
+      [
+        'blank texts and a side the product may not have',
+        {
+          front: side([text('   '), text(' First ')]),
+          sleeve: side([text('Second')]),
+        },
+        'First | Second',
+      ],
+    ])('screens what is printed: %s', async (_name, views, expected) => {
+      await expect(screenedOnCreate(views)).resolves.toBe(expected);
+    });
+
+    it('does not call the AI when nothing would be printed', async () => {
+      await expect(
+        screenedOnCreate({ front: side([hidden('Hidden')]) }),
+      ).resolves.toBeUndefined();
+      expect(moderationService.moderate).not.toHaveBeenCalled();
+    });
+
+    it('screens the same texts as the print copy of an order', async () => {
+      const views = {
+        front: side([text('One', 'Textbox'), hidden('No'), image]),
+        back: side([], [{ type: 'ITEXT', content: 'Two' }]),
+        left: side([hidden('No')], [text('Three', 'Text'), hidden('No')]),
+        right: side([image], [text('No')]),
+        sleeve: side(undefined, [text('', 'text', { content: 'No' })]),
+      };
+      const printed = buildDesignSnapshot(
+        {
+          id: 'design-1',
+          name: 'D',
+          productId: 'prod-1',
+          designData: documentOf(views),
+        },
+        Object.keys(views).map((key, sortOrder) => ({
+          id: `pv-${key}`,
+          key,
+          displayName: key,
+          sortOrder,
+          printArea: null,
+        })),
+        new Date(),
+      ).views.flatMap((view) =>
+        view.layers.flatMap((layer) =>
+          layer.kind === 'text' && layer.text.trim() ? [layer.text.trim()] : [],
+        ),
+      );
+
+      expect(printed).toEqual(['One', 'Two', 'Three']);
+      await expect(screenedOnCreate(views)).resolves.toBe(printed.join(' | '));
+    });
+
+    it('screens the same way when a design is saved again', async () => {
+      await service.update('user-1', 'design-1', {
+        designData: documentOf({
+          front: side([], [text('Printed', 'Textbox')]),
+        }),
+      });
+
+      expect(moderationService.moderate).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'Printed' }),
+      );
+    });
+
+    it('screens the same way with a new thumbnail, and a malformed stored side hides nothing', async () => {
+      // Not accepted by today's save-time check: only data stored before it could look so.
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue({
+        ...mockDesign,
+        designData: documentOf({
+          broken: null,
+          front: side([], [text('First', 'Textbox')]),
+          back: side([{ type: 'ITEXT', text: 5, content: 'Second' }]),
+        }),
+      });
+      const png = await sharp({
+        create: { width: 4, height: 4, channels: 3, background: '#ff0000' },
+      })
+        .png()
+        .toBuffer();
+
+      await service.uploadThumbnail('user-1', 'design-1', {
+        buffer: png,
+        mimetype: 'image/png',
+      });
+
+      expect(moderationService.moderate).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'First | Second' }),
+      );
+    });
   });
 });

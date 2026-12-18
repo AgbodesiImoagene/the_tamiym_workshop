@@ -4,6 +4,7 @@
  * A stored design comes back from `jsonb` with its keys in another order, so documents are
  * compared independently of key order.
  */
+import { printableTextsOf } from '../orders/order-item-design-snapshot';
 import { layerKindOf } from './design-content.validator';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -62,4 +63,12 @@ function screenableContent(designData: unknown): string {
 
 export function sameScreenableContent(a: unknown, b: unknown): boolean {
   return screenableContent(a) === screenableContent(b);
+}
+
+/**
+ * TTW-287: whether both documents have the same texts to screen and print, whatever their
+ * order. Showing a hidden layer changes them while the content above stays the same.
+ */
+export function samePrintedTexts(a: unknown, b: unknown): boolean {
+  return sameDocument(printableTextsOf(a).sort(), printableTextsOf(b).sort());
 }
