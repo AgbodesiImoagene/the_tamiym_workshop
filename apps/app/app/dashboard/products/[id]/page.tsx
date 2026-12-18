@@ -677,7 +677,7 @@ function BulkPrices({ tables }: { tables: BulkTierTable[] }) {
           <thead>
             <tr className="border-b border-border text-xs text-muted-foreground">
               <th scope="col" className="py-1 text-left font-medium">
-                Quantity per size
+                {table.sizes.length > 0 ? 'Quantity of this size' : 'Total quantity'}
               </th>
               <th scope="col" className="py-1 text-right font-medium">
                 Price each
@@ -697,8 +697,9 @@ function BulkPrices({ tables }: { tables: BulkTierTable[] }) {
         </table>
       ))}
       <p className="text-xs text-muted-foreground">
-        Quantities count separately for each colour, size and design. Extra charges may apply; the
-        final price is calculated at checkout.
+        Prices for every size count the total quantity of this product across colours and sizes.
+        Prices for a named size count that size only. Extra charges may apply; the final price is
+        calculated at checkout.
       </p>
     </section>
   );

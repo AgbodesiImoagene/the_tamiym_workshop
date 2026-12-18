@@ -165,6 +165,16 @@ export default function DashboardOrderDetailPage() {
                     {formatCurrency(order.subtotalAmount, order.currency)}
                   </p>
                 </div>
+                {order.discountAmount > 0 ? (
+                  <div className="rounded-2xl bg-[#f8fbff] p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/50">
+                      Discount
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-black">
+                      −{formatCurrency(order.discountAmount, order.currency)}
+                    </p>
+                  </div>
+                ) : null}
                 <div className="rounded-2xl bg-[#f8fbff] p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/50">
                     Shipping

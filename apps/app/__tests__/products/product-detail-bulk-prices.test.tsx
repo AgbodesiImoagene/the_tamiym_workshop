@@ -130,14 +130,14 @@ describe('product page bulk prices (TTW-277)', () => {
     await openPage();
 
     const table = within(section()).getByRole('table', { name: 'Bulk prices for every size' });
-    expect(within(table).getByRole('columnheader', { name: 'Quantity per size' })).toBeVisible();
+    expect(within(table).getByRole('columnheader', { name: 'Total quantity' })).toBeVisible();
     expect(within(table).getByRole('columnheader', { name: 'Price each' })).toBeVisible();
     expect(rows(table)).toEqual([
       ['10–24', 'NGN 4000'],
       ['25 or more', 'NGN 3500'],
     ]);
     expect(section()).toHaveTextContent(
-      'Quantities count separately for each colour, size and design. Extra charges may apply; the final price is calculated at checkout.'
+      'Prices for every size count the total quantity of this product across colours and sizes. Prices for a named size count that size only. Extra charges may apply; the final price is calculated at checkout.'
     );
   });
 

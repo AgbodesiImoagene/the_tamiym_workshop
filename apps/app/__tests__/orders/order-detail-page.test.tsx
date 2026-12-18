@@ -37,9 +37,11 @@ jest.mock('@/lib/checkout', () => ({
 
 function orderDetail({
   customerNote = null,
+  discountAmount = 0,
   instructions,
 }: {
   customerNote?: string | null;
+  discountAmount?: number;
   instructions?: string | null;
 } = {}) {
   return {
@@ -50,7 +52,7 @@ function orderDetail({
     currency: 'NGN',
     subtotalAmount: 5000,
     shippingFee: 2000,
-    discountAmount: 0,
+    discountAmount,
     totalAmount: 7000,
     createdAt: '2026-11-01T10:00:00.000Z',
     updatedAt: '2026-11-01T10:00:00.000Z',
@@ -134,4 +136,22 @@ describe('customer order delivery instructions (TTW-198)', () => {
       expect(screen.queryByText('Delivery instructions')).not.toBeInTheDocument();
     }
   );
+});
+
+describe('customer order discount (TTW-347)', () => {
+  it('shows the discount taken off, so the amounts add up', async () => {
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(orderDetail({ discountAmount: 1300 }));
+    renderPage();
+
+    expect(await screen.findByText('Discount')).toBeInTheDocument();
+    expect(screen.getByText('−NGN 1300')).toBeInTheDocument();
+  });
+
+  it('shows no discount when there is none', async () => {
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(orderDetail());
+    renderPage();
+
+    await screen.findByText('Shipping destination');
+    expect(screen.queryByText('Discount')).not.toBeInTheDocument();
+  });
 });

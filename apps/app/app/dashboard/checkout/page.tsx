@@ -823,7 +823,7 @@ export default function DashboardCheckoutPage() {
                 ) : null}
                 {appliedCode && quote ? (
                   <p role="status" className="text-xs text-black/70">
-                    Code {appliedCode} applied.{' '}
+                    Code {appliedCode.toUpperCase()} applied.{' '}
                     <button
                       type="button"
                       disabled={isQuoting}

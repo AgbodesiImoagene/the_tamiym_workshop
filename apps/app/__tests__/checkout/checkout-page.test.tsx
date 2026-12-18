@@ -565,6 +565,59 @@ describe('DashboardCheckoutPage', () => {
     });
   });
 
+  describe('discount code (TTW-096, TTW-347)', () => {
+    async function applyCode(value: string) {
+      fireEvent.change(screen.getByLabelText('Discount code (optional)'), {
+        target: { value },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    }
+
+    it('prices the quote again with the code, shows it in capitals, and sends it with the order', async () => {
+      addCartItem(cartLine());
+      renderCheckout();
+      await reviewQuote();
+
+      await applyCode('  save10 ');
+      expect(await screen.findByText(/Code SAVE10 applied/)).toBeInTheDocument();
+      expect((quoteOrder as jest.Mock).mock.calls.at(-1)[0].discountCode).toBe('save10');
+
+      await placeOrder();
+      expect((createOrder as jest.Mock).mock.calls[0][0].discountCode).toBe('save10');
+    });
+
+    it('sends no code before one is applied, and again none after Remove', async () => {
+      addCartItem(cartLine());
+      renderCheckout();
+      await reviewQuote();
+      expect((quoteOrder as jest.Mock).mock.calls[0][0]).not.toHaveProperty('discountCode');
+
+      await applyCode('SAVE10');
+      await screen.findByText(/Code SAVE10 applied/);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(screen.queryByText(/applied/)).not.toBeInTheDocument());
+      expect((quoteOrder as jest.Mock).mock.calls.at(-1)[0]).not.toHaveProperty('discountCode');
+    });
+
+    it('explains a refused code and keeps the quote', async () => {
+      addCartItem(cartLine());
+      renderCheckout();
+      await reviewQuote();
+      (quoteOrder as jest.Mock).mockRejectedValueOnce({
+        statusCode: 400,
+        code: 'DISCOUNT_CODE_INVALID',
+        message: 'server wording',
+      });
+
+      await applyCode('NOPE');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This discount code is not valid for your order.'
+      );
+      expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeEnabled();
+    });
+  });
+
   describe('address outside every shipping zone (TTW-086)', () => {
     const notCovered = {
       statusCode: 400,
