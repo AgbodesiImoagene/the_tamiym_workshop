@@ -109,7 +109,7 @@ export class AdminUserDeletionController {
   @ApiResponse({ status: 404, description: 'No deleted account with this id' })
   @ApiResponse({
     status: 409,
-    description: 'The 90 days are over, or the account is already erased',
+    description: 'The account is already erased',
   })
   restore(
     @Param('id') id: string,

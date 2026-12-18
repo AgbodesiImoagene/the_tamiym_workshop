@@ -14716,7 +14716,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The 90 days are over, or the account is already erased */
+            /** @description The account is already erased */
             409: {
                 headers: {
                     [name: string]: unknown;

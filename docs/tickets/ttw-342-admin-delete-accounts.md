@@ -27,7 +27,7 @@ Owner decisions (2026-12-17, not to be reopened):
 1. A deleted account has no live session and cannot sign in, reset its password or link Google.
 2. Deletion and restoration change no data other than status, sessions and the deletion record.
 3. At most one open deletion per account.
-4. Nothing is erased before the purge date; nothing is restored after it, or once erasure started.
+4. Nothing is erased before the purge date; nothing is restored once erasure started (restore stays possible after the purge date until then).
 5. Erasure never runs while obligations are open or a legal hold is in force.
 6. A file referenced by an order (`designSnapshot`), a kept design or a product image is never erased.
 7. An account is marked fully erased only once every purgeable file is gone.
@@ -83,7 +83,7 @@ Guards: role is not ADMIN, not yourself, not already deleted; no open order, cam
 
 ### Restore
 
-Lock the user row, require an open record, `purgeAfter` in the future and erasure not started; restore the previous status, close the record, audit. Sessions are not restored.
+Lock the user row, require an open record and erasure not started (owner decision 2026-12-18: the 90 days are a minimum, restore stays possible after `purgeAfter` until the erasure really starts); restore the previous status, close the record, audit. Sessions are not restored.
 
 ### Purge
 
@@ -125,10 +125,10 @@ Protected: designs named by an order item or by a campaign with at least one pai
 1. High, money owed to a deleted account could not be paid out (a buyer pays an open order after deletion). **Fixed**: deletion is refused while a buyer can still pay an order on the organiser's campaigns. Test first (red), then green.
 2. Medium, orders held by a suspension could never be released once the account is anonymised. **Fixed**: deletion is refused while a suspension still holds an unshipped paid order ("release them first"). Test first (red), then green.
 3. Medium, the 90 days are not in the public privacy policy page. **Fixed (owner approved the wording, 2026-12-18)**: one sentence added to `apps/web/app/policies/privacy/page.tsx`, and documented in `docs/privacy/ttw-025-data-inventory.md`.
-4. Low, the free-text reason may contain personal data and stays in the audit metadata and in `account_deletions.reason`. **Not done, owner decision**: same convention as the suspension reason (TTW-111). Option: stop writing it to the audit and blank the column at erasure.
-5. Low, an unshipped `PARTIALLY_REFUNDED` order does not block deletion (same rule as self-erasure, `open-obligations.ts`). **Not done**: changes the existing self-erasure rule.
+4. Low, the free-text reason may contain personal data and stays in the audit metadata and in `account_deletions.reason`. **Kept as is (owner decision)**: same convention as the suspension reason (TTW-111).
+5. Low, an unshipped `PARTIALLY_REFUNDED` order does not block deletion (same rule as self-erasure, `open-obligations.ts`). **Moved to TTW-343** (owner decision): it changes the existing self-erasure rule.
 
-Open owner question from finding 1: if erasure is still blocked on day 90 (money owed, legal hold), restore is refused after `purgeAfter`, so the account waits DELETED. Decide whether restore stays possible until the erasure really starts.
+Owner decisions on the open points (2026-12-18): (2) reason kept as is, as for suspensions; (3) **done**: restore stays possible after day 90 until the erasure really starts (test changed first: the old test pinned a refusal after 90 days); (4) a partially refunded unshipped order stays out of scope here, handled in its own ticket.
 
 ## Verification evidence
 

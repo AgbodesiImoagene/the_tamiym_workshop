@@ -20285,7 +20285,7 @@
             "description": "No deleted account with this id"
           },
           "409": {
-            "description": "The 90 days are over, or the account is already erased"
+            "description": "The account is already erased"
           }
         },
         "security": [
