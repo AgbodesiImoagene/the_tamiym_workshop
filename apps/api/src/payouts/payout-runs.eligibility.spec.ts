@@ -59,6 +59,10 @@ describe('PayoutRunsService eligibility gates', () => {
               .mockResolvedValue(new Map([['camp-1', 5000]])),
             createPayoutReserved: jest.fn(),
             createPayoutFailed: jest.fn(),
+            // TTW-344: collaborators of the balance guard.
+            lockCampaigns: jest.fn().mockResolvedValue(undefined),
+            getHeldByQueuedLines: jest.fn().mockResolvedValue(new Map()),
+            getBalanceNow: jest.fn().mockResolvedValue(1_000_000),
           },
         },
         {
@@ -123,6 +127,7 @@ describe('PayoutRunsService eligibility gates', () => {
       },
     };
     const ledger = {
+      getHeldByQueuedLines: jest.fn().mockResolvedValue(new Map()),
       getEligibleBalancesByCampaign: jest.fn().mockResolvedValue(
         new Map([
           ['camp-1', 5000],

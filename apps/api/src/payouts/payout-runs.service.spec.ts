@@ -15,7 +15,12 @@ describe('PayoutRunsService.retryPayout', () => {
     $transaction: jest.Mock;
     payout: { findUnique: jest.Mock };
   };
-  let campaignLedger: { getNetLedgerAmountForPayout: jest.Mock };
+  let campaignLedger: {
+    getNetLedgerAmountForPayout: jest.Mock;
+    lockCampaigns: jest.Mock;
+    getHeldByQueuedLines: jest.Mock;
+    getBalanceNow: jest.Mock;
+  };
   let executeSinglePayout: jest.Mock;
 
   const tx = {
@@ -44,6 +49,10 @@ describe('PayoutRunsService.retryPayout', () => {
     };
     campaignLedger = {
       getNetLedgerAmountForPayout: jest.fn().mockResolvedValue(0),
+      // TTW-344: collaborators of the balance guard.
+      lockCampaigns: jest.fn().mockResolvedValue(undefined),
+      getHeldByQueuedLines: jest.fn().mockResolvedValue(new Map()),
+      getBalanceNow: jest.fn().mockResolvedValue(1_000_000),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -304,7 +313,15 @@ describe('PayoutRunsService.approvePayoutRun: creator cannot approve (TTW-322 Q1
       providers: [
         PayoutRunsService,
         { provide: PrismaService, useValue: prisma },
-        { provide: CampaignLedgerService, useValue: {} },
+        {
+          provide: CampaignLedgerService,
+          // TTW-344: collaborators of the balance guard (this run has no lines).
+          useValue: {
+            lockCampaigns: jest.fn().mockResolvedValue(undefined),
+            getHeldByQueuedLines: jest.fn().mockResolvedValue(new Map()),
+            getBalanceNow: jest.fn().mockResolvedValue(1_000_000),
+          },
+        },
         { provide: PayoutsService, useValue: {} },
         { provide: AuditService, useValue: audit },
         {

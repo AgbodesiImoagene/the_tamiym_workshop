@@ -1,7 +1,37 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { LedgerEntryType } from '../generated/prisma/enums';
-import type { Prisma } from '../generated/prisma/client';
+import { LedgerEntryType, PayoutStatus } from '../generated/prisma/enums';
+import { Prisma } from '../generated/prisma/client';
+
+export const PAYOUT_INSUFFICIENT_BALANCE = 'PAYOUT_INSUFFICIENT_BALANCE';
+
+/** TTW-344: the campaign balance does not cover this payout. Nothing is written or sent. */
+export function insufficientBalance(): BadRequestException {
+  return new BadRequestException({
+    message: 'The campaign balance does not cover this payout',
+    code: PAYOUT_INSUFFICIENT_BALANCE,
+  });
+}
+
+/** Money compared in kobo, so a sum such as 300.3 - 100.1 never decides a refusal by a float error. */
+export function toKobo(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+/** `available - held`, in naira, exact to the kobo. */
+export function subtractMoney(available: number, held: number): number {
+  return (toKobo(available) - toKobo(held)) / 100;
+}
+
+export function isInsufficientBalance(error: unknown): boolean {
+  if (!(error instanceof BadRequestException)) return false;
+  const body = error.getResponse();
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    (body as { code?: string }).code === PAYOUT_INSUFFICIENT_BALANCE
+  );
+}
 
 /**
  * Campaign balance ledger: immutable entries for settlement (payments, refunds, payouts).
@@ -208,6 +238,69 @@ export class CampaignLedgerService {
     });
     const sum = result._sum?.amount;
     return sum != null ? Number(sum) : 0;
+  }
+
+  /**
+   * TTW-344: lock the campaign rows, in id order, until the transaction ends. Everything that
+   * reserves or commits a campaign's money takes this lock after the account lock (TTW-111), so
+   * two of them cannot both read the same balance. Suspension takes the account first and then
+   * touches campaigns, so the order is the same and cannot deadlock.
+   */
+  async lockCampaigns(
+    tx: Prisma.TransactionClient,
+    campaignIds: string[],
+  ): Promise<void> {
+    const ids = [...new Set(campaignIds)].sort();
+    if (ids.length === 0) return;
+    await tx.$queryRaw`
+      SELECT "id" FROM "campaigns"
+      WHERE "id" IN (${Prisma.join(ids)})
+      ORDER BY "id"
+      FOR UPDATE
+    `;
+  }
+
+  /**
+   * TTW-344: money promised to approved run lines that have no ledger entry yet (QUEUED, not a
+   * manual adjustment). A line holds nothing before approval, and nothing once claimed: from
+   * then its PAYOUT_RESERVED entry already lowers the balance, so counting it would subtract twice.
+   */
+  async getHeldByQueuedLines(
+    campaignIds: string[],
+    options: { excludeRunId?: string; tx?: Prisma.TransactionClient } = {},
+  ): Promise<Map<string, number>> {
+    const client = options.tx ?? this.prisma;
+    const held = new Map<string, number>();
+    if (campaignIds.length === 0) return held;
+    const groups = await client.payout.groupBy({
+      by: ['campaignId'],
+      where: {
+        campaignId: { in: campaignIds },
+        status: PayoutStatus.QUEUED,
+        isManualAdjustment: false,
+        payoutRunId: { not: null },
+        ...(options.excludeRunId
+          ? { NOT: { payoutRunId: options.excludeRunId } }
+          : {}),
+      },
+      _sum: { amount: true },
+    });
+    for (const group of groups) {
+      held.set(group.campaignId, Number(group._sum.amount ?? 0));
+    }
+    return held;
+  }
+
+  /** Balance available now, inside a transaction (reservations included). */
+  async getBalanceNow(
+    campaignId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.campaignBalanceLedgerEntry.aggregate({
+      where: { campaignId, availableAt: { lte: new Date() } },
+      _sum: { amount: true },
+    });
+    return result._sum?.amount != null ? Number(result._sum.amount) : 0;
   }
 
   /**

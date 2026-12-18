@@ -12,7 +12,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CampaignLedgerService } from './campaign-ledger.service';
+import {
+  CampaignLedgerService,
+  PAYOUT_INSUFFICIENT_BALANCE,
+  insufficientBalance,
+  isInsufficientBalance,
+  subtractMoney,
+  toKobo,
+} from './campaign-ledger.service';
 import { PayoutsService } from './payouts.service';
 import {
   PayoutRunStatus,
@@ -193,16 +200,31 @@ export class PayoutRunsService {
       },
     });
 
-    const balances = await this.campaignLedger.getEligibleBalancesByCampaign(
-      campaigns.map((c) => c.id),
-      asOf,
+    // TTW-344: what a campaign can still be paid is the lower of its balance at the cutoff and
+    // its balance now (a reservation made after the cutoff still counts, and money that is not
+    // yet available does not), minus the money already promised to approved lines.
+    const campaignIds = campaigns.map((c) => c.id);
+    const [atCutoff, now, held] = await Promise.all([
+      this.campaignLedger.getEligibleBalancesByCampaign(campaignIds, asOf),
+      this.campaignLedger.getEligibleBalancesByCampaign(campaignIds),
+      this.campaignLedger.getHeldByQueuedLines(campaignIds),
+    ]);
+    const balances = new Map(
+      campaignIds.map((id) => [
+        id,
+        subtractMoney(
+          Math.min(atCutoff.get(id) ?? 0, now.get(id) ?? 0),
+          held.get(id) ?? 0,
+        ),
+      ]),
     );
 
     const items: PayoutRunPreviewItem[] = [];
     let totalAmount = 0;
     for (const c of campaigns) {
       const balance = balances.get(c.id) ?? 0;
-      if (balance < minimumPayoutAmount) continue;
+      // TTW-344: nothing left to pay (all of it held or already reserved) is never a line.
+      if (balance <= 0 || balance < minimumPayoutAmount) continue;
       const profile =
         c.payoutProfile ?? c.organizer.payoutProfiles?.[0] ?? null;
       const eligibility = evaluateForGate({
@@ -588,6 +610,38 @@ export class PayoutRunsService {
           tx,
           live.map((p) => p.recipientUserId),
         );
+        // TTW-344: approval is when a line starts holding its money. Refuse the run if another
+        // approved run already holds what these lines need.
+        const campaignIds = live.map((p) => p.campaignId);
+        await this.campaignLedger.lockCampaigns(tx, campaignIds);
+        const held = await this.campaignLedger.getHeldByQueuedLines(
+          campaignIds,
+          { excludeRunId: runId, tx },
+        );
+        const needed = new Map<string, number>();
+        for (const p of live) {
+          needed.set(
+            p.campaignId,
+            (needed.get(p.campaignId) ?? 0) + Number(p.amount),
+          );
+        }
+        for (const [campaignId, need] of needed) {
+          const balance = await this.campaignLedger.getBalanceNow(
+            campaignId,
+            tx,
+          );
+          if (
+            toKobo(subtractMoney(balance, held.get(campaignId) ?? 0)) <
+            toKobo(need)
+          ) {
+            throw new BadRequestException({
+              message:
+                'The balance of a campaign in this payout run is already held by another approved run or has been paid out',
+              code: 'PAYOUT_BALANCE_HELD',
+              campaignId,
+            });
+          }
+        }
         await tx.payoutRun.update({
           where: {
             id: runId,
@@ -781,26 +835,53 @@ export class PayoutRunsService {
 
     // TTW-111: claim and reserve together, so a suspension either sees this transfer as sent
     // or stops it. Paystack is called after the commit, never under the lock.
-    await this.prisma.$transaction(async (tx) => {
-      await assertAccountActive(tx, payout.recipientUserId);
-      const claimed = await tx.payout.updateMany({
-        where: {
-          id: payoutId,
-          status: { in: [PayoutStatus.QUEUED, PayoutStatus.DRAFT] },
-        },
-        data: { status: PayoutStatus.PROCESSING },
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await assertAccountActive(tx, payout.recipientUserId);
+        // TTW-344: the balance is checked and reserved under the campaign lock, so two lines
+        // for the same money cannot both pass. A refusal rolls the claim back.
+        await this.campaignLedger.lockCampaigns(tx, [payout.campaignId]);
+        const claimed = await tx.payout.updateMany({
+          where: {
+            id: payoutId,
+            status: { in: [PayoutStatus.QUEUED, PayoutStatus.DRAFT] },
+          },
+          data: { status: PayoutStatus.PROCESSING },
+        });
+        if (claimed.count !== 1) {
+          throw new BadRequestException('Payout is no longer queued');
+        }
+        if (
+          toKobo(
+            await this.campaignLedger.getBalanceNow(payout.campaignId, tx),
+          ) < toKobo(amount)
+        ) {
+          throw insufficientBalance();
+        }
+        await this.campaignLedger.createPayoutReserved(
+          payout.campaignId,
+          payoutId,
+          amount,
+          currency,
+          tx,
+        );
       });
-      if (claimed.count !== 1) {
-        throw new BadRequestException('Payout is no longer queued');
+    } catch (err) {
+      if (isInsufficientBalance(err)) {
+        // Nothing was reserved or sent. The line fails now so it does not keep holding money.
+        await this.prisma.payout.updateMany({
+          where: {
+            id: payoutId,
+            status: { in: [PayoutStatus.QUEUED, PayoutStatus.DRAFT] },
+          },
+          data: {
+            status: PayoutStatus.FAILED,
+            failureReason: PAYOUT_INSUFFICIENT_BALANCE,
+          },
+        });
       }
-      await this.campaignLedger.createPayoutReserved(
-        payout.campaignId,
-        payoutId,
-        amount,
-        currency,
-        tx,
-      );
-    });
+      throw err;
+    }
 
     try {
       const recipientCode = payout.snapshotRecipientCode;
@@ -849,10 +930,12 @@ export class PayoutRunsService {
     const retry = await this.prisma.$transaction(async (tx) => {
       const recipient = await tx.payout.findUnique({
         where: { id: payoutId },
-        select: { recipientUserId: true },
+        select: { recipientUserId: true, campaignId: true },
       });
       if (recipient) {
         await assertAccountActive(tx, recipient.recipientUserId);
+        // TTW-344: account lock, then campaign lock, as everywhere else.
+        await this.campaignLedger.lockCampaigns(tx, [recipient.campaignId]);
       }
       await tx.$executeRaw`
         SELECT id FROM "payouts" WHERE id = ${payoutId} FOR UPDATE
@@ -883,6 +966,23 @@ export class PayoutRunsService {
           { reason: 'Clearing stale reservation before retry' },
           tx,
         );
+      }
+
+      // TTW-344: a retry may not take money that another approved run holds. The stale
+      // reservation was released just above, so this is the balance the retry would really get.
+      const heldByOthers = await this.campaignLedger.getHeldByQueuedLines(
+        [payout.campaignId],
+        { tx },
+      );
+      if (
+        toKobo(
+          subtractMoney(
+            await this.campaignLedger.getBalanceNow(payout.campaignId, tx),
+            heldByOthers.get(payout.campaignId) ?? 0,
+          ),
+        ) < toKobo(Number(payout.amount))
+      ) {
+        throw insufficientBalance();
       }
 
       const created = await tx.payout.create({
