@@ -9,11 +9,16 @@ import { Button, Card, CardContent, Skeleton } from '@tamiym/ui';
  * the page, and its queries, away from an admin without the right. Nothing under it renders (so no
  * request leaves) until the right is confirmed. While the permissions load, a skeleton; if they
  * failed to load, a retry; without the right, a no-access state.
+ *
+ * TTW-345: the gate draws the one `AdminShell` of the page, and the children go inside it. A page
+ * under the gate must not draw its own shell: a second one would mount again, show the full-screen
+ * skeleton and ask for the signed-in user a second time.
  */
 export function PageAccessGate({
   activeNav,
   title,
   description,
+  actions,
   allowed,
   noAccessMessage,
   children,
@@ -21,6 +26,7 @@ export function PageAccessGate({
   activeNav: AdminNavKey;
   title: string;
   description?: string;
+  actions?: React.ReactNode;
   /** Receives the held codes once they are loaded. */
   allowed: (held: ReadonlySet<string>) => boolean;
   noAccessMessage: string;
@@ -29,11 +35,11 @@ export function PageAccessGate({
   const permissions = useMyAdminPermissions();
   const loaded = !permissions.isLoading && !permissions.isError;
 
-  if (loaded && allowed(permissions.held)) return <>{children}</>;
-
   return (
-    <AdminShell activeNav={activeNav} title={title} description={description}>
-      {permissions.isLoading ? (
+    <AdminShell activeNav={activeNav} title={title} description={description} actions={actions}>
+      {loaded && allowed(permissions.held) ? (
+        children
+      ) : permissions.isLoading ? (
         <Skeleton className="h-24 w-full rounded-2xl" />
       ) : permissions.isError ? (
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
