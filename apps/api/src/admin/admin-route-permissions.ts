@@ -57,6 +57,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'PATCH /admin/designs/:id/moderation': 'moderation.manage',
   'GET /admin/discounts': 'ANY_ADMIN',
   'POST /admin/discounts': 'pricing.manage',
+  'GET /admin/discounts/page': 'ANY_ADMIN',
   'GET /admin/discounts/:id': 'ANY_ADMIN',
   'PATCH /admin/discounts/:id': 'pricing.manage',
   'GET /admin/geo/states': 'ANY_ADMIN',

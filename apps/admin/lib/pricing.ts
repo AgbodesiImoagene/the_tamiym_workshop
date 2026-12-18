@@ -85,6 +85,26 @@ export async function getAdminDiscounts() {
   return apiClient.get<AdminDiscount[]>('/admin/discounts');
 }
 
+export interface AdminDiscountsPage {
+  items: AdminDiscount[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const DISCOUNTS_PAGE_SIZE = 10;
+
+/** TTW-346: one page of the discount list, newest first. */
+export async function getAdminDiscountsPage(page: number, limit = DISCOUNTS_PAGE_SIZE) {
+  return apiClient.get<AdminDiscountsPage>(`/admin/discounts/page?page=${page}&limit=${limit}`);
+}
+
+/** TTW-346: one discount by id, so the editor does not depend on the loaded page. */
+export async function getAdminDiscount(id: string) {
+  return apiClient.get<AdminDiscount>(`/admin/discounts/${encodeURIComponent(id)}`);
+}
+
 export async function createAdminDiscount(input: {
   code?: string;
   type: DiscountType;

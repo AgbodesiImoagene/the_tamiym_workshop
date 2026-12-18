@@ -8,7 +8,8 @@ import { useCatalogAccess } from '@/lib/use-catalog-access';
 import { getAdminCampaigns } from '@/lib/dashboard';
 import {
   createAdminDiscount,
-  getAdminDiscounts,
+  getAdminDiscount,
+  getAdminDiscountsPage,
   getAdminProductVariants,
   updateAdminDiscount,
   type AdminDiscount,
@@ -33,8 +34,8 @@ import {
 } from '@tamiym/ui';
 import { buildDiscountFormPayload } from '@/lib/discount-form-payload';
 import { CurrencyCode, DiscountScope, DiscountStatus, DiscountType } from '@tamiym/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 type DiscountFormState = {
   code: string;
@@ -176,10 +177,29 @@ export default function AdminPricingDiscountsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [page, setPage] = useState(1);
+
   const discountsQuery = useQuery({
-    queryKey: ['admin-discounts'],
-    queryFn: getAdminDiscounts,
+    queryKey: ['admin-discounts', 'page', page],
+    queryFn: () => getAdminDiscountsPage(page),
+    placeholderData: keepPreviousData,
   });
+  const totalPages = discountsQuery.data?.totalPages ?? 1;
+  // A page that no longer exists (discounts removed elsewhere): fall back to the last one.
+  if (discountsQuery.data && page > discountsQuery.data.totalPages) {
+    setPage(discountsQuery.data.totalPages);
+  }
+  // TTW-346: the edited discount is fetched by id, so it survives page changes and is refreshed
+  // when `admin-discounts` is invalidated after a save.
+  const selectedDiscountQuery = useQuery({
+    queryKey: ['admin-discounts', 'detail', selectedDiscountId],
+    queryFn: () => getAdminDiscount(selectedDiscountId as string),
+    enabled: Boolean(selectedDiscountId),
+    // Show the row already loaded while the detail arrives.
+    placeholderData: () =>
+      discountsQuery.data?.items.find((item) => item.id === selectedDiscountId),
+  });
+  const selectedDiscount = selectedDiscountId ? (selectedDiscountQuery.data ?? null) : null;
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns'],
     queryFn: getAdminCampaigns,
@@ -193,11 +213,6 @@ export default function AdminPricingDiscountsPage() {
     queryFn: () => getAdminProductVariants(form.productId),
     enabled: Boolean(form.productId) && form.scope === DiscountScope.VARIANT,
   });
-
-  const selectedDiscount = useMemo(
-    () => discountsQuery.data?.find((discount) => discount.id === selectedDiscountId) ?? null,
-    [discountsQuery.data, selectedDiscountId]
-  );
 
   useEffect(() => {
     if (selectedDiscount) {
@@ -246,6 +261,7 @@ export default function AdminPricingDiscountsPage() {
       setError(null);
       if (!selectedDiscount) {
         setForm(emptyForm);
+        setPage(1); // the new discount is the newest, so it is on the first page
       }
     },
     onError: (mutationError: { message?: string }) => {
@@ -289,20 +305,44 @@ export default function AdminPricingDiscountsPage() {
               <p className="text-sm text-muted-foreground">Loading discounts...</p>
             ) : discountsQuery.isError ? (
               <p className="text-sm text-red-700">We could not load discounts right now.</p>
-            ) : discountsQuery.data && discountsQuery.data.length > 0 ? (
-              discountsQuery.data.map((discount) => (
-                <DiscountRow
-                  key={discount.id}
-                  discount={discount}
-                  selected={discount.id === selectedDiscountId}
-                  canEdit={access.canManagePricing}
-                  onSelect={(item) => {
-                    setSelectedDiscountId(item.id);
-                    setMessage(null);
-                    setError(null);
-                  }}
-                />
-              ))
+            ) : discountsQuery.data && discountsQuery.data.items.length > 0 ? (
+              <>
+                {discountsQuery.data.items.map((discount) => (
+                  <DiscountRow
+                    key={discount.id}
+                    discount={discount}
+                    selected={discount.id === selectedDiscountId}
+                    canEdit={access.canManagePricing}
+                    onSelect={(item) => {
+                      setSelectedDiscountId(item.id);
+                      setMessage(null);
+                      setError(null);
+                    }}
+                  />
+                ))}
+                <nav
+                  aria-label="Discount list pagination"
+                  className="flex items-center justify-between gap-3 pt-2"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((current) => Math.max(current - 1, 1))}
+                    disabled={page <= 1 || discountsQuery.isFetching}
+                  >
+                    Previous
+                  </Button>
+                  <p className="text-xs text-muted-foreground" aria-live="polite">
+                    Page {page} of {totalPages} · {discountsQuery.data.total} discount(s)
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((current) => Math.min(current + 1, totalPages))}
+                    disabled={page >= totalPages || discountsQuery.isFetching}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              </>
             ) : (
               <EmptyState
                 title="No discounts yet"

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Body,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -24,6 +25,7 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { UserRole } from '../generated/prisma/enums';
 import { DiscountsService } from '../discounts/discounts.service';
 import { CreateDiscountDto } from './dto/create-discount.dto';
+import { ListDiscountsQueryDto } from './dto/list-discounts-query.dto';
 import { UpdateDiscountDto } from './dto/update-discount.dto';
 
 @ApiTags('Admin')
@@ -86,6 +88,21 @@ export class AdminDiscountsController {
   @ApiResponse({ status: 200, description: 'List of discounts' })
   async findAll() {
     return this.discountsService.findAll();
+  }
+
+  // Declared before `:id` so "page" is not read as a discount id.
+  @Get('page')
+  @ApiOperation({ summary: 'List discounts (admin), one page at a time' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page of discounts, newest first: `{ items, total, page, limit, totalPages }`. Items have the same shape as `GET /admin/discounts`.',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
+  async findPage(@Query() query: ListDiscountsQueryDto) {
+    return this.discountsService.findPage(query);
   }
 
   @Get(':id')
