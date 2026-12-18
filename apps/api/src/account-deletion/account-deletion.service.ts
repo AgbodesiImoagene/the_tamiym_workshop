@@ -131,12 +131,8 @@ export class AccountDeletionService {
           code: 'ACCOUNT_ERASED',
         });
       }
-      if (deletion.purgeAfter.getTime() <= Date.now()) {
-        throw new ConflictException({
-          message: `The ${ACCOUNT_RESTORE_DAYS} days to restore this account are over`,
-          code: 'ACCOUNT_DELETION_EXPIRED',
-        });
-      }
+      // The 90 days are a minimum: while the erasure has not started (it may wait on money owed
+      // or a legal hold) the account can still be restored, so it is never stuck.
       await tx.user.update({
         where: { id: userId },
         data: { status: deletion.previousStatus },
@@ -217,12 +213,12 @@ export class AccountDeletionService {
       }),
       this.prisma.accountDeletion.count({ where }),
     ]);
-    const now = Date.now();
     return {
       items: rows.map(({ user, lastErrorCode, ...row }) => ({
         ...user,
         ...row,
-        restorable: row.purgeAfter.getTime() > now,
+        // Listed accounts are not erased yet, so each one can still be restored.
+        restorable: true,
         blockedReason: lastErrorCode,
       })),
       total,
