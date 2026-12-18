@@ -16,6 +16,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   Select,
@@ -144,6 +148,8 @@ function AdminUsersPageContent() {
   const reasonValid = isValidReason(reason);
   const isForDrawer = detailUser !== null && promoteMutation.variables?.id === detailUser.id;
   const items = usersQuery.data?.items ?? [];
+  const canManage = permissions.can('users.manage');
+  const canDelete = permissions.can('users.delete');
 
   return (
     <>
@@ -314,86 +320,90 @@ function AdminUsersPageContent() {
                               className="cursor-auto px-4 py-3 text-right align-top"
                               data-row-ignore
                             >
-                              <div className="flex items-center justify-end gap-2">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="rounded-lg"
-                                  data-detail-trigger={u.id}
-                                  aria-label={`View details for ${u.email}`}
-                                  onClick={() => openDetails(u)}
-                                >
-                                  View
-                                </Button>
-                                {u.role !== UserRole.CUSTOMER ||
-                                u.status !== 'ACTIVE' ||
-                                !permissions.can('users.manage') ? null : promoting ? (
-                                  <>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      className="rounded-lg"
-                                      disabled={!reasonValid || promoteMutation.isPending}
-                                      onClick={() =>
-                                        promoteMutation.mutate({ id: u.id, why: reason.trim() })
-                                      }
-                                    >
-                                      Confirm
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="rounded-lg"
-                                      disabled={promoteMutation.isPending}
-                                      onClick={() => setPromotingId(null)}
-                                    >
-                                      Cancel
-                                    </Button>
-                                  </>
-                                ) : (
+                              {promoting ? (
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="rounded-lg"
+                                    disabled={!reasonValid || promoteMutation.isPending}
+                                    onClick={() =>
+                                      promoteMutation.mutate({ id: u.id, why: reason.trim() })
+                                    }
+                                  >
+                                    Confirm
+                                  </Button>
                                   <Button
                                     type="button"
                                     size="sm"
                                     variant="outline"
                                     className="rounded-lg"
                                     disabled={promoteMutation.isPending}
-                                    onClick={() => startPromotion(u)}
+                                    onClick={() => setPromotingId(null)}
                                   >
-                                    Make organizer
+                                    Cancel
                                   </Button>
-                                )}
-                                {permissions.can('users.manage') && !promoting ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="rounded-lg"
-                                    aria-label={`${u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'} ${u.email}`}
-                                    onClick={() =>
-                                      openDetails(
-                                        u,
-                                        u.status === 'SUSPENDED' ? 'reinstate' : 'suspend'
-                                      )
-                                    }
-                                  >
-                                    {u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'}
-                                  </Button>
-                                ) : null}
-                                {permissions.can('users.delete') && !promoting ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="rounded-lg text-destructive"
-                                    aria-label={`Delete ${u.email}`}
-                                    onClick={() => openDetails(u, 'delete')}
-                                  >
-                                    Delete
-                                  </Button>
-                                ) : null}
-                              </div>
+                                </div>
+                              ) : (
+                                <DropdownMenu modal={false}>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="outline"
+                                      className="rounded-lg"
+                                      data-detail-trigger={u.id}
+                                      aria-label={`Actions for ${u.email}`}
+                                    >
+                                      <svg
+                                        aria-hidden
+                                        viewBox="0 0 16 16"
+                                        className="size-4"
+                                        fill="currentColor"
+                                      >
+                                        <circle cx="3" cy="8" r="1.4" />
+                                        <circle cx="8" cy="8" r="1.4" />
+                                        <circle cx="13" cy="8" r="1.4" />
+                                      </svg>
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent data-row-ignore>
+                                    <DropdownMenuItem onSelect={() => openDetails(u)}>
+                                      View details
+                                    </DropdownMenuItem>
+                                    {canManage &&
+                                    u.role === UserRole.CUSTOMER &&
+                                    u.status === 'ACTIVE' ? (
+                                      <DropdownMenuItem
+                                        disabled={promoteMutation.isPending}
+                                        onSelect={() => startPromotion(u)}
+                                      >
+                                        Make organizer
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    {canManage ? (
+                                      <DropdownMenuItem
+                                        onSelect={() =>
+                                          openDetails(
+                                            u,
+                                            u.status === 'SUSPENDED' ? 'reinstate' : 'suspend'
+                                          )
+                                        }
+                                      >
+                                        {u.status === 'SUSPENDED' ? 'Reinstate' : 'Suspend'}
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    {canDelete ? (
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() => openDetails(u, 'delete')}
+                                      >
+                                        Delete
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
                             </TableCell>
                           </TableRow>
                         );
