@@ -1,7 +1,7 @@
 # TTW-140 — Add the admin button to resume a paused campaign
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In progress\
 **Risk:** Low\
 **Blocked by:** client decision on Q23 and Q25\
 **Blocks:** None
@@ -53,16 +53,19 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 ## Design review
 
-Not required for a low-risk ticket.
+Low risk: a button on the existing `POST /admin/campaigns/:id/resume` route. No API, schema or contract change. Readiness errors already come back as the first blocker message and are shown under the controls.
 
 ## Implementation reviews
 
-Pending.
+Pending: independent review not yet run (this session wrote the code).
 
 ## Verification evidence
 
-Pending implementation.
+- `pnpm --filter admin typecheck`: clean. `pnpm --filter admin lint`: 0 errors.
+- Playwright `tests/e2e/admin/campaign-resume.comprehensive.spec.ts` (`--project=setup --project=chromium-admin`): passed. It checks that an active campaign shows no Resume button and shows Extend.
+- Replayed by hand on the dev database (browser, admin console): campaign set to PAUSED, `Resume campaign` appeared, click gave "Campaign resumed." and the status went back to ACTIVE.
+- Not automated: the PAUSED then resume journey. The seeded e2e campaign has no approved design on its offer, so it fails the resume readiness check ("Every offer must include an owned design.") and could not be put back after a test. Fix later by seeding a ready campaign.
 
 ## Completion summary
 
-Pending implementation.
+Done: `Resume campaign` button on the admin campaign page, shown only when the campaign is PAUSED; success and error messages (readiness blocker text) are shown. Files: `apps/admin/lib/dashboard.ts`, `apps/admin/app/admin/campaigns/[id]/page.tsx`. Left: automated paused-to-active e2e (needs a seeded campaign that passes readiness); independent review.

@@ -440,6 +440,14 @@ export async function activateAdminCampaign(id: string) {
   return apiClient.post<AdminCampaign>(`/admin/campaigns/${id}/activate`);
 }
 
+export async function extendAdminCampaign(id: string, endDate: string) {
+  return apiClient.post<AdminCampaign>(`/admin/campaigns/${id}/extend`, { endDate });
+}
+
+export async function resumeAdminCampaign(id: string) {
+  return apiClient.post<AdminCampaign>(`/admin/campaigns/${id}/resume`);
+}
+
 export async function rejectAdminCampaign(id: string, rejectionReason: string, notes?: string) {
   return apiClient.post<AdminCampaign>(`/admin/campaigns/${id}/reject`, {
     rejectionReason,

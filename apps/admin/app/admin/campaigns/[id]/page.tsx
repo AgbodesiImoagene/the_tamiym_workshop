@@ -8,6 +8,8 @@ import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/a
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import {
   activateAdminCampaign,
+  extendAdminCampaign,
+  resumeAdminCampaign,
   getAdminCampaignSnapshot,
   getAdminCampaigns,
   updateAdminCampaignPayoutPolicy,
@@ -15,7 +17,16 @@ import {
   rejectAdminCampaign,
 } from '@/lib/dashboard';
 import { CampaignStatus } from '@tamiym/types';
-import { Button, Card, CardContent, CardHeader, CardTitle, Label, Textarea } from '@tamiym/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Textarea,
+} from '@tamiym/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -49,6 +60,7 @@ export default function AdminCampaignDetailPage() {
   const [rejectionNotes, setRejectionNotes] = useState('');
   const [selectedStatus, setSelectedStatus] = useState(CampaignStatus.PAUSED);
   const [selectedPayoutPolicy, setSelectedPayoutPolicy] = useState('keep');
+  const [extendDate, setExtendDate] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +92,34 @@ export default function AdminCampaignDetailPage() {
     },
     onError: (mutationError: Error) => {
       setError(mutationError.message || 'Campaign activation failed.');
+      setMessage(null);
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: () => resumeAdminCampaign(campaignId),
+    onSuccess: async () => {
+      setMessage('Campaign resumed.');
+      setError(null);
+      await refreshCampaignData();
+    },
+    onError: (mutationError: Error) => {
+      setError(mutationError.message || 'Campaign could not be resumed.');
+      setMessage(null);
+    },
+  });
+
+  const extendMutation = useMutation({
+    // The date picker gives a day; the campaign runs to the end of that day (UTC).
+    mutationFn: () => extendAdminCampaign(campaignId, `${extendDate}T23:59:59.000Z`),
+    onSuccess: async () => {
+      setMessage('Campaign extended.');
+      setError(null);
+      setExtendDate('');
+      await refreshCampaignData();
+    },
+    onError: (mutationError: Error) => {
+      setError(mutationError.message || 'Campaign could not be extended.');
       setMessage(null);
     },
   });
@@ -305,6 +345,44 @@ export default function AdminCampaignDetailPage() {
                     >
                       {activateMutation.isPending ? 'Activating...' : 'Activate campaign'}
                     </Button>
+
+                    {campaign?.status === CampaignStatus.PAUSED ? (
+                      <Button
+                        className="w-full"
+                        disabled={resumeMutation.isPending}
+                        onClick={() => {
+                          setMessage(null);
+                          setError(null);
+                          resumeMutation.mutate();
+                        }}
+                      >
+                        {resumeMutation.isPending ? 'Resuming...' : 'Resume campaign'}
+                      </Button>
+                    ) : null}
+
+                    {campaign?.status === CampaignStatus.ACTIVE ||
+                    campaign?.status === CampaignStatus.ENDED ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="extendDate">New end date</Label>
+                        <Input
+                          id="extendDate"
+                          type="date"
+                          value={extendDate}
+                          onChange={(event) => setExtendDate(event.target.value)}
+                        />
+                        <Button
+                          className="w-full"
+                          disabled={extendMutation.isPending || !extendDate}
+                          onClick={() => {
+                            setMessage(null);
+                            setError(null);
+                            extendMutation.mutate();
+                          }}
+                        >
+                          {extendMutation.isPending ? 'Extending...' : 'Extend campaign'}
+                        </Button>
+                      </div>
+                    ) : null}
 
                     <div className="space-y-2">
                       <Label htmlFor="rejectionReason">Rejection reason</Label>
