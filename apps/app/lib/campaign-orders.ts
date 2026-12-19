@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 
 /** One order of the organiser's campaign: no buyer personal data (the API redacts it, TTW-139). */
@@ -27,17 +28,13 @@ export interface CampaignOrdersSummary {
   currency: string;
 }
 
-export interface CampaignOrdersPage {
-  items: CampaignOrder[];
-  total: number;
-  page: number;
-  pageSize: number;
+export interface CampaignOrdersPage extends Page<CampaignOrder> {
   summary: CampaignOrdersSummary;
 }
 
 export async function getCampaignOrders(campaignId: string, page: number) {
   return apiClient.get<CampaignOrdersPage>(
-    `/campaigns/${campaignId}/orders?page=${page}&pageSize=${CAMPAIGN_ORDERS_PAGE_SIZE}`
+    `/campaigns/${campaignId}/orders?${buildPageQuery({ page, limit: CAMPAIGN_ORDERS_PAGE_SIZE })}`
   );
 }
 

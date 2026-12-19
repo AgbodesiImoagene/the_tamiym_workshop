@@ -6,7 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import DashboardProductsPage from '@/app/dashboard/products/page';
-import { getDashboardCategories, getDashboardProducts } from '@/lib/products';
+import { getDashboardCategories, getDashboardProductsPage } from '@/lib/products';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
@@ -31,11 +31,11 @@ jest.mock('@/lib/auth', () => ({
 
 jest.mock('@/lib/products', () => ({
   getDashboardCategories: jest.fn(),
-  getDashboardProducts: jest.fn(),
+  getDashboardProductsPage: jest.fn(),
   getDashboardProductDetail: jest.fn(),
 }));
 
-type ListProduct = Awaited<ReturnType<typeof getDashboardProducts>>[number];
+type ListProduct = Awaited<ReturnType<typeof getDashboardProductsPage>>['items'][number];
 
 const tee: ListProduct = {
   id: 'p1',
@@ -67,7 +67,13 @@ const bareProduct: ListProduct = {
 
 function renderPage(products: ListProduct[]) {
   jest.mocked(getDashboardCategories).mockResolvedValue([]);
-  jest.mocked(getDashboardProducts).mockResolvedValue(products);
+  jest.mocked(getDashboardProductsPage).mockResolvedValue({
+    items: products,
+    total: products.length,
+    page: 1,
+    limit: 12,
+    totalPages: 1,
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>

@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { paginate } from '../common/pagination';
 import { AuditService } from '../audit/audit.service';
 import type { AuditLogInput } from '../audit/audit.types';
 import type { Prisma } from '../generated/prisma/client';
@@ -152,34 +153,25 @@ export class ShippingAdminService {
 
   /** TTW-310: one page of the zone list (same item shape as `listZones`). */
   async listZonesPage(query: { page?: number; limit?: number }) {
-    const limit = Math.min(
-      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
-      50,
-    );
-    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
-    const [zones, total] = await Promise.all([
-      this.prisma.shippingZone.findMany({
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-        include: {
-          areas: { include: { state: true, lga: true } },
-          rules: { omit: RULE_OMIT, orderBy: [{ createdAt: 'asc' }] },
-          rates: {
-            orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
-            include: RATE_BRACKETS_INCLUDE,
+    return paginate(query, {
+      count: () => this.prisma.shippingZone.count(),
+      findMany: async ({ skip, take }) => {
+        const zones = await this.prisma.shippingZone.findMany({
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            areas: { include: { state: true, lga: true } },
+            rules: { omit: RULE_OMIT, orderBy: [{ createdAt: 'asc' }] },
+            rates: {
+              orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
+              include: RATE_BRACKETS_INCLUDE,
+            },
           },
-        },
-      }),
-      this.prisma.shippingZone.count(),
-    ]);
-    return {
-      items: await this.markOfferedRates(zones),
-      total,
-      page,
-      limit,
-      totalPages: Math.max(Math.ceil(total / limit), 1),
-    };
+        });
+        return this.markOfferedRates(zones);
+      },
+    });
   }
 
   async createZone(

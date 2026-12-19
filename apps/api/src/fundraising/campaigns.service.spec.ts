@@ -117,6 +117,7 @@ describe('CampaignsService', () => {
       findUniqueOrThrow: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
@@ -238,9 +239,10 @@ describe('CampaignsService', () => {
         products: [],
       },
     ]);
-    const result = await service.findAll('user-1');
-    expect(result[0]).not.toHaveProperty('moderationNotes');
-    expect(result[0]).toEqual(
+    (prisma.campaign.count as jest.Mock).mockResolvedValue(1);
+    const { items } = await service.findAll('user-1');
+    expect(items[0]).not.toHaveProperty('moderationNotes');
+    expect(items[0]).toEqual(
       expect.objectContaining({ id: 'camp-1', title: 'School Fundraiser' }),
     );
   });
@@ -326,11 +328,18 @@ describe('CampaignsService', () => {
         mockReviewCampaign,
       ]);
 
-      await service.findAllForAdmin(CampaignStatus.REVIEW);
+      (prisma.campaign.count as jest.Mock).mockResolvedValue(1);
 
+      const page = await service.findAllForAdmin({
+        status: CampaignStatus.REVIEW,
+      });
+
+      expect(page).toMatchObject({ total: 1, page: 1, limit: 10 });
       expect(prisma.campaign.findMany).toHaveBeenCalledWith({
         where: { status: CampaignStatus.REVIEW },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: 0,
+        take: 10,
         include: {
           organizer: {
             select: { id: true, email: true, firstName: true, lastName: true },

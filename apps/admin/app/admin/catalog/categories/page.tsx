@@ -7,7 +7,7 @@ import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
   createAdminCategory,
   deleteAdminCategory,
-  getAdminCategoryList,
+  getAdminCategoriesPage,
   updateAdminCategory,
   type AdminCategory,
 } from '@/lib/products';
@@ -23,9 +23,11 @@ import {
   Label,
   Skeleton,
   Textarea,
+  Pagination,
 } from '@tamiym/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 
 type CategoryFormState = {
   name: string;
@@ -55,15 +57,16 @@ export default function AdminCatalogCategoriesPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { page, setPage } = useLocalPage();
   const categoriesQuery = useQuery({
-    queryKey: ['admin-categories'],
-    queryFn: getAdminCategoryList,
+    queryKey: ['admin-categories', 'page', page],
+    queryFn: () => getAdminCategoriesPage({ page }),
+    placeholderData: keepPreviousData,
   });
-
-  const selectedCategory = useMemo(
-    () => categoriesQuery.data?.find((category) => category.id === selectedCategoryId) ?? null,
-    [categoriesQuery.data, selectedCategoryId]
-  );
+  useClampPage(page, setPage, categoriesQuery.data?.totalPages, categoriesQuery.isPlaceholderData);
+  const categories = categoriesQuery.data?.items ?? [];
+  // Kept as an object, not looked up in the list: the row may be on another page.
+  const [selectedCategory, setSelectedCategory] = useState<AdminCategory | null>(null);
 
   const upsertMutation = useMutation({
     mutationFn: async () => {
@@ -100,6 +103,7 @@ export default function AdminCatalogCategoriesPage() {
       setMessage('Category deleted.');
       setError(null);
       setSelectedCategoryId(null);
+      setSelectedCategory(null);
       setForm(emptyForm);
     },
     onError: (mutationError: { message?: string }) => {
@@ -110,6 +114,7 @@ export default function AdminCatalogCategoriesPage() {
 
   function beginCreate() {
     setSelectedCategoryId(null);
+    setSelectedCategory(null);
     setForm(emptyForm);
     setMessage(null);
     setError(null);
@@ -117,6 +122,7 @@ export default function AdminCatalogCategoriesPage() {
 
   function beginEdit(category: AdminCategory) {
     setSelectedCategoryId(category.id);
+    setSelectedCategory(category);
     setForm(toFormState(category));
     setMessage(null);
     setError(null);
@@ -152,39 +158,56 @@ export default function AdminCatalogCategoriesPage() {
               </div>
             ) : categoriesQuery.isError ? (
               <p className="text-sm text-red-700">We could not load categories right now.</p>
-            ) : categoriesQuery.data && categoriesQuery.data.length > 0 ? (
-              categoriesQuery.data.map((category) => {
-                const active = category.id === selectedCategoryId;
+            ) : categories.length > 0 ? (
+              <>
+                {categories.map((category) => {
+                  const active = category.id === selectedCategoryId;
 
-                return (
-                  <div
-                    key={category.id}
-                    className={`rounded-2xl border px-5 py-4 transition ${
-                      active
-                        ? 'border-primary bg-primary-50/40'
-                        : 'border-black/8 bg-white hover:border-primary/25'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-tamiym-blue">{category.name}</p>
-                        <p className="text-xs text-black/55">{category.slug}</p>
-                        <p className="text-xs text-black/45">
-                          Updated {formatAdminDate(category.updatedAt)}
-                        </p>
+                  return (
+                    <div
+                      key={category.id}
+                      className={`rounded-2xl border px-5 py-4 transition ${
+                        active
+                          ? 'border-primary bg-primary-50/40'
+                          : 'border-black/8 bg-white hover:border-primary/25'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-tamiym-blue">{category.name}</p>
+                          <p className="text-xs text-black/55">{category.slug}</p>
+                          <p className="text-xs text-black/45">
+                            Updated {formatAdminDate(category.updatedAt)}
+                          </p>
+                        </div>
+                        {access.canManageCatalog ? (
+                          <Button variant="secondary" size="sm" onClick={() => beginEdit(category)}>
+                            Edit
+                          </Button>
+                        ) : null}
                       </div>
-                      {access.canManageCatalog ? (
-                        <Button variant="secondary" size="sm" onClick={() => beginEdit(category)}>
-                          Edit
-                        </Button>
-                      ) : null}
+                      <p className="mt-3 text-sm leading-6 text-black/65">
+                        {category.description || 'No description yet.'}
+                      </p>
                     </div>
-                    <p className="mt-3 text-sm leading-6 text-black/65">
-                      {category.description || 'No description yet.'}
-                    </p>
+                  );
+                })}
+                {categoriesQuery.data ? (
+                  <div className="overflow-hidden rounded-2xl border border-black/8">
+                    <Pagination
+                      label="Categories"
+                      page={categoriesQuery.data.page}
+                      totalPages={categoriesQuery.data.totalPages}
+                      total={categoriesQuery.data.total}
+                      limit={categoriesQuery.data.limit}
+                      noun="category"
+                      nounPlural="categories"
+                      busy={categoriesQuery.isFetching}
+                      onPageChange={setPage}
+                    />
                   </div>
-                );
-              })
+                ) : null}
+              </>
             ) : (
               <EmptyState
                 title="No categories yet"

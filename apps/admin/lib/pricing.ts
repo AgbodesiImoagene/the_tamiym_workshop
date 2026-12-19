@@ -1,4 +1,5 @@
 import { CurrencyCode, DiscountScope, DiscountStatus, DiscountType } from '@tamiym/types';
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 
 export interface AdminDiscountCampaignLink {
@@ -144,9 +145,12 @@ export async function updateAdminDiscount(
   return apiClient.patch<AdminDiscount>(`/admin/discounts/${id}`, input);
 }
 
-export async function getAdminBulkPricing(productId?: string) {
-  const suffix = productId ? `?productId=${encodeURIComponent(productId)}` : '';
-  return apiClient.get<AdminBulkPricingTier[]>(`/admin/bulk-pricing${suffix}`);
+export const ADMIN_BULK_PRICING_PAGE_SIZE = 10;
+
+/** TTW-357: one page of bulk pricing tiers, optionally of one product. */
+export async function getAdminBulkPricing(params: { page?: number; productId?: string }) {
+  const query = buildPageQuery({ limit: ADMIN_BULK_PRICING_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminBulkPricingTier>>(`/admin/bulk-pricing?${query}`);
 }
 
 export async function createAdminBulkPricing(input: {

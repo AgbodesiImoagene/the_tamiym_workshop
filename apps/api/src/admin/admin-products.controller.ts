@@ -91,6 +91,10 @@ const ADMIN_PRODUCT_SCHEMA = {
   },
 } as const;
 
+import { ListAdminProductsQueryDto } from './dto/list-admin-catalog-query.dto';
+import { AdminProductListItemDto } from './dto/admin-product-list-item.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
+
 @ApiTags('Admin')
 @Controller('admin/products')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -102,18 +106,29 @@ export class AdminProductsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all products (admin, no status filter)' })
+  @ApiOperation({
+    summary: 'List products, one page at a time (admin, any status)',
+  })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiResponse({
-    status: 200,
-    description: 'Product list',
-    schema: { type: 'array', items: ADMIN_PRODUCT_SCHEMA },
-  })
+  @ApiPaginatedResponse(AdminProductListItemDto, 'One page of products')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async findAll() {
-    return this.productsService.adminFindAll();
+  async findAll(@Query() query: ListAdminProductsQueryDto) {
+    return this.productsService.adminFindAll(query);
+  }
+
+  @Get('options')
+  @ApiOperation({
+    summary:
+      'Product id, name, slug and status for dropdowns (not paged, capped)',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, description: 'Product options' })
+  async options() {
+    return this.productsService.adminOptions();
   }
 
   @Get(':id')

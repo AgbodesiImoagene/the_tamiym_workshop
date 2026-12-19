@@ -330,6 +330,11 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-343](ttw-343-partially-refunded-orders-block-erasure.md)                      | P2       | High     | Scoped      | Stop a partially refunded, unshipped order from being erased under its buyer                               | Not in review             |
 | [TTW-347](ttw-347-discount-and-tier-wording-follow-ups.md)                         | P2       | Low      | In progress | Show the discount on the order page and fix the bulk-tier wording                                          | Not in review             |
 | [TTW-353](ttw-353-test-and-repair-the-fundraising-journey.md)                      | P1       | Standard | In progress | Test and repair the fundraising and campaign journey end to end                                            |
+| [TTW-354](ttw-354-shared-pagination.md)                                            | P1       | Standard | In progress | One shared pagination system (API, admin, customer app)                                                    |
+| [TTW-355](ttw-355-paginate-admin-queues.md)                                        | P1       | Standard | In progress | Paginate the admin campaign, moderation and payout-run lists                                               |
+| [TTW-357](ttw-357-paginate-admin-catalog-pricing-roles.md)                         | P1       | Standard | In progress | Paginate the admin products, categories, bulk pricing and roles lists                                      |
+| [TTW-356](ttw-356-paginate-customer-app-lists.md)                                  | P1       | Standard | In progress | Paginate the customer app lists: orders, campaigns, designs                                                |
+| [TTW-358](ttw-358-migrate-admin-page-endpoints.md)                                 | P2       | Low      | In progress | Move the existing admin `/page` endpoints onto the shared pagination                                       |
 
 ## Explicitly deferred post-v1 backlog
 

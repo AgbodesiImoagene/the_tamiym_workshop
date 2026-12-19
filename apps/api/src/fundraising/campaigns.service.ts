@@ -70,6 +70,11 @@ import {
 import { readinessBadRequest } from './campaign-readiness.helpers';
 import { CampaignReadinessService } from './campaign-readiness.service';
 import { AuditService } from '../audit/audit.service';
+import {
+  ADMIN_OPTIONS_LIMIT,
+  paginate,
+  type PageQueryDto,
+} from '../common/pagination';
 import type { Prisma, UserRole } from '../generated/prisma/client';
 import { changeMetadata, money } from '../audit/audited-change';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
@@ -302,19 +307,45 @@ export class CampaignsService {
   /**
    * List campaigns for organizer
    */
-  async findAll(organizerId: string) {
-    const campaigns = await this.prisma.campaign.findMany({
-      where: { organizerId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        products: {
+  async findAll(organizerId: string, query?: PageQueryDto) {
+    const where = { organizerId };
+    const page = await paginate(query, {
+      count: () => this.prisma.campaign.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.campaign.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
           include: {
-            product: { select: { id: true, name: true, slug: true } },
+            products: {
+              include: {
+                product: { select: { id: true, name: true, slug: true } },
+              },
+            },
           },
-        },
-      },
+        }),
     });
-    return campaigns.map((c) => this.toOrganizerCampaign(c));
+    return {
+      ...page,
+      items: page.items.map((c) => this.toOrganizerCampaign(c)),
+    };
+  }
+
+  /** TTW-356: the figures of the fundraiser header, over every campaign of the organiser. */
+  async summaryForOrganizer(organizerId: string) {
+    const [total, raised] = await Promise.all([
+      this.prisma.campaign.count({ where: { organizerId } }),
+      this.prisma.campaign.aggregate({
+        where: { organizerId },
+        _sum: { currentAmount: true },
+      }),
+    ]);
+    return {
+      total,
+      totalRaised: Number(raised._sum.currentAmount ?? 0),
+      currency: 'NGN',
+    };
   }
 
   /**
@@ -1373,29 +1404,119 @@ export class CampaignsService {
   /**
    * List campaigns (admin). Filter by status optional.
    */
-  async findAllForAdmin(status?: CampaignStatus) {
-    const where = status ? { status } : {};
-    return this.prisma.campaign.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        organizer: {
-          select: { id: true, email: true, firstName: true, lastName: true },
+  async findAllForAdmin(query: {
+    page?: number;
+    limit?: number;
+    status?: CampaignStatus;
+    queue?: 'review' | 'blocked' | 'live';
+    attention?: boolean;
+    q?: string;
+  }) {
+    const text = query.q?.trim();
+    const and: Prisma.CampaignWhereInput[] = [];
+    if (query.queue) and.push(this.queueWhere(query.queue));
+    if (query.attention) {
+      and.push({
+        status: {
+          in: [
+            CampaignStatus.REVIEW,
+            CampaignStatus.PAUSED,
+            CampaignStatus.DISABLED,
+          ],
         },
-        products: {
+      });
+    }
+    if (text) {
+      const contains = { contains: text, mode: 'insensitive' as const };
+      and.push({
+        OR: [
+          { title: contains },
+          { slug: contains },
+          { organizer: { email: contains } },
+          { organizer: { firstName: contains } },
+          { organizer: { lastName: contains } },
+        ],
+      });
+    }
+    const where: Prisma.CampaignWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(and.length ? { AND: and } : {}),
+    };
+    return paginate(query, {
+      count: () => this.prisma.campaign.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.campaign.findMany({
+          where,
+          // `id` last: rows sharing one createdAt never repeat or skip between pages.
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
           include: {
-            product: { select: { id: true, name: true } },
-            design: {
+            organizer: {
               select: {
                 id: true,
-                name: true,
-                moderationStatus: true,
-                moderationNotes: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+            products: {
+              include: {
+                product: { select: { id: true, name: true } },
+                design: {
+                  select: {
+                    id: true,
+                    name: true,
+                    moderationStatus: true,
+                    moderationNotes: true,
+                  },
+                },
               },
             },
           },
+        }),
+    });
+  }
+
+  private queueWhere(
+    queue: 'review' | 'blocked' | 'live',
+  ): Prisma.CampaignWhereInput {
+    if (queue === 'review') return { status: CampaignStatus.REVIEW };
+    if (queue === 'live') return { status: CampaignStatus.ACTIVE };
+    return {
+      OR: [
+        { moderationStatus: { in: ['FLAGGED', 'REJECTED'] } },
+        {
+          products: {
+            some: {
+              design: { is: { moderationStatus: { not: 'APPROVED' } } },
+            },
+          },
         },
-      },
+      ],
+    };
+  }
+
+  /** Sizes of the three moderation queues, for the tabs of the moderation page. */
+  async adminQueueCounts() {
+    const [review, blocked, live] = await Promise.all([
+      this.prisma.campaign.count({ where: this.queueWhere('review') }),
+      this.prisma.campaign.count({ where: this.queueWhere('blocked') }),
+      this.prisma.campaign.count({ where: this.queueWhere('live') }),
+    ]);
+    return { review, blocked, live };
+  }
+
+  /**
+   * Light list for dropdowns (id, title, status): every row is needed there, so it is not
+   * paged, but it carries no relation and is capped.
+   */
+  async adminOptions(status?: CampaignStatus) {
+    return this.prisma.campaign.findMany({
+      where: status ? { status } : {},
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: ADMIN_OPTIONS_LIMIT,
+      select: { id: true, title: true, status: true },
     });
   }
 

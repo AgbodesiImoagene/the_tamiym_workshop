@@ -24,11 +24,36 @@ describe('Products (e2e)', () => {
   });
 
   describe('GET /v1/products', () => {
-    it('should return 200 and array of products', async () => {
+    it('should return 200 and a page of products', async () => {
       const res = await request(app.getHttpServer())
         .get('/v1/products')
         .expect(200);
-      expect(Array.isArray(res.body)).toBe(true);
+      expect(Array.isArray(res.body.items)).toBe(true);
+      expect(res.body).toMatchObject({ page: 1, limit: 10 });
+      expect(res.body.total).toBeGreaterThanOrEqual(res.body.items.length);
+    });
+
+    it('walks every page without a duplicate or a gap (TTW-356)', async () => {
+      const ids: string[] = [];
+      let total = -1;
+      for (let page = 1; page <= 100; page += 1) {
+        const res = await request(app.getHttpServer())
+          .get('/v1/products')
+          .query({ limit: 50, page })
+          .expect(200);
+        total = res.body.total;
+        ids.push(...res.body.items.map((p: { id: string }) => p.id));
+        if (page >= res.body.totalPages) break;
+      }
+      expect(ids).toHaveLength(total);
+      expect(new Set(ids).size).toBe(total);
+    });
+
+    it('refuses a bad page, a limit above 50 and the removed offset', async () => {
+      const get = (query: Record<string, string>) =>
+        request(app.getHttpServer()).get('/v1/products').query(query);
+      await get({ limit: '51' }).expect(400);
+      await get({ page: '0' }).expect(400);
     });
 
     it('should accept query params categoryId and available', async () => {
@@ -36,7 +61,7 @@ describe('Products (e2e)', () => {
         .get('/v1/products')
         .query({ categoryId: 'cat-1', available: 'true' })
         .expect(200);
-      expect(Array.isArray(res.body)).toBe(true);
+      expect(Array.isArray(res.body.items)).toBe(true);
     });
   });
 });

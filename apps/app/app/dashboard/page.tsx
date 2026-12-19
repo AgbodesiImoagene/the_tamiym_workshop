@@ -3,7 +3,7 @@
 import { GridIcon, TruckIcon, formatCurrency } from '@/components/customer-dashboard-shell';
 import { customerAssets } from '@/lib/assets';
 
-import { getCustomerOrders } from '@/lib/dashboard';
+import { getCustomerOrderSummary } from '@/lib/dashboard';
 import { OrderStatus } from '@tamiym/types';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, Skeleton, cn } from '@tamiym/ui';
@@ -11,7 +11,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { displayNameOf, useCurrentUser } from '@/lib/current-user';
-import { summariseOrders } from '@/lib/order-summary';
 
 function SettingsIcon() {
   return (
@@ -112,20 +111,20 @@ export default function DashboardPage() {
 
   const ordersQuery = useQuery({
     queryKey: ['customer-orders'],
-    queryFn: getCustomerOrders,
+    queryFn: getCustomerOrderSummary,
     enabled: !!user,
   });
 
   const dashboardData = useMemo(() => {
-    const summary = summariseOrders(ordersQuery.data ?? []);
+    const summary = ordersQuery.data;
 
     return {
       displayName: displayNameOf(user),
-      deliveredCount: summary.deliveredCount,
-      pendingCount: summary.pendingCount,
-      latestOrder: summary.latestPlaced,
-      latestStatusStep: getStatusStep(summary.latestPlaced?.status),
-      orderCount: summary.placedCount,
+      deliveredCount: summary?.deliveredCount ?? 0,
+      pendingCount: summary?.pendingCount ?? 0,
+      latestOrder: summary?.latestPlaced ?? undefined,
+      latestStatusStep: getStatusStep(summary?.latestPlaced?.status),
+      orderCount: summary?.placedCount ?? 0,
     };
   }, [ordersQuery.data, user]);
 

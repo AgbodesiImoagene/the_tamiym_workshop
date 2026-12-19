@@ -112,6 +112,279 @@
         ],
         "type": "object"
       },
+      "AdminBulkPricingListItemDto": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "maxQuantity": {
+            "nullable": true,
+            "type": "number"
+          },
+          "minQuantity": {
+            "type": "number"
+          },
+          "pricePerUnit": {
+            "description": "Decimal amount",
+            "type": "string"
+          },
+          "product": {
+            "additionalProperties": true,
+            "description": "Product: id, name, slug",
+            "type": "object"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "variant": {
+            "additionalProperties": true,
+            "description": "Variant: id, name, sku",
+            "nullable": true,
+            "type": "object"
+          },
+          "variantId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "id",
+          "minQuantity",
+          "pricePerUnit",
+          "product",
+          "productId"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currentAmount": {
+            "description": "Decimal amount",
+            "nullable": true,
+            "type": "object"
+          },
+          "goalAmount": {
+            "description": "Decimal amount",
+            "nullable": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "moderationNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "moderationStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "FLAGGED",
+                  "PENDING",
+                  "REJECTED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "organizer": {
+            "additionalProperties": true,
+            "description": "Organiser: id, email, firstName, lastName",
+            "type": "object"
+          },
+          "payoutModeOverride": {
+            "nullable": true,
+            "type": "string"
+          },
+          "products": {
+            "description": "Products with their design moderation status",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rejectionReason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "DISABLED",
+                  "DRAFT",
+                  "ENDED",
+                  "PAUSED",
+                  "REVIEW"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "currency",
+          "id",
+          "moderationStatus",
+          "organizer",
+          "products",
+          "slug",
+          "status",
+          "title",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminCategoryListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "name",
+          "slug",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminDesignListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "moderationNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "moderationStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "FLAGGED",
+                  "PENDING",
+                  "REJECTED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "product": {
+            "additionalProperties": true,
+            "description": "Product: id, name, slug",
+            "type": "object"
+          },
+          "thumbnailUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "user": {
+            "additionalProperties": true,
+            "description": "Owner: id, email, firstName, lastName",
+            "type": "object"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "moderationStatus",
+          "name",
+          "product",
+          "user"
+        ],
+        "type": "object"
+      },
+      "AdminMediaListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "moderationStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "FLAGGED",
+                  "PENDING",
+                  "REJECTED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "scanStatus": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "moderationStatus",
+          "scanStatus",
+          "status"
+        ],
+        "type": "object"
+      },
       "AdminMfaRecoverDto": {
         "properties": {
           "mfa_token": {
@@ -157,6 +430,289 @@
         "required": [
           "mfa_token",
           "totp"
+        ],
+        "type": "object"
+      },
+      "AdminOrderListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Order lines with product and variant summaries",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "FAILED",
+                  "INITIATED",
+                  "PENDING",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "CANCELLED",
+                  "DELIVERED",
+                  "DRAFT",
+                  "FULFILLED",
+                  "PAID",
+                  "PARTIALLY_REFUNDED",
+                  "PENDING_PAYMENT",
+                  "PROCESSING",
+                  "REFUNDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal amount",
+            "type": "string"
+          },
+          "user": {
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "firstName": {
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "lastName": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "createdAt",
+          "currency",
+          "id",
+          "items",
+          "paymentStatus",
+          "status",
+          "totalAmount",
+          "user"
+        ],
+        "type": "object"
+      },
+      "AdminOrderListUserDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "id"
+        ],
+        "type": "object"
+      },
+      "AdminPayoutRunListItemDto": {
+        "properties": {
+          "approvedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "object"
+          },
+          "cutoffAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "object"
+          },
+          "executedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "allOf": [
+              {
+                "enum": [
+                  "AUTO_APPROVAL_REQUIRED",
+                  "AUTO_EXECUTE",
+                  "MANUAL"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "payouts": {
+            "description": "Payouts of the run: id, campaignId, amount, status, providerRef",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scheduledFor": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "CANCELLED",
+                  "COMPLETED",
+                  "DRAFT",
+                  "EXECUTING",
+                  "PENDING_APPROVAL"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "payouts",
+          "scheduledFor",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AdminProductListItemDto": {
+        "properties": {
+          "_count": {
+            "additionalProperties": true,
+            "description": "Counts: views, variants",
+            "type": "object"
+          },
+          "category": {
+            "additionalProperties": true,
+            "description": "Category: id, name, slug",
+            "nullable": true,
+            "type": "object"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "expressProduction": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isBestSeller": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "ARCHIVED",
+                  "DRAFT"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "thumbnailUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "_count",
+          "expressProduction",
+          "id",
+          "isBestSeller",
+          "name",
+          "slug",
+          "status",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminRoleViewDto": {
+        "properties": {
+          "adminCount": {
+            "description": "Admins holding the role",
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "adminCount",
+          "description",
+          "id",
+          "isSystem",
+          "name",
+          "permissions"
         ],
         "type": "object"
       },
@@ -1343,12 +1899,12 @@
             },
             "type": "array"
           },
-          "page": {
-            "example": 1,
+          "limit": {
+            "example": 20,
             "type": "number"
           },
-          "pageSize": {
-            "example": 20,
+          "page": {
+            "example": 1,
             "type": "number"
           },
           "summary": {
@@ -1383,14 +1939,19 @@
             "description": "All orders of the campaign",
             "example": 45,
             "type": "number"
+          },
+          "totalPages": {
+            "example": 3,
+            "type": "number"
           }
         },
         "required": [
           "items",
+          "limit",
           "page",
-          "pageSize",
           "summary",
-          "total"
+          "total",
+          "totalPages"
         ],
         "type": "object"
       },
@@ -2758,6 +3319,101 @@
         ],
         "type": "object"
       },
+      "CustomerCampaignListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "slug",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "CustomerCampaignSummaryDto": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalRaised": {
+            "description": "Sum of the amounts raised, in `currency`",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "total",
+          "totalRaised"
+        ],
+        "type": "object"
+      },
+      "CustomerDesignListItemDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "productId",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "CustomerDesignOptionDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "moderationStatus": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "moderationStatus",
+          "name",
+          "productId"
+        ],
+        "type": "object"
+      },
       "CustomerOrderCampaignAttributionDto": {
         "properties": {
           "id": {
@@ -3416,6 +4072,52 @@
         ],
         "type": "object"
       },
+      "CustomerOrderListItemDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Items with name and variant snapshots, unit price and photo",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "paymentStatus": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "createdAt",
+          "currency",
+          "id",
+          "items",
+          "paymentStatus",
+          "status",
+          "totalAmount"
+        ],
+        "type": "object"
+      },
       "CustomerOrderOptionPresentationDto": {
         "properties": {
           "option": {
@@ -3579,6 +4281,77 @@
           "country",
           "line1",
           "state"
+        ],
+        "type": "object"
+      },
+      "CustomerOrderSummaryDto": {
+        "properties": {
+          "deliveredCount": {
+            "type": "number"
+          },
+          "latestPlaced": {
+            "allOf": [
+              {
+                "properties": {
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "Items with name and variant snapshots, unit price and photo",
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "paymentStatus": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "totalAmount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "createdAt",
+                  "currency",
+                  "id",
+                  "items",
+                  "paymentStatus",
+                  "status",
+                  "totalAmount"
+                ],
+                "type": "object"
+              }
+            ],
+            "nullable": true
+          },
+          "pendingCount": {
+            "type": "number"
+          },
+          "placedCount": {
+            "description": "Paid, in progress, shipped or delivered orders",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deliveredCount",
+          "pendingCount",
+          "placedCount"
         ],
         "type": "object"
       },
@@ -4356,6 +5129,15 @@
         ],
         "type": "object"
       },
+      "ModerationStatus": {
+        "enum": [
+          "APPROVED",
+          "FLAGGED",
+          "PENDING",
+          "REJECTED"
+        ],
+        "type": "string"
+      },
       "NotificationPreferenceItemDto": {
         "properties": {
           "category": {
@@ -4451,6 +5233,34 @@
         ],
         "type": "string"
       },
+      "PaymentStatus": {
+        "enum": [
+          "FAILED",
+          "INITIATED",
+          "PENDING",
+          "SUCCEEDED"
+        ],
+        "type": "string"
+      },
+      "PayoutMode": {
+        "enum": [
+          "AUTO_APPROVAL_REQUIRED",
+          "AUTO_EXECUTE",
+          "MANUAL"
+        ],
+        "type": "string"
+      },
+      "PayoutRunStatus": {
+        "enum": [
+          "APPROVED",
+          "CANCELLED",
+          "COMPLETED",
+          "DRAFT",
+          "EXECUTING",
+          "PENDING_APPROVAL"
+        ],
+        "type": "string"
+      },
       "PayoutStatus": {
         "enum": [
           "APPROVED",
@@ -4500,6 +5310,14 @@
           "productId"
         ],
         "type": "object"
+      },
+      "ProductStatus": {
+        "enum": [
+          "ACTIVE",
+          "ARCHIVED",
+          "DRAFT"
+        ],
+        "type": "string"
       },
       "ProductSurchargesResponseDto": {
         "properties": {
@@ -8488,6 +9306,27 @@
         "operationId": "AdminInvitationsController_listPage",
         "parameters": [
           {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "description": "Email or name substring",
             "in": "query",
             "name": "q",
@@ -8507,27 +9346,6 @@
                 "PENDING"
               ],
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "number"
             }
           }
         ],
@@ -10396,6 +11214,28 @@
         "parameters": [
           {
             "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Only tiers of this product",
+            "in": "query",
             "name": "productId",
             "required": false,
             "schema": {
@@ -10405,7 +11245,93 @@
         ],
         "responses": {
           "200": {
-            "description": "List of tiers"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "currency": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "maxQuantity": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "minQuantity": {
+                            "type": "number"
+                          },
+                          "pricePerUnit": {
+                            "description": "Decimal amount",
+                            "type": "string"
+                          },
+                          "product": {
+                            "additionalProperties": true,
+                            "description": "Product: id, name, slug",
+                            "type": "object"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "additionalProperties": true,
+                            "description": "Variant: id, name, sku",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "variantId": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "id",
+                          "minQuantity",
+                          "pricePerUnit",
+                          "product",
+                          "productId"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of tiers"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           }
         },
         "security": [
@@ -10416,7 +11342,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List bulk pricing tiers (optional filter by productId)",
+        "summary": "List bulk pricing tiers, one page at a time (filter by productId)",
         "tags": [
           "Admin"
         ]
@@ -10620,11 +11546,246 @@
     },
     "/v1/admin/campaigns": {
       "get": {
-        "description": "Filter by status=REVIEW to see campaigns awaiting human review.",
         "operationId": "AdminCampaignsController_findAll",
         "parameters": [
           {
-            "description": "Filter by campaign status (use REVIEW for the moderation queue)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "DISABLED",
+                "DRAFT",
+                "ENDED",
+                "PAUSED",
+                "REVIEW"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Moderation queue: review (status REVIEW), blocked (a design not approved, or the campaign flagged or rejected), live (ACTIVE)",
+            "in": "query",
+            "name": "queue",
+            "required": false,
+            "schema": {
+              "enum": [
+                "blocked",
+                "live",
+                "review"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only campaigns that need an admin: REVIEW, PAUSED or DISABLED",
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Title, slug, organiser email or name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "currentAmount": {
+                            "description": "Decimal amount",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "goalAmount": {
+                            "description": "Decimal amount",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "moderationNotes": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "moderationStatus": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "FLAGGED",
+                                  "PENDING",
+                                  "REJECTED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "organizer": {
+                            "additionalProperties": true,
+                            "description": "Organiser: id, email, firstName, lastName",
+                            "type": "object"
+                          },
+                          "payoutModeOverride": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "products": {
+                            "description": "Products with their design moderation status",
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "rejectionReason": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ACTIVE",
+                                  "DISABLED",
+                                  "DRAFT",
+                                  "ENDED",
+                                  "PAUSED",
+                                  "REVIEW"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "currency",
+                          "id",
+                          "moderationStatus",
+                          "organizer",
+                          "products",
+                          "slug",
+                          "status",
+                          "title",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of campaigns, newest first"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List campaigns, one page at a time (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/campaigns/options": {
+      "get": {
+        "operationId": "AdminCampaignsController_options",
+        "parameters": [
+          {
             "in": "query",
             "name": "status",
             "required": false,
@@ -10643,13 +11804,7 @@
         ],
         "responses": {
           "200": {
-            "description": "List of campaigns"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
+            "description": "Campaign options"
           }
         },
         "security": [
@@ -10660,7 +11815,30 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List all campaigns (admin)",
+        "summary": "Campaign id, title and status for dropdowns (not paged, capped)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/campaigns/queue-counts": {
+      "get": {
+        "operationId": "AdminCampaignsController_queueCounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Queue sizes"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Sizes of the review, blocked and live queues",
         "tags": [
           "Admin"
         ]
@@ -11201,10 +12379,112 @@
     "/v1/admin/categories": {
       "get": {
         "operationId": "AdminCategoriesController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List of categories"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "id",
+                          "name",
+                          "slug",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of categories"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "401": {
             "description": "Unauthorized"
@@ -11221,7 +12501,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List all categories (admin)",
+        "summary": "List categories, one page at a time (admin)",
         "tags": [
           "Admin"
         ]
@@ -11276,6 +12556,29 @@
           }
         ],
         "summary": "Create category (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/categories/options": {
+      "get": {
+        "operationId": "AdminCategoriesController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Category options"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Every category for dropdowns (not paged, capped at 500)",
         "tags": [
           "Admin"
         ]
@@ -11392,7 +12695,27 @@
         "operationId": "AdminDesignsController_findAll",
         "parameters": [
           {
-            "description": "Filter by moderation status",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "in": "query",
             "name": "status",
             "required": false,
@@ -11409,7 +12732,99 @@
         ],
         "responses": {
           "200": {
-            "description": "List of designs"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "moderationNotes": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "moderationStatus": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "FLAGGED",
+                                  "PENDING",
+                                  "REJECTED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "product": {
+                            "additionalProperties": true,
+                            "description": "Product: id, name, slug",
+                            "type": "object"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "user": {
+                            "additionalProperties": true,
+                            "description": "Owner: id, email, firstName, lastName",
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "id",
+                          "moderationStatus",
+                          "name",
+                          "product",
+                          "user"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of designs"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "401": {
             "description": "Unauthorized"
@@ -11426,7 +12841,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List designs by moderation status (admin)",
+        "summary": "List designs by moderation status, one page at a time (admin)",
         "tags": [
           "Admin"
         ]
@@ -11693,7 +13108,6 @@
         "operationId": "AdminDiscountsController_findPage",
         "parameters": [
           {
-            "description": "1-based page",
             "in": "query",
             "name": "page",
             "required": false,
@@ -11704,7 +13118,6 @@
             }
           },
           {
-            "description": "Page size",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -12089,7 +13502,27 @@
         "operationId": "AdminMediaController_findAll",
         "parameters": [
           {
-            "description": "Filter by moderation status",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "in": "query",
             "name": "status",
             "required": false,
@@ -12106,7 +13539,83 @@
         ],
         "responses": {
           "200": {
-            "description": "List of media assets"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "moderationStatus": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "FLAGGED",
+                                  "PENDING",
+                                  "REJECTED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "scanStatus": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "id",
+                          "moderationStatus",
+                          "scanStatus",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of media assets"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "403": {
             "description": "Forbidden: the admin role does not hold moderation.manage"
@@ -13032,9 +14541,74 @@
         "operationId": "AdminOrdersController_findAll",
         "parameters": [
           {
-            "description": "Filter by order status",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "in": "query",
             "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "CANCELLED",
+                "DELIVERED",
+                "DRAFT",
+                "FULFILLED",
+                "PAID",
+                "PARTIALLY_REFUNDED",
+                "PENDING_PAYMENT",
+                "PROCESSING",
+                "REFUNDED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "A payment status, or \"attention\" for every payment that did not succeed",
+            "in": "query",
+            "name": "payment",
+            "required": false,
+            "schema": {
+              "enum": [
+                "attention",
+                "FAILED",
+                "INITIATED",
+                "PENDING",
+                "SUCCEEDED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only orders that need an admin: payment not succeeded, awaiting payment or cancelled",
+            "in": "query",
+            "name": "intervention",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Order id, customer email or name substring",
+            "in": "query",
+            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -13043,7 +14617,136 @@
         ],
         "responses": {
           "200": {
-            "description": "List of orders"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "items": {
+                            "description": "Order lines with product and variant summaries",
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "paymentStatus": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "FAILED",
+                                  "INITIATED",
+                                  "PENDING",
+                                  "SUCCEEDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "CANCELLED",
+                                  "DELIVERED",
+                                  "DRAFT",
+                                  "FULFILLED",
+                                  "PAID",
+                                  "PARTIALLY_REFUNDED",
+                                  "PENDING_PAYMENT",
+                                  "PROCESSING",
+                                  "REFUNDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "totalAmount": {
+                            "description": "Decimal amount",
+                            "type": "string"
+                          },
+                          "user": {
+                            "properties": {
+                              "email": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "id"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "currency",
+                          "id",
+                          "items",
+                          "paymentStatus",
+                          "status",
+                          "totalAmount",
+                          "user"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of orders, newest first"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "401": {
             "description": "Unauthorized"
@@ -13721,6 +15424,27 @@
         "parameters": [
           {
             "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
             "name": "status",
             "required": false,
             "schema": {
@@ -13734,25 +15458,119 @@
               ],
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "approvedAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "cutoffAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "executedAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "AUTO_APPROVAL_REQUIRED",
+                                  "AUTO_EXECUTE",
+                                  "MANUAL"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "payouts": {
+                            "description": "Payouts of the run: id, campaignId, amount, status, providerRef",
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "scheduledFor": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "APPROVED",
+                                  "CANCELLED",
+                                  "COMPLETED",
+                                  "DRAFT",
+                                  "EXECUTING",
+                                  "PENDING_APPROVAL"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "mode",
+                          "payouts",
+                          "scheduledFor",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of payout runs"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
+          },
           "403": {
             "description": "Missing the payouts.view permission"
           }
@@ -13765,7 +15583,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List payout runs",
+        "summary": "List payout runs, one page at a time",
         "tags": [
           "Admin"
         ]
@@ -13911,6 +15729,44 @@
         ]
       }
     },
+    "/v1/admin/payout-runs/{id}": {
+      "get": {
+        "operationId": "AdminPayoutRunsController_findOne",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The payout run"
+          },
+          "403": {
+            "description": "Missing the payouts.view permission"
+          },
+          "404": {
+            "description": "Run not found"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "One payout run with its payouts",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/payout-runs/{id}/approve": {
       "post": {
         "operationId": "AdminPayoutRunsController_approve",
@@ -14048,43 +15904,166 @@
     "/v1/admin/products": {
       "get": {
         "operationId": "AdminProductsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "ARCHIVED",
+                "DRAFT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only products of this category",
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Name or slug substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "properties": {
-                      "expressProduction": {
-                        "description": "Shows the \"2-Day Express Production Available\" tag on the product card. Display only: it changes no price or delivery time.",
-                        "type": "boolean"
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "_count": {
+                            "additionalProperties": true,
+                            "description": "Counts: views, variants",
+                            "type": "object"
+                          },
+                          "category": {
+                            "additionalProperties": true,
+                            "description": "Category: id, name, slug",
+                            "nullable": true,
+                            "type": "object"
+                          },
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "expressProduction": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "isBestSeller": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "ACTIVE",
+                                  "ARCHIVED",
+                                  "DRAFT"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "_count",
+                          "expressProduction",
+                          "id",
+                          "isBestSeller",
+                          "name",
+                          "slug",
+                          "status",
+                          "updatedAt"
+                        ],
+                        "type": "object"
                       },
-                      "id": {
-                        "type": "string"
-                      },
-                      "isBestSeller": {
-                        "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
-                        "type": "boolean"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "slug": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string"
-                      }
+                      "type": "array"
                     },
-                    "type": "object"
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
                 }
               }
             },
-            "description": "Product list"
+            "description": "One page of products"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "401": {
             "description": "Unauthorized"
@@ -14101,7 +16080,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List all products (admin, no status filter)",
+        "summary": "List products, one page at a time (admin, any status)",
         "tags": [
           "Admin"
         ]
@@ -14231,6 +16210,29 @@
           }
         ],
         "summary": "Create product (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/products/options": {
+      "get": {
+        "operationId": "AdminProductsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Product options"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Product id, name, slug and status for dropdowns (not paged, capped)",
         "tags": [
           "Admin"
         ]
@@ -17450,11 +19452,115 @@
     },
     "/v1/admin/roles": {
       "get": {
-        "operationId": "AdminRolesController_list",
-        "parameters": [],
+        "operationId": "AdminRolesController_listPage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Roles, system roles first"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "adminCount": {
+                            "description": "Admins holding the role",
+                            "type": "number"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "isSystem": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "permissions": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "adminCount",
+                          "description",
+                          "id",
+                          "isSystem",
+                          "name",
+                          "permissions"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of roles, system roles first"
+          },
+          "400": {
+            "description": "Invalid page, limit or filter"
           },
           "401": {
             "description": "Unauthorized"
@@ -17471,7 +19577,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "List admin roles with their permissions",
+        "summary": "List admin roles, one page at a time",
         "tags": [
           "Admin"
         ]
@@ -17542,6 +19648,36 @@
           }
         ],
         "summary": "Create an admin role",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/roles/options": {
+      "get": {
+        "description": "The team screens need every role to decide who may give or change which role.",
+        "operationId": "AdminRolesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Roles, system roles first"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Every admin role with its permissions (not paged)",
         "tags": [
           "Admin"
         ]
@@ -19175,27 +21311,6 @@
         "operationId": "AdminUsersController_listAdmins",
         "parameters": [
           {
-            "description": "Email or name substring",
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "enum": [
-                "ACTIVE",
-                "SUSPENDED"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "in": "query",
             "name": "page",
             "required": false,
@@ -19214,6 +21329,27 @@
               "maximum": 50,
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "description": "Email or name substring",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -19594,6 +21730,27 @@
         "operationId": "AdminUsersController_listPage",
         "parameters": [
           {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "description": "Email or name substring",
             "in": "query",
             "name": "q",
@@ -19625,27 +21782,6 @@
                 "SUSPENDED"
               ],
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "number"
             }
           }
         ],
@@ -23911,10 +26047,98 @@
     "/v1/campaigns": {
       "get": {
         "operationId": "CampaignsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List of campaigns"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "id",
+                          "slug",
+                          "status",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of my campaigns"
+          },
+          "400": {
+            "description": "Invalid page or limit"
           },
           "401": {
             "description": "Unauthorized"
@@ -24005,6 +26229,56 @@
           }
         ],
         "summary": "Create a campaign",
+        "tags": [
+          "Fundraising"
+        ]
+      }
+    },
+    "/v1/campaigns/summary": {
+      "get": {
+        "operationId": "CampaignsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "totalRaised": {
+                      "description": "Sum of the amounts raised, in `currency`",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "total",
+                    "totalRaised"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Summary of my campaigns (count and amount raised)",
         "tags": [
           "Fundraising"
         ]
@@ -24414,18 +26688,17 @@
             "required": false,
             "schema": {
               "default": 1,
-              "maximum": 100000,
               "minimum": 1,
               "type": "number"
             }
           },
           {
             "in": "query",
-            "name": "pageSize",
+            "name": "limit",
             "required": false,
             "schema": {
-              "default": 20,
-              "maximum": 100,
+              "default": 10,
+              "maximum": 50,
               "minimum": 1,
               "type": "number"
             }
@@ -24618,12 +26891,12 @@
                       },
                       "type": "array"
                     },
-                    "page": {
-                      "example": 1,
+                    "limit": {
+                      "example": 20,
                       "type": "number"
                     },
-                    "pageSize": {
-                      "example": 20,
+                    "page": {
+                      "example": 1,
                       "type": "number"
                     },
                     "summary": {
@@ -24658,14 +26931,19 @@
                       "description": "All orders of the campaign",
                       "example": 45,
                       "type": "number"
+                    },
+                    "totalPages": {
+                      "example": 3,
+                      "type": "number"
                     }
                   },
                   "required": [
                     "items",
+                    "limit",
                     "page",
-                    "pageSize",
                     "summary",
-                    "total"
+                    "total",
+                    "totalPages"
                   ],
                   "type": "object"
                 }
@@ -25613,10 +27891,94 @@
     "/v1/designs": {
       "get": {
         "operationId": "DesignsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List of designs"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "productId",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of my designs"
+          },
+          "400": {
+            "description": "Invalid page or limit"
           },
           "401": {
             "description": "Unauthorized"
@@ -25692,6 +28054,62 @@
           }
         ],
         "summary": "Create a design",
+        "tags": [
+          "Designs"
+        ]
+      }
+    },
+    "/v1/designs/options": {
+      "get": {
+        "operationId": "DesignsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "moderationStatus": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "productId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "moderationStatus",
+                      "name",
+                      "productId"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "My designs for a picker (id, name, status)",
         "tags": [
           "Designs"
         ]
@@ -26576,10 +28994,116 @@
     "/v1/orders": {
       "get": {
         "operationId": "OrdersController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List of orders"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "items": {
+                            "description": "Items with name and variant snapshots, unit price and photo",
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "paymentStatus": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "totalAmount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "createdAt",
+                          "currency",
+                          "id",
+                          "items",
+                          "paymentStatus",
+                          "status",
+                          "totalAmount"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total",
+                    "totalPages"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of my orders"
+          },
+          "400": {
+            "description": "Invalid page or limit"
           },
           "401": {
             "description": "Unauthorized"
@@ -26932,6 +29456,107 @@
           }
         ],
         "summary": "Get order quote (standard)",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/v1/orders/summary": {
+      "get": {
+        "operationId": "OrdersController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "deliveredCount": {
+                      "type": "number"
+                    },
+                    "latestPlaced": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "createdAt": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "currency": {
+                              "type": "string"
+                            },
+                            "expiresAt": {
+                              "format": "date-time",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "items": {
+                              "description": "Items with name and variant snapshots, unit price and photo",
+                              "items": {
+                                "additionalProperties": true,
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "paymentStatus": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "totalAmount": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "createdAt",
+                            "currency",
+                            "id",
+                            "items",
+                            "paymentStatus",
+                            "status",
+                            "totalAmount"
+                          ],
+                          "type": "object"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "pendingCount": {
+                      "type": "number"
+                    },
+                    "placedCount": {
+                      "description": "Paid, in progress, shipped or delivered orders",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "deliveredCount",
+                    "pendingCount",
+                    "placedCount"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Summary of my orders (counts and latest placed)",
         "tags": [
           "Orders"
         ]
@@ -28821,6 +31446,27 @@
         "operationId": "ProductsController_findAll",
         "parameters": [
           {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
             "description": "Filter by category ID",
             "in": "query",
             "name": "categoryId",
@@ -28916,31 +31562,6 @@
               "example": true,
               "type": "boolean"
             }
-          },
-          {
-            "description": "Number of products to return",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "description": "Number of products to skip (for pagination)",
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "minimum": 0,
-              "type": "number"
-            }
           }
         ],
         "responses": {
@@ -28948,133 +31569,153 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "bulkTier": {
-                        "description": "Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority.",
-                        "nullable": true,
+                  "properties": {
+                    "items": {
+                      "items": {
                         "properties": {
-                          "minQuantity": {
-                            "type": "integer"
-                          },
-                          "pricePerUnit": {
-                            "type": "number"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "category": {
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "slug": {
-                            "type": "string"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "colors": {
-                        "description": "Colours of the available variants, each once. `hex` is null when none is recorded.",
-                        "items": {
-                          "properties": {
-                            "code": {
-                              "type": "string"
+                          "bulkTier": {
+                            "description": "Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority.",
+                            "nullable": true,
+                            "properties": {
+                              "minQuantity": {
+                                "type": "integer"
+                              },
+                              "pricePerUnit": {
+                                "type": "number"
+                              }
                             },
-                            "hex": {
-                              "nullable": true,
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
+                            "type": "object"
                           },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "description": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "expressProduction": {
-                        "description": "Shows the \"2-Day Express Production Available\" tag on the product card. Display only: it changes no price or delivery time.",
-                        "type": "boolean"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "isBestSeller": {
-                        "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
-                        "type": "boolean"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "prices": {
-                        "items": {
-                          "properties": {
-                            "amount": {
-                              "type": "number"
+                          "category": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "slug": {
+                                "type": "string"
+                              }
                             },
-                            "compareAt": {
-                              "nullable": true,
-                              "type": "number"
-                            },
-                            "currency": {
-                              "type": "string"
-                            }
+                            "type": "object"
                           },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "productImageRoles": {
-                        "description": "At most one thumbnail",
-                        "items": {
-                          "properties": {
-                            "image": {
+                          "colors": {
+                            "description": "Colours of the available variants, each once. `hex` is null when none is recorded.",
+                            "items": {
                               "properties": {
-                                "altText": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "hex": {
                                   "nullable": true,
                                   "type": "string"
                                 },
-                                "id": {
-                                  "type": "string"
-                                },
-                                "url": {
+                                "name": {
                                   "type": "string"
                                 }
                               },
                               "type": "object"
-                            }
+                            },
+                            "type": "array"
                           },
-                          "type": "object"
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "expressProduction": {
+                            "description": "Shows the \"2-Day Express Production Available\" tag on the product card. Display only: it changes no price or delivery time.",
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "isBestSeller": {
+                            "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "prices": {
+                            "items": {
+                              "properties": {
+                                "amount": {
+                                  "type": "number"
+                                },
+                                "compareAt": {
+                                  "nullable": true,
+                                  "type": "number"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "productImageRoles": {
+                            "description": "At most one thumbnail",
+                            "items": {
+                              "properties": {
+                                "image": {
+                                  "properties": {
+                                    "altText": {
+                                      "nullable": true,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "url": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "sizeRange": {
+                            "description": "First and last size, for example \"S-5XL\"; null without sizes",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
                         },
-                        "type": "array"
+                        "type": "object"
                       },
-                      "sizeRange": {
-                        "description": "First and last size, for example \"S-5XL\"; null without sizes",
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "slug": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string"
-                      }
+                      "type": "array"
                     },
-                    "type": "object"
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
                   },
-                  "type": "array"
+                  "type": "object"
                 }
               }
             },
             "description": "List of products with category, prices (NGN), thumbnail, and a card summary (colours, size range, bulk tier). No raw variants."
+          },
+          "400": {
+            "description": "Invalid page or limit"
           }
         },
         "summary": "List products (catalogue)",

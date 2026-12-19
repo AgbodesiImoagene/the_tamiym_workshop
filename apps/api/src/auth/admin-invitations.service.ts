@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { paginate } from '../common/pagination';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -388,11 +389,6 @@ export class AdminInvitationsService {
     },
   ) {
     await this.assertCanInvite(actor);
-    const limit = Math.min(
-      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
-      50,
-    );
-    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
     const trimmed = query.q?.trim();
     const now = new Date();
     const where = {
@@ -415,37 +411,37 @@ export class AdminInvitationsService {
           }
         : {}),
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.adminInvitation.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          reason: true,
-          expiresAt: true,
-          createdAt: true,
-          invitedBy: { select: { id: true, firstName: true, lastName: true } },
-          adminRole: { select: { id: true, name: true } },
-        },
-      }),
-      this.prisma.adminInvitation.count({ where }),
-    ]);
-    const items: AdminInvitationPageItem[] = rows.map((row) => ({
-      ...toView(row),
-      status: row.expiresAt.getTime() > now.getTime() ? 'PENDING' : 'EXPIRED',
-    }));
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.max(Math.ceil(total / limit), 1),
-    };
+    return paginate(query, {
+      count: () => this.prisma.adminInvitation.count({ where }),
+      findMany: async ({ skip, take }) => {
+        const rows = await this.prisma.adminInvitation.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            reason: true,
+            expiresAt: true,
+            createdAt: true,
+            invitedBy: {
+              select: { id: true, firstName: true, lastName: true },
+            },
+            adminRole: { select: { id: true, name: true } },
+          },
+        });
+        return rows.map(
+          (row): AdminInvitationPageItem => ({
+            ...toView(row),
+            status:
+              row.expiresAt.getTime() > now.getTime() ? 'PENDING' : 'EXPIRED',
+          }),
+        );
+      },
+    });
   }
 
   /**

@@ -77,13 +77,21 @@ describe('CampaignsController', () => {
 
   describe('findAll', () => {
     it('should return list of campaigns', async () => {
-      campaignsService.findAll.mockResolvedValue([mockCampaign] as never);
+      const page = {
+        items: [mockCampaign],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+      campaignsService.findAll.mockResolvedValue(page as never);
       const user = { id: 'user-1' } as never;
+      const query = { page: 1, limit: 10 };
 
-      const result = await controller.findAll(user);
+      const result = await controller.findAll(user, query);
 
-      expect(campaignsService.findAll).toHaveBeenCalledWith('user-1');
-      expect(result).toEqual([mockCampaign]);
+      expect(campaignsService.findAll).toHaveBeenCalledWith('user-1', query);
+      expect(result).toEqual(page);
     });
   });
 
@@ -182,7 +190,7 @@ describe('CampaignsController', () => {
   });
 
   describe('organiser orders paging (TTW-139)', () => {
-    it('passes the page and page size to the service', async () => {
+    it('passes the page query to the service', async () => {
       const ordersService = {
         findOrdersByCampaignForOrganizer: jest.fn().mockResolvedValue({}),
       };
@@ -193,21 +201,21 @@ describe('CampaignsController', () => {
       );
       await c.getCampaignOrders({ id: 'user-1' } as never, 'camp-1', {
         page: 3,
-        pageSize: 50,
+        limit: 50,
       });
       expect(
         ordersService.findOrdersByCampaignForOrganizer,
-      ).toHaveBeenCalledWith('camp-1', 'user-1', 3, 50);
+      ).toHaveBeenCalledWith('camp-1', 'user-1', { page: 3, limit: 50 });
     });
 
-    it('rejects a page size above 100 and a page below 1', async () => {
+    it('rejects a limit above 50 and a page below 1', async () => {
       const tooBig = plainToInstance(CampaignOrdersQueryDto, {
-        pageSize: '500',
+        limit: '500',
       });
       const zero = plainToInstance(CampaignOrdersQueryDto, { page: '0' });
       const fine = plainToInstance(CampaignOrdersQueryDto, {
         page: '2',
-        pageSize: '100',
+        limit: '50',
       });
       expect(await validate(tooBig)).not.toHaveLength(0);
       expect(await validate(zero)).not.toHaveLength(0);

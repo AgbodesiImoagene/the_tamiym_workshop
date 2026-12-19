@@ -5,9 +5,23 @@ import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
-import { createAdminPayoutRun, getAdminPayoutRuns, previewAdminPayoutRun } from '@/lib/dashboard';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@tamiym/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  createAdminPayoutRun,
+  getAdminPayoutRunsPage,
+  previewAdminPayoutRun,
+} from '@/lib/dashboard';
+import { useClampPage, useUrlPage } from '@/lib/use-page';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Pagination,
+} from '@tamiym/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, Suspense } from 'react';
@@ -46,11 +60,14 @@ function AdminPayoutRunsPageContent() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { page, setPage } = useUrlPage();
   const runsQuery = useQuery({
-    queryKey: ['admin-payout-runs', status],
-    queryFn: () => getAdminPayoutRuns(status === 'ALL' ? undefined : status),
+    queryKey: ['admin-payout-runs', status, page],
+    queryFn: () => getAdminPayoutRunsPage({ page, status: status === 'ALL' ? undefined : status }),
     enabled: access.canView,
+    placeholderData: keepPreviousData,
   });
+  useClampPage(page, setPage, runsQuery.data?.totalPages, runsQuery.isPlaceholderData);
   const previewQuery = useQuery({
     queryKey: ['admin-payout-preview', cutoffAt],
     queryFn: () => previewAdminPayoutRun(new Date(cutoffAt).toISOString()),
@@ -78,6 +95,7 @@ function AdminPayoutRunsPageContent() {
 
   function updateStatus(value: string) {
     const next = new URLSearchParams(searchParams.toString());
+    next.delete('page');
     if (!value || value === 'ALL') {
       next.delete('status');
     } else {
@@ -124,48 +142,60 @@ function AdminPayoutRunsPageContent() {
                   <p className="text-sm text-black/55">Loading payout runs...</p>
                 ) : runsQuery.isError ? (
                   <p className="text-sm text-red-700">We could not load payout runs right now.</p>
-                ) : runsQuery.data?.runs.length ? (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full border-separate border-spacing-y-3">
-                      <thead>
-                        <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                          <th className="px-4 py-2">Run</th>
-                          <th className="px-4 py-2">Schedule</th>
-                          <th className="px-4 py-2">Mode</th>
-                          <th className="px-4 py-2">Payouts</th>
-                          <th className="px-4 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {runsQuery.data.runs.map((run) => (
-                          <tr key={run.id} className="bg-white">
-                            <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
-                              <Link
-                                href={`/admin/payouts/runs/${run.id}`}
-                                className="block text-sm font-semibold text-tamiym-blue"
-                              >
-                                {run.id}
-                              </Link>
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                              <p>{formatAdminDate(run.scheduledFor)}</p>
-                              <p className="text-xs text-black/55">
-                                Cutoff {formatAdminDate(run.cutoffAt)}
-                              </p>
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4">
-                              <AdminStatusBadge value={run.mode} />
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4 text-sm font-medium text-black">
-                              {run.payouts.length}
-                            </td>
-                            <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4">
-                              <AdminStatusBadge value={run.status} />
-                            </td>
+                ) : runsQuery.data?.items.length ? (
+                  <div>
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full border-separate border-spacing-y-3">
+                        <thead>
+                          <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                            <th className="px-4 py-2">Run</th>
+                            <th className="px-4 py-2">Schedule</th>
+                            <th className="px-4 py-2">Mode</th>
+                            <th className="px-4 py-2">Payouts</th>
+                            <th className="px-4 py-2">Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {runsQuery.data.items.map((run) => (
+                            <tr key={run.id} className="bg-white">
+                              <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
+                                <Link
+                                  href={`/admin/payouts/runs/${run.id}`}
+                                  className="block text-sm font-semibold text-tamiym-blue"
+                                >
+                                  {run.id}
+                                </Link>
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                                <p>{formatAdminDate(run.scheduledFor)}</p>
+                                <p className="text-xs text-black/55">
+                                  Cutoff {formatAdminDate(run.cutoffAt)}
+                                </p>
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4">
+                                <AdminStatusBadge value={run.mode} />
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm font-medium text-black">
+                                {run.payouts.length}
+                              </td>
+                              <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4">
+                                <AdminStatusBadge value={run.status} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination
+                      label="Payout runs"
+                      page={runsQuery.data.page}
+                      totalPages={runsQuery.data.totalPages}
+                      total={runsQuery.data.total}
+                      limit={runsQuery.data.limit}
+                      noun="run"
+                      busy={runsQuery.isFetching}
+                      onPageChange={setPage}
+                    />
                   </div>
                 ) : (
                   <p className="text-sm text-black/55">No payout runs match this filter yet.</p>

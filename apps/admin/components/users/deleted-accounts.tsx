@@ -17,6 +17,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Pagination,
+  useClampPage,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -32,8 +34,7 @@ export function DeletedAccounts({ query }: { query: string }) {
     queryFn: () => getDeletedAccounts({ page, q: query || undefined }),
     placeholderData: keepPreviousData,
   });
-  const totalPages = deleted.data?.totalPages ?? 1;
-  if (deleted.data && page > deleted.data.totalPages) setPage(deleted.data.totalPages);
+  useClampPage(page, setPage, deleted.data?.totalPages, deleted.isPlaceholderData);
 
   const restore = useMutation({
     mutationFn: (account: DeletedAccount) => restoreAccount(account.id),
@@ -129,28 +130,20 @@ export function DeletedAccounts({ query }: { query: string }) {
               </TableBody>
             </Table>
           </div>
-          <nav
-            aria-label="Deleted accounts pagination"
-            className="flex items-center justify-between gap-3 pt-2"
-          >
-            <Button
-              variant="outline"
-              onClick={() => setPage((current) => Math.max(current - 1, 1))}
-              disabled={page <= 1 || deleted.isFetching}
-            >
-              Previous
-            </Button>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              Page {page} of {totalPages} · {deleted.data?.total ?? 0} account(s)
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => setPage((current) => Math.min(current + 1, totalPages))}
-              disabled={page >= totalPages || deleted.isFetching}
-            >
-              Next
-            </Button>
-          </nav>
+          {deleted.data ? (
+            <div className="overflow-hidden rounded-2xl border border-black/8">
+              <Pagination
+                label="Deleted accounts"
+                page={deleted.data.page}
+                totalPages={deleted.data.totalPages}
+                total={deleted.data.total}
+                limit={deleted.data.limit}
+                noun="account"
+                busy={deleted.isFetching}
+                onPageChange={setPage}
+              />
+            </div>
+          ) : null}
         </>
       )}
 

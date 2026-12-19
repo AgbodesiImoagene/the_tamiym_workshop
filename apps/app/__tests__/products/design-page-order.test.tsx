@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import DashboardDesignPage from '@/app/dashboard/design/page';
-import { getMyDesigns, type Design } from '@/lib/designs';
+import { getMyDesignsPage, type Design } from '@/lib/designs';
 import { getDashboardProducts } from '@/lib/products';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -19,7 +19,7 @@ jest.mock('@/lib/auth', () => ({
   authApi: { getMe: jest.fn().mockResolvedValue({ id: 'u1', email: 'a@example.com' }) },
 }));
 jest.mock('@/lib/designs', () => ({
-  getMyDesigns: jest.fn(),
+  getMyDesignsPage: jest.fn(),
   deleteDesign: jest.fn(),
   duplicateDesign: jest.fn(),
 }));
@@ -39,9 +39,13 @@ function design(id: string, moderationStatus: Design['moderationStatus']): Desig
 }
 
 it('links each design that can be ordered to its product, and not a rejected one', async () => {
-  jest
-    .mocked(getMyDesigns)
-    .mockResolvedValue([design('a', 'APPROVED'), design('b', 'PENDING'), design('c', 'REJECTED')]);
+  jest.mocked(getMyDesignsPage).mockResolvedValue({
+    items: [design('a', 'APPROVED'), design('b', 'PENDING'), design('c', 'REJECTED')],
+    total: 3,
+    page: 1,
+    limit: 12,
+    totalPages: 1,
+  });
   jest.mocked(getDashboardProducts).mockResolvedValue([]);
   render(
     <QueryClientProvider client={new QueryClient()}>

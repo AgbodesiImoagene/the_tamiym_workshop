@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 import { AdminShell } from '@/components/admin-shell';
 import { ModerationAccessGate } from '@/components/moderation-access-gate';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
@@ -22,6 +23,7 @@ import {
   CardContent,
   EmptyState,
   Skeleton,
+  Pagination,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -185,21 +187,22 @@ function AdminModerationMediaPageContent() {
   const [activeFilter, setActiveFilter] = useState<ModerationStatus | undefined>('PENDING');
   const queryClient = useQueryClient();
 
-  const {
-    data: assets,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ['admin-media', activeFilter],
-    queryFn: () => getAdminMediaAssets(activeFilter),
+  const { page, setPage, resetPage } = useLocalPage();
+  const query = useQuery({
+    queryKey: ['admin-media', activeFilter, page],
+    queryFn: () => getAdminMediaAssets({ page, status: activeFilter }),
+    placeholderData: keepPreviousData,
   });
+  const { isLoading, isError } = query;
+  const assets = query.data?.items;
+  useClampPage(page, setPage, query.data?.totalPages, query.isPlaceholderData);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-media'] });
   };
 
-  const pendingCount = assets?.filter((a) => a.moderationStatus === 'PENDING').length ?? 0;
-  const flaggedCount = assets?.filter((a) => a.moderationStatus === 'FLAGGED').length ?? 0;
+  // The tab of the status on screen shows how many rows it holds, across all pages.
+  const activeTotal = query.data?.total ?? 0;
 
   return (
     <AdminShell
@@ -213,14 +216,17 @@ function AdminModerationMediaPageContent() {
       {/* Filter tabs */}
       <Tabs
         value={activeFilter ?? ''}
-        onValueChange={(val) => setActiveFilter(val === '' ? undefined : (val as ModerationStatus))}
+        onValueChange={(val) => {
+          setActiveFilter(val === '' ? undefined : (val as ModerationStatus));
+          resetPage();
+        }}
         className="mb-6"
       >
         <TabsList className="h-auto flex-wrap gap-1 bg-transparent p-0">
           {FILTERS.map((f) => {
             const isFlag = f.value === 'FLAGGED';
             const isPending = f.value === 'PENDING';
-            const count = isPending ? pendingCount : isFlag ? flaggedCount : null;
+            const count = (isPending || isFlag) && f.value === activeFilter ? activeTotal : null;
             return (
               <TabsTrigger
                 key={String(f.value)}
@@ -253,10 +259,26 @@ function AdminModerationMediaPageContent() {
           </CardContent>
         </Card>
       ) : assets && assets.length > 0 ? (
-        <div className="space-y-3">
-          {assets.map((a) => (
-            <AssetRow key={a.id} asset={a} onRefresh={refresh} />
-          ))}
+        <div>
+          <div className="space-y-3">
+            {assets.map((a) => (
+              <AssetRow key={a.id} asset={a} onRefresh={refresh} />
+            ))}
+          </div>
+          {query.data ? (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-black/8">
+              <Pagination
+                label="Media"
+                page={query.data.page}
+                totalPages={query.data.totalPages}
+                total={query.data.total}
+                limit={query.data.limit}
+                noun="asset"
+                busy={query.isFetching}
+                onPageChange={setPage}
+              />
+            </div>
+          ) : null}
         </div>
       ) : (
         <EmptyState

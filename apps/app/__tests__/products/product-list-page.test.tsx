@@ -11,7 +11,7 @@ import { getCart } from '@/lib/cart-store';
 import {
   getDashboardCategories,
   getDashboardProductDetail,
-  getDashboardProducts,
+  getDashboardProductsPage,
 } from '@/lib/products';
 
 jest.mock('next/navigation', () => ({
@@ -37,25 +37,31 @@ jest.mock('@/lib/auth', () => ({
 
 jest.mock('@/lib/products', () => ({
   getDashboardCategories: jest.fn(),
-  getDashboardProducts: jest.fn(),
+  getDashboardProductsPage: jest.fn(),
   getDashboardProductDetail: jest.fn(),
 }));
+
+function asPage<T>(items: T[], page = 1, limit = 12, total = items.length) {
+  return { items, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) };
+}
 
 describe('product list page (TTW-092)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     window.localStorage.clear();
     jest.mocked(getDashboardCategories).mockResolvedValue([]);
-    jest.mocked(getDashboardProducts).mockResolvedValue([
-      {
-        id: 'p1',
-        name: 'Classic Tee',
-        slug: 'classic-tee',
-        category: { id: 'c1', name: 'T-Shirts', slug: 't-shirts' },
-        prices: [{ amount: 5000, currency: 'NGN' }],
-        productImageRoles: [],
-      },
-    ]);
+    jest.mocked(getDashboardProductsPage).mockResolvedValue(
+      asPage([
+        {
+          id: 'p1',
+          name: 'Classic Tee',
+          slug: 'classic-tee',
+          category: { id: 'c1', name: 'T-Shirts', slug: 't-shirts' },
+          prices: [{ amount: 5000, currency: 'NGN' }],
+          productImageRoles: [],
+        },
+      ]) as never
+    );
   });
 
   it('links each card to its product page instead of adding a default variant', async () => {
@@ -103,7 +109,7 @@ describe('product list categories and pagination (TTW-093)', () => {
       { id: 'c1', name: 'Mugs', slug: 'mugs' },
       { id: 'c2', name: 'Posters', slug: 'posters' },
     ]);
-    jest.mocked(getDashboardProducts).mockResolvedValue(makeProducts(3));
+    jest.mocked(getDashboardProductsPage).mockResolvedValue(asPage(makeProducts(3)));
   });
 
   it('builds the tabs from the API categories instead of a fixed list', async () => {
@@ -122,10 +128,10 @@ describe('product list categories and pagination (TTW-093)', () => {
     await user.click(await screen.findByRole('tab', { name: 'Posters' }));
 
     await waitFor(() =>
-      expect(getDashboardProducts).toHaveBeenLastCalledWith({
+      expect(getDashboardProductsPage).toHaveBeenLastCalledWith({
         categorySlug: 'posters',
-        limit: PAGE_SIZE + 1,
-        offset: 0,
+        limit: PAGE_SIZE,
+        page: 1,
       })
     );
   });
@@ -134,7 +140,7 @@ describe('product list categories and pagination (TTW-093)', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('tab', { name: 'Posters' });
-    jest.mocked(getDashboardProducts).mockResolvedValue([]);
+    jest.mocked(getDashboardProductsPage).mockResolvedValue(asPage([]));
 
     await user.click(screen.getByRole('tab', { name: 'Posters' }));
 
@@ -144,44 +150,45 @@ describe('product list categories and pagination (TTW-093)', () => {
 
   it('pages forward and back, and resets to page 1 when the category changes', async () => {
     const user = userEvent.setup();
-    jest.mocked(getDashboardProducts).mockImplementation(async (params) => {
+    jest.mocked(getDashboardProductsPage).mockImplementation(async (params) => {
       const all = makeProducts(20);
-      const offset = params?.offset ?? 0;
-      return all.slice(offset, offset + (params?.limit ?? 20));
+      const page = params?.page ?? 1;
+      const limit = params?.limit ?? PAGE_SIZE;
+      return asPage(all.slice((page - 1) * limit, page * limit), page, limit, all.length) as never;
     });
     renderPage();
 
     expect(await screen.findAllByRole('link', { name: /^View product/ })).toHaveLength(PAGE_SIZE);
-    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
-    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() =>
-      expect(getDashboardProducts).toHaveBeenLastCalledWith({
+      expect(getDashboardProductsPage).toHaveBeenLastCalledWith({
         categorySlug: undefined,
-        limit: PAGE_SIZE + 1,
-        offset: PAGE_SIZE,
+        limit: PAGE_SIZE,
+        page: 2,
       })
     );
     await waitFor(() =>
       expect(screen.getAllByRole('link', { name: /^View product/ })).toHaveLength(20 - PAGE_SIZE)
     );
-    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
-    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
     await waitFor(() =>
       expect(screen.getAllByRole('link', { name: /^View product/ })).toHaveLength(PAGE_SIZE)
     );
 
-    await user.click(screen.getByRole('button', { name: 'Next page' }));
-    await screen.findByText('Page 2');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText(/Page 2 of 2/);
     await user.click(screen.getByRole('tab', { name: 'Mugs' }));
-    await screen.findByText('Page 1');
-    expect(getDashboardProducts).toHaveBeenLastCalledWith({
+    await screen.findByText(/Page 1 of 2/);
+    expect(getDashboardProductsPage).toHaveBeenLastCalledWith({
       categorySlug: 'mugs',
-      limit: PAGE_SIZE + 1,
-      offset: 0,
+      limit: PAGE_SIZE,
+      page: 1,
     });
   });
 
@@ -191,9 +198,11 @@ describe('product list categories and pagination (TTW-093)', () => {
     expect(screen.queryByText('Best Seller')).not.toBeInTheDocument();
   });
 
-  it('shows no pagination when everything fits on one page', async () => {
+  it('has nowhere to go when everything fits on one page', async () => {
     renderPage();
     await screen.findAllByRole('link', { name: /^View product/ });
-    expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Page 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
   });
 });

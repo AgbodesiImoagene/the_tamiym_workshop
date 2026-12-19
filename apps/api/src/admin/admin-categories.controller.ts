@@ -6,6 +6,7 @@ import {
   Delete,
   Param,
   Body,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -26,6 +27,9 @@ import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { UserRole } from '../generated/prisma/enums';
+import { ListAdminNamedQueryDto } from './dto/list-admin-catalog-query.dto';
+import { AdminCategoryListItemDto } from './dto/admin-catalog-list-items.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
 
 @ApiTags('Admin')
 @Controller('admin/categories')
@@ -35,14 +39,26 @@ export class AdminCategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all categories (admin)' })
+  @ApiOperation({ summary: 'List categories, one page at a time (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiResponse({ status: 200, description: 'List of categories' })
+  @ApiPaginatedResponse(AdminCategoryListItemDto, 'One page of categories')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async findAll() {
-    return this.categoriesService.findAll();
+  async findAll(@Query() query: ListAdminNamedQueryDto) {
+    return this.categoriesService.adminPage(query);
+  }
+
+  @Get('options')
+  @ApiOperation({
+    summary: 'Every category for dropdowns (not paged, capped at 500)',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, description: 'Category options' })
+  async options() {
+    return this.categoriesService.adminOptions();
   }
 
   @Post()

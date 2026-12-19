@@ -14,7 +14,6 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { MediaService } from '../media/media.service';
 import { ModerationActionDto } from '../designs/dto/moderation-action.dto';
@@ -24,7 +23,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
-import { UserRole, ModerationStatus } from '../generated/prisma/enums';
+import { UserRole } from '../generated/prisma/enums';
+
+import { ListModerationQueryDto } from './dto/admin-moderation-list.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
+import { AdminMediaListItemDto } from './dto/admin-media-list-item.dto';
 
 @ApiTags('Admin')
 @Controller('admin/media')
@@ -42,15 +45,10 @@ export class AdminMediaController {
   @ApiOperation({ summary: 'List media assets by moderation status (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: ModerationStatus,
-    description: 'Filter by moderation status',
-  })
-  @ApiResponse({ status: 200, description: 'List of media assets' })
-  async findAll(@Query('status') status?: ModerationStatus) {
-    return this.mediaService.adminFindAll(status);
+  @ApiPaginatedResponse(AdminMediaListItemDto, 'One page of media assets')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
+  async findAll(@Query() query: ListModerationQueryDto) {
+    return this.mediaService.adminFindAll(query);
   }
 
   @Get(':id')

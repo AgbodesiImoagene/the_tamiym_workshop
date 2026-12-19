@@ -1,4 +1,9 @@
 import {
+  ADMIN_OPTIONS_LIMIT,
+  paginate,
+  type PageQueryDto,
+} from '../common/pagination';
+import {
   Injectable,
   NotFoundException,
   ForbiddenException,
@@ -396,15 +401,38 @@ export class DesignsService {
   /**
    * List designs for the current user (customer).
    */
-  async findAll(userId: string) {
-    const designs = await this.prisma.design.findMany({
+  async findAll(userId: string, query?: PageQueryDto) {
+    const where = { userId };
+    const page = await paginate(query, {
+      count: () => this.prisma.design.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.design.findMany({
+          where,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            product: { select: { id: true, name: true, slug: true } },
+          },
+        }),
+    });
+    return { ...page, items: page.items.map((d) => this.toOwnerDesign(d)) };
+  }
+
+  /** TTW-356: every design of the customer (capped), id and name only, for pickers. */
+  async optionsFor(userId: string) {
+    return this.prisma.design.findMany({
       where: { userId },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        product: { select: { id: true, name: true, slug: true } },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      take: ADMIN_OPTIONS_LIMIT,
+      select: {
+        id: true,
+        name: true,
+        productId: true,
+        moderationStatus: true,
+        thumbnailUrl: true,
       },
     });
-    return designs.map((d) => this.toOwnerDesign(d));
   }
 
   /**
@@ -558,17 +586,32 @@ export class DesignsService {
   /**
    * List designs by moderation status (admin). Includes user and product info.
    */
-  async findAllByModerationStatus(status?: ModerationStatus) {
-    const where = status ? { moderationStatus: status } : {};
-    return this.prisma.design.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: {
-          select: { id: true, email: true, firstName: true, lastName: true },
-        },
-        product: { select: { id: true, name: true, slug: true } },
-      },
+  async findAllByModerationStatus(query: {
+    page?: number;
+    limit?: number;
+    status?: ModerationStatus;
+  }) {
+    const where = query.status ? { moderationStatus: query.status } : {};
+    return paginate(query, {
+      count: () => this.prisma.design.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.design.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+            product: { select: { id: true, name: true, slug: true } },
+          },
+        }),
     });
   }
 

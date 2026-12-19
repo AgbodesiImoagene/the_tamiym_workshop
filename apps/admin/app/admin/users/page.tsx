@@ -33,6 +33,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Pagination,
+  useClampPage,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type MouseEvent } from 'react';
@@ -74,11 +76,7 @@ function AdminUsersPageContent() {
     enabled: !showDeleted,
     placeholderData: keepPreviousData,
   });
-  const totalPages = usersQuery.data?.totalPages ?? 1;
-  // A page that no longer exists (accounts changed elsewhere): fall back to the last one.
-  if (usersQuery.data && page > usersQuery.data.totalPages) {
-    setPage(usersQuery.data.totalPages);
-  }
+  useClampPage(page, setPage, usersQuery.data?.totalPages, usersQuery.isPlaceholderData);
 
   const promoteMutation = useMutation({
     mutationFn: ({ id, why }: { id: string; why: string }) =>
@@ -411,28 +409,20 @@ function AdminUsersPageContent() {
                     </TableBody>
                   </Table>
                 </div>
-                <nav
-                  aria-label="Users pagination"
-                  className="flex items-center justify-between gap-3 pt-2"
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => changePage((current) => Math.max(current - 1, 1))}
-                    disabled={page <= 1 || usersQuery.isFetching}
-                  >
-                    Previous
-                  </Button>
-                  <p className="text-xs text-black/60" aria-live="polite">
-                    Page {page} of {totalPages} · {usersQuery.data?.total ?? 0} account(s)
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => changePage((current) => Math.min(current + 1, totalPages))}
-                    disabled={page >= totalPages || usersQuery.isFetching}
-                  >
-                    Next
-                  </Button>
-                </nav>
+                {usersQuery.data ? (
+                  <div className="overflow-hidden rounded-2xl border border-black/8">
+                    <Pagination
+                      label="Users"
+                      page={usersQuery.data.page}
+                      totalPages={usersQuery.data.totalPages}
+                      total={usersQuery.data.total}
+                      limit={usersQuery.data.limit}
+                      noun="account"
+                      busy={usersQuery.isFetching}
+                      onPageChange={(next) => changePage(() => next)}
+                    />
+                  </div>
+                ) : null}
               </>
             )}
           </CardContent>

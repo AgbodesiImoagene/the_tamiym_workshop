@@ -6,7 +6,7 @@ import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { payoutAccess } from '@/lib/payout-access';
 import {
   approveAdminManualAdjustment,
-  getAdminCampaignsByStatus,
+  getAdminCampaignOptions,
   initiateAdminCampaignPayout,
   requestAdminManualAdjustment,
 } from '@/lib/dashboard';
@@ -42,7 +42,7 @@ export default function AdminManualPayoutsPage() {
 
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns', 'payout-workspace'],
-    queryFn: () => getAdminCampaignsByStatus(CampaignStatus.ACTIVE),
+    queryFn: () => getAdminCampaignOptions(CampaignStatus.ACTIVE),
     enabled: access.canView,
   });
 

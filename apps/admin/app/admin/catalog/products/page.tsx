@@ -3,7 +3,13 @@
 import { AdminShell } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { CatalogTabs } from '@/components/catalog-tabs';
-import { getAdminProductList, type AdminProductSummary } from '@/lib/products';
+import {
+  getAdminCategoryOptions,
+  getAdminProductsPage,
+  type AdminProductSummary,
+} from '@/lib/products';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
   Badge,
@@ -12,17 +18,17 @@ import {
   CardContent,
   EmptyState,
   Input,
+  Pagination,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@tamiym/ui';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-const PAGE_SIZE = 10;
 const ALL = 'all';
 
 const STATUS_BADGE: Record<
@@ -88,48 +94,38 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
 
 export default function AdminCatalogProductsPage() {
   const access = useCatalogAccess();
-  const productsQuery = useQuery({
-    queryKey: ['admin-products-full'],
-    queryFn: getAdminProductList,
-  });
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(ALL);
   const [categoryId, setCategoryId] = useState(ALL);
-  const [page, setPage] = useState(1);
+  const { page, setPage, resetPage } = useLocalPage();
+  const needle = useDebouncedValue(search.trim());
 
-  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+  const productsQuery = useQuery({
+    queryKey: ['admin-products-full', { needle, status, categoryId, page }],
+    queryFn: () =>
+      getAdminProductsPage({
+        page,
+        q: needle || undefined,
+        status: status === ALL ? undefined : status,
+        categoryId: categoryId === ALL ? undefined : categoryId,
+      }),
+    placeholderData: keepPreviousData,
+  });
+  useClampPage(page, setPage, productsQuery.data?.totalPages, productsQuery.isPlaceholderData);
+  const categoriesQuery = useQuery({
+    queryKey: ['admin-categories', 'options'],
+    queryFn: getAdminCategoryOptions,
+  });
 
-  const categories = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const product of products) {
-      if (product.category) byId.set(product.category.id, product.category.name);
-    }
-    return [...byId].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [products]);
-
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return products.filter(
-      (product) =>
-        (status === ALL || product.status === status) &&
-        (categoryId === ALL || product.category?.id === categoryId) &&
-        (!needle ||
-          product.name.toLowerCase().includes(needle) ||
-          product.slug.toLowerCase().includes(needle))
-    );
-  }, [products, search, status, categoryId]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const visible = filtered.slice(start, start + PAGE_SIZE);
-  const filtering = search.trim() !== '' || status !== ALL || categoryId !== ALL;
+  const visible = productsQuery.data?.items ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const filtering = needle !== '' || status !== ALL || categoryId !== ALL;
 
   function clearFilters() {
     setSearch('');
     setStatus(ALL);
     setCategoryId(ALL);
-    setPage(1);
+    resetPage();
   }
 
   return (
@@ -158,7 +154,7 @@ export default function AdminCatalogProductsPage() {
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
-              setPage(1);
+              resetPage();
             }}
             className="sm:max-w-xs"
           />
@@ -166,7 +162,7 @@ export default function AdminCatalogProductsPage() {
             value={status}
             onValueChange={(value) => {
               setStatus(value);
-              setPage(1);
+              resetPage();
             }}
           >
             <SelectTrigger aria-label="Status" className="sm:w-40">
@@ -183,7 +179,7 @@ export default function AdminCatalogProductsPage() {
             value={categoryId}
             onValueChange={(value) => {
               setCategoryId(value);
-              setPage(1);
+              resetPage();
             }}
           >
             <SelectTrigger aria-label="Category" className="sm:w-48">
@@ -191,7 +187,7 @@ export default function AdminCatalogProductsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>All categories</SelectItem>
-              {categories.map(([id, name]) => (
+              {categories.map(({ id, name }) => (
                 <SelectItem key={id} value={id}>
                   {name}
                 </SelectItem>
@@ -224,7 +220,7 @@ export default function AdminCatalogProductsPage() {
               Failed to load products. Check your connection and try again.
             </CardContent>
           </Card>
-        ) : products.length === 0 ? (
+        ) : productsQuery.data?.total === 0 && !filtering ? (
           <EmptyState
             title="No products yet"
             description={
@@ -233,7 +229,7 @@ export default function AdminCatalogProductsPage() {
                 : 'No products have been created yet.'
             }
           />
-        ) : filtered.length === 0 ? (
+        ) : visible.length === 0 ? (
           <EmptyState
             title="No product matches these filters"
             description="Try another search or remove a filter."
@@ -248,37 +244,20 @@ export default function AdminCatalogProductsPage() {
             {visible.map((product) => (
               <ProductRow key={product.id} product={product} />
             ))}
-            <div className="flex items-center justify-between pt-2">
-              <p data-testid="product-count" className="text-sm text-muted-foreground">
-                Showing {start + 1}–{start + visible.length} of {filtered.length}
-                {filtering ? ` (${products.length} in total)` : ''}
-              </p>
-              {pageCount > 1 ? (
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label="Previous page"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage(currentPage - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-sm text-muted-foreground">
-                    Page {currentPage} of {pageCount}
-                  </span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label="Next page"
-                    disabled={currentPage >= pageCount}
-                    onClick={() => setPage(currentPage + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            {productsQuery.data ? (
+              <div className="overflow-hidden rounded-2xl border border-black/8">
+                <Pagination
+                  label="Products"
+                  page={productsQuery.data.page}
+                  totalPages={productsQuery.data.totalPages}
+                  total={productsQuery.data.total}
+                  limit={productsQuery.data.limit}
+                  noun="product"
+                  busy={productsQuery.isFetching}
+                  onPageChange={setPage}
+                />
+              </div>
+            ) : null}
           </>
         )}
       </div>

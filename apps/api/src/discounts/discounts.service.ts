@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { paginate } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import {
@@ -310,43 +311,32 @@ export class DiscountsService {
 
   /** TTW-346: one page of the admin list (same item shape as `findAll`, newest first). */
   async findPage(query: { page?: number; limit?: number }) {
-    const limit = Math.min(
-      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
-      50,
-    );
-    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
-    const [items, total] = await Promise.all([
-      this.prisma.discount.findMany({
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-        include: {
-          campaigns: {
-            include: {
-              campaign: { select: { id: true, title: true, slug: true } },
+    return paginate(query, {
+      count: () => this.prisma.discount.count(),
+      findMany: ({ skip, take }) =>
+        this.prisma.discount.findMany({
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            campaigns: {
+              include: {
+                campaign: { select: { id: true, title: true, slug: true } },
+              },
+            },
+            products: {
+              include: {
+                product: { select: { id: true, name: true, slug: true } },
+              },
+            },
+            variants: {
+              include: {
+                variant: { select: { id: true, name: true, sku: true } },
+              },
             },
           },
-          products: {
-            include: {
-              product: { select: { id: true, name: true, slug: true } },
-            },
-          },
-          variants: {
-            include: {
-              variant: { select: { id: true, name: true, sku: true } },
-            },
-          },
-        },
-      }),
-      this.prisma.discount.count(),
-    ]);
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.max(Math.ceil(total / limit), 1),
-    };
+        }),
+    });
   }
 
   async findOne(

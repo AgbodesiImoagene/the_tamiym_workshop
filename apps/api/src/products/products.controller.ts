@@ -25,6 +25,84 @@ const BULK_TIERS_SCHEMA = (description: string) => ({
   },
 });
 
+/** One product card of the catalogue page (TTW-356 wraps these in the shared page shape). */
+const PRODUCT_CARD_SCHEMA = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    slug: { type: 'string' },
+    description: { type: 'string', nullable: true },
+    status: { type: 'string' },
+    ...PRODUCT_FLAG_SCHEMA,
+    category: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        slug: { type: 'string' },
+      },
+    },
+    prices: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          amount: { type: 'number' },
+          currency: { type: 'string' },
+          compareAt: { type: 'number', nullable: true },
+        },
+      },
+    },
+    colors: {
+      type: 'array',
+      description:
+        'Colours of the available variants, each once. `hex` is null when none is recorded.',
+      items: {
+        type: 'object',
+        properties: {
+          code: { type: 'string' },
+          name: { type: 'string' },
+          hex: { type: 'string', nullable: true },
+        },
+      },
+    },
+    sizeRange: {
+      type: 'string',
+      nullable: true,
+      description:
+        'First and last size, for example "S-5XL"; null without sizes',
+    },
+    bulkTier: {
+      type: 'object',
+      nullable: true,
+      description:
+        'Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority.',
+      properties: {
+        minQuantity: { type: 'integer' },
+        pricePerUnit: { type: 'number' },
+      },
+    },
+    productImageRoles: {
+      type: 'array',
+      description: 'At most one thumbnail',
+      items: {
+        type: 'object',
+        properties: {
+          image: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              url: { type: 'string' },
+              altText: { type: 'string', nullable: true },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 @ApiTags('Products')
 @Controller('products')
 export class ProductsController {
@@ -42,85 +120,17 @@ export class ProductsController {
     description:
       'List of products with category, prices (NGN), thumbnail, and a card summary (colours, size range, bulk tier). No raw variants.',
     schema: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          name: { type: 'string' },
-          slug: { type: 'string' },
-          description: { type: 'string', nullable: true },
-          status: { type: 'string' },
-          ...PRODUCT_FLAG_SCHEMA,
-          category: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              name: { type: 'string' },
-              slug: { type: 'string' },
-            },
-          },
-          prices: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                amount: { type: 'number' },
-                currency: { type: 'string' },
-                compareAt: { type: 'number', nullable: true },
-              },
-            },
-          },
-          colors: {
-            type: 'array',
-            description:
-              'Colours of the available variants, each once. `hex` is null when none is recorded.',
-            items: {
-              type: 'object',
-              properties: {
-                code: { type: 'string' },
-                name: { type: 'string' },
-                hex: { type: 'string', nullable: true },
-              },
-            },
-          },
-          sizeRange: {
-            type: 'string',
-            nullable: true,
-            description:
-              'First and last size, for example "S-5XL"; null without sizes',
-          },
-          bulkTier: {
-            type: 'object',
-            nullable: true,
-            description:
-              'Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority.',
-            properties: {
-              minQuantity: { type: 'integer' },
-              pricePerUnit: { type: 'number' },
-            },
-          },
-          productImageRoles: {
-            type: 'array',
-            description: 'At most one thumbnail',
-            items: {
-              type: 'object',
-              properties: {
-                image: {
-                  type: 'object',
-                  properties: {
-                    id: { type: 'string' },
-                    url: { type: 'string' },
-                    altText: { type: 'string', nullable: true },
-                  },
-                },
-              },
-            },
-          },
-        },
+      type: 'object',
+      properties: {
+        items: { type: 'array', items: PRODUCT_CARD_SCHEMA },
+        total: { type: 'integer' },
+        page: { type: 'integer' },
+        limit: { type: 'integer' },
+        totalPages: { type: 'integer' },
       },
     },
   })
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
   findAll(@Query() query: ProductsQueryDto) {
     return this.productsService.findAll(query);
   }

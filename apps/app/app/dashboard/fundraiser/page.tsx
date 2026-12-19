@@ -2,7 +2,7 @@
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { ApiError } from '@/lib/auth';
-import { getCustomerCampaigns } from '@/lib/dashboard';
+import { getCustomerCampaignsPage, getCustomerCampaignSummary } from '@/lib/dashboard';
 import {
   createPayoutProfile,
   getBanks,
@@ -25,14 +25,17 @@ import {
   FormItem,
   FormMessage,
   FormProvider,
+  Pagination,
   Progress,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  useClampPage,
+  useLocalPage,
 } from '@tamiym/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -113,9 +116,17 @@ export default function DashboardFundraiserPage() {
     },
   });
 
+  const { page, setPage } = useLocalPage();
   const campaignsQuery = useQuery({
-    queryKey: ['customer-campaigns-fundraiser'],
-    queryFn: getCustomerCampaigns,
+    queryKey: ['customer-campaigns-fundraiser', 'page', page],
+    queryFn: () => getCustomerCampaignsPage({ page }),
+    placeholderData: keepPreviousData,
+    enabled: !!user,
+  });
+  useClampPage(page, setPage, campaignsQuery.data?.totalPages, campaignsQuery.isPlaceholderData);
+  const summaryQuery = useQuery({
+    queryKey: ['customer-campaigns-fundraiser', 'summary'],
+    queryFn: getCustomerCampaignSummary,
     enabled: !!user,
   });
 
@@ -147,12 +158,6 @@ export default function DashboardFundraiserPage() {
       setSubmitMessage(apiError.message || 'Could not save payout profile.');
     },
   });
-
-  const totalRaised = useMemo(
-    () =>
-      (campaignsQuery.data ?? []).reduce((sum, campaign) => sum + (campaign.currentAmount ?? 0), 0),
-    [campaignsQuery.data]
-  );
 
   const organizerLocked =
     (banksQuery.error as ApiError | null)?.statusCode === 403 ||
@@ -322,14 +327,15 @@ export default function DashboardFundraiserPage() {
         <section className="grid gap-6 md:grid-cols-3">
           <div className="rounded-[28px] border border-black/15 bg-white p-6 shadow-[0_4px_4px_rgba(0,0,0,0.12)]">
             <p className="text-sm text-black/60">Active campaigns</p>
-            <p className="mt-3 text-[30px] font-bold text-black">
-              {campaignsQuery.data?.length ?? 0}
-            </p>
+            <p className="mt-3 text-[30px] font-bold text-black">{summaryQuery.data?.total ?? 0}</p>
           </div>
           <div className="rounded-[28px] border border-black/15 bg-white p-6 shadow-[0_4px_4px_rgba(0,0,0,0.12)]">
             <p className="text-sm text-black/60">Funds raised</p>
             <p className="mt-3 text-[30px] font-bold text-black">
-              {formatCurrency(totalRaised, campaignsQuery.data?.[0]?.currency ?? 'NGN')}
+              {formatCurrency(
+                summaryQuery.data?.totalRaised ?? 0,
+                summaryQuery.data?.currency ?? 'NGN'
+              )}
             </p>
           </div>
           <div className="rounded-[28px] border border-black/15 bg-white p-6 shadow-[0_4px_4px_rgba(0,0,0,0.12)]">
@@ -348,47 +354,59 @@ export default function DashboardFundraiserPage() {
                 <p className="text-sm text-muted-foreground">Loading campaigns...</p>
               ) : campaignsQuery.isError ? (
                 <p className="text-sm text-red-700">We could not load your campaigns.</p>
-              ) : campaignsQuery.data?.length ? (
-                campaignsQuery.data.map((campaign) => {
-                  const raised = campaign.currentAmount ?? 0;
-                  const goal = campaign.goalAmount ?? 0;
-                  const progress = goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
+              ) : campaignsQuery.data?.items.length ? (
+                <>
+                  {campaignsQuery.data.items.map((campaign) => {
+                    const raised = campaign.currentAmount ?? 0;
+                    const goal = campaign.goalAmount ?? 0;
+                    const progress = goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
 
-                  return (
-                    <article
-                      key={campaign.id}
-                      className="rounded-[24px] border border-black/10 px-5 py-5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="text-lg font-bold text-black">{campaign.title}</p>
-                          <p className="text-sm text-black/60">
-                            {campaign.status.replaceAll('_', ' ')}
-                          </p>
+                    return (
+                      <article
+                        key={campaign.id}
+                        className="rounded-[24px] border border-black/10 px-5 py-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-lg font-bold text-black">{campaign.title}</p>
+                            <p className="text-sm text-black/60">
+                              {campaign.status.replaceAll('_', ' ')}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-[#cfddf8] px-3 py-1 text-xs font-medium text-[#004385]">
+                              {campaign.slug}
+                            </span>
+                            <Link
+                              href={`/dashboard/fundraiser/${campaign.id}`}
+                              className="rounded-lg border border-black/40 px-3 py-1 text-xs font-semibold text-[#004385]"
+                              data-testid="campaign-open-editor"
+                            >
+                              {campaign.status === 'DRAFT' ? 'Edit draft' : 'Open'}
+                            </Link>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-[#cfddf8] px-3 py-1 text-xs font-medium text-[#004385]">
-                            {campaign.slug}
+                        <Progress value={progress} className="mt-4 h-3 [&>div]:bg-[#00cb2f]" />
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-black/70">
+                          <span>{formatCurrency(raised, campaign.currency)} raised</span>
+                          <span>
+                            Goal: {goal > 0 ? formatCurrency(goal, campaign.currency) : 'Flexible'}
                           </span>
-                          <Link
-                            href={`/dashboard/fundraiser/${campaign.id}`}
-                            className="rounded-lg border border-black/40 px-3 py-1 text-xs font-semibold text-[#004385]"
-                            data-testid="campaign-open-editor"
-                          >
-                            {campaign.status === 'DRAFT' ? 'Edit draft' : 'Open'}
-                          </Link>
                         </div>
-                      </div>
-                      <Progress value={progress} className="mt-4 h-3 [&>div]:bg-[#00cb2f]" />
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-black/70">
-                        <span>{formatCurrency(raised, campaign.currency)} raised</span>
-                        <span>
-                          Goal: {goal > 0 ? formatCurrency(goal, campaign.currency) : 'Flexible'}
-                        </span>
-                      </div>
-                    </article>
-                  );
-                })
+                      </article>
+                    );
+                  })}
+                  <Pagination
+                    label="Campaigns"
+                    page={campaignsQuery.data.page}
+                    totalPages={campaignsQuery.data.totalPages}
+                    total={campaignsQuery.data.total}
+                    limit={campaignsQuery.data.limit}
+                    noun="campaign"
+                    busy={campaignsQuery.isFetching}
+                    onPageChange={setPage}
+                  />
+                </>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   No campaigns yet. Create a fundraiser from your organizer flow when you are ready.

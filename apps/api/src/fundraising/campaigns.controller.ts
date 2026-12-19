@@ -22,6 +22,11 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { CampaignsService } from './campaigns.service';
+import {
+  CustomerCampaignListItemDto,
+  CustomerCampaignSummaryDto,
+} from './dto/customer-campaign-list-item.dto';
+import { ApiPaginatedResponse, PageQueryDto } from '../common/pagination';
 import { OrdersService } from '../orders/orders.service';
 import { PricingService } from '../pricing/pricing.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
@@ -81,10 +86,29 @@ export class CampaignsController {
   @ApiOperation({ summary: 'List my campaigns' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiResponse({ status: 200, description: 'List of campaigns' })
+  @ApiPaginatedResponse(CustomerCampaignListItemDto, 'One page of my campaigns')
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async findAll(@CurrentUser() user: RequestUser) {
-    return this.campaignsService.findAll(user.id);
+  async findAll(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.campaignsService.findAll(user.id, query);
+  }
+
+  /**
+   * Header figures over all of my campaigns (declared before `:id`).
+   */
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Summary of my campaigns (count and amount raised)',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, type: CustomerCampaignSummaryDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async summary(@CurrentUser() user: RequestUser) {
+    return this.campaignsService.summaryForOrganizer(user.id);
   }
 
   @Get(':id/preview')
@@ -329,8 +353,7 @@ export class CampaignsController {
     return this.ordersService.findOrdersByCampaignForOrganizer(
       id,
       user.id,
-      query.page,
-      query.pageSize,
+      query,
     );
   }
 

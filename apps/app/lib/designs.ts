@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient, apiFetch } from './api';
 
 // ---------------------------------------------------------------------------
@@ -153,9 +154,25 @@ export async function getProductWorkshop(productId: string): Promise<WorkshopCon
   return apiClient.get<WorkshopContext>(`/products/${productId}/workshop`);
 }
 
-/** List the current user's designs. */
-export async function getMyDesigns(): Promise<Design[]> {
-  return apiClient.get<Design[]>('/designs');
+export const MY_DESIGNS_PAGE_SIZE = 12;
+
+/** TTW-356: one page of the current user's designs, last edited first. */
+export async function getMyDesignsPage(params: { page?: number }): Promise<Page<Design>> {
+  const query = buildPageQuery({ limit: MY_DESIGNS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<Design>>(`/designs?${query}`);
+}
+
+export interface DesignOption {
+  id: string;
+  name: string;
+  productId: string;
+  moderationStatus: ModerationStatus;
+  thumbnailUrl?: string | null;
+}
+
+/** Every design of the user (capped by the API), id and name only, for pickers. */
+export async function getMyDesignOptions(): Promise<DesignOption[]> {
+  return apiClient.get<DesignOption[]>('/designs/options');
 }
 
 /** Get a single design by ID (own only). */

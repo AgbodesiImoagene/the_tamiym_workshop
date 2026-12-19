@@ -1,3 +1,4 @@
+import { paginate } from '../common/pagination';
 import {
   assertAccountActive,
   lockAccounts,
@@ -1083,40 +1084,39 @@ export class PayoutRunsService {
   }
 
   async listPayoutRuns(params: {
-    status?: PayoutRunStatus;
+    page?: number;
     limit?: number;
-    offset?: number;
-  }): Promise<{ runs: unknown[]; total: number }> {
+    status?: PayoutRunStatus;
+  }) {
     const where = params.status ? { status: params.status } : {};
-    const [runs, total] = await Promise.all([
-      this.prisma.payoutRun.findMany({
-        where,
-        orderBy: { scheduledFor: 'desc' },
-        take: params.limit ?? 50,
-        skip: params.offset ?? 0,
-        include: {
-          payouts: {
-            select: {
-              id: true,
-              campaignId: true,
-              amount: true,
-              status: true,
-              providerRef: true,
-            },
-          },
-        },
-      }),
-      this.prisma.payoutRun.count({ where }),
-    ]);
-    return {
-      runs: runs.map((r) => ({
-        ...r,
-        scheduledFor: r.scheduledFor,
-        cutoffAt: r.cutoffAt,
-        approvedAt: r.approvedAt,
-        executedAt: r.executedAt,
-      })),
-      total,
-    };
+    return paginate(params, {
+      count: () => this.prisma.payoutRun.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.payoutRun.findMany({
+          where,
+          orderBy: [{ scheduledFor: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: { payouts: { select: PAYOUT_RUN_PAYOUT_SELECT } },
+        }),
+    });
+  }
+
+  /** One run with its payouts, for the run detail page. */
+  async getPayoutRun(id: string) {
+    const run = await this.prisma.payoutRun.findUnique({
+      where: { id },
+      include: { payouts: { select: PAYOUT_RUN_PAYOUT_SELECT } },
+    });
+    if (!run) throw new NotFoundException('Payout run not found');
+    return run;
   }
 }
+
+const PAYOUT_RUN_PAYOUT_SELECT = {
+  id: true,
+  campaignId: true,
+  amount: true,
+  status: true,
+  providerRef: true,
+} as const;

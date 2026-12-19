@@ -4,11 +4,11 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getMyDesigns, deleteDesign, duplicateDesign, type Design } from '@/lib/designs';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getMyDesignsPage, deleteDesign, duplicateDesign, type Design } from '@/lib/designs';
 import { getDashboardProducts } from '@/lib/products';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
-import { Badge, Button, ConfirmDialog } from '@tamiym/ui';
+import { Badge, Button, ConfirmDialog, Pagination, useClampPage, useLocalPage } from '@tamiym/ui';
 import { useCurrentUser } from '@/lib/current-user';
 
 type BadgeVariant = 'brand' | 'accent' | 'neutral' | 'danger';
@@ -29,11 +29,14 @@ export default function DashboardDesignPage() {
   const { user } = useCurrentUser();
   const [confirmDesign, setConfirmDesign] = useState<Design | null>(null);
 
+  const { page, setPage } = useLocalPage();
   const designsQuery = useQuery({
-    queryKey: ['my-designs'],
-    queryFn: getMyDesigns,
+    queryKey: ['my-designs', 'page', page],
+    queryFn: () => getMyDesignsPage({ page }),
+    placeholderData: keepPreviousData,
     enabled: !!user,
   });
+  useClampPage(page, setPage, designsQuery.data?.totalPages, designsQuery.isPlaceholderData);
 
   const productsQuery = useQuery({
     queryKey: ['dashboard-products-design'],
@@ -51,7 +54,7 @@ export default function DashboardDesignPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-designs'] }),
   });
 
-  const designs: Design[] = designsQuery.data ?? [];
+  const designs: Design[] = designsQuery.data?.items ?? [];
   const products = productsQuery.data ?? [];
 
   return (
@@ -154,6 +157,20 @@ export default function DashboardDesignPage() {
               })}
             </div>
           )}
+          {designsQuery.data && designsQuery.data.total > 0 ? (
+            <div className="mt-4">
+              <Pagination
+                label="Designs"
+                page={designsQuery.data.page}
+                totalPages={designsQuery.data.totalPages}
+                total={designsQuery.data.total}
+                limit={designsQuery.data.limit}
+                noun="design"
+                busy={designsQuery.isFetching}
+                onPageChange={setPage}
+              />
+            </div>
+          ) : null}
         </section>
 
         {/* Start from a product */}

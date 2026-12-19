@@ -306,7 +306,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List bulk pricing tiers (optional filter by productId) */
+        /** List bulk pricing tiers, one page at a time (filter by productId) */
         get: operations["AdminBulkPricingController_findAll"];
         put?: never;
         /** Create bulk pricing tier (validates no overlap) */
@@ -342,11 +342,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List all campaigns (admin)
-         * @description Filter by status=REVIEW to see campaigns awaiting human review.
-         */
+        /** List campaigns, one page at a time (admin) */
         get: operations["AdminCampaignsController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/campaigns/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campaign id, title and status for dropdowns (not paged, capped) */
+        get: operations["AdminCampaignsController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/campaigns/queue-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sizes of the review, blocked and live queues */
+        get: operations["AdminCampaignsController_queueCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -533,11 +564,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all categories (admin) */
+        /** List categories, one page at a time (admin) */
         get: operations["AdminCategoriesController_findAll"];
         put?: never;
         /** Create category (admin) */
         post: operations["AdminCategoriesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/categories/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every category for dropdowns (not paged, capped at 500) */
+        get: operations["AdminCategoriesController_options"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -569,7 +617,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List designs by moderation status (admin) */
+        /** List designs by moderation status, one page at a time (admin) */
         get: operations["AdminDesignsController_findAll"];
         put?: never;
         post?: never;
@@ -1180,7 +1228,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List payout runs */
+        /** List payout runs, one page at a time */
         get: operations["AdminPayoutRunsController_list"];
         put?: never;
         /** Create a payout run (DRAFT) from eligible balances */
@@ -1217,6 +1265,23 @@ export interface paths {
         };
         /** Preview eligible campaigns and totals for a payout run */
         get: operations["AdminPayoutRunsController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payout-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One payout run with its payouts */
+        get: operations["AdminPayoutRunsController_findOne"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1283,11 +1348,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all products (admin, no status filter) */
+        /** List products, one page at a time (admin, any status) */
         get: operations["AdminProductsController_findAll"];
         put?: never;
         /** Create product (admin) */
         post: operations["AdminProductsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product id, name, slug and status for dropdowns (not paged, capped) */
+        get: operations["AdminProductsController_options"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1964,14 +2046,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List admin roles with their permissions */
-        get: operations["AdminRolesController_list"];
+        /** List admin roles, one page at a time */
+        get: operations["AdminRolesController_listPage"];
         put?: never;
         /**
          * Create an admin role
          * @description You can only grant permissions you hold yourself.
          */
         post: operations["AdminRolesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every admin role with its permissions (not paged)
+         * @description The team screens need every role to decide who may give or change which role.
+         */
+        get: operations["AdminRolesController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3008,6 +3110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary of my campaigns (count and amount raised) */
+        get: operations["CampaignsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{id}": {
         parameters: {
             query?: never;
@@ -3264,6 +3383,23 @@ export interface paths {
         put?: never;
         /** Create a design */
         post: operations["DesignsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/designs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My designs for a picker (id, name, status) */
+        get: operations["DesignsController_options"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3578,6 +3714,23 @@ export interface paths {
         put?: never;
         /** Get order quote (standard) */
         post: operations["OrdersController_quote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary of my orders (counts and latest placed) */
+        get: operations["OrdersController_summary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4185,6 +4338,86 @@ export interface components {
             /** @description Required when audience is USER_IDS */
             userIds?: string[];
         };
+        AdminBulkPricingListItemDto: {
+            currency: string;
+            id: string;
+            maxQuantity?: number | null;
+            minQuantity: number;
+            /** @description Decimal amount */
+            pricePerUnit: string;
+            /** @description Product: id, name, slug */
+            product: {
+                [key: string]: unknown;
+            };
+            productId: string;
+            /** @description Variant: id, name, sku */
+            variant?: {
+                [key: string]: unknown;
+            } | null;
+            variantId?: string | null;
+        };
+        AdminCampaignListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            /** @description Decimal amount */
+            currentAmount?: Record<string, never> | null;
+            /** @description Decimal amount */
+            goalAmount?: Record<string, never> | null;
+            id: string;
+            moderationNotes?: string | null;
+            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+            /** @description Organiser: id, email, firstName, lastName */
+            organizer: {
+                [key: string]: unknown;
+            };
+            payoutModeOverride?: string | null;
+            /** @description Products with their design moderation status */
+            products: {
+                [key: string]: unknown;
+            }[];
+            rejectionReason?: string | null;
+            slug: string;
+            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminCategoryListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            description?: string | null;
+            id: string;
+            name: string;
+            slug: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminDesignListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            moderationNotes?: string | null;
+            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+            name: string;
+            /** @description Product: id, name, slug */
+            product: {
+                [key: string]: unknown;
+            };
+            thumbnailUrl?: string | null;
+            /** @description Owner: id, email, firstName, lastName */
+            user: {
+                [key: string]: unknown;
+            };
+        };
+        AdminMediaListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+            scanStatus: string;
+            status: string;
+        };
         AdminMfaRecoverDto: {
             /** @description Short-lived MFA challenge JWT from POST /auth/admin/login (not a session) */
             mfa_token: string;
@@ -4206,6 +4439,78 @@ export interface components {
              * @example 123456
              */
             totp: string;
+        };
+        AdminOrderListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            id: string;
+            /** @description Order lines with product and variant summaries */
+            items: {
+                [key: string]: unknown;
+            }[];
+            paymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+            /** @description Decimal amount */
+            totalAmount: string;
+            user: {
+                email: string;
+                firstName?: string | null;
+                id: string;
+                lastName?: string | null;
+            };
+        };
+        AdminOrderListUserDto: {
+            email: string;
+            firstName?: string | null;
+            id: string;
+            lastName?: string | null;
+        };
+        AdminPayoutRunListItemDto: {
+            /** Format: date-time */
+            approvedAt?: Record<string, never> | null;
+            /** Format: date-time */
+            cutoffAt?: Record<string, never> | null;
+            /** Format: date-time */
+            executedAt?: Record<string, never> | null;
+            id: string;
+            mode: "AUTO_APPROVAL_REQUIRED" | "AUTO_EXECUTE" | "MANUAL";
+            /** @description Payouts of the run: id, campaignId, amount, status, providerRef */
+            payouts: {
+                [key: string]: unknown;
+            }[];
+            /** Format: date-time */
+            scheduledFor: string;
+            status: "APPROVED" | "CANCELLED" | "COMPLETED" | "DRAFT" | "EXECUTING" | "PENDING_APPROVAL";
+        };
+        AdminProductListItemDto: {
+            /** @description Counts: views, variants */
+            _count: {
+                [key: string]: unknown;
+            };
+            /** @description Category: id, name, slug */
+            category?: {
+                [key: string]: unknown;
+            } | null;
+            description?: string | null;
+            expressProduction: boolean;
+            id: string;
+            isBestSeller: boolean;
+            name: string;
+            slug: string;
+            status: "ACTIVE" | "ARCHIVED" | "DRAFT";
+            thumbnailUrl?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminRoleViewDto: {
+            /** @description Admins holding the role */
+            adminCount: number;
+            description: string;
+            id: string;
+            isSystem: boolean;
+            name: string;
+            permissions: string[];
         };
         AdminUpdatePayoutProfileStatusDto: {
             /**
@@ -4578,10 +4883,10 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
             }[];
+            /** @example 20 */
+            limit: number;
             /** @example 1 */
             page: number;
-            /** @example 20 */
-            pageSize: number;
             summary: {
                 /** @example NGN */
                 currency: string;
@@ -4600,6 +4905,8 @@ export interface components {
              * @example 45
              */
             total: number;
+            /** @example 3 */
+            totalPages: number;
         };
         CampaignOrdersSummaryDto: {
             /** @example NGN */
@@ -5246,6 +5553,33 @@ export interface components {
              */
             currency: "NGN";
         };
+        CustomerCampaignListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            slug: string;
+            status: string;
+            title: string;
+        };
+        CustomerCampaignSummaryDto: {
+            currency: string;
+            total: number;
+            /** @description Sum of the amounts raised, in `currency` */
+            totalRaised: number;
+        };
+        CustomerDesignListItemDto: {
+            id: string;
+            name: string;
+            productId: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CustomerDesignOptionDto: {
+            id: string;
+            moderationStatus: string;
+            name: string;
+            productId: string;
+        };
         CustomerOrderCampaignAttributionDto: {
             /** @example camp-1 */
             id: string;
@@ -5469,6 +5803,21 @@ export interface components {
             /** @example var-1 */
             variantId: string;
         };
+        CustomerOrderListItemDto: {
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            id: string;
+            /** @description Items with name and variant snapshots, unit price and photo */
+            items: {
+                [key: string]: unknown;
+            }[];
+            paymentStatus: string;
+            status: string;
+            totalAmount: number;
+        };
         CustomerOrderOptionPresentationDto: {
             /** @example Size */
             option: string;
@@ -5518,6 +5867,27 @@ export interface components {
             postalCode?: Record<string, never> | null;
             recipientName?: Record<string, never> | null;
             state: string;
+        };
+        CustomerOrderSummaryDto: {
+            deliveredCount: number;
+            latestPlaced?: {
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                /** Format: date-time */
+                expiresAt?: string | null;
+                id: string;
+                /** @description Items with name and variant snapshots, unit price and photo */
+                items: {
+                    [key: string]: unknown;
+                }[];
+                paymentStatus: string;
+                status: string;
+                totalAmount: number;
+            } | null;
+            pendingCount: number;
+            /** @description Paid, in progress, shipped or delivered orders */
+            placedCount: number;
         };
         CustomerShipmentEventDto: {
             customerMessage?: Record<string, never> | null;
@@ -5752,6 +6122,8 @@ export interface components {
              */
             status: "APPROVED" | "FLAGGED" | "REJECTED";
         };
+        /** @enum {string} */
+        ModerationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
         NotificationPreferenceItemDto: {
             /** @enum {string} */
             category: "MARKETING" | "ORGANISER_OPERATIONAL" | "SECURITY" | "TRANSACTIONAL";
@@ -5784,6 +6156,12 @@ export interface components {
         /** @enum {string} */
         OrganizerApplicationStatus: "APPROVED" | "PENDING" | "REJECTED" | "WITHDRAWN";
         /** @enum {string} */
+        PaymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+        /** @enum {string} */
+        PayoutMode: "AUTO_APPROVAL_REQUIRED" | "AUTO_EXECUTE" | "MANUAL";
+        /** @enum {string} */
+        PayoutRunStatus: "APPROVED" | "CANCELLED" | "COMPLETED" | "DRAFT" | "EXECUTING" | "PENDING_APPROVAL";
+        /** @enum {string} */
         PayoutStatus: "APPROVED" | "CANCELLED" | "DRAFT" | "FAILED" | "INITIATED" | "PENDING_APPROVAL" | "PROCESSING" | "QUEUED" | "REVERSED" | "SUCCEEDED";
         PrivacyReauthDto: {
             password: string;
@@ -5796,6 +6174,8 @@ export interface components {
             /** @description Product ID */
             productId: string;
         };
+        /** @enum {string} */
+        ProductStatus: "ACTIVE" | "ARCHIVED" | "DRAFT";
         ProductSurchargesResponseDto: {
             optionValueUpcharges: {
                 /**
@@ -7375,12 +7755,12 @@ export interface operations {
     AdminInvitationsController_listPage: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 /** @description Email or name substring */
                 q?: string;
                 /** @description PENDING: the link still works. EXPIRED: the 3-day link has run out. Omit for both. */
                 status?: "EXPIRED" | "PENDING";
-                page?: number;
-                limit?: number;
             };
             header?: never;
             path?: never;
@@ -8112,6 +8492,9 @@ export interface operations {
     AdminBulkPricingController_findAll: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
+                /** @description Only tiers of this product */
                 productId?: string;
             };
             header?: never;
@@ -8120,8 +8503,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of tiers */
+            /** @description One page of tiers */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            currency: string;
+                            id: string;
+                            maxQuantity?: number | null;
+                            minQuantity: number;
+                            /** @description Decimal amount */
+                            pricePerUnit: string;
+                            /** @description Product: id, name, slug */
+                            product: {
+                                [key: string]: unknown;
+                            };
+                            productId: string;
+                            /** @description Variant: id, name, sku */
+                            variant?: {
+                                [key: string]: unknown;
+                            } | null;
+                            variantId?: string | null;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8291,8 +8706,15 @@ export interface operations {
     AdminCampaignsController_findAll: {
         parameters: {
             query?: {
-                /** @description Filter by campaign status (use REVIEW for the moderation queue) */
+                page?: number;
+                limit?: number;
                 status?: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                /** @description Moderation queue: review (status REVIEW), blocked (a design not approved, or the campaign flagged or rejected), live (ACTIVE) */
+                queue?: "blocked" | "live" | "review";
+                /** @description Only campaigns that need an admin: REVIEW, PAUSED or DISABLED */
+                attention?: boolean;
+                /** @description Title, slug, organiser email or name substring */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -8300,8 +8722,49 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of campaigns */
+            /** @description One page of campaigns, newest first */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            /** @description Decimal amount */
+                            currentAmount?: Record<string, never> | null;
+                            /** @description Decimal amount */
+                            goalAmount?: Record<string, never> | null;
+                            id: string;
+                            moderationNotes?: string | null;
+                            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+                            /** @description Organiser: id, email, firstName, lastName */
+                            organizer: {
+                                [key: string]: unknown;
+                            };
+                            payoutModeOverride?: string | null;
+                            /** @description Products with their design moderation status */
+                            products: {
+                                [key: string]: unknown;
+                            }[];
+                            rejectionReason?: string | null;
+                            slug: string;
+                            status: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8316,6 +8779,44 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCampaignsController_options: {
+        parameters: {
+            query?: {
+                status?: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campaign options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCampaignsController_queueCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queue sizes */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8787,15 +9288,44 @@ export interface operations {
     };
     AdminCategoriesController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Name substring */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of categories */
+            /** @description One page of categories */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            description?: string | null;
+                            id: string;
+                            name: string;
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8853,6 +9383,24 @@ export interface operations {
             };
             /** @description Missing the catalog.manage permission */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCategoriesController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category options */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8958,7 +9506,8 @@ export interface operations {
     AdminDesignsController_findAll: {
         parameters: {
             query?: {
-                /** @description Filter by moderation status */
+                page?: number;
+                limit?: number;
                 status?: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
             };
             header?: never;
@@ -8967,8 +9516,39 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of designs */
+            /** @description One page of designs */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            id: string;
+                            moderationNotes?: string | null;
+                            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+                            name: string;
+                            /** @description Product: id, name, slug */
+                            product: {
+                                [key: string]: unknown;
+                            };
+                            thumbnailUrl?: string | null;
+                            /** @description Owner: id, email, firstName, lastName */
+                            user: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9183,9 +9763,7 @@ export interface operations {
     AdminDiscountsController_findPage: {
         parameters: {
             query?: {
-                /** @description 1-based page */
                 page?: number;
-                /** @description Page size */
                 limit?: number;
             };
             header?: never;
@@ -9486,7 +10064,8 @@ export interface operations {
     AdminMediaController_findAll: {
         parameters: {
             query?: {
-                /** @description Filter by moderation status */
+                page?: number;
+                limit?: number;
                 status?: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
             };
             header?: never;
@@ -9495,8 +10074,30 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of media assets */
+            /** @description One page of media assets */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            id: string;
+                            moderationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
+                            scanStatus: string;
+                            status: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10094,8 +10695,15 @@ export interface operations {
     AdminOrdersController_findAll: {
         parameters: {
             query?: {
-                /** @description Filter by order status */
-                status?: string;
+                page?: number;
+                limit?: number;
+                status?: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                /** @description A payment status, or "attention" for every payment that did not succeed */
+                payment?: "attention" | "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+                /** @description Only orders that need an admin: payment not succeeded, awaiting payment or cancelled */
+                intervention?: boolean;
+                /** @description Order id, customer email or name substring */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -10103,8 +10711,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of orders */
+            /** @description One page of orders, newest first */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            id: string;
+                            /** @description Order lines with product and variant summaries */
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                            paymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+                            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                            /** @description Decimal amount */
+                            totalAmount: string;
+                            user: {
+                                email: string;
+                                firstName?: string | null;
+                                id: string;
+                                lastName?: string | null;
+                            };
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10659,9 +11301,9 @@ export interface operations {
     AdminPayoutRunsController_list: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 status?: "APPROVED" | "CANCELLED" | "COMPLETED" | "DRAFT" | "EXECUTING" | "PENDING_APPROVAL";
-                limit?: string;
-                offset?: string;
             };
             header?: never;
             path?: never;
@@ -10669,6 +11311,44 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description One page of payout runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            approvedAt?: Record<string, never> | null;
+                            /** Format: date-time */
+                            cutoffAt?: Record<string, never> | null;
+                            /** Format: date-time */
+                            executedAt?: Record<string, never> | null;
+                            id: string;
+                            mode: "AUTO_APPROVAL_REQUIRED" | "AUTO_EXECUTE" | "MANUAL";
+                            /** @description Payouts of the run: id, campaignId, amount, status, providerRef */
+                            payouts: {
+                                [key: string]: unknown;
+                            }[];
+                            /** Format: date-time */
+                            scheduledFor: string;
+                            status: "APPROVED" | "CANCELLED" | "COMPLETED" | "DRAFT" | "EXECUTING" | "PENDING_APPROVAL";
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the payouts.view permission */
             403: {
                 headers: {
@@ -10799,6 +11479,40 @@ export interface operations {
             };
         };
     };
+    AdminPayoutRunsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payout run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing the payouts.view permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Run not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminPayoutRunsController_approve: {
         parameters: {
             query?: never;
@@ -10918,32 +11632,61 @@ export interface operations {
     };
     AdminProductsController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+                status?: "ACTIVE" | "ARCHIVED" | "DRAFT";
+                /** @description Only products of this category */
+                categoryId?: string;
+                /** @description Name or slug substring */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Product list */
+            /** @description One page of products */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ({
-                        /** @description Shows the "2-Day Express Production Available" tag on the product card. Display only: it changes no price or delivery time. */
-                        expressProduction?: boolean;
-                        id?: string;
-                        /** @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales. */
-                        isBestSeller?: boolean;
-                        name?: string;
-                        slug?: string;
-                        status?: string;
-                    } & {
-                        [key: string]: unknown;
-                    })[];
+                    "application/json": {
+                        items: {
+                            /** @description Counts: views, variants */
+                            _count: {
+                                [key: string]: unknown;
+                            };
+                            /** @description Category: id, name, slug */
+                            category?: {
+                                [key: string]: unknown;
+                            } | null;
+                            description?: string | null;
+                            expressProduction: boolean;
+                            id: string;
+                            isBestSeller: boolean;
+                            name: string;
+                            slug: string;
+                            status: "ACTIVE" | "ARCHIVED" | "DRAFT";
+                            thumbnailUrl?: string | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
                 };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -11044,6 +11787,24 @@ export interface operations {
             };
             /** @description Missing the catalog.manage permission */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminProductsController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product options */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13044,17 +13805,45 @@ export interface operations {
             };
         };
     };
-    AdminRolesController_list: {
+    AdminRolesController_listPage: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Name substring */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Roles, system roles first */
+            /** @description One page of roles, system roles first */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description Admins holding the role */
+                            adminCount: number;
+                            description: string;
+                            id: string;
+                            isSystem: boolean;
+                            name: string;
+                            permissions: string[];
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13130,6 +13919,38 @@ export interface operations {
             };
             /** @description Name already used */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRolesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roles, system roles first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14372,11 +15193,11 @@ export interface operations {
     AdminUsersController_listAdmins: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 /** @description Email or name substring */
                 q?: string;
                 status?: "ACTIVE" | "SUSPENDED";
-                page?: number;
-                limit?: number;
             };
             header?: never;
             path?: never;
@@ -14575,12 +15396,12 @@ export interface operations {
     AdminUsersController_listPage: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 /** @description Email or name substring */
                 q?: string;
                 role?: "ADMIN" | "CUSTOMER" | "ORGANIZER";
                 status?: "ACTIVE" | "SUSPENDED";
-                page?: number;
-                limit?: number;
             };
             header?: never;
             path?: never;
@@ -16812,15 +17633,40 @@ export interface operations {
     };
     CampaignsController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of campaigns */
+            /** @description One page of my campaigns */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            id: string;
+                            slug: string;
+                            status: string;
+                            title: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page or limit */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16893,6 +17739,37 @@ export interface operations {
             };
             /** @description Slug already exists */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CampaignsController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        total: number;
+                        /** @description Sum of the amounts raised, in `currency` */
+                        totalRaised: number;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17247,7 +18124,7 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
-                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -17331,10 +18208,10 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                         }[];
+                        /** @example 20 */
+                        limit: number;
                         /** @example 1 */
                         page: number;
-                        /** @example 20 */
-                        pageSize: number;
                         summary: {
                             /** @example NGN */
                             currency: string;
@@ -17353,6 +18230,8 @@ export interface operations {
                          * @example 45
                          */
                         total: number;
+                        /** @example 3 */
+                        totalPages: number;
                     };
                 };
             };
@@ -18050,15 +18929,39 @@ export interface operations {
     };
     DesignsController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of designs */
+            /** @description One page of my designs */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            name: string;
+                            productId: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page or limit */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18113,6 +19016,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DesignsController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        moderationStatus: string;
+                        name: string;
+                        productId: string;
+                    }[];
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -18824,15 +19758,47 @@ export interface operations {
     };
     OrdersController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of orders */
+            /** @description One page of my orders */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            /** Format: date-time */
+                            expiresAt?: string | null;
+                            id: string;
+                            /** @description Items with name and variant snapshots, unit price and photo */
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                            paymentStatus: string;
+                            status: string;
+                            totalAmount: number;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page or limit */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19066,6 +20032,52 @@ export interface operations {
             };
             /** @description Pricing unavailable: site settings are not configured (TTW-084) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deliveredCount: number;
+                        latestPlaced?: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            /** Format: date-time */
+                            expiresAt?: string | null;
+                            id: string;
+                            /** @description Items with name and variant snapshots, unit price and photo */
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                            paymentStatus: string;
+                            status: string;
+                            totalAmount: number;
+                        } | null;
+                        pendingCount: number;
+                        /** @description Paid, in progress, shipped or delivered orders */
+                        placedCount: number;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20079,6 +21091,8 @@ export interface operations {
     ProductsController_findAll: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 /** @description Filter by category ID */
                 categoryId?: string;
                 /** @description Filter by category slug (ignored if categoryId is set) */
@@ -20097,10 +21111,6 @@ export interface operations {
                 maxPrice?: number;
                 /** @description Only products that have a compare-at price (on sale) */
                 onSale?: boolean;
-                /** @description Number of products to return */
-                limit?: number;
-                /** @description Number of products to skip (for pagination) */
-                offset?: number;
             };
             header?: never;
             path?: never;
@@ -20115,48 +21125,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority. */
-                        bulkTier?: {
-                            minQuantity?: number;
-                            pricePerUnit?: number;
-                        } | null;
-                        category?: {
-                            id?: string;
-                            name?: string;
-                            slug?: string;
-                        };
-                        /** @description Colours of the available variants, each once. `hex` is null when none is recorded. */
-                        colors?: {
-                            code?: string;
-                            hex?: string | null;
-                            name?: string;
-                        }[];
-                        description?: string | null;
-                        /** @description Shows the "2-Day Express Production Available" tag on the product card. Display only: it changes no price or delivery time. */
-                        expressProduction?: boolean;
-                        id?: string;
-                        /** @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales. */
-                        isBestSeller?: boolean;
-                        name?: string;
-                        prices?: {
-                            amount?: number;
-                            compareAt?: number | null;
-                            currency?: string;
-                        }[];
-                        /** @description At most one thumbnail */
-                        productImageRoles?: {
-                            image?: {
-                                altText?: string | null;
+                        items?: {
+                            /** @description Product-level bulk tier with the lowest unit price (NGN); null without tiers. Display only: the cart quote is the price authority. */
+                            bulkTier?: {
+                                minQuantity?: number;
+                                pricePerUnit?: number;
+                            } | null;
+                            category?: {
                                 id?: string;
-                                url?: string;
+                                name?: string;
+                                slug?: string;
                             };
+                            /** @description Colours of the available variants, each once. `hex` is null when none is recorded. */
+                            colors?: {
+                                code?: string;
+                                hex?: string | null;
+                                name?: string;
+                            }[];
+                            description?: string | null;
+                            /** @description Shows the "2-Day Express Production Available" tag on the product card. Display only: it changes no price or delivery time. */
+                            expressProduction?: boolean;
+                            id?: string;
+                            /** @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales. */
+                            isBestSeller?: boolean;
+                            name?: string;
+                            prices?: {
+                                amount?: number;
+                                compareAt?: number | null;
+                                currency?: string;
+                            }[];
+                            /** @description At most one thumbnail */
+                            productImageRoles?: {
+                                image?: {
+                                    altText?: string | null;
+                                    id?: string;
+                                    url?: string;
+                                };
+                            }[];
+                            /** @description First and last size, for example "S-5XL"; null without sizes */
+                            sizeRange?: string | null;
+                            slug?: string;
+                            status?: string;
                         }[];
-                        /** @description First and last size, for example "S-5XL"; null without sizes */
-                        sizeRange?: string | null;
-                        slug?: string;
-                        status?: string;
-                    }[];
+                        limit?: number;
+                        page?: number;
+                        total?: number;
+                        totalPages?: number;
+                    };
                 };
+            };
+            /** @description Invalid page or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

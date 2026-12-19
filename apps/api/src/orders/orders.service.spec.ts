@@ -1763,7 +1763,7 @@ describe('OrdersService', () => {
       ).resolves.toMatchObject({
         items: [{ id: 'order-1' }],
         page: 1,
-        pageSize: 20,
+        limit: 10,
       });
 
       const select = (prisma.order.findMany as jest.Mock).mock.calls[0][0]
@@ -1802,8 +1802,7 @@ describe('OrdersService', () => {
       const result = await service.findOrdersByCampaignForOrganizer(
         'camp-1',
         'org-1',
-        2,
-        20,
+        { page: 2, limit: 20 },
       );
 
       expect(prisma.order.findMany).toHaveBeenCalledWith(
@@ -1817,7 +1816,8 @@ describe('OrdersService', () => {
       expect(result).toMatchObject({
         total: 45,
         page: 2,
-        pageSize: 20,
+        limit: 20,
+        totalPages: 3,
         summary: {
           paidOrders: 30,
           itemsSold: 77,
@@ -1898,11 +1898,16 @@ describe('OrdersService', () => {
         },
       ]);
 
-      const result = await service.findAll('user-1');
+      (prisma.order.count as jest.Mock).mockResolvedValue(1);
 
+      const { items: result, total } = await service.findAll('user-1');
+
+      expect(total).toBe(1);
       expect(prisma.order.findMany).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: 0,
+        take: 10,
         select: expect.any(Object),
       });
       expect(result[0].items[0].productNameSnapshot).toBe('Classic Tee');
@@ -1968,7 +1973,8 @@ describe('OrdersService', () => {
         },
       ]);
 
-      const result = await service.findAll('user-1');
+      (prisma.order.count as jest.Mock).mockResolvedValue(1);
+      const { items: result } = await service.findAll('user-1');
 
       expect(result[0].items[0].imageUrl).toBe('/black.webp');
       expect(result[0].items[1].imageUrl).toBeNull();

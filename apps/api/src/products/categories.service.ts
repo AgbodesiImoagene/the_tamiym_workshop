@@ -7,6 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { ProductStatus } from '../generated/prisma/enums';
+import type { Prisma } from '../generated/prisma/client';
+import { ADMIN_OPTIONS_LIMIT, paginate } from '../common/pagination';
 
 @Injectable()
 export class CategoriesService {
@@ -29,6 +31,32 @@ export class CategoriesService {
   async findAll() {
     return this.prisma.category.findMany({
       orderBy: { name: 'asc' },
+    });
+  }
+
+  /** One page of categories for admin, searched by name. */
+  async adminPage(query: { page?: number; limit?: number; q?: string }) {
+    const text = query.q?.trim();
+    const where: Prisma.CategoryWhereInput = text
+      ? { name: { contains: text, mode: 'insensitive' } }
+      : {};
+    return paginate(query, {
+      count: () => this.prisma.category.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.category.findMany({
+          where,
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          skip,
+          take,
+        }),
+    });
+  }
+
+  /** Every category (capped), for dropdowns: unlike the page route it needs all of them. */
+  async adminOptions() {
+    return this.prisma.category.findMany({
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: ADMIN_OPTIONS_LIMIT,
     });
   }
 

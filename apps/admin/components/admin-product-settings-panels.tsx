@@ -4,7 +4,7 @@
 
 import {
   deleteAdminProduct,
-  getAdminCategoryList,
+  getAdminCategoryOptions,
   updateAdminProduct,
   type AdminProductDetail,
 } from '@/lib/products';
@@ -82,7 +82,7 @@ export function ProductSettingsPanel({
   const queryClient = useQueryClient();
   const categoriesQuery = useQuery({
     queryKey: ['admin-categories'],
-    queryFn: getAdminCategoryList,
+    queryFn: getAdminCategoryOptions,
   });
 
   const [form, setForm] = useState<ProductForm>(() => formFromProduct(product));

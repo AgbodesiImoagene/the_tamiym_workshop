@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Param,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -18,6 +19,11 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
+import {
+  CustomerOrderListItemDto,
+  CustomerOrderSummaryDto,
+} from './dto/customer-order-list-item.dto';
+import { ApiPaginatedResponse, PageQueryDto } from '../common/pagination';
 import { PaymentsService } from './payments.service';
 import { PricingService } from '../pricing/pricing.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -125,10 +131,27 @@ export class OrdersController {
   @ApiOperation({ summary: 'List my orders' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiResponse({ status: 200, description: 'List of orders' })
+  @ApiPaginatedResponse(CustomerOrderListItemDto, 'One page of my orders')
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async findAll(@CurrentUser() user: RequestUser) {
-    return this.ordersService.findAll(user.id);
+  async findAll(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.ordersService.findAll(user.id, query);
+  }
+
+  /**
+   * Home page figures over all of my orders (declared before `:id`).
+   */
+  @Get('summary')
+  @ApiOperation({ summary: 'Summary of my orders (counts and latest placed)' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, type: CustomerOrderSummaryDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async summary(@CurrentUser() user: RequestUser) {
+    return this.ordersService.summaryForCustomer(user.id);
   }
 
   /**

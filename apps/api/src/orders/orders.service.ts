@@ -23,6 +23,11 @@ import {
 import { lockOrderableProducts } from '../pricing/product-orderability';
 import { CreateOrderDto } from './dto/create-order.dto';
 import {
+  normalizePageQuery,
+  paginate,
+  type PageQueryDto,
+} from '../common/pagination';
+import {
   OrderStatus,
   PaymentStatus,
   AuditAction,
@@ -800,9 +805,9 @@ export class OrdersService {
   async findOrdersByCampaignForOrganizer(
     campaignId: string,
     organizerId: string,
-    page = 1,
-    pageSize = 20,
+    query?: PageQueryDto,
   ) {
+    const { page, limit, skip } = normalizePageQuery(query);
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
       select: { id: true, organizerId: true, currency: true },
@@ -825,8 +830,8 @@ export class OrdersService {
         where: { campaignId },
         // The id breaks ties so that no order is skipped or repeated across pages.
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip,
+        take: limit,
         select: {
           id: true,
           status: true,
@@ -874,7 +879,8 @@ export class OrdersService {
       items,
       total,
       page,
-      pageSize,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
       summary: {
         paidOrders,
         itemsSold: itemsSold._sum.quantity ?? 0,
@@ -887,10 +893,54 @@ export class OrdersService {
   /**
    * List orders for current user (customer-safe list projection).
    */
-  async findAll(userId: string) {
+  async findAll(userId: string, query?: PageQueryDto) {
+    const where: Prisma.OrderWhereInput = { userId };
+    return paginate(query, {
+      count: () => this.prisma.order.count({ where }),
+      findMany: ({ skip, take }) => this.customerOrderCards(where, skip, take),
+    });
+  }
+
+  /**
+   * TTW-356: the Home page figures over every order of the customer, so they do not depend on
+   * the page being shown. "Placed" = paid, in progress, shipped or delivered.
+   */
+  async summaryForCustomer(userId: string) {
+    const placed: OrderStatus[] = [
+      OrderStatus.PAID,
+      OrderStatus.PROCESSING,
+      OrderStatus.FULFILLED,
+      OrderStatus.DELIVERED,
+    ];
+    const [grouped, latest] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['status'],
+        where: { userId, status: { in: placed } },
+        _count: { _all: true },
+      }),
+      this.customerOrderCards({ userId, status: { in: placed } }, 0, 1),
+    ]);
+    const placedCount = grouped.reduce((n, g) => n + g._count._all, 0);
+    const deliveredCount =
+      grouped.find((g) => g.status === OrderStatus.DELIVERED)?._count._all ?? 0;
+    return {
+      placedCount,
+      deliveredCount,
+      pendingCount: placedCount - deliveredCount,
+      latestPlaced: latest[0] ?? null,
+    };
+  }
+
+  private async customerOrderCards(
+    where: Prisma.OrderWhereInput,
+    skip: number,
+    take: number,
+  ) {
     const orders = await this.prisma.order.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip,
+      take,
       select: {
         id: true,
         status: true,
@@ -1143,24 +1193,76 @@ export class OrdersService {
   /**
    * List all orders (admin). Optional status filter.
    */
-  async findAllForAdmin(status?: string) {
-    const where = status ? { status: status as OrderStatus } : {};
-    return this.prisma.order.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: {
-          select: { id: true, email: true, firstName: true, lastName: true },
-        },
-        items: {
-          // The list does not need the frozen design: the detail returns it as `printFiles`.
-          omit: { designSnapshot: true },
-          include: {
-            product: { select: { id: true, name: true, slug: true } },
-            variant: { select: { id: true, name: true, sku: true } },
+  async findAllForAdmin(query: {
+    page?: number;
+    limit?: number;
+    status?: OrderStatus;
+    payment?: string;
+    intervention?: boolean;
+    q?: string;
+  }) {
+    const text = query.q?.trim();
+    const and: Prisma.OrderWhereInput[] = [];
+    if (query.payment === 'attention') {
+      and.push({ paymentStatus: { not: PaymentStatus.SUCCEEDED } });
+    } else if (query.payment) {
+      and.push({ paymentStatus: query.payment as PaymentStatus });
+    }
+    if (query.intervention) {
+      and.push({
+        OR: [
+          { paymentStatus: { not: PaymentStatus.SUCCEEDED } },
+          {
+            status: {
+              in: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED],
+            },
           },
-        },
-      },
+        ],
+      });
+    }
+    if (text) {
+      const contains = { contains: text, mode: 'insensitive' as const };
+      and.push({
+        OR: [
+          { id: contains },
+          { user: { email: contains } },
+          { user: { firstName: contains } },
+          { user: { lastName: contains } },
+        ],
+      });
+    }
+    const where: Prisma.OrderWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(and.length ? { AND: and } : {}),
+    };
+    return paginate(query, {
+      count: () => this.prisma.order.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.order.findMany({
+          where,
+          // `id` last: rows sharing one createdAt never repeat or skip between pages.
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+            items: {
+              // The list does not need the frozen design: the detail returns it as `printFiles`.
+              omit: { designSnapshot: true },
+              include: {
+                product: { select: { id: true, name: true, slug: true } },
+                variant: { select: { id: true, name: true, sku: true } },
+              },
+            },
+          },
+        }),
     });
   }
 

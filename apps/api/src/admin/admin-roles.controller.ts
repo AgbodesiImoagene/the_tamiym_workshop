@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -27,10 +28,13 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
 import { AdminRolesService } from './admin-roles.service';
+import { ListAdminNamedQueryDto } from './dto/list-admin-catalog-query.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
 import {
   AssignAdminRoleDto,
   CreateAdminRoleDto,
   UpdateAdminRoleDto,
+  AdminRoleViewDto,
 } from './dto/admin-role.dto';
 
 /** TTW-317: admin roles and permissions. See docs/admin-roles-and-permissions-policy.md. */
@@ -66,7 +70,24 @@ export class AdminRolesController {
   }
 
   @Get('roles')
-  @ApiOperation({ summary: 'List admin roles with their permissions' })
+  @ApiOperation({ summary: 'List admin roles, one page at a time' })
+  @ApiPaginatedResponse(
+    AdminRoleViewDto,
+    'One page of roles, system roles first',
+  )
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  listPage(@Query() query: ListAdminNamedQueryDto) {
+    return this.roles.listPage(query);
+  }
+
+  @Get('roles/options')
+  @ApiOperation({
+    summary: 'Every admin role with its permissions (not paged)',
+    description:
+      'The team screens need every role to decide who may give or change which role.',
+  })
   @ApiResponse({ status: 200, description: 'Roles, system roles first' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

@@ -61,13 +61,21 @@ describe('DesignsController', () => {
 
   describe('findAll', () => {
     it('should return list of designs', async () => {
-      designsService.findAll.mockResolvedValue([mockDesign] as never);
+      const page = {
+        items: [mockDesign],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+      designsService.findAll.mockResolvedValue(page as never);
       const user = { id: 'user-1' } as never;
+      const query = { page: 1, limit: 10 };
 
-      const result = await controller.findAll(user);
+      const result = await controller.findAll(user, query);
 
-      expect(designsService.findAll).toHaveBeenCalledWith('user-1');
-      expect(result).toEqual([mockDesign]);
+      expect(designsService.findAll).toHaveBeenCalledWith('user-1', query);
+      expect(result).toEqual(page);
     });
   });
 

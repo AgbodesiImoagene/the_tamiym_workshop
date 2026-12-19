@@ -30,10 +30,11 @@ describe('AdminMediaController', () => {
   });
 
   it('lists assets by moderation status', async () => {
-    mediaService.adminFindAll.mockResolvedValue([{ id: 'm1' }]);
-    await expect(controller.findAll(ModerationStatus.FLAGGED)).resolves.toEqual(
-      [{ id: 'm1' }],
-    );
+    const page = { items: [{ id: 'm1' }], total: 1, page: 1, limit: 10 };
+    mediaService.adminFindAll.mockResolvedValue(page);
+    const query = { status: ModerationStatus.FLAGGED };
+    await expect(controller.findAll(query)).resolves.toEqual(page);
+    expect(mediaService.adminFindAll).toHaveBeenCalledWith(query);
   });
 
   it('gets one asset', async () => {

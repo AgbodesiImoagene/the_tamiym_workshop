@@ -8,6 +8,7 @@ import {
   UserRole,
 } from '@tamiym/types';
 import type { components } from '@tamiym/types';
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 import { TEAM_PAGE_SIZE } from './team-view';
 import type { PrintFiles, ProductPreview } from './print-files';
@@ -267,11 +268,6 @@ export interface AdminPayoutRun {
   }>;
 }
 
-export interface AdminPayoutRunsResponse {
-  runs: AdminPayoutRun[];
-  total: number;
-}
-
 export interface AdminPayoutRunPreview {
   cutoffAt?: string;
   minimumPayoutAmount?: number;
@@ -362,13 +358,23 @@ export async function downloadAdminAnalyticsCsv(opts: {
   URL.revokeObjectURL(url);
 }
 
-export async function getAdminOrders() {
-  return apiClient.get<AdminOrder[]>('/admin/orders');
+export const ADMIN_ORDERS_PAGE_SIZE = 10;
+
+export interface AdminOrdersPageParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  /** A payment status, or "attention" for every payment that did not succeed. */
+  payment?: string;
+  /** Only orders that need an admin (overview queue). */
+  intervention?: boolean;
+  q?: string;
 }
 
-export async function getAdminOrdersByStatus(status?: string) {
-  const suffix = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiClient.get<AdminOrder[]>(`/admin/orders${suffix}`);
+/** TTW-354: one page of orders. Every filter runs on the server, across all pages. */
+export async function getAdminOrdersPage(params: AdminOrdersPageParams) {
+  const query = buildPageQuery({ limit: ADMIN_ORDERS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminOrder>>(`/admin/orders?${query}`);
 }
 
 export async function getAdminOrder(id: string) {
@@ -423,17 +429,51 @@ export async function createAdminRefund(
   }>(`/admin/orders/${id}/refund`, input);
 }
 
-export async function getAdminCampaigns() {
-  return apiClient.get<AdminCampaign[]>('/admin/campaigns');
+export const ADMIN_CAMPAIGNS_PAGE_SIZE = 10;
+
+export interface AdminCampaignsPageParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  /** Moderation queue: review, blocked or live. */
+  queue?: 'review' | 'blocked' | 'live';
+  /** Only campaigns that need an admin: REVIEW, PAUSED or DISABLED. */
+  attention?: boolean;
+  q?: string;
+}
+
+/** TTW-355: one page of campaigns. Every filter runs on the server, across all pages. */
+export async function getAdminCampaignsPage(params: AdminCampaignsPageParams) {
+  const query = buildPageQuery({ limit: ADMIN_CAMPAIGNS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminCampaign>>(`/admin/campaigns?${query}`);
+}
+
+export interface AdminCampaignQueueCounts {
+  review: number;
+  blocked: number;
+  live: number;
+}
+
+export async function getAdminCampaignQueueCounts() {
+  return apiClient.get<AdminCampaignQueueCounts>('/admin/campaigns/queue-counts');
+}
+
+export interface AdminCampaignOption {
+  id: string;
+  title: string;
+  status: AdminCampaignStatus;
+}
+
+/** Id and title of every campaign (capped by the API), for dropdowns. */
+export async function getAdminCampaignOptions(status?: string) {
+  const query = buildPageQuery({ status });
+  return apiClient.get<AdminCampaignOption[]>(
+    `/admin/campaigns/options${query ? `?${query}` : ''}`
+  );
 }
 
 export async function getAdminCampaign(id: string) {
   return apiClient.get<AdminCampaignDetail>(`/admin/campaigns/${id}`);
-}
-
-export async function getAdminCampaignsByStatus(status?: string) {
-  const suffix = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiClient.get<AdminCampaign[]>(`/admin/campaigns${suffix}`);
 }
 
 export async function activateAdminCampaign(id: string) {
@@ -535,9 +575,16 @@ export async function previewAdminPayoutRun(cutoffAt?: string) {
   return apiClient.get<AdminPayoutRunPreview>(`/admin/payout-runs/preview${suffix}`);
 }
 
-export async function getAdminPayoutRuns(status?: string) {
-  const suffix = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiClient.get<AdminPayoutRunsResponse>(`/admin/payout-runs${suffix}`);
+export const ADMIN_PAYOUT_RUNS_PAGE_SIZE = 10;
+
+/** TTW-355: one page of payout runs. */
+export async function getAdminPayoutRunsPage(params: { page?: number; status?: string }) {
+  const query = buildPageQuery({ limit: ADMIN_PAYOUT_RUNS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminPayoutRun>>(`/admin/payout-runs?${query}`);
+}
+
+export async function getAdminPayoutRun(id: string) {
+  return apiClient.get<AdminPayoutRun>(`/admin/payout-runs/${encodeURIComponent(id)}`);
 }
 
 export async function createAdminPayoutRun(input: {
@@ -799,8 +846,17 @@ export async function getMyAdminPermissions() {
   return apiClient.get<{ permissions: string[] }>('/admin/me/permissions');
 }
 
+/** Every role with its permissions (not paged): the team screens judge who may do what with them. */
 export async function getAdminRoles() {
-  return apiClient.get<AdminRole[]>('/admin/roles');
+  return apiClient.get<AdminRole[]>('/admin/roles/options');
+}
+
+export const ADMIN_ROLES_PAGE_SIZE = 10;
+
+/** TTW-357: one page of roles, for the Roles screen. */
+export async function getAdminRolesPage(params: { page?: number }) {
+  const query = buildPageQuery({ limit: ADMIN_ROLES_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminRole>>(`/admin/roles?${query}`);
 }
 
 export async function getAdminPermissionCatalogue() {

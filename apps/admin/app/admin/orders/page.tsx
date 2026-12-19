@@ -3,13 +3,23 @@
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
-import { getAdminOrdersByStatus } from '@/lib/dashboard';
+import { ADMIN_ORDERS_PAGE_SIZE, getAdminOrdersPage } from '@/lib/dashboard';
 import { orderAccess } from '@/lib/order-access';
+import { useClampPage, useUrlPage } from '@/lib/use-page';
 import { OrderStatus, PaymentStatus } from '@tamiym/types';
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Label } from '@tamiym/ui';
-import { useQuery } from '@tanstack/react-query';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  Pagination,
+} from '@tamiym/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, Suspense } from 'react';
+import { Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 const orderStatusOptions = ['ALL', ...Object.values(OrderStatus)];
@@ -26,35 +36,27 @@ function AdminOrdersPageContent() {
   const permissions = useMyAdminPermissions();
   const access = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
 
+  const { page, setPage } = useUrlPage();
+
   const ordersQuery = useQuery({
-    queryKey: ['admin-orders', status],
-    queryFn: () => getAdminOrdersByStatus(status === 'ALL' ? undefined : status),
+    queryKey: ['admin-orders', { status, payment, query: query.trim(), page }],
+    queryFn: () =>
+      getAdminOrdersPage({
+        page,
+        status: status === 'ALL' ? undefined : status,
+        payment: payment === 'ALL' ? undefined : payment,
+        q: query.trim() || undefined,
+      }),
     enabled: access.canView,
+    placeholderData: keepPreviousData,
   });
+  const orders = ordersQuery.data?.items ?? [];
 
-  const filteredOrders = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-
-    return (ordersQuery.data ?? []).filter((order) => {
-      const matchesPayment =
-        payment === 'ALL'
-          ? true
-          : payment === 'attention'
-            ? order.paymentStatus !== PaymentStatus.SUCCEEDED
-            : order.paymentStatus === payment;
-      const matchesQuery = normalizedQuery
-        ? [order.id, order.user.email, order.user.firstName ?? '', order.user.lastName ?? '']
-            .join(' ')
-            .toLowerCase()
-            .includes(normalizedQuery)
-        : true;
-
-      return matchesPayment && matchesQuery;
-    });
-  }, [ordersQuery.data, payment, query]);
+  useClampPage(page, setPage, ordersQuery.data?.totalPages, ordersQuery.isPlaceholderData);
 
   function updateFilter(name: string, value: string) {
     const next = new URLSearchParams(searchParams.toString());
+    next.delete('page');
     if (!value || value === 'ALL') {
       next.delete(name);
     } else {
@@ -146,55 +148,69 @@ function AdminOrdersPageContent() {
                 <p className="text-sm text-black/55">Loading orders...</p>
               ) : ordersQuery.isError ? (
                 <p className="text-sm text-red-700">We could not load admin orders right now.</p>
-              ) : filteredOrders.length ? (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full border-separate border-spacing-y-3">
-                    <thead>
-                      <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                        <th className="px-4 py-2">Order</th>
-                        <th className="px-4 py-2">Customer</th>
-                        <th className="px-4 py-2">Created</th>
-                        <th className="px-4 py-2">Status</th>
-                        <th className="px-4 py-2">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredOrders.map((order) => (
-                        <tr key={order.id} className="bg-white">
-                          <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block text-sm font-semibold text-tamiym-blue"
-                            >
-                              {order.id}
-                            </Link>
-                          </td>
-                          <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                            <div>
-                              <p className="font-medium text-black">
-                                {[order.user.firstName, order.user.lastName]
-                                  .filter(Boolean)
-                                  .join(' ') || 'Unnamed customer'}
-                              </p>
-                              <p className="text-xs text-black/55">{order.user.email}</p>
-                            </div>
-                          </td>
-                          <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                            {formatAdminDate(order.createdAt)}
-                          </td>
-                          <td className="border-y border-black/8 px-4 py-4">
-                            <div className="flex flex-wrap gap-2">
-                              <AdminStatusBadge value={order.status} />
-                              <AdminStatusBadge value={order.paymentStatus} />
-                            </div>
-                          </td>
-                          <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4 text-sm font-semibold text-black">
-                            {formatAdminCurrency(Number(order.totalAmount), order.currency)}
-                          </td>
+              ) : orders.length ? (
+                <div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full border-separate border-spacing-y-3">
+                      <thead>
+                        <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                          <th className="px-4 py-2">Order</th>
+                          <th className="px-4 py-2">Customer</th>
+                          <th className="px-4 py-2">Created</th>
+                          <th className="px-4 py-2">Status</th>
+                          <th className="px-4 py-2">Total</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {orders.map((order) => (
+                          <tr key={order.id} className="bg-white">
+                            <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block text-sm font-semibold text-tamiym-blue"
+                              >
+                                {order.id}
+                              </Link>
+                            </td>
+                            <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                              <div>
+                                <p className="font-medium text-black">
+                                  {[order.user.firstName, order.user.lastName]
+                                    .filter(Boolean)
+                                    .join(' ') || 'Unnamed customer'}
+                                </p>
+                                <p className="text-xs text-black/55">{order.user.email}</p>
+                              </div>
+                            </td>
+                            <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                              {formatAdminDate(order.createdAt)}
+                            </td>
+                            <td className="border-y border-black/8 px-4 py-4">
+                              <div className="flex flex-wrap gap-2">
+                                <AdminStatusBadge value={order.status} />
+                                <AdminStatusBadge value={order.paymentStatus} />
+                              </div>
+                            </td>
+                            <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4 text-sm font-semibold text-black">
+                              {formatAdminCurrency(Number(order.totalAmount), order.currency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {ordersQuery.data ? (
+                    <Pagination
+                      label="Orders"
+                      page={ordersQuery.data.page}
+                      totalPages={ordersQuery.data.totalPages}
+                      total={ordersQuery.data.total}
+                      limit={ADMIN_ORDERS_PAGE_SIZE}
+                      noun="order"
+                      busy={ordersQuery.isFetching}
+                      onPageChange={setPage}
+                    />
+                  ) : null}
                 </div>
               ) : (
                 <EmptyState

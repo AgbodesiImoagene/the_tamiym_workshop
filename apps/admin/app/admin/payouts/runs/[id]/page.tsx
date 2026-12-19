@@ -8,7 +8,7 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import {
   approveAdminPayoutRun,
   executeAdminPayoutRun,
-  getAdminPayoutRuns,
+  getAdminPayoutRun,
   retryAdminPayout,
 } from '@/lib/dashboard';
 import { PayoutStatus } from '@tamiym/types';
@@ -29,7 +29,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 export default function AdminPayoutRunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -40,16 +40,13 @@ export default function AdminPayoutRunDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // TTW-355: read this one run, not the whole list (which is now paged).
   const runsQuery = useQuery({
-    queryKey: ['admin-payout-runs', 'detail-source'],
-    queryFn: () => getAdminPayoutRuns(),
+    queryKey: ['admin-payout-runs', 'detail', runId],
+    queryFn: () => getAdminPayoutRun(runId),
     enabled: access.canView,
   });
-
-  const run = useMemo(
-    () => runsQuery.data?.runs.find((entry) => entry.id === runId),
-    [runId, runsQuery.data]
-  );
+  const run = runsQuery.data;
 
   async function refreshRun() {
     await queryClient.invalidateQueries({ queryKey: ['admin-payout-runs'] });

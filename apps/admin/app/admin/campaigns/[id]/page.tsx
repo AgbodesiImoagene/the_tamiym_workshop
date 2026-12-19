@@ -11,7 +11,7 @@ import {
   extendAdminCampaign,
   resumeAdminCampaign,
   getAdminCampaignSnapshot,
-  getAdminCampaigns,
+  getAdminCampaign,
   updateAdminCampaignPayoutPolicy,
   updateAdminCampaignStatus,
   rejectAdminCampaign,
@@ -30,7 +30,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 const payoutPolicyOptions = [
   { value: 'keep', label: 'Use site default' },
@@ -69,14 +69,12 @@ export default function AdminCampaignDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // TTW-355: read this one campaign, not the whole list (which is now paged).
   const campaignsQuery = useQuery({
-    queryKey: ['admin-campaigns', 'detail-source'],
-    queryFn: getAdminCampaigns,
+    queryKey: ['admin-campaigns', 'detail', campaignId],
+    queryFn: () => getAdminCampaign(campaignId),
   });
-  const campaign = useMemo(
-    () => campaignsQuery.data?.find((entry) => entry.id === campaignId),
-    [campaignId, campaignsQuery.data]
-  );
+  const campaign = campaignsQuery.data;
   const snapshotQuery = useQuery({
     queryKey: ['admin-campaign-snapshot', campaignId],
     queryFn: () => getAdminCampaignSnapshot(campaignId),
@@ -187,7 +185,7 @@ export default function AdminCampaignDetailPage() {
           <CardContent className="space-y-4 p-8">
             <h2 className="text-xl font-semibold text-tamiym-blue">Campaign unavailable</h2>
             <p className="text-sm text-black/65">
-              This campaign could not be found in the admin queue response.
+              This campaign could not be found. It may have been removed.
             </p>
             <Link
               href="/admin/campaigns"

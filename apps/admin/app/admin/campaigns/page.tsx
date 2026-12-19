@@ -2,12 +2,22 @@
 
 import { AdminShell, formatAdminCurrency } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
-import { getAdminCampaignsByStatus } from '@/lib/dashboard';
+import { getAdminCampaignsPage } from '@/lib/dashboard';
+import { useClampPage, useUrlPage } from '@/lib/use-page';
 import { CampaignStatus } from '@tamiym/types';
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Label } from '@tamiym/ui';
-import { useQuery } from '@tanstack/react-query';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  Pagination,
+} from '@tamiym/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, Suspense } from 'react';
+import { Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 const statusOptions = ['ALL', ...Object.values(CampaignStatus)];
@@ -19,31 +29,24 @@ function AdminCampaignsPageContent() {
   const status = searchParams.get('status') ?? 'ALL';
   const query = searchParams.get('q') ?? '';
 
+  const { page, setPage } = useUrlPage();
+
   const campaignsQuery = useQuery({
-    queryKey: ['admin-campaigns', status],
-    queryFn: () => getAdminCampaignsByStatus(status === 'ALL' ? undefined : status),
+    queryKey: ['admin-campaigns', { status, query: query.trim(), page }],
+    queryFn: () =>
+      getAdminCampaignsPage({
+        page,
+        status: status === 'ALL' ? undefined : status,
+        q: query.trim() || undefined,
+      }),
+    placeholderData: keepPreviousData,
   });
-
-  const filteredCampaigns = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return (campaignsQuery.data ?? []).filter((campaign) => {
-      if (!normalizedQuery) return true;
-
-      return [
-        campaign.title,
-        campaign.slug,
-        campaign.organizer?.email ?? '',
-        campaign.organizer?.firstName ?? '',
-        campaign.organizer?.lastName ?? '',
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [campaignsQuery.data, query]);
+  useClampPage(page, setPage, campaignsQuery.data?.totalPages, campaignsQuery.isPlaceholderData);
+  const campaigns = campaignsQuery.data?.items ?? [];
 
   function updateFilter(name: string, value: string) {
     const next = new URLSearchParams(searchParams.toString());
+    next.delete('page');
     if (!value || value === 'ALL') {
       next.delete(name);
     } else {
@@ -100,66 +103,83 @@ function AdminCampaignsPageContent() {
               <p className="text-sm text-black/55">Loading campaigns...</p>
             ) : campaignsQuery.isError ? (
               <p className="text-sm text-red-700">We could not load admin campaigns right now.</p>
-            ) : filteredCampaigns.length ? (
-              <div className="overflow-x-auto">
-                <table className="min-w-full border-separate border-spacing-y-3">
-                  <thead>
-                    <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                      <th className="px-4 py-2">Campaign</th>
-                      <th className="px-4 py-2">Organizer</th>
-                      <th className="px-4 py-2">Progress</th>
-                      <th className="px-4 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredCampaigns.map((campaign) => (
-                      <tr key={campaign.id} className="bg-white">
-                        <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
-                          <Link
-                            href={`/admin/campaigns/${campaign.id}`}
-                            className="block text-sm font-semibold text-tamiym-blue"
-                          >
-                            {campaign.title}
-                          </Link>
-                          <p className="mt-1 text-xs text-black/55">{campaign.slug}</p>
-                        </td>
-                        <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                          <p className="font-medium text-black">
-                            {[campaign.organizer?.firstName, campaign.organizer?.lastName]
-                              .filter(Boolean)
-                              .join(' ') || 'Unknown organizer'}
-                          </p>
-                          <p className="text-xs text-black/55">
-                            {campaign.organizer?.email ?? 'No email'}
-                          </p>
-                        </td>
-                        <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                          <p>
-                            Raised{' '}
-                            {formatAdminCurrency(
-                              Number(campaign.currentAmount ?? 0),
-                              campaign.currency
-                            )}
-                          </p>
-                          <p className="text-xs text-black/55">
-                            Goal:{' '}
-                            {campaign.goalAmount != null
-                              ? formatAdminCurrency(Number(campaign.goalAmount), campaign.currency)
-                              : 'Not set'}
-                          </p>
-                        </td>
-                        <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4">
-                          <div className="flex flex-wrap gap-2">
-                            <AdminStatusBadge value={campaign.status} />
-                            {campaign.moderationStatus ? (
-                              <AdminStatusBadge value={campaign.moderationStatus} />
-                            ) : null}
-                          </div>
-                        </td>
+            ) : campaigns.length ? (
+              <div>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full border-separate border-spacing-y-3">
+                    <thead>
+                      <tr className="text-left text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                        <th className="px-4 py-2">Campaign</th>
+                        <th className="px-4 py-2">Organizer</th>
+                        <th className="px-4 py-2">Progress</th>
+                        <th className="px-4 py-2">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {campaigns.map((campaign) => (
+                        <tr key={campaign.id} className="bg-white">
+                          <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
+                            <Link
+                              href={`/admin/campaigns/${campaign.id}`}
+                              className="block text-sm font-semibold text-tamiym-blue"
+                            >
+                              {campaign.title}
+                            </Link>
+                            <p className="mt-1 text-xs text-black/55">{campaign.slug}</p>
+                          </td>
+                          <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                            <p className="font-medium text-black">
+                              {[campaign.organizer?.firstName, campaign.organizer?.lastName]
+                                .filter(Boolean)
+                                .join(' ') || 'Unknown organizer'}
+                            </p>
+                            <p className="text-xs text-black/55">
+                              {campaign.organizer?.email ?? 'No email'}
+                            </p>
+                          </td>
+                          <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                            <p>
+                              Raised{' '}
+                              {formatAdminCurrency(
+                                Number(campaign.currentAmount ?? 0),
+                                campaign.currency
+                              )}
+                            </p>
+                            <p className="text-xs text-black/55">
+                              Goal:{' '}
+                              {campaign.goalAmount != null
+                                ? formatAdminCurrency(
+                                    Number(campaign.goalAmount),
+                                    campaign.currency
+                                  )
+                                : 'Not set'}
+                            </p>
+                          </td>
+                          <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4">
+                            <div className="flex flex-wrap gap-2">
+                              <AdminStatusBadge value={campaign.status} />
+                              {campaign.moderationStatus ? (
+                                <AdminStatusBadge value={campaign.moderationStatus} />
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {campaignsQuery.data ? (
+                  <Pagination
+                    label="Campaigns"
+                    page={campaignsQuery.data.page}
+                    totalPages={campaignsQuery.data.totalPages}
+                    total={campaignsQuery.data.total}
+                    limit={campaignsQuery.data.limit}
+                    noun="campaign"
+                    busy={campaignsQuery.isFetching}
+                    onPageChange={setPage}
+                  />
+                ) : null}
               </div>
             ) : (
               <EmptyState

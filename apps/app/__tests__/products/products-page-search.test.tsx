@@ -4,7 +4,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DashboardProductsPage from '@/app/dashboard/products/page';
-import { getDashboardCategories, getDashboardProducts } from '@/lib/products';
+import { getDashboardCategories, getDashboardProductsPage } from '@/lib/products';
 
 jest.mock('@/lib/current-user', () => ({ useCurrentUser: () => ({ user: { id: 'u1' } }) }));
 jest.mock('@/components/product-card', () => ({
@@ -12,10 +12,14 @@ jest.mock('@/components/product-card', () => ({
 }));
 jest.mock('@/lib/products', () => ({
   getDashboardCategories: jest.fn(),
-  getDashboardProducts: jest.fn(),
+  getDashboardProductsPage: jest.fn(),
 }));
 
-const productsMock = jest.mocked(getDashboardProducts);
+function asPage<T>(items: T[]) {
+  return { items, total: items.length, page: 1, limit: 12, totalPages: 1 };
+}
+
+const productsMock = jest.mocked(getDashboardProductsPage);
 const categoriesMock = jest.mocked(getDashboardCategories);
 
 function renderPage() {
@@ -33,7 +37,7 @@ describe('Product list search', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     categoriesMock.mockResolvedValue([{ id: 'c1', name: 'Apparel', slug: 'apparel' }]);
-    productsMock.mockResolvedValue([{ id: 'p1', name: 'Campus Hoodie' }] as never);
+    productsMock.mockResolvedValue(asPage([{ id: 'p1', name: 'Campus Hoodie' }]) as never);
   });
 
   it('waits for a pause in typing, then searches from page 1', async () => {
@@ -48,7 +52,7 @@ describe('Product list search', () => {
       await act(async () => {
         jest.advanceTimersByTime(400);
       });
-      await waitFor(() => expect(lastCall()).toMatchObject({ nameContains: 'hoodie', offset: 0 }));
+      await waitFor(() => expect(lastCall()).toMatchObject({ nameContains: 'hoodie', page: 1 }));
       expect(productsMock.mock.calls.filter(([p]) => p?.nameContains === 'hoo')).toHaveLength(0);
     } finally {
       jest.useRealTimers();
@@ -58,7 +62,7 @@ describe('Product list search', () => {
   it('says nothing matched and clears the search, without the preview cards', async () => {
     renderPage();
     await screen.findByText('Campus Hoodie');
-    productsMock.mockResolvedValue([]);
+    productsMock.mockResolvedValue(asPage([]) as never);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), {
       target: { value: 'zzz' },
     });
@@ -66,7 +70,7 @@ describe('Product list search', () => {
     expect(await screen.findByText('No products match "zzz".')).toBeInTheDocument();
     expect(screen.queryByText(/Preview/)).not.toBeInTheDocument();
 
-    productsMock.mockResolvedValue([{ id: 'p1', name: 'Campus Hoodie' }] as never);
+    productsMock.mockResolvedValue(asPage([{ id: 'p1', name: 'Campus Hoodie' }]) as never);
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toHaveValue('');
     expect(await screen.findByText('Campus Hoodie')).toBeInTheDocument();

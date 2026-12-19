@@ -1,12 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
-import { getAdminCampaigns, type AdminCampaign } from '@/lib/dashboard';
+import {
+  getAdminCampaignQueueCounts,
+  getAdminCampaignsPage,
+  type AdminCampaign,
+} from '@/lib/dashboard';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 import {
   Button,
   Card,
@@ -15,6 +20,7 @@ import {
   CardTitle,
   EmptyState,
   Input,
+  Pagination,
   Skeleton,
   Tabs,
   TabsList,
@@ -22,6 +28,7 @@ import {
 } from '@tamiym/ui';
 
 type QueueFilter = 'REVIEW' | 'BLOCKED' | 'LIVE' | 'ALL';
+type AdminQueue = 'review' | 'blocked' | 'live';
 
 const queueFilters: Array<{ label: string; value: QueueFilter }> = [
   { label: 'Review queue', value: 'REVIEW' },
@@ -48,60 +55,29 @@ export default function AdminModerationCampaignsPage() {
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('REVIEW');
   const [search, setSearch] = useState('');
 
-  const {
-    data: campaigns,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ['admin-campaigns', 'moderation'],
-    queryFn: () => getAdminCampaigns(),
+  const { page, setPage, resetPage } = useLocalPage();
+  const query = useQuery({
+    queryKey: ['admin-campaigns', 'moderation', queueFilter, search.trim(), page],
+    queryFn: () =>
+      getAdminCampaignsPage({
+        page,
+        queue: queueFilter === 'ALL' ? undefined : (queueFilter.toLowerCase() as AdminQueue),
+        q: search.trim() || undefined,
+      }),
+    placeholderData: keepPreviousData,
   });
+  const { isLoading, isError } = query;
+  const campaigns = query.data?.items ?? [];
+  useClampPage(page, setPage, query.data?.totalPages, query.isPlaceholderData);
 
-  const filteredCampaigns = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return (campaigns ?? []).filter((campaign) => {
-      const blockers = getDesignBlockers(campaign);
-      const matchesQueue =
-        queueFilter === 'ALL'
-          ? true
-          : queueFilter === 'REVIEW'
-            ? campaign.status === 'REVIEW'
-            : queueFilter === 'BLOCKED'
-              ? blockers.length > 0 ||
-                campaign.moderationStatus === 'FLAGGED' ||
-                campaign.moderationStatus === 'REJECTED'
-              : campaign.status === 'ACTIVE';
-
-      if (!matchesQueue) return false;
-      if (!query) return true;
-
-      return [campaign.title, campaign.slug, campaign.organizer?.email, organizerLabel(campaign)]
-        .filter(Boolean)
-        .some((value) => value!.toLowerCase().includes(query));
-    });
-  }, [campaigns, queueFilter, search]);
-
-  const reviewCount = useMemo(
-    () => (campaigns ?? []).filter((campaign) => campaign.status === 'REVIEW').length,
-    [campaigns]
-  );
-  const blockedCount = useMemo(
-    () =>
-      (campaigns ?? []).filter((campaign) => {
-        const blockers = getDesignBlockers(campaign);
-        return (
-          blockers.length > 0 ||
-          campaign.moderationStatus === 'FLAGGED' ||
-          campaign.moderationStatus === 'REJECTED'
-        );
-      }).length,
-    [campaigns]
-  );
-  const liveCount = useMemo(
-    () => (campaigns ?? []).filter((campaign) => campaign.status === 'ACTIVE').length,
-    [campaigns]
-  );
+  // The three cards count every campaign of the queue, not the page on screen.
+  const countsQuery = useQuery({
+    queryKey: ['admin-campaigns', 'queue-counts'],
+    queryFn: getAdminCampaignQueueCounts,
+  });
+  const reviewCount = countsQuery.data?.review ?? 0;
+  const blockedCount = countsQuery.data?.blocked ?? 0;
+  const liveCount = countsQuery.data?.live ?? 0;
 
   return (
     <AdminShell
@@ -152,14 +128,23 @@ export default function AdminModerationCampaignsPage() {
           <div className="w-full md:max-w-xs">
             <Input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                resetPage();
+              }}
               placeholder="Search title, slug, or organizer"
             />
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap gap-2">
-            <Tabs value={queueFilter} onValueChange={(val) => setQueueFilter(val as QueueFilter)}>
+            <Tabs
+              value={queueFilter}
+              onValueChange={(val) => {
+                setQueueFilter(val as QueueFilter);
+                resetPage();
+              }}
+            >
               <TabsList className="h-auto flex-wrap gap-1 bg-transparent p-0">
                 {queueFilters.map((filter) => (
                   <TabsTrigger
@@ -184,89 +169,105 @@ export default function AdminModerationCampaignsPage() {
             <div className="py-12 text-center text-sm text-red-600">
               Failed to load campaign moderation queue.
             </div>
-          ) : filteredCampaigns.length > 0 ? (
-            <div className="space-y-3">
-              {filteredCampaigns.map((campaign) => {
-                const blockers = getDesignBlockers(campaign);
+          ) : campaigns.length > 0 ? (
+            <div>
+              <div className="space-y-3">
+                {campaigns.map((campaign) => {
+                  const blockers = getDesignBlockers(campaign);
 
-                return (
-                  <div
-                    key={campaign.id}
-                    className="rounded-2xl border border-black/8 bg-white px-5 py-4 shadow-xs"
-                  >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/admin/moderation/campaigns/${campaign.id}`}
-                            className="truncate text-base font-semibold text-foreground hover:underline"
-                          >
-                            {campaign.title}
-                          </Link>
-                          <AdminStatusBadge value={campaign.status} />
-                          {campaign.moderationStatus ? (
-                            <AdminStatusBadge value={campaign.moderationStatus} />
+                  return (
+                    <div
+                      key={campaign.id}
+                      className="rounded-2xl border border-black/8 bg-white px-5 py-4 shadow-xs"
+                    >
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/admin/moderation/campaigns/${campaign.id}`}
+                              className="truncate text-base font-semibold text-foreground hover:underline"
+                            >
+                              {campaign.title}
+                            </Link>
+                            <AdminStatusBadge value={campaign.status} />
+                            {campaign.moderationStatus ? (
+                              <AdminStatusBadge value={campaign.moderationStatus} />
+                            ) : null}
+                          </div>
+
+                          <p className="mt-1 text-sm text-black/55">
+                            {organizerLabel(campaign)}
+                            {campaign.organizer?.email &&
+                            organizerLabel(campaign) !== campaign.organizer.email
+                              ? ` · ${campaign.organizer.email}`
+                              : ''}
+                            {' · '}
+                            Submitted{' '}
+                            {formatAdminDate(
+                              campaign.updatedAt ?? campaign.createdAt ?? new Date().toISOString()
+                            )}
+                          </p>
+
+                          <p className="mt-2 text-sm text-black/65">
+                            Raised{' '}
+                            <span className="font-medium text-black">
+                              {formatAdminCurrency(
+                                Number(campaign.currentAmount ?? 0),
+                                campaign.currency
+                              )}
+                            </span>
+                            {campaign.goalAmount != null
+                              ? ` of ${formatAdminCurrency(Number(campaign.goalAmount), campaign.currency)}`
+                              : ''}
+                          </p>
+
+                          {campaign.rejectionReason ? (
+                            <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+                              Rejection reason: {campaign.rejectionReason}
+                            </p>
+                          ) : null}
+
+                          {campaign.moderationNotes ? (
+                            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                              AI note: {campaign.moderationNotes}
+                            </p>
+                          ) : null}
+
+                          {blockers.length > 0 ? (
+                            <p className="mt-2 text-sm text-amber-700">
+                              Design blockers: {blockers.join(', ')}
+                            </p>
                           ) : null}
                         </div>
 
-                        <p className="mt-1 text-sm text-black/55">
-                          {organizerLabel(campaign)}
-                          {campaign.organizer?.email &&
-                          organizerLabel(campaign) !== campaign.organizer.email
-                            ? ` · ${campaign.organizer.email}`
-                            : ''}
-                          {' · '}
-                          Submitted{' '}
-                          {formatAdminDate(
-                            campaign.updatedAt ?? campaign.createdAt ?? new Date().toISOString()
-                          )}
-                        </p>
-
-                        <p className="mt-2 text-sm text-black/65">
-                          Raised{' '}
-                          <span className="font-medium text-black">
-                            {formatAdminCurrency(
-                              Number(campaign.currentAmount ?? 0),
-                              campaign.currency
-                            )}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="text-xs text-black/45">
+                            {(campaign.products ?? []).length} linked product
+                            {(campaign.products ?? []).length === 1 ? '' : 's'}
                           </span>
-                          {campaign.goalAmount != null
-                            ? ` of ${formatAdminCurrency(Number(campaign.goalAmount), campaign.currency)}`
-                            : ''}
-                        </p>
-
-                        {campaign.rejectionReason ? (
-                          <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-                            Rejection reason: {campaign.rejectionReason}
-                          </p>
-                        ) : null}
-
-                        {campaign.moderationNotes ? (
-                          <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                            AI note: {campaign.moderationNotes}
-                          </p>
-                        ) : null}
-
-                        {blockers.length > 0 ? (
-                          <p className="mt-2 text-sm text-amber-700">
-                            Design blockers: {blockers.join(', ')}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-xs text-black/45">
-                          {(campaign.products ?? []).length} linked product
-                          {(campaign.products ?? []).length === 1 ? '' : 's'}
-                        </span>
-                        <Link href={`/admin/moderation/campaigns/${campaign.id}`}>
-                          <Button size="sm">Open review</Button>
-                        </Link>
+                          <Link href={`/admin/moderation/campaigns/${campaign.id}`}>
+                            <Button size="sm">Open review</Button>
+                          </Link>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              {query.data ? (
+                <div className="mt-3 overflow-hidden rounded-2xl border border-black/8">
+                  <Pagination
+                    label="Campaign moderation"
+                    page={query.data.page}
+                    totalPages={query.data.totalPages}
+                    total={query.data.total}
+                    limit={query.data.limit}
+                    noun="campaign"
+                    busy={query.isFetching}
+                    onPageChange={setPage}
+                  />
+                </div>
+              ) : null}
             </div>
           ) : (
             <EmptyState

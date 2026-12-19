@@ -8,6 +8,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -27,6 +28,11 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { DesignsService } from './designs.service';
+import {
+  CustomerDesignListItemDto,
+  CustomerDesignOptionDto,
+} from './dto/customer-design-list-item.dto';
+import { ApiPaginatedResponse, PageQueryDto } from '../common/pagination';
 import { CreateDesignDto } from './dto/create-design.dto';
 import { CreateDesignShareDto } from './dto/create-design-share.dto';
 import { UpdateDesignDto } from './dto/update-design.dto';
@@ -72,10 +78,27 @@ export class DesignsController {
   @ApiOperation({ summary: 'List my designs' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiResponse({ status: 200, description: 'List of designs' })
+  @ApiPaginatedResponse(CustomerDesignListItemDto, 'One page of my designs')
+  @ApiResponse({ status: 400, description: 'Invalid page or limit' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async findAll(@CurrentUser() user: RequestUser) {
-    return this.designsService.findAll(user.id);
+  async findAll(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.designsService.findAll(user.id, query);
+  }
+
+  /**
+   * Every design of mine (capped), for pickers. Declared before `:id`.
+   */
+  @Get('options')
+  @ApiOperation({ summary: 'My designs for a picker (id, name, status)' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, type: [CustomerDesignOptionDto] })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async options(@CurrentUser() user: RequestUser) {
+    return this.designsService.optionsFor(user.id);
   }
 
   /**

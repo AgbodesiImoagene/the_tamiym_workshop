@@ -74,3 +74,13 @@ export class AssignAdminRoleDto {
   @MaxLength(64)
   roleId!: string;
 }
+
+/** One role as listed by `GET /admin/roles` and `GET /admin/roles/options`. */
+export class AdminRoleViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty() isSystem!: boolean;
+  @ApiProperty({ type: [String] }) permissions!: string[];
+  @ApiProperty({ description: 'Admins holding the role' }) adminCount!: number;
+}

@@ -22,6 +22,9 @@ import {
 } from '@nestjs/swagger';
 import { PayoutRunsService } from '../payouts/payout-runs.service';
 import { CreatePayoutRunDto } from './dto/create-payout-run.dto';
+import { ListPayoutRunsQueryDto } from './dto/list-payout-runs-query.dto';
+import { AdminPayoutRunListItemDto } from './dto/admin-payout-run-list-item.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -95,44 +98,26 @@ export class AdminPayoutRunsController {
   @Get()
   @RequirePermission('payouts.view')
   @ApiForbiddenResponse({ description: 'Missing the payouts.view permission' })
-  @ApiOperation({ summary: 'List payout runs' })
+  @ApiOperation({ summary: 'List payout runs, one page at a time' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: [
-      'DRAFT',
-      'PENDING_APPROVAL',
-      'APPROVED',
-      'EXECUTING',
-      'COMPLETED',
-      'CANCELLED',
-    ],
-  })
-  @ApiQuery({ name: 'limit', required: false })
-  @ApiQuery({ name: 'offset', required: false })
-  async list(
-    @Query('status') status?: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-  ) {
-    const parsedLimit = limit ? parseInt(limit, 10) : undefined;
-    const parsedOffset = offset ? parseInt(offset, 10) : undefined;
-    return this.payoutRunsService.listPayoutRuns({
-      status: status as
-        | 'DRAFT'
-        | 'PENDING_APPROVAL'
-        | 'APPROVED'
-        | 'EXECUTING'
-        | 'COMPLETED'
-        | 'CANCELLED'
-        | undefined,
-      limit:
-        parsedLimit != null && !isNaN(parsedLimit) ? parsedLimit : undefined,
-      offset:
-        parsedOffset != null && !isNaN(parsedOffset) ? parsedOffset : undefined,
-    });
+  @ApiPaginatedResponse(AdminPayoutRunListItemDto, 'One page of payout runs')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
+  async list(@Query() query: ListPayoutRunsQueryDto) {
+    return this.payoutRunsService.listPayoutRuns(query);
+  }
+
+  @Get(':id')
+  @RequirePermission('payouts.view')
+  @ApiForbiddenResponse({ description: 'Missing the payouts.view permission' })
+  @ApiOperation({ summary: 'One payout run with its payouts' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'id' })
+  @ApiResponse({ status: 200, description: 'The payout run' })
+  @ApiResponse({ status: 404, description: 'Run not found' })
+  async findOne(@Param('id') id: string) {
+    return this.payoutRunsService.getPayoutRun(id);
   }
 
   @Post(':id/approve')

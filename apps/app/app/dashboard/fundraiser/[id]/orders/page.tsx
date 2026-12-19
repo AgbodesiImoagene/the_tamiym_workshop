@@ -1,14 +1,9 @@
 'use client';
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
-import {
-  CAMPAIGN_ORDERS_PAGE_SIZE,
-  getCampaignOrders,
-  orderStatusLabel,
-  pageCount,
-} from '@/lib/campaign-orders';
+import { getCampaignOrders, orderStatusLabel } from '@/lib/campaign-orders';
+import { Pagination, useClampPage, useLocalPage } from '@tamiym/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
@@ -16,7 +11,7 @@ export default function CampaignOrdersPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
 
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useLocalPage();
 
   const ordersQuery = useQuery({
     queryKey: ['campaign-orders', campaignId, page],
@@ -25,9 +20,10 @@ export default function CampaignOrdersPage() {
     retry: false,
   });
 
+  useClampPage(page, setPage, ordersQuery.data?.totalPages, ordersQuery.isPlaceholderData);
+
   const orders = ordersQuery.data?.items ?? [];
   const summary = ordersQuery.data?.summary;
-  const pages = pageCount(ordersQuery.data?.total ?? 0, CAMPAIGN_ORDERS_PAGE_SIZE);
 
   return (
     <div className="mt-10 space-y-8 lg:mt-0" data-testid="campaign-orders">
@@ -136,32 +132,17 @@ export default function CampaignOrdersPage() {
             </ul>
           )}
 
-          {pages > 1 ? (
-            <nav
-              className="flex items-center justify-between gap-3"
-              aria-label="Orders pages"
-              data-testid="campaign-orders-pager"
-            >
-              <button
-                type="button"
-                className="rounded-lg border border-[#004385] px-3 py-1 text-sm font-semibold text-[#004385] disabled:opacity-40"
-                disabled={page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                Previous
-              </button>
-              <p className="text-sm text-black/65" aria-live="polite">
-                Page {page} of {pages}
-              </p>
-              <button
-                type="button"
-                className="rounded-lg border border-[#004385] px-3 py-1 text-sm font-semibold text-[#004385] disabled:opacity-40"
-                disabled={page >= pages}
-                onClick={() => setPage((current) => Math.min(pages, current + 1))}
-              >
-                Next
-              </button>
-            </nav>
+          {ordersQuery.data && ordersQuery.data.total > 0 ? (
+            <Pagination
+              label="Orders"
+              page={ordersQuery.data.page}
+              totalPages={ordersQuery.data.totalPages}
+              total={ordersQuery.data.total}
+              limit={ordersQuery.data.limit}
+              noun="order"
+              busy={ordersQuery.isFetching}
+              onPageChange={setPage}
+            />
           ) : null}
         </div>
       ) : null}

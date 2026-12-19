@@ -18,13 +18,18 @@ import {
   ApiCookieAuth,
   ApiParam,
   ApiBody,
-  ApiQuery,
   ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { CampaignsService } from '../fundraising/campaigns.service';
 import { UpdateCampaignStatusDto } from './dto/update-campaign-status.dto';
 import { UpdateCampaignPayoutPolicyDto } from './dto/update-campaign-payout-policy.dto';
 import { RejectCampaignDto } from './dto/reject-campaign.dto';
+import {
+  ListAdminCampaignOptionsQueryDto,
+  ListAdminCampaignsQueryDto,
+} from './dto/list-admin-campaigns-query.dto';
+import { AdminCampaignListItemDto } from './dto/admin-campaign-list-item.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
 import { ExtendCampaignDto } from './dto/extend-campaign.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
@@ -32,7 +37,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
-import { UserRole, CampaignStatus } from '../generated/prisma/enums';
+import { UserRole } from '../generated/prisma/enums';
 
 @ApiTags('Admin')
 @Controller('admin/campaigns')
@@ -46,25 +51,38 @@ export class AdminCampaignsController {
    * Use status=REVIEW to pull the human moderation review queue.
    */
   @Get()
+  @ApiOperation({ summary: 'List campaigns, one page at a time (admin)' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiPaginatedResponse(
+    AdminCampaignListItemDto,
+    'One page of campaigns, newest first',
+  )
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async findAll(@Query() query: ListAdminCampaignsQueryDto) {
+    return this.campaignsService.findAllForAdmin(query);
+  }
+
+  @Get('queue-counts')
+  @ApiOperation({ summary: 'Sizes of the review, blocked and live queues' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiResponse({ status: 200, description: 'Queue sizes' })
+  async queueCounts() {
+    return this.campaignsService.adminQueueCounts();
+  }
+
+  @Get('options')
   @ApiOperation({
-    summary: 'List all campaigns (admin)',
-    description:
-      'Filter by status=REVIEW to see campaigns awaiting human review.',
+    summary: 'Campaign id, title and status for dropdowns (not paged, capped)',
   })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: CampaignStatus,
-    description:
-      'Filter by campaign status (use REVIEW for the moderation queue)',
-  })
-  @ApiResponse({ status: 200, description: 'List of campaigns' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
-  async findAll(@Query('status') status?: CampaignStatus) {
-    return this.campaignsService.findAllForAdmin(status);
+  @ApiResponse({ status: 200, description: 'Campaign options' })
+  async options(@Query() query: ListAdminCampaignOptionsQueryDto) {
+    return this.campaignsService.adminOptions(query.status);
   }
 
   @Get(':id')

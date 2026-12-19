@@ -1,12 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { PageQueryDto } from '../../common/pagination';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 
 export const ADMIN_INVITATION_STATUSES = ['PENDING', 'EXPIRED'] as const;
 export type AdminInvitationStatus = (typeof ADMIN_INVITATION_STATUSES)[number];
 
 /** TTW-318: query of `GET /admin/admin-invitations/page`. */
-export class ListAdminInvitationsPageQueryDto {
+export class ListAdminInvitationsPageQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: 'Email or name substring' })
   @IsOptional()
   @IsString()
@@ -20,19 +20,4 @@ export class ListAdminInvitationsPageQueryDto {
   @IsOptional()
   @IsIn(ADMIN_INVITATION_STATUSES)
   status?: AdminInvitationStatus;
-
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number;
-
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit?: number;
 }

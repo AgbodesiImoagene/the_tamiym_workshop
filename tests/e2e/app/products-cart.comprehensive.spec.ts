@@ -51,18 +51,20 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     const cards = customerPage.getByRole('link', { name: /^View product/ });
     await customerPage.getByRole('tab', { name: 'Bulk Catalogue' }).click();
     await expect(cards).toHaveCount(12);
-    await expect(customerPage.getByRole('button', { name: 'Previous page' })).toBeDisabled();
-    await customerPage.getByRole('button', { name: 'Next page' }).click();
-    await expect(customerPage.getByText('Page 2')).toBeVisible();
+    await expect(
+      customerPage.getByRole('button', { name: 'Previous', exact: true })
+    ).toBeDisabled();
+    await customerPage.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(customerPage.getByText(/Page 2 of 2/)).toBeVisible();
     await expect(cards).toHaveCount(10);
-    await expect(customerPage.getByRole('button', { name: 'Next page' })).toBeDisabled();
-    await customerPage.getByRole('button', { name: 'Previous page' }).click();
+    await expect(customerPage.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    await customerPage.getByRole('button', { name: 'Previous', exact: true }).click();
     await expect(cards).toHaveCount(12);
 
     // "All" holds more than the API default of 20, and the last page is reachable.
     await customerPage.getByRole('tab', { name: 'All' }).click();
-    await expect(customerPage.getByText('Page 1')).toBeVisible();
-    await customerPage.getByRole('button', { name: 'Next page' }).click();
+    await expect(customerPage.getByText(/Page 1 of \d+/)).toBeVisible();
+    await customerPage.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(customerPage.getByText('Bulk Item 01')).toBeVisible();
   });
 

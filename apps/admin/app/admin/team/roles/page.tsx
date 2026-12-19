@@ -6,17 +6,24 @@ import {
   createAdminRole,
   deleteAdminRole,
   getAdminPermissionCatalogue,
-  getAdminRoles,
+  getAdminRolesPage,
   updateAdminRole,
   type AdminRole,
 } from '@/lib/dashboard';
 import { canGiveRole, useMyAdminPermissions } from '@/lib/admin-permissions';
 import { areaLabel, groupPermissions } from '@/lib/role-permissions';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@tamiym/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Pagination,
+} from '@tamiym/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 import { useRef, useState } from 'react';
-
-const PAGE_SIZE = 10;
 
 const EMPTY_DRAFT: RoleDraft = { id: null, name: '', description: '', permissions: [] };
 
@@ -31,17 +38,19 @@ export default function AdminRolesPage() {
   const opener = useRef<HTMLElement | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const rolesQuery = useQuery({ queryKey: ['admin-roles'], queryFn: () => getAdminRoles() });
+  const { page, setPage } = useLocalPage();
+  const rolesQuery = useQuery({
+    queryKey: ['admin-roles', 'page', page],
+    queryFn: () => getAdminRolesPage({ page }),
+    placeholderData: keepPreviousData,
+  });
+  useClampPage(page, setPage, rolesQuery.data?.totalPages, rolesQuery.isPlaceholderData);
   const catalogueQuery = useQuery({
     queryKey: ['admin-permission-catalogue'],
     queryFn: () => getAdminPermissionCatalogue(),
   });
-  const roles = rolesQuery.data ?? [];
-  // TTW-348: the API returns every role (other screens need the full list), so pages are cut here.
-  const [page, setPage] = useState(1);
-  const totalPages = Math.max(1, Math.ceil(roles.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRoles = roles.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // TTW-357: the API pages the roles; the team screens read the whole list from /roles/options.
+  const pageRoles = rolesQuery.data?.items ?? [];
   const catalogue = catalogueQuery.data ?? [];
 
   const refresh = () => {
@@ -182,7 +191,7 @@ export default function AdminRolesPage() {
               </div>
             ) : rolesQuery.isLoading ? (
               <p className="text-sm text-black/60">Loading…</p>
-            ) : roles.length === 0 ? (
+            ) : pageRoles.length === 0 ? (
               <p className="text-sm text-black/60">No roles found.</p>
             ) : (
               <ul className="space-y-3">
@@ -322,29 +331,19 @@ export default function AdminRolesPage() {
                 })}
               </ul>
             )}
-            {roles.length > PAGE_SIZE ? (
-              <nav
-                aria-label="Role list pagination"
-                className="flex items-center justify-between gap-3 pt-4"
-              >
-                <Button
-                  variant="outline"
-                  onClick={() => setPage(Math.max(currentPage - 1, 1))}
-                  disabled={currentPage <= 1}
-                >
-                  Previous
-                </Button>
-                <p className="text-xs text-muted-foreground" aria-live="polite">
-                  Page {currentPage} of {totalPages} · {roles.length} role(s)
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={() => setPage(Math.min(currentPage + 1, totalPages))}
-                  disabled={currentPage >= totalPages}
-                >
-                  Next
-                </Button>
-              </nav>
+            {rolesQuery.data && rolesQuery.data.total > 0 ? (
+              <div className="mt-4 overflow-hidden rounded-2xl border border-black/8">
+                <Pagination
+                  label="Role list"
+                  page={rolesQuery.data.page}
+                  totalPages={rolesQuery.data.totalPages}
+                  total={rolesQuery.data.total}
+                  limit={rolesQuery.data.limit}
+                  noun="role"
+                  busy={rolesQuery.isFetching}
+                  onPageChange={setPage}
+                />
+              </div>
             ) : null}
           </CardContent>
         </Card>

@@ -1,3 +1,4 @@
+import { paginate } from '../common/pagination';
 import {
   BadRequestException,
   ConflictException,
@@ -100,6 +101,30 @@ export class AdminRolesService {
     return { permissions: [...held].sort() };
   }
 
+  /** One page of roles with their permissions, system roles first, searched by name. */
+  async listPage(query: { page?: number; limit?: number; q?: string }) {
+    const text = query.q?.trim();
+    const where: Prisma.AdminRoleWhereInput = text
+      ? { name: { contains: text, mode: 'insensitive' } }
+      : {};
+    const page = await paginate(query, {
+      count: () => this.prisma.adminRole.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.adminRole.findMany({
+          where,
+          orderBy: [{ isSystem: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+          skip,
+          take,
+          include: {
+            permissions: { select: { permission: true } },
+            _count: { select: { users: true } },
+          },
+        }),
+    });
+    return { ...page, items: page.items.map((r) => this.toView(r)) };
+  }
+
+  /** Every role with its permissions: the team screens need all of them to judge who may do what. */
   async list(): Promise<AdminRoleView[]> {
     const roles = await this.prisma.adminRole.findMany({
       orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],

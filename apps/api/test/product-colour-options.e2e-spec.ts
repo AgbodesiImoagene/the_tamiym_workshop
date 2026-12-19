@@ -320,8 +320,9 @@ describe('Product colour options (e2e)', () => {
   async function listedColours(slug: string) {
     const res = await request(app.getHttpServer())
       .get('/v1/products')
+      .query({ limit: 50 })
       .expect(200);
-    const list = res.body as Array<{
+    const list = res.body.items as Array<{
       slug: string;
       colors: Array<{ name: string; hex: string | null }>;
     }>;

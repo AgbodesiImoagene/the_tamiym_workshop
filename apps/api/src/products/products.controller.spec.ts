@@ -40,12 +40,19 @@ describe('ProductsController', () => {
 
   describe('findAll', () => {
     it('should return list of products', async () => {
-      productsService.findAll.mockResolvedValue([mockProduct] as never);
+      const page = {
+        items: [mockProduct],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+      productsService.findAll.mockResolvedValue(page as never);
 
       const result = await controller.findAll({});
 
       expect(productsService.findAll).toHaveBeenCalled();
-      expect(result).toEqual([mockProduct]);
+      expect(result).toEqual(page);
     });
 
     it('should pass query params to service', async () => {

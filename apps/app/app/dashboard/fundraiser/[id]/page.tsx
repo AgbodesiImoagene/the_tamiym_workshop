@@ -12,7 +12,7 @@ import {
   updateCampaignBasics,
   updateCampaignOffer,
 } from '@/lib/campaign-authoring';
-import { getMyDesigns, Design } from '@/lib/designs';
+import { getMyDesignOptions, type DesignOption } from '@/lib/designs';
 import { getAllDashboardProducts, DashboardProduct } from '@/lib/products';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -190,7 +190,7 @@ export default function CampaignAuthoringPage() {
 
   const designsQuery = useQuery({
     queryKey: ['campaign-authoring-designs'],
-    queryFn: getMyDesigns,
+    queryFn: getMyDesignOptions,
     enabled: !!user,
   });
 
@@ -198,7 +198,7 @@ export default function CampaignAuthoringPage() {
   const isDraft = detail?.status === 'DRAFT';
   const revision = detail?.draftRevision ?? 1;
 
-  const designsForProduct: Design[] = useMemo(() => {
+  const designsForProduct: DesignOption[] = useMemo(() => {
     const all = designsQuery.data ?? [];
     if (!productId) return all;
     return all.filter((d) => d.productId === productId);

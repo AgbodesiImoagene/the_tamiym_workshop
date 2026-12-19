@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 import type { ModerationStatus } from './designs';
 
@@ -107,9 +108,12 @@ export function formatBytes(bytes: number | null): string {
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
 
-export async function getAdminMediaAssets(status?: ModerationStatus) {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiClient.get<AdminMediaAsset[]>(`/admin/media${qs}`);
+export const ADMIN_MEDIA_PAGE_SIZE = 10;
+
+/** TTW-355: one page of media assets, filtered by moderation status on the server. */
+export async function getAdminMediaAssets(params: { page?: number; status?: ModerationStatus }) {
+  const query = buildPageQuery({ limit: ADMIN_MEDIA_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminMediaAsset>>(`/admin/media?${query}`);
 }
 
 export async function getAdminMediaAsset(id: string) {

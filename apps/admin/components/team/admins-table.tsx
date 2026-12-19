@@ -4,7 +4,6 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
 import { AdminDetailsDrawer } from '@/components/team/admin-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
-import { TeamPager } from '@/components/team/team-pager';
 import {
   assignAdminRole,
   deleteAdminAccount,
@@ -29,6 +28,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Pagination,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -270,12 +270,12 @@ export function AdminsTable({
               </TableBody>
             </Table>
             {data && data.total > 0 ? (
-              <TeamPager
+              <Pagination
                 label="Admins"
                 page={view.page}
                 totalPages={data.totalPages}
                 total={data.total}
-                pageSize={TEAM_PAGE_SIZE}
+                limit={TEAM_PAGE_SIZE}
                 noun="admin"
                 busy={adminsQuery.isFetching}
                 onPageChange={(page) => {

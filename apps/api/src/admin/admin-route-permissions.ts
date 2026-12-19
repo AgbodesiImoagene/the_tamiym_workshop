@@ -45,6 +45,8 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   // TTW-325 reason A: read-only list and detail, also used by the dashboard, the discounts picker and
   // the manual payouts picker. Every action on a campaign has a code.
   'GET /admin/campaigns': 'ANY_ADMIN',
+  'GET /admin/campaigns/queue-counts': 'ANY_ADMIN',
+  'GET /admin/campaigns/options': 'ANY_ADMIN',
   'POST /admin/campaigns/:campaignId/payouts': 'payouts.approve',
   'POST /admin/campaigns/:campaignId/payouts/manual-adjustment':
     'payouts.prepare',
@@ -56,6 +58,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/campaigns/:id/resume': 'campaigns.review',
   'PATCH /admin/campaigns/:id/status': 'campaigns.review',
   'GET /admin/categories': 'ANY_ADMIN',
+  'GET /admin/categories/options': 'ANY_ADMIN',
   'POST /admin/categories': 'catalog.manage',
   'DELETE /admin/categories/:id': 'catalog.manage',
   'PATCH /admin/categories/:id': 'catalog.manage',
@@ -108,8 +111,10 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/payout-runs/:id/execute': 'payouts.approve',
   'POST /admin/payout-runs/payouts/:payoutId/retry': 'payouts.approve',
   'GET /admin/payout-runs/preview': 'payouts.view',
+  'GET /admin/payout-runs/:id': 'payouts.view',
   'POST /admin/payouts/:id/approve-manual': 'payouts.approve',
   'GET /admin/products': 'ANY_ADMIN',
+  'GET /admin/products/options': 'ANY_ADMIN',
   'POST /admin/products': 'catalog.manage',
   'DELETE /admin/products/:id': 'catalog.manage',
   'GET /admin/products/:id': 'ANY_ADMIN',
@@ -180,6 +185,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'POST /admin/reconciliation/runs/internal': 'reconciliation.manage',
   'POST /admin/reconciliation/runs/provider': 'reconciliation.manage',
   'GET /admin/roles': 'ANY_ADMIN',
+  'GET /admin/roles/options': 'ANY_ADMIN',
   'POST /admin/roles': 'roles.manage',
   'DELETE /admin/roles/:id': 'roles.manage',
   'PATCH /admin/roles/:id': 'roles.manage',

@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import DesignDashboardPage from '@/app/dashboard/design/page';
-import { getMyDesigns } from '@/lib/designs';
+import { getMyDesignsPage } from '@/lib/designs';
 import { getDashboardProducts } from '@/lib/products';
 
 jest.mock('next/navigation', () => ({
@@ -27,7 +27,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 
 jest.mock('@/lib/designs', () => ({
-  getMyDesigns: jest.fn(),
+  getMyDesignsPage: jest.fn(),
   deleteDesign: jest.fn(),
   duplicateDesign: jest.fn(),
 }));
@@ -36,7 +36,9 @@ jest.mock('@/lib/products', () => ({ getDashboardProducts: jest.fn() }));
 
 describe('design screen products (TTW-232)', () => {
   it('asks the API for the six products it shows', async () => {
-    jest.mocked(getMyDesigns).mockResolvedValue([]);
+    jest
+      .mocked(getMyDesignsPage)
+      .mockResolvedValue({ items: [], total: 0, page: 1, limit: 12, totalPages: 1 });
     jest.mocked(getDashboardProducts).mockResolvedValue(
       Array.from({ length: 6 }, (_, i) => ({
         id: `p${i}`,

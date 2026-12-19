@@ -1,11 +1,12 @@
 /**
  * TTW-232: reading the product list page by page.
- * The API returns at most 100 products per request and no total.
+ * The API returns at most 50 products per request, with the total.
  */
 import { apiClient } from '@/lib/api';
 import {
   getAllDashboardProducts,
   getDashboardProducts,
+  getDashboardProductsPage,
   getProductLike,
   likeProduct,
   unlikeProduct,
@@ -23,76 +24,79 @@ function products(count: number, from = 0) {
 
 beforeEach(() => jest.clearAllMocks());
 
+function page(items: unknown[], pageNumber = 1, totalPages = 1) {
+  return { items, total: items.length, page: pageNumber, limit: 50, totalPages };
+}
+
 describe('getDashboardProducts', () => {
-  it('sends no query string without a filter, as before', async () => {
-    getMock.mockResolvedValue([]);
-    await getDashboardProducts();
-    expect(getMock).toHaveBeenCalledWith('/products');
+  it('asks for the first 20 products when it is given nothing, and returns the items', async () => {
+    getMock.mockResolvedValue(page(products(2)));
+    const items = await getDashboardProducts();
+    expect(getMock).toHaveBeenCalledWith('/products?limit=20');
+    expect(items).toHaveLength(2);
   });
 
-  it('sends the category, limit and offset it is given', async () => {
-    getMock.mockResolvedValue([]);
-    await getDashboardProducts({ categorySlug: 'mugs', limit: 5, offset: 10 });
-    expect(getMock).toHaveBeenCalledWith('/products?categorySlug=mugs&limit=5&offset=10');
+  it('sends the category and limit it is given', async () => {
+    getMock.mockResolvedValue(page([]));
+    await getDashboardProducts({ categorySlug: 'mugs', limit: 5 });
+    expect(getMock).toHaveBeenCalledWith('/products?limit=5&categorySlug=mugs');
   });
 });
 
-describe('getDashboardProducts search (TTW-307)', () => {
-  it('sends the search term with the other filters, encoded', async () => {
-    getMock.mockResolvedValue([]);
-    await getDashboardProducts({
+describe('getDashboardProductsPage (TTW-356)', () => {
+  it('sends the page, the limit and the filters, and returns the page as is', async () => {
+    const answer = page(products(3), 2, 4);
+    getMock.mockResolvedValue(answer);
+    const result = await getDashboardProductsPage({
       categorySlug: 'apparel',
       nameContains: 'campus hoodie',
-      limit: 13,
+      limit: 12,
+      page: 2,
     });
     expect(getMock).toHaveBeenCalledWith(
-      '/products?categorySlug=apparel&nameContains=campus+hoodie&limit=13'
+      '/products?page=2&limit=12&categorySlug=apparel&nameContains=campus+hoodie'
     );
+    expect(result).toBe(answer);
   });
 
   it('omits an empty or blank search', async () => {
-    getMock.mockResolvedValue([]);
-    await getDashboardProducts({ nameContains: '   ' });
+    getMock.mockResolvedValue(page([]));
+    await getDashboardProductsPage({ nameContains: '   ' });
     expect(getMock).toHaveBeenCalledWith('/products');
   });
 });
 
 describe('getAllDashboardProducts', () => {
-  it('stops after a short first page', async () => {
-    getMock.mockResolvedValueOnce(products(7));
+  it('stops after a single page', async () => {
+    getMock.mockResolvedValueOnce(page(products(7)));
     const all = await getAllDashboardProducts();
     expect(all).toHaveLength(7);
     expect(getMock).toHaveBeenCalledTimes(1);
-    expect(getMock).toHaveBeenCalledWith('/products?limit=100&offset=0');
+    expect(getMock).toHaveBeenCalledWith('/products?page=1&limit=50');
   });
 
-  it('walks every page of 100 until a short page', async () => {
+  it('walks every page of 50 up to the last one', async () => {
     getMock
-      .mockResolvedValueOnce(products(100, 0))
-      .mockResolvedValueOnce(products(100, 100))
-      .mockResolvedValueOnce(products(3, 200));
+      .mockResolvedValueOnce(page(products(50, 0), 1, 3))
+      .mockResolvedValueOnce(page(products(50, 50), 2, 3))
+      .mockResolvedValueOnce(page(products(3, 100), 3, 3));
     const all = await getAllDashboardProducts();
-    expect(all).toHaveLength(203);
-    expect(getMock).toHaveBeenNthCalledWith(2, '/products?limit=100&offset=100');
-    expect(getMock).toHaveBeenNthCalledWith(3, '/products?limit=100&offset=200');
-  });
-
-  it('asks again after an exactly full last page, and stops on the empty one', async () => {
-    getMock.mockResolvedValueOnce(products(100)).mockResolvedValueOnce([]);
-    const all = await getAllDashboardProducts();
-    expect(all).toHaveLength(100);
-    expect(getMock).toHaveBeenCalledTimes(2);
+    expect(all).toHaveLength(103);
+    expect(getMock).toHaveBeenNthCalledWith(2, '/products?page=2&limit=50');
+    expect(getMock).toHaveBeenNthCalledWith(3, '/products?page=3&limit=50');
   });
 
   it('stops at the page bound instead of looping forever', async () => {
-    getMock.mockResolvedValue(products(100));
+    getMock.mockResolvedValue(page(products(50), 1, 100_000));
     const all = await getAllDashboardProducts();
-    expect(getMock.mock.calls.length).toBeLessThanOrEqual(50);
-    expect(all.length).toBe(getMock.mock.calls.length * 100);
+    expect(getMock.mock.calls.length).toBeLessThanOrEqual(100);
+    expect(all.length).toBe(getMock.mock.calls.length * 50);
   });
 
   it('lets a failing page fail the whole read', async () => {
-    getMock.mockResolvedValueOnce(products(100)).mockRejectedValueOnce(new Error('boom'));
+    getMock
+      .mockResolvedValueOnce(page(products(50), 1, 2))
+      .mockRejectedValueOnce(new Error('boom'));
     await expect(getAllDashboardProducts()).rejects.toThrow('boom');
   });
 });

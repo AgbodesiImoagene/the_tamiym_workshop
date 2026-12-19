@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ADMIN_OPTIONS_LIMIT, paginate } from '../common/pagination';
 import {
   changeMetadata,
   lockForAudit,
@@ -22,11 +23,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateVariantDto } from './dto/update-variant.dto';
 import { EnableVariantsDto } from './dto/enable-variants.dto';
-import {
-  ProductsQueryDto,
-  ProductSort,
-  DEFAULT_LIMIT,
-} from './dto/products-query.dto';
+import { ProductsQueryDto, ProductSort } from './dto/products-query.dto';
 import { CreateOptionDto } from './dto/create-option.dto';
 import { UpdateOptionDto } from './dto/update-option.dto';
 import { CreateOptionValueDto } from './dto/create-option-value.dto';
@@ -259,26 +256,45 @@ export class ProductsService {
       { id: 'asc' },
     ];
 
-    const limit = Math.min(query?.limit ?? DEFAULT_LIMIT, 100);
-    const offset = query?.offset ?? 0;
-
-    const products = await this.prisma.product.findMany({
-      where,
-      orderBy,
-      take: limit,
-      skip: offset,
-      include: {
-        category: { select: { id: true, name: true, slug: true } },
-        prices: {
-          where: { currency: DEFAULT_CURRENCY },
-          select: { amount: true, currency: true, compareAt: true },
-        },
-        productImageRoles: {
-          where: { role: ImageRole.THUMBNAIL },
-          take: 1,
-          orderBy: { sortOrder: 'asc' },
-          select: {
-            image: {
+    return paginate(query, {
+      count: () => this.prisma.product.count({ where }),
+      findMany: async ({ skip, take }) => {
+        const products = await this.prisma.product.findMany({
+          where,
+          orderBy,
+          take,
+          skip,
+          include: {
+            category: { select: { id: true, name: true, slug: true } },
+            prices: {
+              where: { currency: DEFAULT_CURRENCY },
+              select: { amount: true, currency: true, compareAt: true },
+            },
+            productImageRoles: {
+              where: { role: ImageRole.THUMBNAIL },
+              take: 1,
+              orderBy: { sortOrder: 'asc' },
+              select: {
+                image: {
+                  select: {
+                    id: true,
+                    mediaAssetId: true,
+                    altText: true,
+                    mediaAsset: {
+                      select: {
+                        status: true,
+                        derivatives: { select: { type: true, url: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            // TTW-336: picture of the card when no THUMBNAIL role is set; never returned as such.
+            images: {
+              where: { variantId: null },
+              take: 1,
+              orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
               select: {
                 id: true,
                 mediaAssetId: true,
@@ -291,76 +307,59 @@ export class ProductsService {
                 },
               },
             },
-          },
-        },
-        // TTW-336: picture of the card when no THUMBNAIL role is set; never returned as such.
-        images: {
-          where: { variantId: null },
-          take: 1,
-          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-          select: {
-            id: true,
-            mediaAssetId: true,
-            altText: true,
-            mediaAsset: {
+            // TTW-204: only to derive the card summary; never returned as such.
+            variants: {
+              where: { isAvailable: true },
               select: {
-                status: true,
-                derivatives: { select: { type: true, url: true } },
-              },
-            },
-          },
-        },
-        // TTW-204: only to derive the card summary; never returned as such.
-        variants: {
-          where: { isAvailable: true },
-          select: {
-            optionValues: {
-              select: {
-                option: { select: { code: true } },
-                optionValue: {
+                optionValues: {
                   select: {
-                    valueCode: true,
-                    displayName: true,
-                    sortOrder: true,
-                    metadata: true,
+                    option: { select: { code: true } },
+                    optionValue: {
+                      select: {
+                        valueCode: true,
+                        displayName: true,
+                        sortOrder: true,
+                        metadata: true,
+                      },
+                    },
                   },
                 },
               },
             },
+            bulkPricingTiers: {
+              where: { variantId: null, currency: DEFAULT_CURRENCY },
+              select: { minQuantity: true, pricePerUnit: true },
+            },
           },
-        },
-        bulkPricingTiers: {
-          where: { variantId: null, currency: DEFAULT_CURRENCY },
-          select: { minQuantity: true, pricePerUnit: true },
-        },
+        });
+        return products.map(
+          ({ variants, bulkPricingTiers, images, ...product }) => {
+            const thumbnails = product.productImageRoles.map((role) => ({
+              ...role,
+              image: role.image
+                ? this.attachImageUrl(role.image, MediaDerivativeType.THUMB)
+                : null,
+            }));
+            // TTW-336: the THUMBNAIL role wins; else the first product image, same shape.
+            const fallback = images[0]
+              ? [
+                  {
+                    image: this.attachImageUrl(
+                      images[0],
+                      MediaDerivativeType.THUMB,
+                    ),
+                  },
+                ]
+              : [];
+            return {
+              ...product,
+              ...summarizeProductCard({ variants, bulkPricingTiers }),
+              productImageRoles: thumbnails.length > 0 ? thumbnails : fallback,
+            };
+          },
+        );
       },
     });
-    return products.map(
-      ({ variants, bulkPricingTiers, images, ...product }) => {
-        const thumbnails = product.productImageRoles.map((role) => ({
-          ...role,
-          image: role.image
-            ? this.attachImageUrl(role.image, MediaDerivativeType.THUMB)
-            : null,
-        }));
-        // TTW-336: the THUMBNAIL role wins; else the first product image, same shape.
-        const fallback = images[0]
-          ? [
-              {
-                image: this.attachImageUrl(
-                  images[0],
-                  MediaDerivativeType.THUMB,
-                ),
-              },
-            ]
-          : [];
-        return {
-          ...product,
-          ...summarizeProductCard({ variants, bulkPricingTiers }),
-          productImageRoles: thumbnails.length > 0 ? thumbnails : fallback,
-        };
-      },
-    );
   }
 
   /**
@@ -596,47 +595,86 @@ export class ProductsService {
     };
   }
 
-  /** List all products for admin — no status filter, returns basic catalogue info. */
-  async adminFindAll() {
-    const products = await this.prisma.product.findMany({
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        status: true,
-        description: true,
-        isBestSeller: true,
-        expressProduction: true,
-        updatedAt: true,
-        category: { select: { id: true, name: true, slug: true } },
-        prices: { select: { currency: true, amount: true } },
-        productImageRoles: {
-          where: { role: 'THUMBNAIL' },
-          take: 1,
+  /** One page of products for admin, any status, with basic catalogue info. */
+  async adminFindAll(query: {
+    page?: number;
+    limit?: number;
+    status?: ProductStatus;
+    categoryId?: string;
+    q?: string;
+  }) {
+    const text = query.q?.trim();
+    const where: Prisma.ProductWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+      ...(text
+        ? {
+            OR: [
+              { name: { contains: text, mode: 'insensitive' } },
+              { slug: { contains: text, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const page = await paginate(query, {
+      count: () => this.prisma.product.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.product.findMany({
+          where,
+          skip,
+          take,
+          // `id` last: rows sharing one updatedAt never repeat or skip between pages.
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
           select: {
-            image: {
+            id: true,
+            name: true,
+            slug: true,
+            status: true,
+            description: true,
+            isBestSeller: true,
+            expressProduction: true,
+            updatedAt: true,
+            category: { select: { id: true, name: true, slug: true } },
+            prices: { select: { currency: true, amount: true } },
+            productImageRoles: {
+              where: { role: 'THUMBNAIL' },
+              take: 1,
               select: {
-                mediaAsset: {
+                image: {
                   select: {
-                    derivatives: { select: { type: true, url: true } },
+                    mediaAsset: {
+                      select: {
+                        derivatives: { select: { type: true, url: true } },
+                      },
+                    },
                   },
                 },
               },
             },
+            _count: { select: { views: true, variants: true } },
           },
-        },
-        _count: { select: { views: true, variants: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
+        }),
     });
-    return products.map((p) => {
-      const thumb =
-        p.productImageRoles[0]?.image?.mediaAsset?.derivatives?.find(
-          (d) => d.type === MediaDerivativeType.THUMB,
-        )?.url ??
-        p.productImageRoles[0]?.image?.mediaAsset?.derivatives?.[0]?.url ??
-        null;
-      return { ...p, thumbnailUrl: thumb };
+    return {
+      ...page,
+      items: page.items.map((p) => {
+        const thumb =
+          p.productImageRoles[0]?.image?.mediaAsset?.derivatives?.find(
+            (d) => d.type === MediaDerivativeType.THUMB,
+          )?.url ??
+          p.productImageRoles[0]?.image?.mediaAsset?.derivatives?.[0]?.url ??
+          null;
+        return { ...p, thumbnailUrl: thumb };
+      }),
+    };
+  }
+
+  /** Id, name, slug and status of every product, for dropdowns (not paged, capped, no relations). */
+  async adminOptions() {
+    return this.prisma.product.findMany({
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: ADMIN_OPTIONS_LIMIT,
+      select: { id: true, name: true, slug: true, status: true },
     });
   }
 

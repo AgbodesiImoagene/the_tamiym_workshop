@@ -7,13 +7,14 @@ import { orderAccess } from '@/lib/order-access';
 import { platformAccess } from '@/lib/platform-access';
 import {
   downloadAdminAnalyticsCsv,
-  getAdminCampaigns,
+  getAdminCampaignQueueCounts,
+  getAdminCampaignsPage,
   getAdminMoneyMetrics,
-  getAdminOrders,
+  getAdminOrdersPage,
   getAdminOverview,
   getAdminPayoutOverview,
 } from '@/lib/dashboard';
-import { CampaignStatus, OrderStatus, PaymentStatus, PayoutStatus } from '@tamiym/types';
+import { PayoutStatus } from '@tamiym/types';
 import {
   Button,
   Card,
@@ -93,30 +94,23 @@ export default function AdminDashboardPage() {
   });
   const ordersQuery = useQuery({
     queryKey: ['admin-orders', 'overview'],
-    queryFn: getAdminOrders,
+    queryFn: () => getAdminOrdersPage({ intervention: true, limit: 5 }),
     enabled: orders.canView,
   });
+  // TTW-355: the five campaigns shown, and the two counts, come from the server.
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns', 'overview'],
-    queryFn: getAdminCampaigns,
+    queryFn: () => getAdminCampaignsPage({ attention: true, limit: 5 }),
+  });
+  const campaignCountsQuery = useQuery({
+    queryKey: ['admin-campaigns', 'queue-counts'],
+    queryFn: getAdminCampaignQueueCounts,
   });
 
-  const ordersNeedingIntervention =
-    ordersQuery.data?.filter(
-      (order) =>
-        order.paymentStatus !== PaymentStatus.SUCCEEDED ||
-        order.status === OrderStatus.PENDING_PAYMENT ||
-        order.status === OrderStatus.CANCELLED
-    ) ?? [];
-  const campaignsForReview =
-    campaignsQuery.data?.filter((campaign) => campaign.status === 'REVIEW') ?? [];
-  const campaignsNeedingAttention =
-    campaignsQuery.data?.filter(
-      (campaign) =>
-        campaign.status === 'REVIEW' ||
-        campaign.status === CampaignStatus.PAUSED ||
-        campaign.status === CampaignStatus.DISABLED
-    ) ?? [];
+  const ordersNeedingIntervention = ordersQuery.data?.items ?? [];
+  const ordersNeedingInterventionCount = ordersQuery.data?.total ?? 0;
+  const campaignsForReviewCount = campaignCountsQuery.data?.review ?? 0;
+  const campaignsNeedingAttention = campaignsQuery.data?.items ?? [];
 
   return (
     <AdminShell
@@ -243,14 +237,14 @@ export default function AdminDashboardPage() {
               title="Orders needing intervention"
               description="Jump into unpaid, cancelled, or otherwise blocked orders."
               href="/admin/orders?payment=attention"
-              count={ordersNeedingIntervention.length}
+              count={ordersNeedingInterventionCount}
             />
           ) : null}
           <ActionQueueCard
             title="Campaign review queue"
             description="Open campaigns that are waiting for activation or rejection."
             href="/admin/campaigns?status=REVIEW"
-            count={campaignsForReview.length}
+            count={campaignsForReviewCount}
           />
           {canViewAnalytics ? (
             <>
@@ -371,7 +365,7 @@ export default function AdminDashboardPage() {
                   <p className="text-sm text-red-700">We could not load orders right now.</p>
                 ) : ordersNeedingIntervention.length ? (
                   <div className="space-y-3">
-                    {ordersNeedingIntervention.slice(0, 5).map((order) => (
+                    {ordersNeedingIntervention.map((order) => (
                       <Link
                         key={order.id}
                         href={`/admin/orders/${order.id}`}
@@ -420,7 +414,7 @@ export default function AdminDashboardPage() {
                 <p className="text-sm text-red-700">We could not load campaigns right now.</p>
               ) : campaignsNeedingAttention.length ? (
                 <div className="space-y-3">
-                  {campaignsNeedingAttention.slice(0, 5).map((campaign) => (
+                  {campaignsNeedingAttention.map((campaign) => (
                     <Link
                       key={campaign.id}
                       href={`/admin/campaigns/${campaign.id}`}

@@ -74,6 +74,7 @@ describe('DesignsService', () => {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -344,10 +345,12 @@ describe('DesignsService', () => {
   describe('findAll', () => {
     it('returns designs for a user without moderationNotes', async () => {
       (prisma.design.findMany as jest.Mock).mockResolvedValue([mockDesign]);
-      const result = await service.findAll('user-1');
-      expect(result).toHaveLength(1);
-      expect(result[0]).not.toHaveProperty('moderationNotes');
-      expect(result[0].moderationStatus).toBe(ModerationStatus.APPROVED);
+      (prisma.design.count as jest.Mock).mockResolvedValue(1);
+      const { items, total } = await service.findAll('user-1');
+      expect(total).toBe(1);
+      expect(items).toHaveLength(1);
+      expect(items[0]).not.toHaveProperty('moderationNotes');
+      expect(items[0].moderationStatus).toBe(ModerationStatus.APPROVED);
     });
   });
 

@@ -14,7 +14,6 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { DesignsService } from '../designs/designs.service';
 import { ModerationActionDto } from '../designs/dto/moderation-action.dto';
@@ -25,7 +24,10 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
-import { ModerationStatus } from '../generated/prisma/enums';
+
+import { ListModerationQueryDto } from './dto/admin-moderation-list.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
+import { AdminDesignListItemDto } from './dto/admin-design-list-item.dto';
 
 @ApiTags('Admin')
 @Controller('admin/designs')
@@ -40,20 +42,17 @@ export class AdminDesignsController {
   constructor(private readonly designsService: DesignsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List designs by moderation status (admin)' })
+  @ApiOperation({
+    summary: 'List designs by moderation status, one page at a time (admin)',
+  })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: ModerationStatus,
-    description: 'Filter by moderation status',
-  })
-  @ApiResponse({ status: 200, description: 'List of designs' })
+  @ApiPaginatedResponse(AdminDesignListItemDto, 'One page of designs')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async findAll(@Query('status') status?: ModerationStatus) {
-    return this.designsService.findAllByModerationStatus(status);
+  async findAll(@Query() query: ListModerationQueryDto) {
+    return this.designsService.findAllByModerationStatus(query);
   }
 
   @Get(':id')

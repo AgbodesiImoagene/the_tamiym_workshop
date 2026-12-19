@@ -102,3 +102,6 @@ export { AuthPageShell } from './components/auth-page-shell';
 export { GoogleOAuthButton } from './components/google-oauth-button';
 export { SectionHeading } from './components/section-heading';
 export { StatCard } from './components/stat-card';
+export { Pagination, type PaginationProps } from './components/pagination';
+export { useClampPage, useLocalPage } from './lib/use-page';
+export { buildPageQuery, clampPage, parsePageParam, type Page } from './lib/pagination';

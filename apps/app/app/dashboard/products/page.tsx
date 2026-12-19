@@ -2,11 +2,19 @@
 
 import { ProductCard } from '@/components/product-card';
 import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
-import { getDashboardCategories, getDashboardProducts } from '@/lib/products';
+import { getDashboardCategories, getDashboardProductsPage } from '@/lib/products';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Button, Tabs, TabsList, TabsTrigger } from '@tamiym/ui';
+import {
+  Button,
+  Pagination,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  useClampPage,
+  useLocalPage,
+} from '@tamiym/ui';
 import { useCurrentUser } from '@/lib/current-user';
 
 // Not a valid slug, so it can never collide with a real category.
@@ -23,7 +31,7 @@ const previewCards = [
 export default function DashboardProductsPage() {
   const { user } = useCurrentUser();
   const [activeCategory, setActiveCategory] = useState<string>(ALL_CATEGORIES);
-  const [page, setPage] = useState(0);
+  const { page, setPage, resetPage } = useLocalPage();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
 
@@ -33,10 +41,10 @@ export default function DashboardProductsPage() {
       const next = searchInput.trim();
       if (next === search) return;
       setSearch(next);
-      setPage(0);
+      resetPage();
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [searchInput, search]);
+  }, [searchInput, search, resetPage]);
 
   const categoriesQuery = useQuery({
     queryKey: ['dashboard-categories'],
@@ -46,27 +54,25 @@ export default function DashboardProductsPage() {
 
   const categorySlug = activeCategory === ALL_CATEGORIES ? undefined : activeCategory;
 
-  // The API returns no total: ask for one extra product to know whether a next page exists.
   const productsQuery = useQuery({
     queryKey: ['dashboard-products', categorySlug ?? ALL_CATEGORIES, search, page],
     queryFn: () =>
-      getDashboardProducts({
+      getDashboardProductsPage({
         categorySlug,
         nameContains: search || undefined,
-        limit: PAGE_SIZE + 1,
-        offset: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
+        page,
       }),
     enabled: !!user,
     placeholderData: keepPreviousData,
   });
+  useClampPage(page, setPage, productsQuery.data?.totalPages, productsQuery.isPlaceholderData);
 
-  const fetchedProducts = productsQuery.data ?? [];
-  const filteredProducts = fetchedProducts.slice(0, PAGE_SIZE);
-  const hasNextPage = fetchedProducts.length > PAGE_SIZE;
+  const filteredProducts = productsQuery.data?.items ?? [];
 
   const selectCategory = (value: string) => {
     setActiveCategory(value);
-    setPage(0);
+    resetPage();
   };
 
   return (
@@ -137,31 +143,22 @@ export default function DashboardProductsPage() {
                 />
               ))}
             </div>
-            {page > 0 || hasNextPage ? (
-              <nav aria-label="Pagination" className="flex items-center justify-center gap-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={page === 0}
-                  onClick={() => setPage((current) => current - 1)}
-                >
-                  Previous page
-                </Button>
-                <span className="text-sm text-muted-foreground">Page {page + 1}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!hasNextPage}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  Next page
-                </Button>
-              </nav>
+            {productsQuery.data ? (
+              <Pagination
+                label="Products"
+                page={productsQuery.data.page}
+                totalPages={productsQuery.data.totalPages}
+                total={productsQuery.data.total}
+                limit={productsQuery.data.limit}
+                noun="product"
+                busy={productsQuery.isFetching}
+                onPageChange={setPage}
+              />
             ) : null}
           </div>
-        ) : search || activeCategory !== ALL_CATEGORIES || page > 0 ? (
+        ) : search || activeCategory !== ALL_CATEGORIES || page > 1 ? (
           <div className="rounded-[24px] border border-dashed border-black/20 bg-[#f8fbff] px-5 py-4 text-sm text-black/70">
-            {page > 0
+            {page > 1
               ? 'There are no more products on this page.'
               : search
                 ? `No products match "${search}".`
@@ -174,14 +171,14 @@ export default function DashboardProductsPage() {
                 onClick={() => {
                   setSearchInput('');
                   setSearch('');
-                  setPage(0);
+                  resetPage();
                 }}
               >
                 Clear search
               </Button>
             ) : null}
-            {page > 0 ? (
-              <Button type="button" variant="outline" className="ml-3" onClick={() => setPage(0)}>
+            {page > 1 ? (
+              <Button type="button" variant="outline" className="ml-3" onClick={resetPage}>
                 Back to first page
               </Button>
             ) : null}

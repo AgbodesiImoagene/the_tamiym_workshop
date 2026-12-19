@@ -13,7 +13,7 @@ import {
   updateAdminBulkPricing,
   type AdminBulkPricingTier,
 } from '@/lib/pricing';
-import { getAdminProductList } from '@/lib/products';
+import { getAdminProductOptions } from '@/lib/products';
 import {
   Badge,
   Button,
@@ -30,9 +30,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Pagination,
 } from '@tamiym/ui';
 import { CurrencyCode } from '@tamiym/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useClampPage, useLocalPage } from '@/lib/use-page';
 import { useEffect, useMemo, useState } from 'react';
 
 type TierFormState = {
@@ -120,13 +122,19 @@ export default function AdminBulkPricingPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { page, setPage, resetPage } = useLocalPage();
   const tiersQuery = useQuery({
-    queryKey: ['admin-bulk-pricing', filterProductId],
-    queryFn: () => getAdminBulkPricing(filterProductId || undefined),
+    queryKey: ['admin-bulk-pricing', filterProductId, page],
+    queryFn: () => getAdminBulkPricing({ page, productId: filterProductId || undefined }),
+    placeholderData: keepPreviousData,
   });
+  useClampPage(page, setPage, tiersQuery.data?.totalPages, tiersQuery.isPlaceholderData);
+  const tiers = tiersQuery.data?.items ?? [];
+  // The tier being edited is remembered: its row may be on another page.
+  const [pickedTier, setPickedTier] = useState<AdminBulkPricingTier | null>(null);
   const productsQuery = useQuery({
     queryKey: ['admin-products-list'],
-    queryFn: getAdminProductList,
+    queryFn: getAdminProductOptions,
   });
   const variantsQuery = useQuery({
     queryKey: ['admin-product-variants', form.productId],
@@ -135,8 +143,11 @@ export default function AdminBulkPricingPage() {
   });
 
   const selectedTier = useMemo(
-    () => tiersQuery.data?.find((tier) => tier.id === selectedTierId) ?? null,
-    [tiersQuery.data, selectedTierId]
+    () =>
+      tiers.find((tier) => tier.id === selectedTierId) ??
+      (pickedTier?.id === selectedTierId ? pickedTier : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tiersQuery.data, selectedTierId, pickedTier]
   );
 
   useEffect(() => {
@@ -228,7 +239,10 @@ export default function AdminBulkPricingPage() {
                 <Label htmlFor="filterProduct">Filter by product</Label>
                 <Select
                   value={filterProductId || ALL_PRODUCTS}
-                  onValueChange={(value) => setFilterProductId(value === ALL_PRODUCTS ? '' : value)}
+                  onValueChange={(value) => {
+                    setFilterProductId(value === ALL_PRODUCTS ? '' : value);
+                    resetPage();
+                  }}
                 >
                   <SelectTrigger id="filterProduct" className="h-11 w-full rounded-xl">
                     <SelectValue placeholder="All products" />
@@ -248,20 +262,37 @@ export default function AdminBulkPricingPage() {
                 <p className="text-sm text-muted-foreground">Loading bulk pricing tiers...</p>
               ) : tiersQuery.isError ? (
                 <p className="text-sm text-red-700">We could not load bulk pricing right now.</p>
-              ) : tiersQuery.data && tiersQuery.data.length > 0 ? (
-                tiersQuery.data.map((tier) => (
-                  <TierRow
-                    key={tier.id}
-                    tier={tier}
-                    selected={tier.id === selectedTierId}
-                    canEdit={access.canManagePricing}
-                    onSelect={(item) => {
-                      setSelectedTierId(item.id);
-                      setMessage(null);
-                      setError(null);
-                    }}
-                  />
-                ))
+              ) : tiers.length > 0 ? (
+                <>
+                  {tiers.map((tier) => (
+                    <TierRow
+                      key={tier.id}
+                      tier={tier}
+                      selected={tier.id === selectedTierId}
+                      canEdit={access.canManagePricing}
+                      onSelect={(item) => {
+                        setSelectedTierId(item.id);
+                        setPickedTier(item);
+                        setMessage(null);
+                        setError(null);
+                      }}
+                    />
+                  ))}
+                  {tiersQuery.data ? (
+                    <div className="overflow-hidden rounded-2xl border border-border">
+                      <Pagination
+                        label="Bulk pricing tiers"
+                        page={tiersQuery.data.page}
+                        totalPages={tiersQuery.data.totalPages}
+                        total={tiersQuery.data.total}
+                        limit={tiersQuery.data.limit}
+                        noun="tier"
+                        busy={tiersQuery.isFetching}
+                        onPageChange={setPage}
+                      />
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 <EmptyState
                   title="No tiers yet"

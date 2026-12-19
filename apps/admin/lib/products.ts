@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient, csrfHeaders } from './api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1';
@@ -227,12 +228,41 @@ export interface AdminProductVariant {
 
 // ─── API Helpers ──────────────────────────────────────────────────────────────
 
-export async function getAdminProductList() {
-  return apiClient.get<AdminProductSummary[]>('/admin/products');
+export const ADMIN_PRODUCTS_PAGE_SIZE = 10;
+export const ADMIN_CATEGORIES_PAGE_SIZE = 10;
+
+/** TTW-357: one page of products. Search, status and category run on the server. */
+export async function getAdminProductsPage(params: {
+  page?: number;
+  status?: string;
+  categoryId?: string;
+  q?: string;
+}) {
+  const query = buildPageQuery({ limit: ADMIN_PRODUCTS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminProductSummary>>(`/admin/products?${query}`);
 }
 
-export async function getAdminCategoryList() {
-  return apiClient.get<AdminCategory[]>('/admin/categories');
+export interface AdminProductOption {
+  id: string;
+  name: string;
+  slug: string;
+  status: ProductStatus;
+}
+
+/** Every product (capped by the API at 500), id and name only, for dropdowns. */
+export async function getAdminProductOptions() {
+  return apiClient.get<AdminProductOption[]>('/admin/products/options');
+}
+
+/** TTW-357: one page of categories. */
+export async function getAdminCategoriesPage(params: { page?: number; q?: string }) {
+  const query = buildPageQuery({ limit: ADMIN_CATEGORIES_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminCategory>>(`/admin/categories?${query}`);
+}
+
+/** Every category (capped by the API at 500), for dropdowns. */
+export async function getAdminCategoryOptions() {
+  return apiClient.get<AdminCategory[]>('/admin/categories/options');
 }
 
 export async function createAdminCategory(dto: {

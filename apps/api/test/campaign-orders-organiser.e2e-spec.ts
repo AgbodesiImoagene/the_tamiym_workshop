@@ -221,10 +221,10 @@ describe('Organiser campaign orders (TTW-139)', () => {
       return auth ? r.set('Authorization', auth) : r;
     };
 
-    const first = await get(campaign.id, a.auth, '?page=1&pageSize=20').expect(
+    const first = await get(campaign.id, a.auth, '?page=1&limit=20').expect(
       200,
     );
-    const second = await get(campaign.id, a.auth, '?page=2&pageSize=20').expect(
+    const second = await get(campaign.id, a.auth, '?page=2&limit=20').expect(
       200,
     );
     const body1 = first.body as {
@@ -242,6 +242,7 @@ describe('Organiser campaign orders (TTW-139)', () => {
     expect(body2.items).toHaveLength(5);
     expect(body1.total).toBe(25);
     expect(body2.page).toBe(2);
+    expect(first.body.totalPages).toBe(2);
     const ids = [...body1.items, ...body2.items].map((o) => o.id);
     expect(new Set(ids).size).toBe(25);
 
@@ -264,7 +265,7 @@ describe('Organiser campaign orders (TTW-139)', () => {
     await get(campaign.id, b.auth).expect(403);
     await get(campaign.id, buyer.auth).expect(403);
     await get(campaign.id, null).expect(401);
-    await get(campaign.id, a.auth, '?pageSize=500').expect(400);
+    await get(campaign.id, a.auth, '?limit=500').expect(400);
     await get(campaign.id, a.auth, '?page=0').expect(400);
     await get('does-not-exist', a.auth).expect(404);
 

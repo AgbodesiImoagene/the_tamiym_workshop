@@ -5,10 +5,10 @@ import {
   IsNumber,
   IsEnum,
   Min,
-  Max,
   MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { PageQueryDto } from '../../common/pagination';
 import { IsOptionalQueryBoolean } from '../../common/boolean-fields.decorator';
 
 /** Sort order for product list. Price-based sort may be added later (e.g. raw query). */
@@ -19,10 +19,8 @@ export enum ProductSort {
   NAME_DESC = 'name_desc',
 }
 
-const DEFAULT_LIMIT = 20;
-const MAX_LIMIT = 100;
-
-export class ProductsQueryDto {
+/** `limit` (1–50, default 10) and `page` come from the shared page contract (TTW-356). */
+export class ProductsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     example: 'cat-1',
     description: 'Filter by category ID',
@@ -101,32 +99,4 @@ export class ProductsQueryDto {
   })
   @IsOptionalQueryBoolean()
   onSale?: boolean;
-
-  @ApiPropertyOptional({
-    example: 20,
-    default: DEFAULT_LIMIT,
-    minimum: 1,
-    maximum: MAX_LIMIT,
-    description: 'Number of products to return',
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(MAX_LIMIT)
-  @Type(() => Number)
-  limit?: number;
-
-  @ApiPropertyOptional({
-    example: 0,
-    default: 0,
-    minimum: 0,
-    description: 'Number of products to skip (for pagination)',
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Type(() => Number)
-  offset?: number;
 }
-
-export { DEFAULT_LIMIT, MAX_LIMIT };

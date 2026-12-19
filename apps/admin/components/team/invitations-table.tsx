@@ -4,7 +4,6 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { formatAdminDate } from '@/components/admin-shell';
 import { InvitationDetailsDrawer } from '@/components/team/invitation-details-drawer';
 import { TableSkeletonRows, TeamToolbar } from '@/components/team/team-toolbar';
-import { TeamPager } from '@/components/team/team-pager';
 import {
   createAdminInvitation,
   getAdminInvitationsPage,
@@ -13,7 +12,16 @@ import {
 } from '@/lib/dashboard';
 import { isWithinReach, useAdminRoles, useMyAdminPermissions } from '@/lib/admin-permissions';
 import { TEAM_PAGE_SIZE, type TeamView } from '@/lib/team-view';
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@tamiym/ui';
+import {
+  Button,
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -262,12 +270,12 @@ export function InvitationsTable({
               </TableBody>
             </Table>
             {data && data.total > 0 ? (
-              <TeamPager
+              <Pagination
                 label="Invitations"
                 page={view.page}
                 totalPages={data.totalPages}
                 total={data.total}
-                pageSize={TEAM_PAGE_SIZE}
+                limit={TEAM_PAGE_SIZE}
                 noun="invitation"
                 busy={invitationsQuery.isFetching}
                 onPageChange={(page) => {

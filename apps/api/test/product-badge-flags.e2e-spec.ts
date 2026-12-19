@@ -234,7 +234,7 @@ describe('Product badge flags (e2e)', () => {
         .set('Authorization', adminAuth)
         .expect(200);
       expect(
-        list.body.find((row: { id: string }) => row.id === product.id),
+        list.body.items.find((row: { id: string }) => row.id === product.id),
       ).toMatchObject(expected);
 
       const detail = await request(server())
@@ -280,11 +280,11 @@ describe('Product badge flags (e2e)', () => {
 
       const list = await request(server())
         .get('/v1/products')
-        .query({ categoryId, limit: 100 })
+        .query({ categoryId, limit: 50 })
         .expect(200);
-      expect(list.body.map((row: { id: string }) => row.id)).not.toContain(
-        draft.id,
-      );
+      expect(
+        list.body.items.map((row: { id: string }) => row.id),
+      ).not.toContain(draft.id);
       await request(server()).get(`/v1/products/${draft.id}`).expect(404);
     });
   });
@@ -296,11 +296,11 @@ describe('Product badge flags (e2e)', () => {
 
       const list = await request(server())
         .get('/v1/products')
-        .query({ categoryId, limit: 100 })
+        .query({ categoryId, limit: 50 })
         .set('Authorization', customerAuth)
         .expect(200);
       const row = (id: string) =>
-        list.body.find((item: { id: string }) => item.id === id);
+        list.body.items.find((item: { id: string }) => item.id === id);
       expect(row(flagged.id)).toMatchObject({
         isBestSeller: false,
         expressProduction: true,

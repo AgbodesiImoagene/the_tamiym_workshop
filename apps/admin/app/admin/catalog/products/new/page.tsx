@@ -2,7 +2,7 @@
 
 import { AdminShell } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
-import { createAdminProduct, getAdminCategoryList } from '@/lib/products';
+import { createAdminProduct, getAdminCategoryOptions } from '@/lib/products';
 import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
   Button,
@@ -31,7 +31,7 @@ export default function AdminNewProductPage() {
   const access = useCatalogAccess();
   const categoriesQuery = useQuery({
     queryKey: ['admin-categories'],
-    queryFn: getAdminCategoryList,
+    queryFn: getAdminCategoryOptions,
   });
 
   const defaultCategoryId = useMemo(

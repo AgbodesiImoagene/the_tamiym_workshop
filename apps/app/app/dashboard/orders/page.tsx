@@ -2,8 +2,9 @@
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { OrderCardPhoto } from '@/components/order-card-photo';
-import { getCustomerOrders } from '@/lib/dashboard';
-import { useQuery } from '@tanstack/react-query';
+import { getCustomerOrdersPage } from '@/lib/dashboard';
+import { Pagination, useClampPage, useLocalPage } from '@tamiym/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 
 import { useCurrentUser } from '@/lib/current-user';
@@ -11,13 +12,16 @@ import { useCurrentUser } from '@/lib/current-user';
 export default function DashboardOrdersPage() {
   const { user } = useCurrentUser();
 
+  const { page, setPage } = useLocalPage();
   const ordersQuery = useQuery({
-    queryKey: ['customer-orders-history'],
-    queryFn: getCustomerOrders,
+    queryKey: ['customer-orders-history', page],
+    queryFn: () => getCustomerOrdersPage({ page }),
+    placeholderData: keepPreviousData,
     enabled: !!user,
   });
+  useClampPage(page, setPage, ordersQuery.data?.totalPages, ordersQuery.isPlaceholderData);
 
-  const orders = ordersQuery.data ?? [];
+  const orders = ordersQuery.data?.items ?? [];
 
   return (
     <>
@@ -105,6 +109,20 @@ export default function DashboardOrdersPage() {
                 </article>
               );
             })}
+            <div className="md:col-span-2 xl:col-span-3">
+              {ordersQuery.data ? (
+                <Pagination
+                  label="Orders"
+                  page={ordersQuery.data.page}
+                  totalPages={ordersQuery.data.totalPages}
+                  total={ordersQuery.data.total}
+                  limit={ordersQuery.data.limit}
+                  noun="order"
+                  busy={ordersQuery.isFetching}
+                  onPageChange={setPage}
+                />
+              ) : null}
+            </div>
           </div>
         )}
       </div>

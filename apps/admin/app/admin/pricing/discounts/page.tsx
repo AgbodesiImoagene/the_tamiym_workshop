@@ -5,7 +5,7 @@
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { useCatalogAccess } from '@/lib/use-catalog-access';
-import { getAdminCampaigns } from '@/lib/dashboard';
+import { getAdminCampaignOptions } from '@/lib/dashboard';
 import {
   createAdminDiscount,
   getAdminDiscount,
@@ -14,7 +14,7 @@ import {
   updateAdminDiscount,
   type AdminDiscount,
 } from '@/lib/pricing';
-import { getAdminProductList } from '@/lib/products';
+import { getAdminProductOptions } from '@/lib/products';
 import {
   Badge,
   Button,
@@ -31,6 +31,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Pagination,
+  useClampPage,
 } from '@tamiym/ui';
 import { buildDiscountFormPayload } from '@/lib/discount-form-payload';
 import { CurrencyCode, DiscountScope, DiscountStatus, DiscountType } from '@tamiym/types';
@@ -184,11 +186,7 @@ export default function AdminPricingDiscountsPage() {
     queryFn: () => getAdminDiscountsPage(page),
     placeholderData: keepPreviousData,
   });
-  const totalPages = discountsQuery.data?.totalPages ?? 1;
-  // A page that no longer exists (discounts removed elsewhere): fall back to the last one.
-  if (discountsQuery.data && page > discountsQuery.data.totalPages) {
-    setPage(discountsQuery.data.totalPages);
-  }
+  useClampPage(page, setPage, discountsQuery.data?.totalPages, discountsQuery.isPlaceholderData);
   // TTW-346: the edited discount is fetched by id, so it survives page changes and is refreshed
   // when `admin-discounts` is invalidated after a save.
   const selectedDiscountQuery = useQuery({
@@ -201,12 +199,12 @@ export default function AdminPricingDiscountsPage() {
   });
   const selectedDiscount = selectedDiscountId ? (selectedDiscountQuery.data ?? null) : null;
   const campaignsQuery = useQuery({
-    queryKey: ['admin-campaigns'],
-    queryFn: getAdminCampaigns,
+    queryKey: ['admin-campaigns', 'options'],
+    queryFn: () => getAdminCampaignOptions(),
   });
   const productsQuery = useQuery({
     queryKey: ['admin-products-list'],
-    queryFn: getAdminProductList,
+    queryFn: getAdminProductOptions,
   });
   const variantsQuery = useQuery({
     queryKey: ['admin-product-variants', form.productId],
@@ -320,28 +318,18 @@ export default function AdminPricingDiscountsPage() {
                     }}
                   />
                 ))}
-                <nav
-                  aria-label="Discount list pagination"
-                  className="flex items-center justify-between gap-3 pt-2"
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => setPage((current) => Math.max(current - 1, 1))}
-                    disabled={page <= 1 || discountsQuery.isFetching}
-                  >
-                    Previous
-                  </Button>
-                  <p className="text-xs text-muted-foreground" aria-live="polite">
-                    Page {page} of {totalPages} · {discountsQuery.data.total} discount(s)
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => setPage((current) => Math.min(current + 1, totalPages))}
-                    disabled={page >= totalPages || discountsQuery.isFetching}
-                  >
-                    Next
-                  </Button>
-                </nav>
+                <div className="overflow-hidden rounded-2xl border border-black/8">
+                  <Pagination
+                    label="Discount list"
+                    page={discountsQuery.data.page}
+                    totalPages={discountsQuery.data.totalPages}
+                    total={discountsQuery.data.total}
+                    limit={discountsQuery.data.limit}
+                    noun="discount"
+                    busy={discountsQuery.isFetching}
+                    onPageChange={setPage}
+                  />
+                </div>
               </>
             ) : (
               <EmptyState

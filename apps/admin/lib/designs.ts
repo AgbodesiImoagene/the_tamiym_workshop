@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -61,9 +62,12 @@ export const MODERATION_STATUS_BADGE: Record<
 
 // ─── API Helpers ──────────────────────────────────────────────────────────────
 
-export async function getAdminDesigns(status?: ModerationStatus) {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiClient.get<AdminDesign[]>(`/admin/designs${qs}`);
+export const ADMIN_DESIGNS_PAGE_SIZE = 10;
+
+/** TTW-355: one page of designs, filtered by moderation status on the server. */
+export async function getAdminDesigns(params: { page?: number; status?: ModerationStatus }) {
+  const query = buildPageQuery({ limit: ADMIN_DESIGNS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminDesign>>(`/admin/designs?${query}`);
 }
 
 export async function getAdminDesign(id: string) {

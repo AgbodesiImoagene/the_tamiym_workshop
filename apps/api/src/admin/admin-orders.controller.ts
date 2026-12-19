@@ -17,13 +17,15 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
-  ApiQuery,
   ApiBody,
 } from '@nestjs/swagger';
 import { OrdersService } from '../orders/orders.service';
 import { RefundsService } from '../orders/refunds.service';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { CreateRefundDto } from './dto/create-refund.dto';
+import { ListAdminOrdersQueryDto } from './dto/list-admin-orders-query.dto';
+import { AdminOrderListItemDto } from './dto/admin-order-list-item.dto';
+import { ApiPaginatedResponse } from '../common/pagination';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -47,16 +49,15 @@ export class AdminOrdersController {
   @ApiOperation({ summary: 'List all orders (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    description: 'Filter by order status',
-  })
-  @ApiResponse({ status: 200, description: 'List of orders' })
+  @ApiPaginatedResponse(
+    AdminOrderListItemDto,
+    'One page of orders, newest first',
+  )
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async findAll(@Query('status') status?: string) {
-    return this.ordersService.findAllForAdmin(status);
+  async findAll(@Query() query: ListAdminOrdersQueryDto) {
+    return this.ordersService.findAllForAdmin(query);
   }
 
   @Get(':id')

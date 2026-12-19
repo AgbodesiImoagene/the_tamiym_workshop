@@ -17,7 +17,6 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiParam,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
@@ -28,6 +27,9 @@ import { BulkPricingService } from '../bulk-pricing/bulk-pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBulkPricingDto } from './dto/create-bulk-pricing.dto';
 import { UpdateBulkPricingDto } from './dto/update-bulk-pricing.dto';
+import { ListAdminBulkPricingQueryDto } from './dto/list-admin-catalog-query.dto';
+import { AdminBulkPricingListItemDto } from './dto/admin-catalog-list-items.dto';
+import { ApiPaginatedResponse, paginate } from '../common/pagination';
 
 @ApiTags('Admin')
 @Controller('admin/bulk-pricing')
@@ -66,25 +68,35 @@ export class AdminBulkPricingController {
 
   @Get()
   @ApiOperation({
-    summary: 'List bulk pricing tiers (optional filter by productId)',
+    summary:
+      'List bulk pricing tiers, one page at a time (filter by productId)',
   })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({ name: 'productId', required: false })
-  @ApiResponse({ status: 200, description: 'List of tiers' })
-  async findAll(@Query('productId') productId?: string) {
-    return this.prisma.bulkPricing.findMany({
-      where: productId ? { productId } : undefined,
-      orderBy: [
-        { productId: 'asc' },
-        { variantId: 'asc' },
-        { currency: 'asc' },
-        { minQuantity: 'asc' },
-      ],
-      include: {
-        product: { select: { id: true, name: true, slug: true } },
-        variant: { select: { id: true, name: true, sku: true } },
-      },
+  @ApiPaginatedResponse(AdminBulkPricingListItemDto, 'One page of tiers')
+  @ApiResponse({ status: 400, description: 'Invalid page, limit or filter' })
+  async findAll(@Query() query: ListAdminBulkPricingQueryDto) {
+    const where = query.productId ? { productId: query.productId } : {};
+    return paginate(query, {
+      count: () => this.prisma.bulkPricing.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.bulkPricing.findMany({
+          where,
+          // `id` last: tiers that tie on every other column never repeat or skip between pages.
+          orderBy: [
+            { productId: 'asc' },
+            { variantId: 'asc' },
+            { currency: 'asc' },
+            { minQuantity: 'asc' },
+            { id: 'asc' },
+          ],
+          skip,
+          take,
+          include: {
+            product: { select: { id: true, name: true, slug: true } },
+            variant: { select: { id: true, name: true, sku: true } },
+          },
+        }),
     });
   }
 

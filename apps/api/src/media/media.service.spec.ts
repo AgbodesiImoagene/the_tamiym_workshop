@@ -28,6 +28,7 @@ describe('MediaService', () => {
         update: jest.fn(),
         findUnique: jest.fn(),
         findUniqueOrThrow: jest.fn(),
+        count: jest.fn().mockResolvedValue(1),
       },
       mediaDerivative: {
         create: jest.fn(),
@@ -75,7 +76,9 @@ describe('MediaService', () => {
         .fn()
         .mockResolvedValue([privateAsset]);
 
-      const [asset] = await service.adminFindAll();
+      const {
+        items: [asset],
+      } = await service.adminFindAll({});
 
       expect(asset.derivatives).toEqual([
         {
@@ -122,7 +125,9 @@ describe('MediaService', () => {
         .fn()
         .mockResolvedValue([publicAsset]);
 
-      const [asset] = await service.adminFindAll();
+      const {
+        items: [asset],
+      } = await service.adminFindAll({});
 
       expect(asset.derivatives).toEqual(publicAsset.derivatives);
     });

@@ -75,6 +75,7 @@ describe('ProductsService', () => {
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked' }]),
       product: {
         findMany: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
@@ -253,7 +254,7 @@ describe('ProductsService', () => {
       };
       (prisma.product.findMany as jest.Mock).mockResolvedValue([slimProduct]);
 
-      const result = await service.findAll();
+      const { items: result } = await service.findAll();
 
       expect(prisma.product.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -302,7 +303,7 @@ describe('ProductsService', () => {
         },
       ]);
 
-      const result = await service.findAll();
+      const { items: result } = await service.findAll();
 
       expect(result[0].productImageRoles).toHaveLength(1);
       expect(result[0].productImageRoles[0].image?.url).toBe(
@@ -322,7 +323,7 @@ describe('ProductsService', () => {
         },
       ]);
 
-      const result = await service.findAll();
+      const { items: result } = await service.findAll();
 
       expect(result[0].productImageRoles).toHaveLength(1);
       expect(result[0].productImageRoles[0].image?.url).toBe(
@@ -335,7 +336,7 @@ describe('ProductsService', () => {
         { ...mockProduct, productImageRoles: [], images: [] },
       ]);
 
-      const result = await service.findAll();
+      const { items: result } = await service.findAll();
 
       expect(result[0].productImageRoles).toEqual([]);
     });
@@ -351,7 +352,7 @@ describe('ProductsService', () => {
         },
       ]);
 
-      const result = await service.findAll();
+      const { items: result } = await service.findAll();
 
       expect(result[0]).toMatchObject({
         colors: [],
@@ -478,7 +479,7 @@ describe('ProductsService', () => {
       [ProductSort.NAME_ASC, { name: 'asc' }],
       [ProductSort.NAME_DESC, { name: 'desc' }],
     ])(
-      'orders by %s then by id, so offset pages never repeat or skip a product (TTW-093)',
+      'orders by %s then by id, so pages never repeat or skip a product (TTW-093)',
       async (sort, primary) => {
         (prisma.product.findMany as jest.Mock).mockResolvedValue([]);
 
@@ -496,7 +497,7 @@ describe('ProductsService', () => {
       await service.findAll({
         sort: ProductSort.NAME_ASC,
         limit: 10,
-        offset: 20,
+        page: 3,
       });
 
       expect(prisma.product.findMany).toHaveBeenCalledWith(

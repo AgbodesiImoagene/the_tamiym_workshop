@@ -17,6 +17,20 @@ describeViewportMatrix('Admin orders workspace @comprehensive @admin @critical',
     await assertVisibleControlsEnabled(adminPage.locator('main'));
   });
 
+  test('orders list is paginated and a filter returns to page 1 (TTW-354)', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/orders?page=1');
+    const pager = adminPage.getByRole('navigation', { name: 'Orders pagination' });
+    await expect(pager).toBeVisible();
+    await expect(pager).toContainText(/of \d+ orders? · Page 1 of \d+/);
+    await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    await adminPage.locator('#payment').selectOption('attention');
+    await expect(adminPage).not.toHaveURL(/page=/);
+    await expect(adminPage).toHaveURL(/payment=attention/);
+  });
+
   test('order detail actions panel exposes status and refund controls', async ({ adminPage }) => {
     await adminPage.goto(`/admin/orders/${E2E_ORDER_PAID_ID}`);
     await expect(adminPage.getByRole('heading', { name: /Order detail/i })).toBeVisible();

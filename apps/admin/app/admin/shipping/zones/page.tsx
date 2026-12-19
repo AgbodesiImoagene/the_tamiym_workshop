@@ -20,6 +20,8 @@ import {
   Label,
   Skeleton,
   Textarea,
+  Pagination,
+  useClampPage,
 } from '@tamiym/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -77,11 +79,7 @@ export default function AdminShippingZonesPage() {
     queryFn: () => getAdminShippingZonesPage(page),
     placeholderData: keepPreviousData,
   });
-  const totalPages = zonesQuery.data?.totalPages ?? 1;
-  // A page that no longer exists (zones deleted elsewhere): fall back to the last one.
-  if (zonesQuery.data && page > zonesQuery.data.totalPages) {
-    setPage(zonesQuery.data.totalPages);
-  }
+  useClampPage(page, setPage, zonesQuery.data?.totalPages, zonesQuery.isPlaceholderData);
 
   const createZoneMutation = useMutation({
     mutationFn: () =>
@@ -144,28 +142,18 @@ export default function AdminShippingZonesPage() {
                 {zonesQuery.data.items.map((zone) => (
                   <ZoneCard key={zone.id} zone={zone} />
                 ))}
-                <nav
-                  aria-label="Zone list pagination"
-                  className="flex items-center justify-between gap-3 pt-2"
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => setPage((current) => Math.max(current - 1, 1))}
-                    disabled={page <= 1 || zonesQuery.isFetching}
-                  >
-                    Previous
-                  </Button>
-                  <p className="text-xs text-black/60" aria-live="polite">
-                    Page {page} of {totalPages} · {zonesQuery.data.total} zone(s)
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => setPage((current) => Math.min(current + 1, totalPages))}
-                    disabled={page >= totalPages || zonesQuery.isFetching}
-                  >
-                    Next
-                  </Button>
-                </nav>
+                <div className="overflow-hidden rounded-2xl border border-black/8">
+                  <Pagination
+                    label="Zone list"
+                    page={zonesQuery.data.page}
+                    totalPages={zonesQuery.data.totalPages}
+                    total={zonesQuery.data.total}
+                    limit={zonesQuery.data.limit}
+                    noun="zone"
+                    busy={zonesQuery.isFetching}
+                    onPageChange={setPage}
+                  />
+                </div>
               </>
             ) : (
               <EmptyState

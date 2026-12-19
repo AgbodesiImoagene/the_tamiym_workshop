@@ -1,3 +1,4 @@
+import { paginate } from '../common/pagination';
 import {
   BadRequestException,
   Injectable,
@@ -46,51 +47,64 @@ export class MediaService {
    * List media assets for admin review, optionally filtered by moderation status.
    * Includes context from linked design assets (uploader + design) or product images (product).
    */
-  async adminFindAll(status?: ModerationStatus) {
-    const where = status ? { moderationStatus: status } : {};
-    const assets = await this.prisma.mediaAsset.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        status: true,
-        visibility: true,
-        scanStatus: true,
-        errorMessage: true,
-        moderationStatus: true,
-        moderationNotes: true,
-        originalMime: true,
-        originalBytes: true,
-        originalWidth: true,
-        originalHeight: true,
-        createdAt: true,
-        updatedAt: true,
-        derivatives: {
-          select: { type: true, url: true },
-        },
-        designAssets: {
-          take: 1,
+  async adminFindAll(query: {
+    page?: number;
+    limit?: number;
+    status?: ModerationStatus;
+  }) {
+    const where = query.status ? { moderationStatus: query.status } : {};
+    const page = await paginate(query, {
+      count: () => this.prisma.mediaAsset.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.mediaAsset.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
           select: {
             id: true,
-            owner: {
+            status: true,
+            visibility: true,
+            scanStatus: true,
+            errorMessage: true,
+            moderationStatus: true,
+            moderationNotes: true,
+            originalMime: true,
+            originalBytes: true,
+            originalWidth: true,
+            originalHeight: true,
+            createdAt: true,
+            updatedAt: true,
+            derivatives: {
+              select: { type: true, url: true },
+            },
+            designAssets: {
+              take: 1,
               select: {
                 id: true,
-                email: true,
-                firstName: true,
-                lastName: true,
+                owner: {
+                  select: {
+                    id: true,
+                    email: true,
+                    firstName: true,
+                    lastName: true,
+                  },
+                },
+              },
+            },
+            productImages: {
+              take: 1,
+              select: {
+                product: { select: { id: true, name: true, slug: true } },
               },
             },
           },
-        },
-        productImages: {
-          take: 1,
-          select: {
-            product: { select: { id: true, name: true, slug: true } },
-          },
-        },
-      },
+        }),
     });
-    return assets.map((asset) => this.withAccessPaths(asset));
+    return {
+      ...page,
+      items: page.items.map((asset) => this.withAccessPaths(asset)),
+    };
   }
 
   /** Get a single media asset with full context for admin review. */

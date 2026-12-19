@@ -142,7 +142,10 @@ export class CampaignOrdersPageResponseDto {
   page!: number;
 
   @ApiProperty({ example: 20 })
-  pageSize!: number;
+  limit!: number;
+
+  @ApiProperty({ example: 3 })
+  totalPages!: number;
 
   @ApiProperty({ type: CampaignOrdersSummaryDto })
   summary!: CampaignOrdersSummaryDto;

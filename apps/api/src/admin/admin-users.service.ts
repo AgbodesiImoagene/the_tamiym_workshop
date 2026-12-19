@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { paginate } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AdminMfaService } from '../auth/admin-mfa.service';
@@ -98,11 +99,6 @@ export class AdminUsersService {
     page?: number;
     limit?: number;
   }) {
-    const limit = Math.min(
-      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
-      50,
-    );
-    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
     const trimmed = query.q?.trim();
     const where = {
       role: UserRole.ADMIN,
@@ -125,33 +121,28 @@ export class AdminUsersService {
           }
         : {}),
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.user.findMany({
-        where,
-        select: {
-          ...ADMIN_USER_LIST_SELECT,
-          lastLoginAt: true,
-          adminMfaCredential: { select: { enabledAt: true } },
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-    const items: AdminTeamRow[] = rows.map(
-      ({ adminMfaCredential, ...rest }) => ({
-        ...rest,
-        mfaEnabled: adminMfaCredential?.enabledAt != null,
-      }),
-    );
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.max(Math.ceil(total / limit), 1),
-    };
+    return paginate(query, {
+      count: () => this.prisma.user.count({ where }),
+      findMany: async ({ skip, take }) => {
+        const rows = await this.prisma.user.findMany({
+          where,
+          select: {
+            ...ADMIN_USER_LIST_SELECT,
+            lastLoginAt: true,
+            adminMfaCredential: { select: { enabledAt: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+        });
+        return rows.map(
+          ({ adminMfaCredential, ...rest }): AdminTeamRow => ({
+            ...rest,
+            mfaEnabled: adminMfaCredential?.enabledAt != null,
+          }),
+        );
+      },
+    });
   }
 
   /** TTW-313: one page of customers and organisers (never ADMIN, never DELETED). */
@@ -162,11 +153,6 @@ export class AdminUsersService {
     page?: number;
     limit?: number;
   }) {
-    const limit = Math.min(
-      Math.max(Math.trunc(query.limit ?? 10) || 10, 1),
-      50,
-    );
-    const page = Math.max(Math.trunc(query.page ?? 1) || 1, 1);
     const trimmed = query.q?.trim();
     const where = {
       status:
@@ -192,23 +178,17 @@ export class AdminUsersService {
           }
         : {}),
     };
-    const [items, total] = await Promise.all([
-      this.prisma.user.findMany({
-        where,
-        select: ADMIN_USER_LIST_SELECT,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.max(Math.ceil(total / limit), 1),
-    };
+    return paginate(query, {
+      count: () => this.prisma.user.count({ where }),
+      findMany: ({ skip, take }) =>
+        this.prisma.user.findMany({
+          where,
+          select: ADMIN_USER_LIST_SELECT,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take,
+        }),
+    });
   }
 
   /**

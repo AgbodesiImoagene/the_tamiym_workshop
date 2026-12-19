@@ -1,3 +1,4 @@
+import { buildPageQuery, type Page } from '@tamiym/ui';
 import { apiClient } from './api';
 
 export interface DashboardProduct {
@@ -93,39 +94,43 @@ export interface DashboardProductsParams {
   categorySlug?: string;
   /** A part of the product name, any case: "Class" finds "Classic Tee" (TTW-307). */
   nameContains?: string;
+  /** Products to return, 1 to 50. */
   limit?: number;
-  offset?: number;
 }
 
 export async function getDashboardCategories() {
   return apiClient.get<DashboardCategory[]>('/categories');
 }
 
-/** With no argument, behaves as before: the API default page (20 products). */
-export async function getDashboardProducts(params: DashboardProductsParams = {}) {
-  const query = new URLSearchParams();
-  if (params.categorySlug) query.set('categorySlug', params.categorySlug);
-  const nameContains = params.nameContains?.trim();
-  if (nameContains) query.set('nameContains', nameContains);
-  if (params.limit !== undefined) query.set('limit', String(params.limit));
-  if (params.offset !== undefined) query.set('offset', String(params.offset));
-  const qs = query.toString();
-  return apiClient.get<DashboardProduct[]>(qs ? `/products?${qs}` : '/products');
+/** TTW-356: one page of the catalogue, with the total, for the product list. */
+export async function getDashboardProductsPage(
+  params: DashboardProductsParams & { page?: number } = {}
+) {
+  const query = buildPageQuery({
+    page: params.page,
+    limit: params.limit,
+    categorySlug: params.categorySlug,
+    nameContains: params.nameContains?.trim(),
+  });
+  return apiClient.get<Page<DashboardProduct>>(query ? `/products?${query}` : '/products');
 }
 
-const ALL_PRODUCTS_PAGE_SIZE = 100; // the API maximum
-const ALL_PRODUCTS_MAX_PAGES = 50; // bounds the read at 5,000 products
+/** The first products of a view (related products, start-from cards): no total needed. */
+export async function getDashboardProducts(params: DashboardProductsParams = {}) {
+  const { items } = await getDashboardProductsPage({ ...params, limit: params.limit ?? 20 });
+  return items;
+}
 
-/** Every product, read page by page (the API has no total). Fails if any page fails. */
+const ALL_PRODUCTS_PAGE_SIZE = 50; // the API maximum
+const ALL_PRODUCTS_MAX_PAGES = 100; // bounds the read at 5,000 products
+
+/** Every product, read page by page. Fails if any page fails. */
 export async function getAllDashboardProducts() {
   const all: DashboardProduct[] = [];
-  for (let page = 0; page < ALL_PRODUCTS_MAX_PAGES; page += 1) {
-    const batch = await getDashboardProducts({
-      limit: ALL_PRODUCTS_PAGE_SIZE,
-      offset: page * ALL_PRODUCTS_PAGE_SIZE,
-    });
-    all.push(...batch);
-    if (batch.length < ALL_PRODUCTS_PAGE_SIZE) break;
+  for (let page = 1; page <= ALL_PRODUCTS_MAX_PAGES; page += 1) {
+    const batch = await getDashboardProductsPage({ limit: ALL_PRODUCTS_PAGE_SIZE, page });
+    all.push(...batch.items);
+    if (page >= batch.totalPages) break;
   }
   return all;
 }

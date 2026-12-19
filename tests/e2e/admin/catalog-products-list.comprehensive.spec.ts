@@ -23,13 +23,13 @@ test.describe('Admin products list @comprehensive @admin', () => {
 
   test('search, status and category filters narrow the list', async ({ adminPage }) => {
     await adminPage.goto('/admin/catalog/products');
-    const count = adminPage.getByTestId('product-count');
-    await expect(count).toContainText(/Showing 1–\d+ of \d+/);
+    const count = adminPage.getByRole('navigation', { name: 'Products pagination' });
+    await expect(count).toContainText(/1–\d+ of \d+ products?/);
     const total = Number(/of (\d+)/.exec((await count.textContent()) ?? '')?.[1]);
 
     // Search: a single product, matched by slug.
     await adminPage.getByRole('searchbox', { name: 'Search products' }).fill('bulk-item-03-e2e');
-    await expect(count).toContainText('Showing 1–1 of 1');
+    await expect(count).toContainText('1–1 of 1 product');
     await expect(adminPage.getByTestId('product-row')).toHaveCount(1);
     await adminPage.getByRole('searchbox', { name: 'Search products' }).fill('zzz-no-such-product');
     await expect(adminPage.getByText('No product matches these filters')).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('Admin products list @comprehensive @admin', () => {
     await adminPage.getByRole('option', { name: 'All statuses' }).click();
     await adminPage.getByRole('combobox', { name: 'Category' }).click();
     await adminPage.getByRole('option', { name: 'Bulk Catalogue' }).click();
-    await expect(count).toContainText(/of \d+ \(\d+ in total\)/);
+    await expect(count).toContainText(/of \d+ products?/);
     for (let i = 0; i < (await rows.count()); i += 1) {
       await expect(rows.nth(i)).toContainText('Bulk Catalogue');
     }
@@ -67,20 +67,20 @@ test.describe('Admin products list @comprehensive @admin', () => {
 
   test('pagination moves through pages and stays within bounds', async ({ adminPage }) => {
     await adminPage.goto('/admin/catalog/products');
-    const count = adminPage.getByTestId('product-count');
+    const count = adminPage.getByRole('navigation', { name: 'Products pagination' });
     await expect(count).toContainText(/of \d+/);
     const total = Number(/of (\d+)/.exec((await count.textContent()) ?? '')?.[1]);
     test.skip(total <= PAGE_SIZE, 'needs more than one page of products');
     const lastPage = Math.ceil(total / PAGE_SIZE);
 
     const rows = adminPage.getByTestId('product-row');
-    const next = adminPage.getByRole('button', { name: 'Next page' });
+    const next = adminPage.getByRole('button', { name: 'Next', exact: true });
     await expect(rows).toHaveCount(PAGE_SIZE);
-    await expect(adminPage.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    await expect(adminPage.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
     const firstOnPage1 = await rows.first().textContent();
 
     await next.click();
-    await expect(count).toContainText(`Showing ${PAGE_SIZE + 1}–`);
+    await expect(count).toContainText(`${PAGE_SIZE + 1}–`);
     expect(await rows.first().textContent()).not.toBe(firstOnPage1);
 
     // Last page: Next is disabled and the range ends at the total.
@@ -92,11 +92,12 @@ test.describe('Admin products list @comprehensive @admin', () => {
     // A filter that still spans several pages sends the reader back to page 1.
     await adminPage.getByRole('searchbox', { name: 'Search products' }).fill('bulk-item');
     await expect(adminPage.getByText(new RegExp(`Page 1 of \\d+`))).toBeVisible();
-    await expect(count).toContainText('Showing 1–');
+    await expect(count).toContainText('1–');
 
-    // A search that fits on one page hides the pager.
+    // A search that fits on one page leaves Next disabled.
     await adminPage.getByRole('searchbox', { name: 'Search products' }).fill('bulk-item-03-e2e');
-    await expect(next).toHaveCount(0);
+    await expect(count).toContainText('Page 1 of 1');
+    await expect(next).toBeDisabled();
   });
 
   test('a product opens from its row', async ({ adminPage }) => {
