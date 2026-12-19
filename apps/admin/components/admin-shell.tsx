@@ -469,45 +469,43 @@ export function AdminShell({ activeNav, title, description, actions, children }:
 
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                 {actions}
-                <div className="flex items-center gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] px-4 py-3">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-tamiym-blue text-xs font-semibold text-white">
-                      {getInitials(user)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                      Signed in as
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold text-tamiym-blue">
-                      {formatName(user)}
-                    </p>
-                  </div>
-                  <div className="ml-2 flex items-center gap-3">
-                    <span className="rounded-full bg-tamiym-blue px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
-                      {user?.role}
-                    </span>
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label="Account menu"
-                          className="text-xs font-semibold text-black/55 transition hover:text-black"
-                        >
-                          Account ▾
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => router.push('/admin/account')}>
-                          My account
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => void handleLogout()}>
-                          Sign out
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Account menu"
+                      className="flex items-center gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] px-4 py-3 text-left transition hover:border-black/20 hover:bg-white"
+                    >
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-tamiym-blue text-xs font-semibold text-white">
+                          {getInitials(user)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span>
+                        <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                          Signed in as
+                        </span>
+                        <span className="mt-0.5 block text-sm font-semibold text-tamiym-blue">
+                          {formatName(user)}
+                        </span>
+                      </span>
+                      <span className="ml-2 rounded-full bg-tamiym-blue px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
+                        {user?.role}
+                      </span>
+                      <span aria-hidden="true" className="text-sm text-black/55">
+                        ▾
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => router.push('/admin/account')}>
+                      My account
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void handleLogout()}>
+                      Sign out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
           </header>
