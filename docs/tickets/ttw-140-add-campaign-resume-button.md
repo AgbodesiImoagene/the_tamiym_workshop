@@ -1,7 +1,7 @@
 # TTW-140 — Add the admin button to resume a paused campaign
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** Low\
 **Blocked by:** client decision on Q23 and Q25\
 **Blocks:** None

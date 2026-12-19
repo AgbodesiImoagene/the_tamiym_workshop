@@ -1,7 +1,7 @@
 # TTW-139 — Show organisers their campaign orders
 
 **Epic:** 8 — Client review delivery\
-**Status:** In progress\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** TTW-134; client decision on Q23 and Q25\
 **Blocks:** None
