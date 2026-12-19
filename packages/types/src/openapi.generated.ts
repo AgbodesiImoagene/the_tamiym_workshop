@@ -15302,7 +15302,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: date-time */
-                        expiresAt?: string | null;
+                        expiresAt?: string;
                         message?: string;
                     };
                 };
@@ -15328,7 +15328,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description Too many requests, or a request was made a moment ago */
             429: {
                 headers: {
                     [name: string]: unknown;

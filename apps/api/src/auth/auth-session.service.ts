@@ -171,6 +171,9 @@ export class AuthSessionService {
 
   async revokeAllForUser(userId: string, tx?: Tx): Promise<number> {
     const client = tx ?? this.prisma;
+    // TTW-351: revoking every session is what a password change, a reset or a clean-up does.
+    // A sign-in email change asked for before that must not stay usable afterwards.
+    await client.emailChangeRequest.deleteMany({ where: { userId } });
     const result = await client.authSession.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },

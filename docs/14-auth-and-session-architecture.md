@@ -60,7 +60,7 @@ Mutating methods (`POST`/`PUT`/`PATCH`/`DELETE`) that present a surface **access
 Exempt:
 
 - Non-mutating methods.
-- `@Public()` session-establishing paths, matched by path suffix: `auth/login`, `auth/admin/login`, `auth/admin/mfa/enroll/start`, `auth/admin/mfa/enroll/confirm`, `auth/admin/mfa/challenge`, `auth/admin/mfa/recover`, `auth/register`, `auth/register/start`, `auth/register/verify`, `auth/register/resend`, `auth/google`, `auth/google/callback`, `auth/forgot-password`, `auth/reset-password`, `auth/admin/accept-invitation` (TTW-315: the invitee may hold an admin cookie of their own), `auth/verify-email`, `auth/resend-verification`.
+- `@Public()` session-establishing paths, matched by path suffix: `auth/login`, `auth/admin/login`, `auth/admin/mfa/enroll/start`, `auth/admin/mfa/enroll/confirm`, `auth/admin/mfa/challenge`, `auth/admin/mfa/recover`, `auth/register`, `auth/register/start`, `auth/register/verify`, `auth/register/resend`, `auth/google`, `auth/google/callback`, `auth/forgot-password`, `auth/reset-password`, `auth/admin/accept-invitation` (TTW-315: the invitee may hold an admin cookie of their own), `auth/admin/change-email/confirm` (TTW-351: same reason, the token in the body is the credential), `auth/verify-email`, `auth/resend-verification`.
 - Exact path `…/webhooks/paystack` — authenticated by Paystack signature.
 - Requests with **no** surface session cookie: `Authorization: Bearer` clients and body-only `POST /auth/refresh` (`{ "refresh_token": ... }`), neither of which a cross-site page can forge.
 
@@ -146,6 +146,19 @@ An admin is added by inviting a **new** email address (no promotion). Full rules
 - Before acceptance no `User`, `AuthSession` or `AdminMfaCredential` exists: a pending invitee is not an admin, does not count in the admins list or the last-admin guard, and cannot sign in.
 - The token is stored as a SHA-256 digest only and travels in the URL fragment (`<admin app>/auth/accept-invite#token=…`), so it never reaches a server log, proxy, CDN or `Referer`. The acceptance page sets `referrer: no-referrer` and `noindex`, reads the token once and clears it from the address bar.
 - Rate limit: bucket `admin_invitation_accept` (identity = token fingerprint, plus IP). Invitation creation is throttled per admin id (`AdminUserThrottlerGuard`), not per IP.
+
+## Admin sign-in email change (TTW-351)
+
+An admin changes **their own** sign-in email in two steps, so a typo or a stolen session cannot redirect the account.
+
+- `POST /auth/admin/change-email` (ADMIN, self-service, `ANY_ADMIN` in `admin-route-permissions.ts`): needs the current password **and** a fresh TOTP code. It stores one row in `email_change_requests` (one per user, a new request replaces it; only the sha256 digest of the token is kept) and mails a single-use link, valid 1 hour, to the **new** address; the **old** address gets a notice. `User.email` does not change yet. A second request within 60 seconds is refused (429).
+- An address that already has an account is handled exactly like a free one (same row, same notice, same answer and cooldown); only the link mail is skipped, so the row can never be used. The answer must not tell who is registered.
+- `GET` and `DELETE /auth/admin/change-email` read and cancel the pending change (never the token).
+- `POST /auth/admin/change-email/confirm` is public, on the CSRF exemption list (the token in the body is the credential), and does not check Origin. The token travels in the URL fragment of the admin page `/auth/confirm-email-change`, which only confirms on a button click. In one transaction it consumes the row by a conditional delete, changes `User.email` (the unique index decides a contested address; a loser gets the same 400 `INVALID_EMAIL_CHANGE_LINK` as any dead link), marks the email verified, and revokes every session. The old address gets a second notice.
+- A pending request is deleted by every full session revocation (`AuthSessionService.revokeAllForUser`: password change, password reset, clean-ups) and by an admin MFA reset. A suspended or deleted admin cannot confirm (role and status are re-checked).
+- Rate limits: bucket `admin_email_change` (identity = the signed-in admin id, plus IP) on the request; confirmation uses the `admin_invitation_accept` bucket (token fingerprint, plus IP, shared with invitation acceptance).
+- The daily clean-up deletes expired rows. Audit events: `admin.email.change_requested`, `admin.email.change_cancelled`, `admin.email.changed` (addresses masked, never the token).
+- Known limit: a TOTP code can be reused inside its validity window, as in the admin login challenge.
 
 ## Auth abuse throttles (TTW-023)
 

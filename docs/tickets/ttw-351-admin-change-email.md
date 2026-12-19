@@ -115,7 +115,30 @@ Reviewer: Claude (same session as the author, so NOT independent). Date: 2026-12
 
 ## Implementation reviews
 
-Not done. An independent review (new session or `/code-review`) is required before this ticket is complete (critical).
+**Review 1 — independent subagent (fresh context, read-only), 2026-12-19, commit `1c4fdeb`. Verdict: PASS WITH FIXES.** No takeover path found. It read the code and ran no tests. I re-checked findings 1 to 3 in the code before recording them.
+
+Important (to fix, then repeat the review):
+
+1. Enumeration through the response: a taken address answers `expiresAt: null` (`admin-email-change.service.ts:164`), a free one a date; the cooldown only fires after a free request (429 vs 200); the free path does more work (timing); `GET` shows a pending row only for a free address. The ticket invariant says the answer must not reveal this. Fix: identical bodies, cooldown independent of the taken check, similar work on both paths.
+2. A pending request survives a password change, password reset, MFA reset, suspension and deletion (nothing outside the service, the mail processor and the cleanup job touches `emailChangeRequest`). A stolen session plus password and code could queue a change to the attacker's mailbox that stays valid for 1 hour after the victim changes the password. Fix: delete the pending row in those events (or refuse in `confirm()` if the credentials changed after `createdAt`), with a test.
+3. `docs/14-auth-and-session-architecture.md` was not updated (CSRF exemption, bucket, table), although the ticket plan promises it.
+
+Minor: (4) two simultaneous requests can hit the unique constraint on `userId` and answer 500 instead of 429; (5) no TOTP replay protection (same as the existing login challenge, not a regression); (6) successful requests also use the rate-limit budget, and the confirm route shares the invitation bucket's IP budget; (7) test gaps: taken vs free responses, password change after a request, the simultaneous-request race, CSRF exemption with another admin cookie, confirm rate limit, suspended or deleted admin end to end.
+
+Confirmed OK by the reviewer: email lower-casing everywhere, digest-only token in the fragment, no address or token in logs or audit, link built from configuration (no Host header), conditional-delete confirmation and unique-violation rollback, role and status checks, Swagger and migration. Not verified by the reviewer: the admin UI at runtime.
+
+**Fixes made (branch `claude/ttw-351-review-fixes`):**
+
+1. Enumeration: a taken address now stores the same row, sends the same notice to the old address, answers the same body (a real `expiresAt`) with the same cooldown and the same pending line; only the link mail is skipped. Tests: e2e "treats an address that already has an account exactly like a free one" and the matching unit test. Residual difference: one queue call fewer on the taken path (timing, not removed).
+2. A pending request is deleted by `AuthSessionService.revokeAllForUser` (password change, password reset and the other callers) and by the admin MFA reset; a suspended admin is refused at confirmation. Tests: e2e (password change, MFA reset, suspended admin) and unit tests for `revokeAllForUser` and `resetMfaForUser`. Not added: deleting the row on account deletion, because `confirm()` re-checks role and status.
+3. `docs/14-auth-and-session-architecture.md` now has the section "Admin sign-in email change (TTW-351)" and the CSRF exemption.
+4. (minor) A simultaneous request that loses the unique index now answers 429; e2e test "never 500".
+
+Not addressed (minor, decided to leave): 5 TOTP replay window (documented in doc 14), 6 shared confirm/invitation IP budget (documented), the remaining test gaps (confirm rate limit, CSRF exemption with another admin cookie).
+
+Coverage after the fixes: 247 suites, 3873 tests pass; `coverage:diff` 843/903 changed lines (93.36%), `coverage:ratchet` OK (lines 87.85%).
+
+**Review 2 (independent, on the fixes): not done yet.**
 
 ## Verification evidence
 
