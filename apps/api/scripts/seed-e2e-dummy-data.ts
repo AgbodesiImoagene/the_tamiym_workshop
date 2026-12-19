@@ -1082,6 +1082,16 @@ async function main() {
         },
       },
     });
+    // TTW-359: the hoodie photo is also the product's THUMBNAIL, so the admin campaign page (the
+    // Choir Fundraiser offer) shows a real product picture. The tee stays photoless on purpose
+    // (customer spec TTW-280).
+    await prisma.productImageRole.create({
+      data: {
+        productId: IDS.products.hoodie,
+        imageId: 'e2e-product-image-hoodie-photo',
+        role: 'THUMBNAIL',
+      },
+    });
 
     // TTW-283: the hoodie front also has a print area. The photo must stay visible around it, and
     // a design must still save.

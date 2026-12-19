@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures/test';
 import { createAdminApi } from '../fixtures/admin-api';
-import { E2E_CAMPAIGN_SLUG_LIFECYCLE } from '../fixtures/seed-data';
+import { E2E_CAMPAIGN_SLUG_LIFECYCLE, E2E_CAMPAIGN_SLUG_REVIEW } from '../fixtures/seed-data';
 
 /**
  * TTW-359: the admin campaign page shows each offer with its images, links, price and status, and
@@ -53,9 +53,8 @@ test.describe('Admin campaign page: offers and key facts @comprehensive @admin',
     await adminPage.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
-    // The seeded product has no THUMBNAIL image, and the customer catalogue spec relies on that
-    // (TTW-280), so the card says so instead of leaving a blank. A product with a picture is
-    // covered by the API unit tests and was checked by hand in the browser (see TTW-359).
+    // The seeded tee has no THUMBNAIL image, and the customer catalogue spec relies on that
+    // (TTW-280), so the card says so instead of leaving a blank. The next test covers a picture.
     await expect(offer.getByText('No product image')).toBeVisible();
 
     // Key facts are shown, and the placeholder sentence is gone.
@@ -69,5 +68,45 @@ test.describe('Admin campaign page: offers and key facts @comprehensive @admin',
     await expect(
       adminPage.getByText(/Last updated context comes from the list endpoint/)
     ).toHaveCount(0);
+  });
+
+  test('shows a product picture, and the flagged design, on a campaign in review (TTW-359)', async ({
+    adminPage,
+  }) => {
+    const admin = await createAdminApi();
+    const response = await admin.get(`admin/campaigns?q=${E2E_CAMPAIGN_SLUG_REVIEW}&limit=50`);
+    const { items } = (await response.json()) as { items: Array<{ id: string; slug: string }> };
+    await admin.dispose();
+    const campaign = items.find((entry) => entry.slug === E2E_CAMPAIGN_SLUG_REVIEW);
+    expect(campaign, 'the seeded campaign in review').toBeTruthy();
+
+    await adminPage.goto(`/admin/campaigns/${campaign!.id}`);
+    const offer = adminPage
+      .getByRole('region', { name: 'Offers' })
+      .getByTestId('campaign-offer')
+      .first();
+    await expect(offer.getByRole('link', { name: 'Campus Hoodie' })).toHaveAttribute(
+      'href',
+      /\/admin\/catalog\/products\/.+/
+    );
+    await expect(offer).toContainText(/13,500/);
+    await expect(offer).toContainText(/flagged/i);
+
+    // The product picture (a THUMBNAIL role image, served as a `data:` URI in the seed) loads and
+    // opens larger; Escape closes it.
+    const productImage = offer.getByRole('button', {
+      name: 'Enlarge product image: Campus Hoodie',
+    });
+    await expect(productImage.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/);
+    await expect(productImage.locator('img')).toHaveJSProperty('complete', true);
+    await productImage.click();
+    const dialog = adminPage.getByRole('dialog');
+    await expect(dialog.getByRole('img', { name: 'Photo of Campus Hoodie' })).toBeVisible();
+    await adminPage.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // Not ready to go live: the readiness panel lists why.
+    const readiness = adminPage.getByRole('region', { name: 'Readiness' });
+    await expect(readiness).toContainText('Not ready');
   });
 });

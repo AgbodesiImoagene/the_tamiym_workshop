@@ -158,7 +158,8 @@ function OfferRow({
         emptyLabel={offer.design ? 'No design image' : 'No design attached'}
       />
 
-      <div className="min-w-0 flex-1 space-y-2">
+      {/* Full width under the pictures on a phone, beside them from `sm` up. */}
+      <div className="min-w-0 basis-full space-y-2 sm:basis-0 sm:flex-1">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Product
@@ -200,7 +201,7 @@ function OfferRow({
         </div>
       </div>
 
-      <div className="text-right">
+      <div className="sm:text-right">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Selling price
         </p>
