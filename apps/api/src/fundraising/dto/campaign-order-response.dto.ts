@@ -40,18 +40,18 @@ export class CampaignOrderItemDto {
 
   @ApiProperty({
     type: String,
-    description: 'Decimal amount as a string',
-    example: '8000.00',
+    description: 'Decimal amount as a string, without trailing zeros',
+    example: '8000',
   })
   unitFinalPrice!: string;
 
-  @ApiProperty({ type: String, example: '7500.00' })
+  @ApiProperty({ type: String, example: '7500' })
   unitBasePrice!: string;
 
-  @ApiProperty({ type: String, example: '500.00' })
+  @ApiProperty({ type: String, example: '500' })
   unitViewSurcharge!: string;
 
-  @ApiProperty({ type: String, example: '0.00' })
+  @ApiProperty({ type: String, example: '0' })
   unitDiscountAmount!: string;
 
   @ApiProperty({
@@ -85,16 +85,16 @@ export class CampaignOrderResponseDto {
   @ApiProperty({ example: 'NGN' })
   currency!: string;
 
-  @ApiProperty({ type: String, example: '16000.00' })
+  @ApiProperty({ type: String, example: '16000' })
   subtotalAmount!: string;
 
-  @ApiProperty({ type: String, example: '1500.00' })
+  @ApiProperty({ type: String, example: '1500' })
   shippingFee!: string;
 
-  @ApiProperty({ type: String, example: '0.00' })
+  @ApiProperty({ type: String, example: '0' })
   discountAmount!: string;
 
-  @ApiProperty({ type: String, example: '17500.00' })
+  @ApiProperty({ type: String, example: '17500' })
   totalAmount!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })

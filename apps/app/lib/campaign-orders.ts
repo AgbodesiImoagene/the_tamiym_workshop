@@ -52,7 +52,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   FULFILLED: 'Shipped',
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
-  EXPIRED: 'Expired',
+  DRAFT: 'Draft',
   PARTIALLY_REFUNDED: 'Partly refunded',
   REFUNDED: 'Refunded',
 };

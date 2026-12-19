@@ -212,6 +212,8 @@ const IDS = {
   campaigns: {
     active: 'e2e-campaign-campus-outreach',
     review: 'e2e-campaign-choir-fundraiser',
+    /** TTW-141: ready to be ended, extended, paused and resumed by the lifecycle journeys. */
+    lifecycle: 'e2e-campaign-lifecycle-drive',
   },
   mediaAssets: {
     pendingUpload: 'e2e-media-asset-pending-upload',
@@ -235,6 +237,7 @@ const IDS = {
   designs: {
     pending: 'e2e-design-pending-community-tee',
     flaggedCampaign: 'e2e-design-flagged-choir-hoodie',
+    approvedLifecycle: 'e2e-design-approved-lifecycle-tee',
   },
   designViews: {
     pendingFront: 'e2e-design-view-pending-front',
@@ -243,6 +246,7 @@ const IDS = {
   campaignProducts: {
     activeTee: 'e2e-campaign-product-campus-tee',
     reviewHoodie: 'e2e-campaign-product-choir-hoodie',
+    lifecycleTee: 'e2e-campaign-product-lifecycle-tee',
   },
   orders: {
     pending: 'e2e-order-pending-payment',
@@ -1617,6 +1621,25 @@ async function main() {
           payoutProfileId: IDS.payoutProfile,
           payoutModeOverride: PayoutMode.MANUAL,
         },
+        {
+          id: IDS.campaigns.lifecycle,
+          organizerId: IDS.users.organizer,
+          title: 'Lifecycle Drive',
+          slug: 'lifecycle-drive-e2e',
+          description: 'Campaign the end, extend and resume journeys act on.',
+          story: 'A live campaign that passes every readiness check.',
+          status: CampaignStatus.ACTIVE,
+          moderationStatus: ModerationStatus.APPROVED,
+          draftRevision: 1,
+          approvedRevision: 1,
+          currency: CurrencyCode.NGN,
+          goalAmount: toAmount(20000),
+          currentAmount: toAmount(0),
+          startDate: daysAgo(7),
+          endDate: daysFromNow(40),
+          payoutProfileId: IDS.payoutProfile,
+          payoutModeOverride: PayoutMode.MANUAL,
+        },
       ],
     });
 
@@ -1674,6 +1697,19 @@ async function main() {
           moderationNotes:
             'Possible trademark-style crest requires human review.',
         },
+        {
+          id: IDS.designs.approvedLifecycle,
+          userId: IDS.users.organizer,
+          productId: IDS.products.tee,
+          name: 'Lifecycle Drive Artwork',
+          designData: { version: 1, productId: IDS.products.tee, views: {} },
+          thumbnailUrl: placeholderImage(
+            '640x640',
+            'Approved Design',
+            'bbf7d0',
+          ),
+          moderationStatus: ModerationStatus.APPROVED,
+        },
       ],
     });
 
@@ -1729,6 +1765,12 @@ async function main() {
           productId: IDS.products.hoodie,
           designId: IDS.designs.flaggedCampaign,
         },
+        {
+          id: IDS.campaignProducts.lifecycleTee,
+          campaignId: IDS.campaigns.lifecycle,
+          productId: IDS.products.tee,
+          designId: IDS.designs.approvedLifecycle,
+        },
       ],
     });
 
@@ -1745,6 +1787,12 @@ async function main() {
           campaignProductId: IDS.campaignProducts.reviewHoodie,
           currency: CurrencyCode.NGN,
           amount: toAmount(13500),
+        },
+        {
+          id: 'e2e-campaign-product-price-lifecycle-tee',
+          campaignProductId: IDS.campaignProducts.lifecycleTee,
+          currency: CurrencyCode.NGN,
+          amount: toAmount(7500),
         },
       ],
     });
@@ -2388,7 +2436,9 @@ async function main() {
     );
     console.log('Fixtures:');
     console.log('- Products: classic-tee-e2e, campus-hoodie-e2e');
-    console.log('- Campaigns: campus-outreach-drive-e2e, choir-fundraiser-e2e');
+    console.log(
+      '- Campaigns: campus-outreach-drive-e2e, choir-fundraiser-e2e, lifecycle-drive-e2e',
+    );
     console.log(
       '- Designs: Community Tee Draft (pending), Choir Hoodie Artwork (flagged)',
     );

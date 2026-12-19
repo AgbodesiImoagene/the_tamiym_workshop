@@ -4407,16 +4407,16 @@ export interface components {
             productId: string;
             /** @example 2 */
             quantity: number;
-            /** @example 7500.00 */
+            /** @example 7500 */
             unitBasePrice: string;
-            /** @example 0.00 */
+            /** @example 0 */
             unitDiscountAmount: string;
             /**
-             * @description Decimal amount as a string
-             * @example 8000.00
+             * @description Decimal amount as a string, without trailing zeros
+             * @example 8000
              */
             unitFinalPrice: string;
-            /** @example 500.00 */
+            /** @example 500 */
             unitViewSurcharge: string;
             variant: {
                 /** @example var-1 */
@@ -4444,7 +4444,7 @@ export interface components {
             createdAt: string;
             /** @example NGN */
             currency: string;
-            /** @example 0.00 */
+            /** @example 0 */
             discountAmount: string;
             /** Format: date-time */
             expiresAt: string | null;
@@ -4468,16 +4468,16 @@ export interface components {
                 productId: string;
                 /** @example 2 */
                 quantity: number;
-                /** @example 7500.00 */
+                /** @example 7500 */
                 unitBasePrice: string;
-                /** @example 0.00 */
+                /** @example 0 */
                 unitDiscountAmount: string;
                 /**
-                 * @description Decimal amount as a string
-                 * @example 8000.00
+                 * @description Decimal amount as a string, without trailing zeros
+                 * @example 8000
                  */
                 unitFinalPrice: string;
-                /** @example 500.00 */
+                /** @example 500 */
                 unitViewSurcharge: string;
                 variant: {
                     /** @example var-1 */
@@ -4492,13 +4492,13 @@ export interface components {
             }[];
             /** @example SUCCEEDED */
             paymentStatus: string;
-            /** @example 1500.00 */
+            /** @example 1500 */
             shippingFee: string;
             /** @example PAID */
             status: string;
-            /** @example 16000.00 */
+            /** @example 16000 */
             subtotalAmount: string;
-            /** @example 17500.00 */
+            /** @example 17500 */
             totalAmount: string;
             /** Format: date-time */
             updatedAt: string;
@@ -4519,7 +4519,7 @@ export interface components {
                 createdAt: string;
                 /** @example NGN */
                 currency: string;
-                /** @example 0.00 */
+                /** @example 0 */
                 discountAmount: string;
                 /** Format: date-time */
                 expiresAt: string | null;
@@ -4543,16 +4543,16 @@ export interface components {
                     productId: string;
                     /** @example 2 */
                     quantity: number;
-                    /** @example 7500.00 */
+                    /** @example 7500 */
                     unitBasePrice: string;
-                    /** @example 0.00 */
+                    /** @example 0 */
                     unitDiscountAmount: string;
                     /**
-                     * @description Decimal amount as a string
-                     * @example 8000.00
+                     * @description Decimal amount as a string, without trailing zeros
+                     * @example 8000
                      */
                     unitFinalPrice: string;
-                    /** @example 500.00 */
+                    /** @example 500 */
                     unitViewSurcharge: string;
                     variant: {
                         /** @example var-1 */
@@ -4567,13 +4567,13 @@ export interface components {
                 }[];
                 /** @example SUCCEEDED */
                 paymentStatus: string;
-                /** @example 1500.00 */
+                /** @example 1500 */
                 shippingFee: string;
                 /** @example PAID */
                 status: string;
-                /** @example 16000.00 */
+                /** @example 16000 */
                 subtotalAmount: string;
-                /** @example 17500.00 */
+                /** @example 17500 */
                 totalAmount: string;
                 /** Format: date-time */
                 updatedAt: string;
@@ -17272,7 +17272,7 @@ export interface operations {
                             createdAt: string;
                             /** @example NGN */
                             currency: string;
-                            /** @example 0.00 */
+                            /** @example 0 */
                             discountAmount: string;
                             /** Format: date-time */
                             expiresAt: string | null;
@@ -17296,16 +17296,16 @@ export interface operations {
                                 productId: string;
                                 /** @example 2 */
                                 quantity: number;
-                                /** @example 7500.00 */
+                                /** @example 7500 */
                                 unitBasePrice: string;
-                                /** @example 0.00 */
+                                /** @example 0 */
                                 unitDiscountAmount: string;
                                 /**
-                                 * @description Decimal amount as a string
-                                 * @example 8000.00
+                                 * @description Decimal amount as a string, without trailing zeros
+                                 * @example 8000
                                  */
                                 unitFinalPrice: string;
-                                /** @example 500.00 */
+                                /** @example 500 */
                                 unitViewSurcharge: string;
                                 variant: {
                                     /** @example var-1 */
@@ -17320,13 +17320,13 @@ export interface operations {
                             }[];
                             /** @example SUCCEEDED */
                             paymentStatus: string;
-                            /** @example 1500.00 */
+                            /** @example 1500 */
                             shippingFee: string;
                             /** @example PAID */
                             status: string;
-                            /** @example 16000.00 */
+                            /** @example 16000 */
                             subtotalAmount: string;
-                            /** @example 17500.00 */
+                            /** @example 17500 */
                             totalAmount: string;
                             /** Format: date-time */
                             updatedAt: string;

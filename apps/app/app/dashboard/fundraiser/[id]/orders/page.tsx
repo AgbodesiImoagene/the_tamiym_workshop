@@ -57,7 +57,10 @@ export default function CampaignOrdersPage() {
           role="alert"
           data-testid="campaign-orders-error"
         >
-          <p>These orders could not be loaded. They may belong to another organiser.</p>
+          <p>
+            These orders could not be loaded. Check your connection, or they may belong to another
+            organiser.
+          </p>
           <button
             type="button"
             className="rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
@@ -65,11 +68,20 @@ export default function CampaignOrdersPage() {
           >
             Try again
           </button>
+          {page > 1 ? (
+            <button
+              type="button"
+              className="ml-2 rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
+              onClick={() => setPage(1)}
+            >
+              Back to the first page
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {ordersQuery.isSuccess && summary ? (
-        <>
+        <div aria-busy={ordersQuery.isPlaceholderData} className="space-y-8">
           <dl className="grid gap-4 sm:grid-cols-3" data-testid="campaign-orders-summary">
             <div className="rounded-2xl border border-black/15 bg-white p-4">
               <dt className="text-xs font-semibold uppercase text-black/60">Paid orders</dt>
@@ -151,7 +163,7 @@ export default function CampaignOrdersPage() {
               </button>
             </nav>
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

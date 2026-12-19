@@ -1895,9 +1895,28 @@ export class CampaignsService {
       );
     }
 
-    const updated = await this.prisma.campaign.update({
-      where: { id },
+    // An ended campaign comes back through Extend, which runs the readiness checks.
+    if (
+      campaign.status === CampaignStatus.ENDED &&
+      status !== CampaignStatus.DISABLED
+    ) {
+      throw new BadRequestException(
+        'An ended campaign can only be disabled; use Extend to reopen it.',
+      );
+    }
+
+    // Claim the status that was read: a cron end or another admin in between must not be overwritten.
+    const claimed = await this.prisma.campaign.updateMany({
+      where: { id, status: campaign.status },
       data: { status },
+    });
+    if (claimed.count !== 1) {
+      throw new BadRequestException(
+        'Campaign status changed since it was read; reload and try again.',
+      );
+    }
+    const updated = await this.prisma.campaign.findUniqueOrThrow({
+      where: { id },
     });
     await this.audit.log({
       eventName: 'admin.campaign.status.updated',
@@ -1997,7 +2016,10 @@ export class CampaignsService {
       const claimed = await tx.campaign.updateMany({
         where: {
           id,
-          status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
+          // The status and end date that were read: if the campaign ended (or was extended) since,
+          // this claim fails instead of reopening it without the readiness checks.
+          status: campaign.status,
+          endDate: campaign.endDate,
           // Only a reopening needs the approved revision to match: a live campaign keeps its approval.
           ...(reopening ? { approvedRevision: campaign.draftRevision } : {}),
         },

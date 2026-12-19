@@ -12,7 +12,8 @@ export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_REJECTED =
   'organiser.campaign.rejected';
 export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED =
   'organiser.campaign.resumed';
-export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED = 'organiser.campaign.ended';
+// One definition, next to the template that uses it.
+export { OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED } from '../mail/mail-outbox-templates';
 
 export const CampaignReadinessPhase = {
   SUBMIT: 'submit',

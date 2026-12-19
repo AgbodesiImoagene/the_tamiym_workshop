@@ -64,7 +64,7 @@ Independent review (separate reviewer, read-only, 2026-12-19): PASS. Nits only, 
 - `pnpm --filter admin typecheck`: clean. `pnpm --filter admin lint`: 0 errors.
 - Playwright `tests/e2e/admin/campaign-resume.comprehensive.spec.ts` (`--project=setup --project=chromium-admin`): passed. It checks that an active campaign shows no Resume button and shows Extend.
 - Replayed by hand on the dev database (browser, admin console): campaign set to PAUSED, `Resume campaign` appeared, click gave "Campaign resumed." and the status went back to ACTIVE.
-- Not automated: the PAUSED then resume journey. The seeded e2e campaign has no approved design on its offer, so it fails the resume readiness check ("Every offer must include an owned design.") and could not be put back after a test. Fix later by seeding a ready campaign.
+- The PAUSED then resume journey is written in `campaign-lifecycle.comprehensive.spec.ts` on a new seeded campaign but has NOT been run yet (see TTW-141). Earlier note: the PAUSED then resume journey was not automated. The seeded e2e campaign has no approved design on its offer, so it fails the resume readiness check ("Every offer must include an owned design.") and could not be put back after a test. Fix later by seeding a ready campaign.
 
 ## Completion summary
 

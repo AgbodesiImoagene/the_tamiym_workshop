@@ -1109,7 +1109,8 @@ describe('CampaignsService', () => {
   describe('updateStatusForAdmin', () => {
     it('disables a campaign', async () => {
       (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(mockCampaign);
-      (prisma.campaign.update as jest.Mock).mockResolvedValue({
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.campaign.findUniqueOrThrow as jest.Mock).mockResolvedValue({
         ...mockCampaign,
         status: CampaignStatus.DISABLED,
       });
@@ -1141,9 +1142,35 @@ describe('CampaignsService', () => {
         await expect(
           service.updateStatusForAdmin('camp-1', CampaignStatus.ENDED),
         ).rejects.toThrow(BadRequestException);
-        expect(prisma.campaign.update).not.toHaveBeenCalled();
+        expect(prisma.campaign.updateMany).not.toHaveBeenCalled();
       },
     );
+
+    it('refuses to pause an ended campaign: extend it instead (TTW-141)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ENDED,
+      });
+      await expect(
+        service.updateStatusForAdmin('camp-1', CampaignStatus.PAUSED),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not overwrite a status that changed since it was read', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ACTIVE,
+      });
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      await expect(
+        service.updateStatusForAdmin('camp-1', CampaignStatus.PAUSED),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.campaign.updateMany).toHaveBeenCalledWith({
+        where: { id: 'camp-1', status: CampaignStatus.ACTIVE },
+        data: { status: CampaignStatus.PAUSED },
+      });
+      expect(auditService.log).not.toHaveBeenCalled();
+    });
 
     it.each([CampaignStatus.ACTIVE, CampaignStatus.PAUSED])(
       'lets an admin end a %s campaign',
@@ -1152,7 +1179,10 @@ describe('CampaignsService', () => {
           ...mockCampaign,
           status: from,
         });
-        (prisma.campaign.update as jest.Mock).mockResolvedValue({
+        (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({
+          count: 1,
+        });
+        (prisma.campaign.findUniqueOrThrow as jest.Mock).mockResolvedValue({
           ...mockCampaign,
           status: CampaignStatus.ENDED,
         });
@@ -1323,7 +1353,7 @@ describe('CampaignsService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             id: 'camp-1',
-            status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
+            status: CampaignStatus.ENDED,
           }),
           data: expect.objectContaining({ status: CampaignStatus.ACTIVE }),
         }),
@@ -1351,8 +1381,28 @@ describe('CampaignsService', () => {
       const where = (prisma.campaign.updateMany as jest.Mock).mock.calls[0][0]
         .where;
       expect(where).not.toHaveProperty('approvedRevision');
-      expect(where.status).toEqual({
-        in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED],
+      expect(where.status).toBe(CampaignStatus.ACTIVE);
+    });
+
+    it('claims the exact status and end date that were read, so an end in between cannot skip the reopening checks', async () => {
+      const live = {
+        ...mockCampaign,
+        status: CampaignStatus.ACTIVE,
+        endDate: new Date(Date.now() + 86_400_000),
+      };
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(live);
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.extendForAdmin('camp-1', future(), 'admin-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      const where = (prisma.campaign.updateMany as jest.Mock).mock.calls[0][0]
+        .where;
+      expect(where).toMatchObject({
+        id: 'camp-1',
+        status: CampaignStatus.ACTIVE,
+        endDate: live.endDate,
       });
     });
 

@@ -879,20 +879,20 @@
             "type": "number"
           },
           "unitBasePrice": {
-            "example": "7500.00",
+            "example": "7500",
             "type": "string"
           },
           "unitDiscountAmount": {
-            "example": "0.00",
+            "example": "0",
             "type": "string"
           },
           "unitFinalPrice": {
-            "description": "Decimal amount as a string",
-            "example": "8000.00",
+            "description": "Decimal amount as a string, without trailing zeros",
+            "example": "8000",
             "type": "string"
           },
           "unitViewSurcharge": {
-            "example": "500.00",
+            "example": "500",
             "type": "string"
           },
           "variant": {
@@ -976,7 +976,7 @@
             "type": "string"
           },
           "discountAmount": {
-            "example": "0.00",
+            "example": "0",
             "type": "string"
           },
           "expiresAt": {
@@ -1035,20 +1035,20 @@
                   "type": "number"
                 },
                 "unitBasePrice": {
-                  "example": "7500.00",
+                  "example": "7500",
                   "type": "string"
                 },
                 "unitDiscountAmount": {
-                  "example": "0.00",
+                  "example": "0",
                   "type": "string"
                 },
                 "unitFinalPrice": {
-                  "description": "Decimal amount as a string",
-                  "example": "8000.00",
+                  "description": "Decimal amount as a string, without trailing zeros",
+                  "example": "8000",
                   "type": "string"
                 },
                 "unitViewSurcharge": {
-                  "example": "500.00",
+                  "example": "500",
                   "type": "string"
                 },
                 "variant": {
@@ -1101,7 +1101,7 @@
             "type": "string"
           },
           "shippingFee": {
-            "example": "1500.00",
+            "example": "1500",
             "type": "string"
           },
           "status": {
@@ -1109,11 +1109,11 @@
             "type": "string"
           },
           "subtotalAmount": {
-            "example": "16000.00",
+            "example": "16000",
             "type": "string"
           },
           "totalAmount": {
-            "example": "17500.00",
+            "example": "17500",
             "type": "string"
           },
           "updatedAt": {
@@ -1179,7 +1179,7 @@
                   "type": "string"
                 },
                 "discountAmount": {
-                  "example": "0.00",
+                  "example": "0",
                   "type": "string"
                 },
                 "expiresAt": {
@@ -1238,20 +1238,20 @@
                         "type": "number"
                       },
                       "unitBasePrice": {
-                        "example": "7500.00",
+                        "example": "7500",
                         "type": "string"
                       },
                       "unitDiscountAmount": {
-                        "example": "0.00",
+                        "example": "0",
                         "type": "string"
                       },
                       "unitFinalPrice": {
-                        "description": "Decimal amount as a string",
-                        "example": "8000.00",
+                        "description": "Decimal amount as a string, without trailing zeros",
+                        "example": "8000",
                         "type": "string"
                       },
                       "unitViewSurcharge": {
-                        "example": "500.00",
+                        "example": "500",
                         "type": "string"
                       },
                       "variant": {
@@ -1304,7 +1304,7 @@
                   "type": "string"
                 },
                 "shippingFee": {
-                  "example": "1500.00",
+                  "example": "1500",
                   "type": "string"
                 },
                 "status": {
@@ -1312,11 +1312,11 @@
                   "type": "string"
                 },
                 "subtotalAmount": {
-                  "example": "16000.00",
+                  "example": "16000",
                   "type": "string"
                 },
                 "totalAmount": {
-                  "example": "17500.00",
+                  "example": "17500",
                   "type": "string"
                 },
                 "updatedAt": {
@@ -24414,6 +24414,7 @@
             "required": false,
             "schema": {
               "default": 1,
+              "maximum": 100000,
               "minimum": 1,
               "type": "number"
             }
@@ -24453,7 +24454,7 @@
                             "type": "string"
                           },
                           "discountAmount": {
-                            "example": "0.00",
+                            "example": "0",
                             "type": "string"
                           },
                           "expiresAt": {
@@ -24512,20 +24513,20 @@
                                   "type": "number"
                                 },
                                 "unitBasePrice": {
-                                  "example": "7500.00",
+                                  "example": "7500",
                                   "type": "string"
                                 },
                                 "unitDiscountAmount": {
-                                  "example": "0.00",
+                                  "example": "0",
                                   "type": "string"
                                 },
                                 "unitFinalPrice": {
-                                  "description": "Decimal amount as a string",
-                                  "example": "8000.00",
+                                  "description": "Decimal amount as a string, without trailing zeros",
+                                  "example": "8000",
                                   "type": "string"
                                 },
                                 "unitViewSurcharge": {
-                                  "example": "500.00",
+                                  "example": "500",
                                   "type": "string"
                                 },
                                 "variant": {
@@ -24578,7 +24579,7 @@
                             "type": "string"
                           },
                           "shippingFee": {
-                            "example": "1500.00",
+                            "example": "1500",
                             "type": "string"
                           },
                           "status": {
@@ -24586,11 +24587,11 @@
                             "type": "string"
                           },
                           "subtotalAmount": {
-                            "example": "16000.00",
+                            "example": "16000",
                             "type": "string"
                           },
                           "totalAmount": {
-                            "example": "17500.00",
+                            "example": "17500",
                             "type": "string"
                           },
                           "updatedAt": {

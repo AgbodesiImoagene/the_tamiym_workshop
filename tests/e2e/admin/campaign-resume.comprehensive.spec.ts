@@ -5,9 +5,9 @@ import { E2E_CAMPAIGN_SLUG_ACTIVE } from '../fixtures/seed-data';
 
 /**
  * TTW-140 / TTW-141: the admin campaign page offers Resume only for a paused campaign, and Extend for a
- * live or ended one. Pausing or ending the shared seeded campaign cannot be undone (its offer has no
- * approved design, so it cannot pass the resume readiness checks), so the paused and ended journeys
- * are covered by API unit tests and were replayed by hand on the dev database (see the tickets).
+ * live or ended one. The paused and ended journeys run in `campaign-lifecycle.comprehensive.spec.ts`,
+ * on a seeded campaign that passes the readiness checks (the campaign used here does not, so it is
+ * only looked at, never paused or ended).
  */
 test.describe('Admin campaign page controls @comprehensive @admin', () => {
   test('an active campaign offers Extend but no Resume (TTW-140, TTW-141)', async ({
