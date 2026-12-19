@@ -83,7 +83,8 @@ Two independent reviews of the whole chantier (TTW-354 to TTW-358), 2026-12-19:
 
 - 1st pass FAIL: four Playwright specs still read the old campaign array; fixed in 772127b together with the `page` cap (1,000,000), the web featured products call and the stale `PaginatedResponse` type.
 - 2nd pass FAIL (one conditional point): `bulk-pricing.comprehensive.spec.ts` created its tier on page 2 of a shared database; the spec now filters on Classic Tee first. Also fixed: `maximum` on `page` in OpenAPI, cap in `parsePageParam`, new `page-query.dto.spec.ts`, dead `getAdminProducts()` removed.
-- Left open on purpose: `products-cart` and `roles-pagination` Playwright specs assume a fresh database or a C collation.
+- Follow-up fixes of the remaining review points: admin Orders, Campaigns and campaign-moderation searches are debounced (`useDebouncedValue`); the moderation tabs show no count while the previous tab's rows are shown; `GET /campaigns/summary` takes the currency of the organiser's first campaign instead of a fixed `NGN`; the five `options` routes log a warning when they hit the 500-row cap; the dead `order-summary` helper and its test are removed, its rules now covered by two `summaryForCustomer` unit tests; `products-cart` Playwright no longer depends on which products sit on page 2.
+- Left open on purpose: `roles-pagination` assumes a C collation (it predates this work); customer designs still sort on `updatedAt`; `listPayoutRuns` still embeds every payout of each run; the `options` cap is only logged, not shown on screen.
 
 ## Verification evidence
 
@@ -94,6 +95,7 @@ Two independent reviews of the whole chantier (TTW-354 to TTW-358), 2026-12-19:
 - `pnpm format:check`: only `docs/tickets/ROADMAP.md` (local file, not part of this change).
 - Browser check (dev DB, 7 orders, API rebuilt and restarted on :3001): pager shows "1–7 of 7 orders · Page 1 of 1"; payment filter "Needs attention" gives 6 orders and removes `page`; `?page=9` is brought back to page 1; the overview card "Orders needing intervention" shows 6. A real page 2 was not seen in the browser (only 7 orders), it is covered by the e2e test.
 - Review fixes: `pnpm --filter api test -- src/common/pagination` 11 tests pass; `pnpm --filter app test -- __tests__/lib` 285 pass; `pnpm --filter api test:e2e -- test/products.e2e-spec.ts` 5 pass; typecheck api/admin/ui 0 errors; `pnpm openapi:check` passes.
+- Follow-up: `pnpm --filter api test -- src/orders src/common src/products src/designs src/fundraising` 1089 pass; e2e `customer-lists-pagination` + `admin-catalog-pagination` 18 pass; app Jest lib/orders 314 pass; typecheck admin/app 0 errors; api and admin lint 0 errors; `openapi:check` passes.
 - Not run: Playwright (orders-workspace step and the specs fixed after the reviews), `coverage:diff`, a third review after the last fixes.
 
 ## Completion summary

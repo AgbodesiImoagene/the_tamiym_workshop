@@ -65,3 +65,19 @@ export async function paginate<T>(
     totalPages: Math.max(Math.ceil(total / limit), 1),
   };
 }
+
+/**
+ * An `options` route stops at ADMIN_OPTIONS_LIMIT rows. When it is hit, say so in the logs:
+ * a dropdown then silently misses the rest.
+ */
+export function warnIfOptionsTruncated(
+  logger: { warn: (message: string) => void },
+  route: string,
+  rows: readonly unknown[],
+): void {
+  if (rows.length >= ADMIN_OPTIONS_LIMIT) {
+    logger.warn(
+      `${route} reached its cap of ${ADMIN_OPTIONS_LIMIT} rows: some options are not offered`,
+    );
+  }
+}

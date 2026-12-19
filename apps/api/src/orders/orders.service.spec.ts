@@ -1874,6 +1874,48 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('summaryForCustomer', () => {
+    const groupBy = jest.fn();
+    beforeEach(() => {
+      (prisma.order as unknown as { groupBy: jest.Mock }).groupBy = groupBy;
+      (prisma.order.findMany as jest.Mock).mockResolvedValue([]);
+    });
+
+    it('counts only paid or more advanced orders, delivered ones, and the rest as pending', async () => {
+      groupBy.mockResolvedValue([
+        { status: OrderStatus.PAID, _count: { _all: 1 } },
+        { status: OrderStatus.PROCESSING, _count: { _all: 1 } },
+        { status: OrderStatus.FULFILLED, _count: { _all: 1 } },
+        { status: OrderStatus.DELIVERED, _count: { _all: 2 } },
+      ]);
+      const summary = await service.summaryForCustomer('user-1');
+      expect(summary).toMatchObject({
+        placedCount: 5,
+        deliveredCount: 2,
+        pendingCount: 3,
+      });
+      // Drafts, unpaid, cancelled and refunded orders are never asked for.
+      const asked = groupBy.mock.calls[0][0].where.status.in;
+      expect(asked).toEqual([
+        OrderStatus.PAID,
+        OrderStatus.PROCESSING,
+        OrderStatus.FULFILLED,
+        OrderStatus.DELIVERED,
+      ]);
+      expect(groupBy.mock.calls[0][0].where.userId).toBe('user-1');
+    });
+
+    it('is empty with no latest order when nothing was placed', async () => {
+      groupBy.mockResolvedValue([]);
+      await expect(service.summaryForCustomer('user-1')).resolves.toEqual({
+        placedCount: 0,
+        deliveredCount: 0,
+        pendingCount: 0,
+        latestPlaced: null,
+      });
+    });
+  });
+
   describe('findAll', () => {
     it('should return customer-safe list projection for user', async () => {
       (prisma.order.findMany as jest.Mock).mockResolvedValue([

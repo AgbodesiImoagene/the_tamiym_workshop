@@ -2,16 +2,23 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { ProductStatus } from '../generated/prisma/enums';
 import type { Prisma } from '../generated/prisma/client';
-import { ADMIN_OPTIONS_LIMIT, paginate } from '../common/pagination';
+import {
+  ADMIN_OPTIONS_LIMIT,
+  paginate,
+  warnIfOptionsTruncated,
+} from '../common/pagination';
 
 @Injectable()
 export class CategoriesService {
+  private readonly logger = new Logger(CategoriesService.name);
+
   constructor(private prisma: PrismaService) {}
 
   /**
@@ -54,10 +61,12 @@ export class CategoriesService {
 
   /** Every category (capped), for dropdowns: unlike the page route it needs all of them. */
   async adminOptions() {
-    return this.prisma.category.findMany({
+    const rows = await this.prisma.category.findMany({
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: ADMIN_OPTIONS_LIMIT,
     });
+    warnIfOptionsTruncated(this.logger, 'GET /admin/categories/options', rows);
+    return rows;
   }
 
   /**

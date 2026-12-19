@@ -61,11 +61,14 @@ describeViewportMatrix('Customer catalog and cart @comprehensive @app', () => {
     await customerPage.getByRole('button', { name: 'Previous', exact: true }).click();
     await expect(cards).toHaveCount(12);
 
-    // "All" holds more than the API default of 20, and the last page is reachable.
+    // "All" holds more than one page whatever else a shared database holds: Next moves on,
+    // Previous comes back (which products sit on which page depends on the database).
     await customerPage.getByRole('tab', { name: 'All' }).click();
     await expect(customerPage.getByText(/Page 1 of \d+/)).toBeVisible();
     await customerPage.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(customerPage.getByText('Bulk Item 01')).toBeVisible();
+    await expect(customerPage.getByText(/Page 2 of \d+/)).toBeVisible();
+    await customerPage.getByRole('button', { name: 'Previous', exact: true }).click();
+    await expect(customerPage.getByText(/Page 1 of \d+/)).toBeVisible();
   });
 
   test('the list can be searched by product name (TTW-307)', async ({ customerPage }) => {

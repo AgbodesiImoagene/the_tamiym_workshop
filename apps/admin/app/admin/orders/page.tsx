@@ -1,5 +1,6 @@
 'use client';
 
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
@@ -37,15 +38,17 @@ function AdminOrdersPageContent() {
   const access = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
 
   const { page, setPage } = useUrlPage();
+  // One request per pause in typing, not per key.
+  const needle = useDebouncedValue(query.trim());
 
   const ordersQuery = useQuery({
-    queryKey: ['admin-orders', { status, payment, query: query.trim(), page }],
+    queryKey: ['admin-orders', { status, payment, query: needle, page }],
     queryFn: () =>
       getAdminOrdersPage({
         page,
         status: status === 'ALL' ? undefined : status,
         payment: payment === 'ALL' ? undefined : payment,
-        q: query.trim() || undefined,
+        q: needle || undefined,
       }),
     enabled: access.canView,
     placeholderData: keepPreviousData,

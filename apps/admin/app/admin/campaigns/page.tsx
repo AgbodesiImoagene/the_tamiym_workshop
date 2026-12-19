@@ -1,5 +1,6 @@
 'use client';
 
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { AdminShell, formatAdminCurrency } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { getAdminCampaignsPage } from '@/lib/dashboard';
@@ -30,14 +31,16 @@ function AdminCampaignsPageContent() {
   const query = searchParams.get('q') ?? '';
 
   const { page, setPage } = useUrlPage();
+  // One request per pause in typing, not per key.
+  const needle = useDebouncedValue(query.trim());
 
   const campaignsQuery = useQuery({
-    queryKey: ['admin-campaigns', { status, query: query.trim(), page }],
+    queryKey: ['admin-campaigns', { status, query: needle, page }],
     queryFn: () =>
       getAdminCampaignsPage({
         page,
         status: status === 'ALL' ? undefined : status,
-        q: query.trim() || undefined,
+        q: needle || undefined,
       }),
     placeholderData: keepPreviousData,
   });

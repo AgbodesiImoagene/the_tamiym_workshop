@@ -1,5 +1,6 @@
 import {
   ADMIN_OPTIONS_LIMIT,
+  warnIfOptionsTruncated,
   paginate,
   type PageQueryDto,
 } from '../common/pagination';
@@ -421,7 +422,7 @@ export class DesignsService {
 
   /** TTW-356: every design of the customer (capped), id and name only, for pickers. */
   async optionsFor(userId: string) {
-    return this.prisma.design.findMany({
+    const rows = await this.prisma.design.findMany({
       where: { userId },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       take: ADMIN_OPTIONS_LIMIT,
@@ -433,6 +434,8 @@ export class DesignsService {
         thumbnailUrl: true,
       },
     });
+    warnIfOptionsTruncated(this.logger, 'GET /designs/options', rows);
+    return rows;
   }
 
   /**

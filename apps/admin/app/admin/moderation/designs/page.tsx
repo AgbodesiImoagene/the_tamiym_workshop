@@ -192,7 +192,8 @@ function AdminModerationDesignsPageContent() {
   };
 
   // The tab of the status on screen shows how many rows it holds, across all pages.
-  const activeTotal = query.data?.total ?? 0;
+  // While the previous tab's rows are still shown, its total would be wrong: show none.
+  const activeTotal = query.isPlaceholderData ? null : (query.data?.total ?? 0);
 
   return (
     <AdminShell

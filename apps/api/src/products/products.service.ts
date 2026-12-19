@@ -6,7 +6,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ADMIN_OPTIONS_LIMIT, paginate } from '../common/pagination';
+import {
+  ADMIN_OPTIONS_LIMIT,
+  paginate,
+  warnIfOptionsTruncated,
+} from '../common/pagination';
 import {
   changeMetadata,
   lockForAudit,
@@ -671,11 +675,13 @@ export class ProductsService {
 
   /** Id, name, slug and status of every product, for dropdowns (not paged, capped, no relations). */
   async adminOptions() {
-    return this.prisma.product.findMany({
+    const rows = await this.prisma.product.findMany({
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: ADMIN_OPTIONS_LIMIT,
       select: { id: true, name: true, slug: true, status: true },
     });
+    warnIfOptionsTruncated(this.logger, 'GET /admin/products/options', rows);
+    return rows;
   }
 
   /**

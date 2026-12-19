@@ -72,6 +72,7 @@ import { CampaignReadinessService } from './campaign-readiness.service';
 import { AuditService } from '../audit/audit.service';
 import {
   ADMIN_OPTIONS_LIMIT,
+  warnIfOptionsTruncated,
   paginate,
   type PageQueryDto,
 } from '../common/pagination';
@@ -334,17 +335,22 @@ export class CampaignsService {
 
   /** TTW-356: the figures of the fundraiser header, over every campaign of the organiser. */
   async summaryForOrganizer(organizerId: string) {
-    const [total, raised] = await Promise.all([
+    const [total, raised, first] = await Promise.all([
       this.prisma.campaign.count({ where: { organizerId } }),
       this.prisma.campaign.aggregate({
         where: { organizerId },
         _sum: { currentAmount: true },
       }),
+      this.prisma.campaign.findFirst({
+        where: { organizerId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { currency: true },
+      }),
     ]);
     return {
       total,
       totalRaised: Number(raised._sum.currentAmount ?? 0),
-      currency: 'NGN',
+      currency: first?.currency ?? 'NGN',
     };
   }
 
@@ -1512,12 +1518,14 @@ export class CampaignsService {
    * paged, but it carries no relation and is capped.
    */
   async adminOptions(status?: CampaignStatus) {
-    return this.prisma.campaign.findMany({
+    const rows = await this.prisma.campaign.findMany({
       where: status ? { status } : {},
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: ADMIN_OPTIONS_LIMIT,
       select: { id: true, title: true, status: true },
     });
+    warnIfOptionsTruncated(this.logger, 'GET /admin/campaigns/options', rows);
+    return rows;
   }
 
   /**

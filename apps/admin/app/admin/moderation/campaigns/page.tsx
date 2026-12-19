@@ -1,5 +1,6 @@
 'use client';
 
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import Link from 'next/link';
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -56,13 +57,14 @@ export default function AdminModerationCampaignsPage() {
   const [search, setSearch] = useState('');
 
   const { page, setPage, resetPage } = useLocalPage();
+  const needle = useDebouncedValue(search.trim());
   const query = useQuery({
-    queryKey: ['admin-campaigns', 'moderation', queueFilter, search.trim(), page],
+    queryKey: ['admin-campaigns', 'moderation', queueFilter, needle, page],
     queryFn: () =>
       getAdminCampaignsPage({
         page,
         queue: queueFilter === 'ALL' ? undefined : (queueFilter.toLowerCase() as AdminQueue),
-        q: search.trim() || undefined,
+        q: needle || undefined,
       }),
     placeholderData: keepPreviousData,
   });
