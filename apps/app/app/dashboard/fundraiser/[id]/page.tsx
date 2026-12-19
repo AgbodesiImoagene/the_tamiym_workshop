@@ -167,6 +167,7 @@ export default function CampaignAuthoringPage() {
   const { user } = useCurrentUser();
   const [formError, setFormError] = useState<string | null>(null);
   const [staleNotice, setStaleNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [productId, setProductId] = useState('');
   const [designId, setDesignId] = useState('');
@@ -242,6 +243,7 @@ export default function CampaignAuthoringPage() {
     onSuccess: async (data) => {
       setFormError(null);
       setStaleNotice(null);
+      setSavedNotice('Basics saved.');
       queryClient.setQueryData(['campaign-authoring', campaignId], data);
     },
     onError: (err) => {
@@ -298,10 +300,12 @@ export default function CampaignAuthoringPage() {
 
   const submitReview = useMutation({
     mutationFn: () => submitCampaignForReview(campaignId),
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       setConfirmSubmit(false);
       setFormError(null);
-      queryClient.setQueryData(['campaign-authoring', campaignId], data);
+      setSavedNotice(null);
+      // The submit response is the short campaign DTO (no offers): refetch the owner detail.
+      await queryClient.invalidateQueries({ queryKey: ['campaign-authoring', campaignId] });
     },
     onError: (err) => {
       void handleMutationError(err);
@@ -338,6 +342,15 @@ export default function CampaignAuthoringPage() {
         {staleNotice ? (
           <p className="rounded-2xl bg-[#fff4d6] px-4 py-4 text-sm text-[#7a5a00]" role="alert">
             {staleNotice}
+          </p>
+        ) : null}
+        {savedNotice ? (
+          <p
+            className="rounded-2xl bg-[#e6f6ea] px-4 py-4 text-sm text-[#1b5e2f]"
+            role="status"
+            data-testid="campaign-saved-notice"
+          >
+            {savedNotice}
           </p>
         ) : null}
         {formError ? (
@@ -377,6 +390,7 @@ export default function CampaignAuthoringPage() {
               }}
               onSave={(values) => {
                 setFormError(null);
+                setSavedNotice(null);
                 void saveBasics.mutateAsync(values);
               }}
             />

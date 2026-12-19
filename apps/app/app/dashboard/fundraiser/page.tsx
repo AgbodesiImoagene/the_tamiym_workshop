@@ -3,7 +3,12 @@
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { ApiError } from '@/lib/auth';
 import { getCustomerCampaigns } from '@/lib/dashboard';
-import { createPayoutProfile, getBanks, getPayoutProfiles } from '@/lib/fundraising';
+import {
+  createPayoutProfile,
+  getBanks,
+  getPayoutProfiles,
+  uniqueBanksByCode,
+} from '@/lib/fundraising';
 import {
   createDraftCampaign,
   getOrganizerEligibility,
@@ -451,7 +456,7 @@ export default function DashboardFundraiserPage() {
                                   <SelectValue placeholder="Select bank" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {(banksQuery.data ?? []).map((bank) => (
+                                  {uniqueBanksByCode(banksQuery.data ?? []).map((bank) => (
                                     <SelectItem key={bank.code} value={bank.code}>
                                       {bank.name}
                                     </SelectItem>

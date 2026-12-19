@@ -28,6 +28,19 @@ export async function getBanks() {
   return apiClient.get<BankOption[]>('/banks');
 }
 
+/**
+ * Paystack can list the same bank code twice. A payout only needs the code, so keep the first
+ * entry per code: it keeps React list keys unique and avoids two identical picks in the select.
+ */
+export function uniqueBanksByCode(banks: BankOption[]): BankOption[] {
+  const seen = new Set<string>();
+  return banks.filter((bank) => {
+    if (seen.has(bank.code)) return false;
+    seen.add(bank.code);
+    return true;
+  });
+}
+
 export async function getPayoutProfiles() {
   return apiClient.get<PayoutProfile[]>('/payout-profiles');
 }

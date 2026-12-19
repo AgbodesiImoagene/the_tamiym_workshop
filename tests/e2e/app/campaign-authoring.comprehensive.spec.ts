@@ -46,6 +46,19 @@ describeViewportMatrix('Organiser campaign authoring @comprehensive @app @critic
     }
   });
 
+  test('saving the basics confirms it to the organiser (TTW-353)', async ({ organiserPage }) => {
+    await organiserPage.goto('/dashboard/fundraiser');
+    await organiserPage
+      .getByPlaceholder('Draft fundraiser title')
+      .fill(`Save notice check ${Date.now()}`);
+    await organiserPage.getByRole('button', { name: /Create draft fundraiser/i }).click();
+    await expect(organiserPage.getByTestId('campaign-authoring-editor')).toBeVisible();
+
+    await organiserPage.getByRole('button', { name: 'Save basics' }).click();
+
+    await expect(organiserPage.getByTestId('campaign-saved-notice')).toHaveText('Basics saved.');
+  });
+
   test('product list of a draft campaign reaches products beyond the first 20 (TTW-232)', async ({
     organiserPage,
   }) => {

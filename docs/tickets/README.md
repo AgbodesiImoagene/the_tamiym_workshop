@@ -329,6 +329,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-342](ttw-342-admin-delete-accounts.md)                                        | P1       | Critical | Scoped      | Let an admin delete a customer or organiser account                                                        | Not in review             |
 | [TTW-343](ttw-343-partially-refunded-orders-block-erasure.md)                      | P2       | High     | Scoped      | Stop a partially refunded, unshipped order from being erased under its buyer                               | Not in review             |
 | [TTW-347](ttw-347-discount-and-tier-wording-follow-ups.md)                         | P2       | Low      | In progress | Show the discount on the order page and fix the bulk-tier wording                                          | Not in review             |
+| [TTW-353](ttw-353-test-and-repair-the-fundraising-journey.md)                      | P1       | Standard | In progress | Test and repair the fundraising and campaign journey end to end                                            |
 
 ## Explicitly deferred post-v1 backlog
 
