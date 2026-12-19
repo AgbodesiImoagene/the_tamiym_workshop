@@ -111,7 +111,17 @@ describeViewportMatrix('Admin site settings save (real API) @comprehensive @admi
       invoiceSellerTaxNumber: expect.any(String),
     });
     // The real API stored it: the answer and a fresh read carry the saved values.
-    expect(first.saved).toMatchObject(first.body);
+    // TTW-108: the form sends an empty seller field as "" to clear it, and the API answers
+    // `null` for a field that is not set. The fixture read maps that `null` back to "".
+    const sellerFields = [
+      'invoiceSellerLegalName',
+      'invoiceSellerAddress',
+      'invoiceSellerTaxNumber',
+    ] as const;
+    const asAnswered = Object.fromEntries(
+      sellerFields.map((field) => [field, first.body[field] === '' ? null : first.body[field]])
+    );
+    expect(first.saved).toMatchObject({ ...first.body, ...asAnswered });
     expect(await readSiteSettings(admin)).toEqual(first.body);
 
     // Boundaries: 100 % and an explicitly typed 0 % are both accepted.
