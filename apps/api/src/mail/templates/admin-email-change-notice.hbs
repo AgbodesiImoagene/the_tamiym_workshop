@@ -1,0 +1,15 @@
+{{> header}}
+{{#if requested}}
+<h1 style="margin:0 0 16px 0;font-size:22px;font-weight:600;color:#004385;">A change of your admin email address was requested</h1>
+<p style="margin:0 0 16px 0;">Hello {{firstName}},</p>
+<p style="margin:0 0 16px 0;">Someone signed in to your admin account and asked to replace this address with {{newEmailMasked}}. Nothing changes until the link sent to that address is used, and it expires in 1 hour.</p>
+<p style="margin:0 0 16px 0;">If this was not you, change your password now and tell the other admins.</p>
+{{/if}}
+{{#if changed}}
+<h1 style="margin:0 0 16px 0;font-size:22px;font-weight:600;color:#004385;">Your admin email address was changed</h1>
+<p style="margin:0 0 16px 0;">Hello {{firstName}},</p>
+<p style="margin:0 0 16px 0;">The sign-in address of your admin account is now {{newEmailMasked}}. This address no longer signs in to the console, and every session was ended.</p>
+<p style="margin:0 0 16px 0;">If this was not you, contact the other admins at once.</p>
+{{/if}}
+<p style="margin:24px 0 0 0;font-size:14px;color:#6b7280;">You receive this notice because it is the address your admin account was using.</p>
+{{> footer}}

@@ -844,6 +844,30 @@
         ],
         "type": "string"
       },
+      "ChangeAdminEmailDto": {
+        "properties": {
+          "currentPassword": {
+            "description": "The current password of the signed-in admin.",
+            "type": "string"
+          },
+          "newEmail": {
+            "description": "The new sign-in address. It only takes effect once the link sent to it is used.",
+            "example": "new.address@example.com",
+            "type": "string"
+          },
+          "totp": {
+            "description": "A fresh 6-digit code from the admin authenticator app.",
+            "example": "123456",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newEmail",
+          "totp"
+        ],
+        "type": "object"
+      },
       "ChangePasswordDto": {
         "properties": {
           "currentPassword": {
@@ -859,6 +883,18 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ],
+        "type": "object"
+      },
+      "ConfirmAdminEmailChangeDto": {
+        "properties": {
+          "token": {
+            "description": "Token from the confirmation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -21388,6 +21424,231 @@
           }
         },
         "summary": "Accept an admin invitation and set a password",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/admin/change-email": {
+      "delete": {
+        "operationId": "AuthController_cancelAdminEmailChange",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "cancelled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Cancelled (or nothing was pending)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not an admin"
+          }
+        },
+        "security": [
+          {
+            "ttw_admin_access": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Cancel the pending sign-in email change",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "get": {
+        "operationId": "AuthController_getAdminEmailChange",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "pending": {
+                      "nullable": true,
+                      "properties": {
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "newEmail": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The pending change, never its token"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not an admin"
+          }
+        },
+        "security": [
+          {
+            "ttw_admin_access": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Read the pending sign-in email change",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "post": {
+        "description": "Checks the current password and a fresh authenticator code, stores a pending change and emails a single-use link (1 hour) to the NEW address. The old address is warned. The answer is the same whether or not the new address already has an account.",
+        "operationId": "AuthController_requestAdminEmailChange",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "currentPassword": {
+                    "description": "The current password of the signed-in admin.",
+                    "type": "string"
+                  },
+                  "newEmail": {
+                    "description": "The new sign-in address. It only takes effect once the link sent to it is used.",
+                    "example": "new.address@example.com",
+                    "type": "string"
+                  },
+                  "totp": {
+                    "description": "A fresh 6-digit code from the admin authenticator app.",
+                    "example": "123456",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newEmail",
+                  "totp"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expiresAt": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Request accepted"
+          },
+          "400": {
+            "description": "Invalid address, wrong password or wrong code"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "ttw_admin_access": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ask to change the signed-in admin sign-in email",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/admin/change-email/confirm": {
+      "post": {
+        "description": "Consumes the single-use token and changes the sign-in email. Every session of the account is ended. Every unusable link (unknown, expired, used, cancelled, replaced, or address taken) gets the same 400.",
+        "operationId": "AuthController_confirmAdminEmailChange",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "token": {
+                    "description": "Token from the confirmation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Email changed"
+          },
+          "400": {
+            "description": "Invalid or expired link (code INVALID_EMAIL_CHANGE_LINK)"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Confirm a new admin sign-in email",
         "tags": [
           "Auth"
         ]

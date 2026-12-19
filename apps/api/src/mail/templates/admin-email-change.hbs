@@ -1,0 +1,11 @@
+{{> header}}
+<h1 style="margin:0 0 16px 0;font-size:22px;font-weight:600;color:#004385;">Confirm your new admin email address</h1>
+<p style="margin:0 0 16px 0;">Hello {{firstName}},</p>
+<p style="margin:0 0 16px 0;">An admin of the Tamiym Workshop console asked to use this address to sign in. Use the button below to confirm it. You will be signed out everywhere and will sign in again with this address.</p>
+<p style="margin:24px 0;">
+  <a href="{{confirmUrl}}" style="display:inline-block;background-color:#45ff70;color:#091f33;font-weight:600;text-decoration:none;padding:12px 24px;border-radius:8px;">Confirm this address</a>
+</p>
+<p style="margin:0 0 8px 0;font-size:14px;color:#4b5563;">Or copy this link into your browser:</p>
+<p style="margin:0;word-break:break-all;font-size:13px;color:#1d99ff;"><a href="{{confirmUrl}}" style="color:#1d99ff;">{{confirmUrl}}</a></p>
+<p style="margin:24px 0 0 0;font-size:14px;color:#6b7280;">This link works once and expires in 1 hour. It gives access to a privileged account, so do not forward it. If you did not expect this email, ignore it: nothing changes unless the link is used.</p>
+{{> footer}}

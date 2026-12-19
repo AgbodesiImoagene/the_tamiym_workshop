@@ -10,6 +10,8 @@ import {
   AUTH_LINK_JOB_NAMES,
   JOB_ADMIN_INVITATION_ACCEPTED_EMAIL,
   JOB_ADMIN_INVITATION_EMAIL,
+  JOB_ADMIN_EMAIL_CHANGE_EMAIL,
+  JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL,
   JOB_GOOGLE_LINKED_ACCOUNT_SUSPENDED_EMAIL,
   JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL,
   JOB_NOTIFICATION_OUTBOX,
@@ -30,9 +32,14 @@ describe('MailProcessor', () => {
       | 'sendGoogleLinkedAccountSuspendedEmail'
       | 'sendAdminInvitationEmail'
       | 'sendAdminInvitationAcceptedEmail'
+      | 'sendAdminEmailChangeEmail'
+      | 'sendAdminEmailChangeNotice'
     >
   >;
-  let prisma: { adminInvitation: { findFirst: jest.Mock } };
+  let prisma: {
+    adminInvitation: { findFirst: jest.Mock };
+    emailChangeRequest: { findFirst: jest.Mock };
+  };
   let delivery: jest.Mocked<
     Pick<NotificationOutboxDeliveryService, 'deliverOutbox'>
   >;
@@ -51,8 +58,13 @@ describe('MailProcessor', () => {
         .mockResolvedValue(undefined),
       sendAdminInvitationEmail: jest.fn().mockResolvedValue(undefined),
       sendAdminInvitationAcceptedEmail: jest.fn().mockResolvedValue(undefined),
+      sendAdminEmailChangeEmail: jest.fn().mockResolvedValue(undefined),
+      sendAdminEmailChangeNotice: jest.fn().mockResolvedValue(undefined),
     };
-    prisma = { adminInvitation: { findFirst: jest.fn() } };
+    prisma = {
+      adminInvitation: { findFirst: jest.fn() },
+      emailChangeRequest: { findFirst: jest.fn() },
+    };
     delivery = {
       deliverOutbox: jest.fn().mockResolvedValue(undefined),
     };
@@ -456,5 +468,74 @@ describe('MailProcessor', () => {
     expect(observability.recordQueueJob).toHaveBeenCalledWith(
       expect.objectContaining({ outcome: 'failure' }),
     );
+  });
+  describe('admin email change (TTW-351)', () => {
+    const LINK =
+      'https://admin.example.com/auth/confirm-email-change#token=SECRETTOKEN';
+    const data = () => ({
+      to: 'new@example.com',
+      firstName: 'Ada',
+      confirmUrl: LINK,
+      requestId: 'req-1',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    it('is an auth-link job (its link leaves Redis on failure); the notice is not', () => {
+      expect(AUTH_LINK_JOB_NAMES.has(JOB_ADMIN_EMAIL_CHANGE_EMAIL)).toBe(true);
+      expect(AUTH_LINK_JOB_NAMES.has(JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL)).toBe(
+        false,
+      );
+    });
+
+    it('sends the link while the request is pending and logs neither address nor link', async () => {
+      prisma.emailChangeRequest.findFirst.mockResolvedValue({ id: 'req-1' });
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      await processor.process(makeJob(JOB_ADMIN_EMAIL_CHANGE_EMAIL, data()));
+      expect(prisma.emailChangeRequest.findFirst).toHaveBeenCalledWith({
+        where: { id: 'req-1', expiresAt: { gt: expect.any(Date) } },
+        select: { id: true },
+      });
+      expect(mailService.sendAdminEmailChangeEmail).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(log.mock.calls);
+      expect(logged).not.toContain('new@example.com');
+      expect(logged).not.toContain('SECRETTOKEN');
+      log.mockRestore();
+    });
+
+    it('skips the link when the request was replaced, cancelled or used (row gone)', async () => {
+      prisma.emailChangeRequest.findFirst.mockResolvedValue(null);
+      await processor.process(makeJob(JOB_ADMIN_EMAIL_CHANGE_EMAIL, data()));
+      expect(mailService.sendAdminEmailChangeEmail).not.toHaveBeenCalled();
+    });
+
+    it('skips the link when it has expired, without reading the database', async () => {
+      await processor.process(
+        makeJob(JOB_ADMIN_EMAIL_CHANGE_EMAIL, {
+          ...data(),
+          expiresAt: new Date(Date.now() - 1_000).toISOString(),
+        }),
+      );
+      expect(prisma.emailChangeRequest.findFirst).not.toHaveBeenCalled();
+      expect(mailService.sendAdminEmailChangeEmail).not.toHaveBeenCalled();
+    });
+
+    it('sends the notice to the old address and logs no address', async () => {
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      await processor.process(
+        makeJob(JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL, {
+          to: 'old@example.com',
+          firstName: 'Ada',
+          kind: 'CHANGED',
+          newEmailMasked: 'n***@example.com',
+        }),
+      );
+      expect(mailService.sendAdminEmailChangeNotice).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(log.mock.calls)).not.toContain('old@example.com');
+      log.mockRestore();
+    });
   });
 });

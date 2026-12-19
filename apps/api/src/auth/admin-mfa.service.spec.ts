@@ -174,6 +174,42 @@ describe('AdminMfaService', () => {
     ).resolves.toMatchObject({ id: userId });
   });
 
+  describe('verifyCurrentTotp (TTW-351)', () => {
+    async function enabledSecret() {
+      const enrollToken = service.signMfaToken(
+        userId,
+        MFA_TOKEN_PURPOSE_ENROLL,
+      );
+      prisma.adminMfaCredential.findUnique.mockResolvedValue(null);
+      const started = await service.startEnrollment(enrollToken);
+      const pending = prisma.adminMfaCredential.upsert.mock.calls[0][0];
+      prisma.adminMfaCredential.findUnique.mockResolvedValue({
+        userId,
+        enabledAt: new Date(),
+        secretCiphertext: pending.create.pendingSecretCiphertext,
+        secretNonce: pending.create.pendingNonce,
+      });
+      return started.secret;
+    }
+
+    it('is true for a valid code and false for a wrong one', async () => {
+      const secret = await enabledSecret();
+      await expect(
+        service.verifyCurrentTotp(userId, generateTotpCode(secret)),
+      ).resolves.toBe(true);
+      await expect(service.verifyCurrentTotp(userId, '000000')).resolves.toBe(
+        false,
+      );
+    });
+
+    it('is false when two-factor is not enabled, and never throws', async () => {
+      prisma.adminMfaCredential.findUnique.mockResolvedValue(null);
+      await expect(service.verifyCurrentTotp(userId, '123456')).resolves.toBe(
+        false,
+      );
+    });
+  });
+
   it('challenge rejects wrong TOTP with generic 401', async () => {
     const enrollToken = service.signMfaToken(userId, MFA_TOKEN_PURPOSE_ENROLL);
     prisma.adminMfaCredential.findUnique.mockResolvedValue(null);

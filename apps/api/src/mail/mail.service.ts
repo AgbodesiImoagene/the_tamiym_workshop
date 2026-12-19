@@ -41,6 +41,27 @@ export interface SendAdminInvitationAcceptedEmailPayload {
   inviteeEmail: string;
 }
 
+/** TTW-351: the link that confirms a new sign-in address. Sent to the NEW address. */
+export interface SendAdminEmailChangeEmailPayload {
+  to: string;
+  firstName: string;
+  /** Link to the admin app's confirmation page; the token is in the URL fragment. */
+  confirmUrl: string;
+  /** Used by the mail processor to skip a replaced or cancelled request; not rendered. */
+  requestId: string;
+  /** ISO time after which the link no longer works. */
+  expiresAt: string;
+}
+
+/** TTW-351: notice to the OLD address. `kind` says whether a change was asked for or done. No link. */
+export interface SendAdminEmailChangeNoticePayload {
+  to: string;
+  firstName: string;
+  kind: 'REQUESTED' | 'CHANGED';
+  /** The new address with its local part masked, e.g. `a***@example.com`. */
+  newEmailMasked: string;
+}
+
 export interface SendGoogleLinkedPasswordRemovedEmailPayload {
   to: string;
   settingsUrl: string;
@@ -148,6 +169,38 @@ export class MailService {
       subject: 'Your admin invitation was accepted',
       template: 'admin-invitation-accepted',
       context: { inviterFirstName, inviteeName, inviteeEmail },
+    });
+  }
+
+  async sendAdminEmailChangeEmail(
+    payload: SendAdminEmailChangeEmailPayload,
+  ): Promise<void> {
+    const { to, firstName, confirmUrl } = payload;
+    await this.sendTemplatedEmail({
+      to,
+      subject: 'Confirm your new admin email address',
+      template: 'admin-email-change',
+      context: { firstName, confirmUrl },
+    });
+  }
+
+  async sendAdminEmailChangeNotice(
+    payload: SendAdminEmailChangeNoticePayload,
+  ): Promise<void> {
+    const { to, firstName, kind, newEmailMasked } = payload;
+    await this.sendTemplatedEmail({
+      to,
+      subject:
+        kind === 'CHANGED'
+          ? 'Your admin email address was changed'
+          : 'A change of your admin email address was requested',
+      template: 'admin-email-change-notice',
+      context: {
+        firstName,
+        newEmailMasked,
+        changed: kind === 'CHANGED',
+        requested: kind === 'REQUESTED',
+      },
     });
   }
 

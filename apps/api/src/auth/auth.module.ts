@@ -13,6 +13,7 @@ import { AuthTokenCleanupService } from './auth-token-cleanup.service';
 import { AccountPolicyService } from './account-policy.service';
 import { AuthSessionService } from './auth-session.service';
 import { AdminMfaService } from './admin-mfa.service';
+import { AdminEmailChangeService } from './admin-email-change.service';
 import { AuthRateLimitService } from './auth-rate-limit.service';
 import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
 import { JwtStrategy } from './strategies/jwt.strategy';
@@ -53,6 +54,7 @@ import { StringValue } from 'ms';
     AuthService,
     SignupCodeService,
     AdminInvitationsService,
+    AdminEmailChangeService,
     AdminPermissionsService,
     AuthSessionService,
     AdminMfaService,

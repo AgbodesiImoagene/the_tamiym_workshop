@@ -32,12 +32,19 @@ export const JOB_ADMIN_INVITATION_EMAIL = 'admin-invitation-email';
 export const JOB_ADMIN_INVITATION_ACCEPTED_EMAIL =
   'admin-invitation-accepted-email';
 
+/** Email carrying the single-use link that confirms a new sign-in address of an admin (TTW-351). */
+export const JOB_ADMIN_EMAIL_CHANGE_EMAIL = 'admin-email-change-email';
+/** Notice to the OLD address when an admin asks to change it, and when it was changed (TTW-351). No link. */
+export const JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL =
+  'admin-email-change-notice-email';
+
 /** Jobs whose data carries a working reset, verification or invitation link, or a sign-up code (TTW-184, TTW-254, TTW-315). */
 export const AUTH_LINK_JOB_NAMES: ReadonlySet<string> = new Set([
   JOB_VERIFICATION_EMAIL,
   JOB_PASSWORD_RESET_EMAIL,
   JOB_SIGNUP_CODE_EMAIL,
   JOB_ADMIN_INVITATION_EMAIL,
+  JOB_ADMIN_EMAIL_CHANGE_EMAIL,
 ]);
 /**
  * TTW-184: options for the jobs above. `removeOnFail: true` deletes the job
@@ -54,6 +61,10 @@ export const JOB_EXECUTE_PAYOUT_RUN = 'execute-payout-run';
 /** Token TTLs in milliseconds */
 export const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+/** TTW-351: the link that confirms a new admin sign-in email works once, for one hour. */
+export const ADMIN_EMAIL_CHANGE_TTL_MS = 60 * 60 * 1000;
+/** TTW-351: a second request for the same admin is refused for this long. */
+export const ADMIN_EMAIL_CHANGE_COOLDOWN_MS = 60 * 1000;
 
 /**
  * Admin invitation (TTW-315). A 3-day link on a privileged account is exposed if the invitee's
@@ -173,6 +184,15 @@ export const AUTH_RATE_LIMIT_BUCKETS = {
    * needs one or two tries.
    */
   admin_invitation_accept: {
+    identityLimit: 5,
+    ipLimit: 20,
+    ttlMs: 15 * 60_000,
+  },
+  /**
+   * TTW-351: `POST /auth/admin/change-email`. Identity = the signed-in admin (the route also asks
+   * for the password and a TOTP code, so this is what stops guessing them from a stolen session).
+   */
+  admin_email_change: {
     identityLimit: 5,
     ipLimit: 20,
     ttlMs: 15 * 60_000,

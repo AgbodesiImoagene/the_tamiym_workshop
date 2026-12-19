@@ -595,6 +595,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   orders               Order[]
+  /// TTW-351: the one pending change of this admin's sign-in email, if any.
+  emailChangeRequest   EmailChangeRequest?
   suspensions          AccountSuspension[]
   deletions            AccountDeletion[]
   addresses            Address[]
@@ -693,6 +695,22 @@ model AdminInvitation {
   @@index([invitedById])
   @@index([adminRoleId])
   @@map("admin_invitations")
+}
+
+/// TTW-351: a pending change of an admin's sign-in email. `User.email` changes only when the
+/// link sent to `newEmail` is used. One row per user (a new request replaces the old one). Like
+/// AuthToken, only sha256(token) is stored.
+model EmailChangeRequest {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newEmail  String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("email_change_requests")
 }
 
 /// TTW-317: a named set of admin permissions. System roles (`isSystem`) are read-only.

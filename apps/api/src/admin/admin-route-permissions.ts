@@ -16,6 +16,12 @@ import type { AdminPermission } from '../auth/admin-permissions';
 export type AdminRouteDecision = AdminPermission | 'ANY_ADMIN';
 
 export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
+  // TTW-351: an admin changes their OWN sign-in email. Self-service like `me/permissions`: it acts
+  // on the caller's own account only (the id comes from the session), and is protected by the
+  // current password, a fresh TOTP code and a link to the new address.
+  'POST /auth/admin/change-email': 'ANY_ADMIN',
+  'GET /auth/admin/change-email': 'ANY_ADMIN',
+  'DELETE /auth/admin/change-email': 'ANY_ADMIN',
   'GET /admin/admin-invitations': 'admins.invite',
   'GET /admin/admin-invitations/page': 'admins.invite',
   'POST /admin/admin-invitations': 'admins.invite',

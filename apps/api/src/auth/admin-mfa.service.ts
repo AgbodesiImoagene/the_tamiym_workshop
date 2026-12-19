@@ -318,6 +318,20 @@ export class AdminMfaService {
     return user;
   }
 
+  /**
+   * TTW-351: check a TOTP code for an admin who is already signed in (a sensitive action asks
+   * for a fresh one). False when the code is wrong or two-factor is not enabled; it issues
+   * nothing and writes nothing.
+   */
+  async verifyCurrentTotp(userId: string, totp: string): Promise<boolean> {
+    try {
+      const secret = await this.loadEnabledSecret(userId);
+      return verifyTotpCode(totp, secret);
+    } catch {
+      return false;
+    }
+  }
+
   /** Consume a single-use recovery code; returns admin user for session issuance. */
   async recover(
     mfaToken: string,
