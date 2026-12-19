@@ -157,6 +157,8 @@ test.describe('Admin email change @comprehensive @admin', () => {
         await expect(fresh.page.getByText('Email address changed', { exact: true })).toBeVisible();
 
         // The link works once.
+        // A new navigation, as when a link is opened from an email (a hash-only change would not reload).
+        await fresh.page.goto('/auth/login');
         await fresh.page.goto(link);
         await fresh.page.getByRole('button', { name: 'Confirm this address' }).click();
         await expect(fresh.page.getByText('Link not valid', { exact: true })).toBeVisible();
