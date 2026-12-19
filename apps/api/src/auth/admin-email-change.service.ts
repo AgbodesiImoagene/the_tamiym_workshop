@@ -47,6 +47,17 @@ function invalidLinkError(): BadRequestException {
   });
 }
 
+function cooldownError(): HttpException {
+  return new HttpException(
+    {
+      statusCode: HttpStatus.TOO_MANY_REQUESTS,
+      message:
+        'A confirmation link was sent a moment ago. Wait a minute before asking again.',
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -86,7 +97,7 @@ export class AdminEmailChangeService {
   async request(
     actor: RequestUser,
     input: { newEmail: string; currentPassword: string; totp: string },
-  ): Promise<{ message: string; expiresAt: Date | null }> {
+  ): Promise<{ message: string; expiresAt: Date }> {
     const user = await this.prisma.user.findUnique({
       where: { id: actor.id },
       select: {
@@ -133,87 +144,81 @@ export class AdminEmailChangeService {
       now.getTime() - existing.createdAt.getTime() <
         ADMIN_EMAIL_CHANGE_COOLDOWN_MS
     ) {
-      throw new HttpException(
-        {
-          statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message:
-            'A confirmation link was sent a moment ago. Wait a minute before asking again.',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw cooldownError();
     }
 
-    // An address that already has an account gets the same answer as a free one, and nothing is
-    // sent: the answer must not tell whether someone is registered. The unique constraint on
+    // An address that already has an account is handled exactly like a free one: the same row,
+    // the same notice to the old address, the same answer, the same cooldown, the same pending
+    // line. The only difference is that no link is mailed to it, so the row can never be used.
+    // The answer must not tell whether someone is registered; the unique constraint on
     // `User.email` still decides at confirmation time.
-    const taken = await this.prisma.user.findUnique({
-      where: { email: newEmail },
-      select: { id: true },
-    });
-    if (taken) {
-      await this.audit.log({
-        eventName: 'admin.email.change_requested',
-        action: AuditAction.CREATE,
-        entityType: 'User',
-        entityId: user.id,
-        actorUserId: user.id,
-        actorRole: UserRole.ADMIN,
-        metadata: { outcome: 'ADDRESS_UNAVAILABLE' },
-        note: 'Admin asked to change sign-in email; address unavailable',
-      });
-      return { message: REQUESTED_MESSAGE, expiresAt: null };
-    }
+    const taken =
+      (await this.prisma.user.findUnique({
+        where: { email: newEmail },
+        select: { id: true },
+      })) !== null;
 
     const token = mintAuthToken();
     const expiresAt = new Date(now.getTime() + ADMIN_EMAIL_CHANGE_TTL_MS);
-    const created = await this.prisma.$transaction(async (tx) => {
-      // A new request replaces the old one: the old link is gone before the new one exists.
-      await tx.emailChangeRequest.deleteMany({ where: { userId: user.id } });
-      const row = await tx.emailChangeRequest.create({
-        data: {
-          userId: user.id,
-          newEmail,
-          tokenHash: hashAuthToken(token),
-          expiresAt,
-          createdAt: now,
-        },
-      });
-      await this.audit.log(
-        {
-          eventName: 'admin.email.change_requested',
-          action: AuditAction.CREATE,
-          entityType: 'EmailChangeRequest',
-          entityId: row.id,
-          actorUserId: user.id,
-          actorRole: UserRole.ADMIN,
-          // Never the token, its digest, the link or a full address.
-          metadata: { outcome: 'REQUESTED' },
-          note: 'Admin asked to change sign-in email',
-        },
-        tx,
-      );
-      return row;
-    });
-
-    const confirmUrl = `${resolveAdminAppUrl(this.config)}/auth/confirm-email-change#token=${token}`;
+    let created;
     try {
-      await this.mailQueue.add(
-        JOB_ADMIN_EMAIL_CHANGE_EMAIL,
-        {
-          to: newEmail,
-          firstName: user.firstName,
-          confirmUrl,
-          requestId: created.id,
-          expiresAt: expiresAt.toISOString(),
-        },
-        AUTH_LINK_JOB_OPTIONS,
-      );
-    } catch (error) {
-      // No mail will ever carry this link: do not leave a pending row behind.
-      await this.prisma.emailChangeRequest.deleteMany({
-        where: { id: created.id },
+      created = await this.prisma.$transaction(async (tx) => {
+        // A new request replaces the old one: the old link is gone before the new one exists.
+        await tx.emailChangeRequest.deleteMany({ where: { userId: user.id } });
+        const row = await tx.emailChangeRequest.create({
+          data: {
+            userId: user.id,
+            newEmail,
+            tokenHash: hashAuthToken(token),
+            expiresAt,
+            createdAt: now,
+          },
+        });
+        await this.audit.log(
+          {
+            eventName: 'admin.email.change_requested',
+            action: AuditAction.CREATE,
+            entityType: 'EmailChangeRequest',
+            entityId: row.id,
+            actorUserId: user.id,
+            actorRole: UserRole.ADMIN,
+            // Never the token, its digest, the link or a full address.
+            metadata: {
+              outcome: taken ? 'ADDRESS_UNAVAILABLE' : 'REQUESTED',
+            },
+            note: 'Admin asked to change sign-in email',
+          },
+          tx,
+        );
+        return row;
       });
+    } catch (error) {
+      // Two simultaneous requests of the same admin: the unique index on `userId` lets one win.
+      if (isUniqueViolation(error)) throw cooldownError();
       throw error;
+    }
+
+    if (!taken) {
+      const confirmUrl = `${resolveAdminAppUrl(this.config)}/auth/confirm-email-change#token=${token}`;
+      try {
+        await this.mailQueue.add(
+          JOB_ADMIN_EMAIL_CHANGE_EMAIL,
+          {
+            to: newEmail,
+            firstName: user.firstName,
+            confirmUrl,
+            requestId: created.id,
+            expiresAt: expiresAt.toISOString(),
+          },
+          AUTH_LINK_JOB_OPTIONS,
+        );
+      } catch (error) {
+        // No mail will ever carry this link: do not leave a pending row behind.
+        await this.prisma.emailChangeRequest.deleteMany({
+          where: { id: created.id },
+        });
+        throw error;
+      }
     }
     await this.notifyOldAddress(
       user.email,

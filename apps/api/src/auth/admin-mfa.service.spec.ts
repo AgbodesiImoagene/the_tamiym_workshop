@@ -38,6 +38,7 @@ describe('AdminMfaService', () => {
       updateMany: jest.Mock;
     };
     authSession: { updateMany: jest.Mock };
+    emailChangeRequest: { deleteMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let audit: { log: jest.Mock };
@@ -64,6 +65,7 @@ describe('AdminMfaService', () => {
         updateMany: jest.fn(),
       },
       authSession: { updateMany: jest.fn() },
+      emailChangeRequest: { deleteMany: jest.fn() },
       $transaction: jest.fn(
         async (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
       ),
@@ -287,6 +289,10 @@ describe('AdminMfaService', () => {
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId, revokedAt: null },
       data: { revokedAt: expect.any(Date) },
+    });
+    // TTW-351: a sign-in email change asked for under the old second factor is cancelled too.
+    expect(prisma.emailChangeRequest.deleteMany).toHaveBeenCalledWith({
+      where: { userId },
     });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({

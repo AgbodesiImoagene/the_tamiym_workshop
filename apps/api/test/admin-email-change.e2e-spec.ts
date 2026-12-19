@@ -13,6 +13,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { AuthTokenCleanupService } from '../src/auth/auth-token-cleanup.service';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
+import { AdminMfaService } from '../src/auth/admin-mfa.service';
 import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { UserRole, UserStatus } from '../src/generated/prisma/client';
 import { AuthSurface } from '../src/generated/prisma/enums';
@@ -268,16 +269,38 @@ describe('Admin email change (TTW-351)', () => {
       expect(JSON.stringify(pending.body)).not.toContain(token);
     });
 
-    it('answers the same way for an address that already has an account, and sends it nothing', async () => {
+    it('treats an address that already has an account exactly like a free one, except that no link is mailed to it', async () => {
       const admin = await createAdmin();
+      const adminB = await createAdmin();
       const other = await createAdmin();
+      const free = freshEmail('free');
       const before = mailCalls().length;
-      const res = await requestChange(admin, other.email).expect(200);
-      expect(res.body.message).toEqual(expect.any(String));
-      expect(mailCalls().length).toBe(before);
-      expect(
-        await prisma.emailChangeRequest.count({ where: { userId: admin.id } }),
-      ).toBe(0);
+
+      const takenRes = await requestChange(admin, other.email).expect(200);
+      const freeRes = await requestChange(adminB, free).expect(200);
+
+      // Same body shape, same pending line, same notice to the old address, same cooldown.
+      expect(Object.keys(takenRes.body).sort()).toEqual(
+        Object.keys(freeRes.body).sort(),
+      );
+      expect(takenRes.body.message).toBe(freeRes.body.message);
+      expect(Date.parse(takenRes.body.expiresAt)).not.toBeNaN();
+      for (const who of [admin, adminB]) {
+        const pending = await request(app.getHttpServer())
+          .get('/v1/auth/admin/change-email')
+          .set('Authorization', `Bearer ${who.accessToken}`)
+          .expect(200);
+        expect(pending.body.pending).not.toBeNull();
+        expect(noticesTo(who.email)).toHaveLength(1);
+      }
+      await requestChange(admin, other.email).expect(429);
+      await requestChange(adminB, free).expect(429);
+
+      // The only difference: nothing is mailed to the taken address.
+      const linkMails = mailCalls()
+        .slice(before)
+        .filter(([name]) => name === JOB_ADMIN_EMAIL_CHANGE_EMAIL);
+      expect(linkMails.map(([, data]) => data.to)).toEqual([free]);
     });
 
     it('refuses a second request within a minute, then lets a new one replace the first link', async () => {
@@ -314,6 +337,65 @@ describe('Admin email change (TTW-351)', () => {
       ).toBe(0);
       const res = await confirm(token).expect(400);
       expect(res.body.code).toBe(GENERIC_CODE);
+    });
+  });
+
+  describe('a pending change does not survive a credential event (TTW-351 review)', () => {
+    it('is dead after the admin changes their password', async () => {
+      const admin = await createAdmin();
+      const target = freshEmail('target');
+      await requestChange(admin, target).expect(200);
+      const token = emailedToken(target);
+      await authService.changePassword(admin.id, PASSWORD, 'Other!Passw0rd1');
+      expect(
+        await prisma.emailChangeRequest.count({ where: { userId: admin.id } }),
+      ).toBe(0);
+      const res = await confirm(token).expect(400);
+      expect(res.body.code).toBe(GENERIC_CODE);
+    });
+
+    it('is dead after another admin resets their two-factor', async () => {
+      const admin = await createAdmin();
+      const resetter = await createAdmin();
+      const target = freshEmail('target');
+      await requestChange(admin, target).expect(200);
+      const token = emailedToken(target);
+      await app
+        .get(AdminMfaService)
+        .resetMfaForUser(resetter.id, UserRole.ADMIN, admin.id);
+      const res = await confirm(token).expect(400);
+      expect(res.body.code).toBe(GENERIC_CODE);
+    });
+
+    it('is refused for an admin who was suspended meanwhile', async () => {
+      const admin = await createAdmin();
+      const target = freshEmail('target');
+      await requestChange(admin, target).expect(200);
+      const token = emailedToken(target);
+      await prisma.user.update({
+        where: { id: admin.id },
+        data: { status: UserStatus.SUSPENDED },
+      });
+      const res = await confirm(token).expect(400);
+      expect(res.body.code).toBe(GENERIC_CODE);
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: admin.id },
+      });
+      expect(user.email).toBe(admin.email);
+    });
+
+    it('answers 200 or 429, never 500, when the same admin asks twice at once', async () => {
+      const admin = await createAdmin();
+      const results = await Promise.all([
+        requestChange(admin, freshEmail('a')),
+        requestChange(admin, freshEmail('b')),
+      ]);
+      const statuses = results.map((r) => r.status).sort();
+      expect(statuses.every((s) => s === 200 || s === 429)).toBe(true);
+      expect(statuses).toContain(200);
+      expect(
+        await prisma.emailChangeRequest.count({ where: { userId: admin.id } }),
+      ).toBe(1);
     });
   });
 

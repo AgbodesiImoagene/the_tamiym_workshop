@@ -768,7 +768,7 @@ export class AuthController {
       type: 'object',
       properties: {
         message: { type: 'string' },
-        expiresAt: { type: 'string', format: 'date-time', nullable: true },
+        expiresAt: { type: 'string', format: 'date-time' },
       },
     },
   })
@@ -778,7 +778,10 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Not an admin' })
-  @ApiResponse({ status: 429, description: 'Too many requests' })
+  @ApiResponse({
+    status: 429,
+    description: 'Too many requests, or a request was made a moment ago',
+  })
   requestAdminEmailChange(
     @CurrentUser() user: RequestUser,
     @Body() dto: ChangeAdminEmailDto,

@@ -414,6 +414,10 @@ export class AdminMfaService {
         where: { userId: targetUserId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      // TTW-351: a pending sign-in email change was asked for under the old second factor.
+      await tx.emailChangeRequest.deleteMany({
+        where: { userId: targetUserId },
+      });
       await this.audit.log(
         {
           eventName: 'admin.user.mfa_reset',

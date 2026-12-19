@@ -22,6 +22,7 @@ type PrismaMock = {
     update: jest.Mock;
     updateMany: jest.Mock;
   };
+  emailChangeRequest: { deleteMany: jest.Mock };
   $transaction: jest.Mock;
 };
 
@@ -51,6 +52,7 @@ describe('AuthSessionService', () => {
         update: jest.fn(),
         updateMany: jest.fn(),
       },
+      emailChangeRequest: { deleteMany: jest.fn() },
       $transaction: jest.fn(async (fn: (tx: PrismaMock) => Promise<unknown>) =>
         fn(prisma),
       ),
@@ -88,6 +90,23 @@ describe('AuthSessionService', () => {
         }),
       }),
     );
+  });
+
+  it('revokeAllForUser also cancels a pending sign-in email change (TTW-351)', async () => {
+    prisma.authSession.updateMany.mockResolvedValue({ count: 2 });
+    await expect(service.revokeAllForUser('u1')).resolves.toBe(2);
+    expect(prisma.emailChangeRequest.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+    // Inside a caller's transaction, the same client is used.
+    const tx = {
+      authSession: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      emailChangeRequest: { deleteMany: jest.fn() },
+    };
+    await service.revokeAllForUser('u2', tx as never);
+    expect(tx.emailChangeRequest.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u2' },
+    });
   });
 
   it('rotateSession fails when concurrent update loses the optimistic lock', async () => {

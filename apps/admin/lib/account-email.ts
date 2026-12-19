@@ -26,10 +26,7 @@ export interface PendingEmailChange {
 }
 
 export function requestEmailChange(input: EmailChangeFormValues) {
-  return apiClient.post<{ message: string; expiresAt: string | null }>(
-    '/auth/admin/change-email',
-    input
-  );
+  return apiClient.post<{ message: string; expiresAt: string }>('/auth/admin/change-email', input);
 }
 
 export async function getPendingEmailChange(): Promise<PendingEmailChange | null> {

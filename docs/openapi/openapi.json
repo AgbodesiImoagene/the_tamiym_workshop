@@ -21561,7 +21561,6 @@
                   "properties": {
                     "expiresAt": {
                       "format": "date-time",
-                      "nullable": true,
                       "type": "string"
                     },
                     "message": {
@@ -21584,7 +21583,7 @@
             "description": "Not an admin"
           },
           "429": {
-            "description": "Too many requests"
+            "description": "Too many requests, or a request was made a moment ago"
           }
         },
         "security": [
