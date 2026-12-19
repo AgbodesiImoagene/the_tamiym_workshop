@@ -29,11 +29,14 @@ const PHASE_LABEL: Record<string, string> = {
 function EnlargeableImage({
   src,
   alt,
+  caption,
   label,
   emptyLabel,
 }: {
   src: string | null;
   alt: string;
+  /** Visible line under the picture; differs from `alt` so the two are not read the same twice. */
+  caption: string;
   label: string;
   emptyLabel: string;
 }) {
@@ -71,22 +74,32 @@ function EnlargeableImage({
         aria-label={alt}
         onClose={() => setOpen(false)}
         onClick={(event) => {
+          // The dialog has no padding of its own, so only a click on the backdrop targets it.
           if (event.target === dialogRef.current) setOpen(false);
         }}
-        className="m-auto max-h-[90vh] max-w-[90vw] rounded-2xl bg-white p-4 backdrop:bg-black/60"
+        className="m-auto max-h-[90vh] max-w-[90vw] rounded-2xl bg-white p-0 backdrop:bg-black/60"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- admin media comes from the API host */}
-        <img src={src} alt={alt} className="max-h-[75vh] max-w-full rounded-xl object-contain" />
-        <div className="mt-3 flex items-center justify-between gap-4 text-sm text-black/65">
-          <span className="truncate">{alt}</span>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="rounded-lg border border-black/15 px-3 py-1 font-medium text-black/75"
-          >
-            Close
-          </button>
-        </div>
+        {/* The big picture only exists while open, so a closed dialog does not hold a second copy. */}
+        {open ? (
+          <div className="p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element -- admin media comes from the API host */}
+            <img
+              src={src}
+              alt={alt}
+              className="max-h-[75vh] max-w-full rounded-xl object-contain"
+            />
+            <div className="mt-3 flex items-center justify-between gap-4 text-sm text-black/65">
+              <span className="truncate">{caption}</span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg border border-black/15 px-3 py-1 font-medium text-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : null}
       </dialog>
     </>
   );
@@ -100,9 +113,9 @@ function productImageSrc(url: string | null | undefined): string | null {
 }
 
 function priceOf(offer: Offer, currency: string): string | null {
-  // `prices` is always sent by the API now; the fallback keeps the page up during a rolling deploy.
-  const prices = offer.prices ?? [];
-  const price = prices.find((entry) => entry.currency === currency) ?? prices[0];
+  // Only the campaign currency counts: a price in another currency would look valid but cannot be sold.
+  // `?? []` keeps the page up while an older API (without `prices`) is still running.
+  const price = (offer.prices ?? []).find((entry) => entry.currency === currency);
   if (!price) return null;
   return formatAdminCurrency(Number(price.amount), price.currency);
 }
@@ -132,13 +145,15 @@ function OfferRow({
     >
       <EnlargeableImage
         src={productImageSrc(offer.product.thumbnailUrl)}
-        alt={offer.product.name}
+        alt={`Photo of ${offer.product.name}`}
+        caption={`Product: ${offer.product.name}`}
         label={`Enlarge product image: ${offer.product.name}`}
         emptyLabel="No product image"
       />
       <EnlargeableImage
         src={designThumbnailSrc(offer.design?.thumbnailUrl)}
         alt={offer.design?.name ?? 'Design'}
+        caption={`Design: ${offer.design?.name ?? 'none'}`}
         label={`Enlarge design image: ${offer.design?.name ?? 'Design'}`}
         emptyLabel={offer.design ? 'No design image' : 'No design attached'}
       />

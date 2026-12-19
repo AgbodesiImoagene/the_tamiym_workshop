@@ -4419,8 +4419,12 @@ export interface components {
                     message: string;
                 }[];
                 draftRevision: number;
-                /** @example ACTIVATE */
-                phase: string;
+                /**
+                 * @description Which checks ran: to submit, to activate or to resume the campaign.
+                 * @example activate
+                 * @enum {string}
+                 */
+                phase: "activate" | "resume" | "submit";
                 ready: boolean;
                 warnings: {
                     /** @example NO_OFFERS */
@@ -4543,8 +4547,12 @@ export interface components {
                 message: string;
             }[];
             draftRevision: number;
-            /** @example ACTIVATE */
-            phase: string;
+            /**
+             * @description Which checks ran: to submit, to activate or to resume the campaign.
+             * @example activate
+             * @enum {string}
+             */
+            phase: "activate" | "resume" | "submit";
             ready: boolean;
             warnings: {
                 /** @example NO_OFFERS */
@@ -9186,8 +9194,12 @@ export interface operations {
                                 message: string;
                             }[];
                             draftRevision: number;
-                            /** @example ACTIVATE */
-                            phase: string;
+                            /**
+                             * @description Which checks ran: to submit, to activate or to resume the campaign.
+                             * @example activate
+                             * @enum {string}
+                             */
+                            phase: "activate" | "resume" | "submit";
                             ready: boolean;
                             warnings: {
                                 /** @example NO_OFFERS */

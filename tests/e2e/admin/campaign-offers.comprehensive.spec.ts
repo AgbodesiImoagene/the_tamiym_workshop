@@ -6,7 +6,9 @@ import { E2E_CAMPAIGN_SLUG_LIFECYCLE } from '../fixtures/seed-data';
 /**
  * TTW-359: the admin campaign page shows each offer with its images, links, price and status, and
  * puts the facts an admin decides on (dates, story, readiness) where they can be read.
- * Needs the seeded lifecycle campaign, which only exists on a database seeded after TTW-141.
+ * Depends on seed data that only exists on a freshly seeded database (`seed:e2e` is not idempotent):
+ * the lifecycle campaign (TTW-141), its design 'Lifecycle Drive Artwork', its story and description
+ * texts and a 7,500 NGN price.
  */
 test.describe('Admin campaign page: offers and key facts @comprehensive @admin', () => {
   test('shows the offers with images, links and price, and the key facts (TTW-359)', async ({
@@ -51,7 +53,9 @@ test.describe('Admin campaign page: offers and key facts @comprehensive @admin',
     await adminPage.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
-    // The product has no image in the seed: the card says so instead of leaving a blank.
+    // The seeded product has no THUMBNAIL image, and the customer catalogue spec relies on that
+    // (TTW-280), so the card says so instead of leaving a blank. A product with a picture is
+    // covered by the API unit tests and was checked by hand in the browser (see TTW-359).
     await expect(offer.getByText('No product image')).toBeVisible();
 
     // Key facts are shown, and the placeholder sentence is gone.

@@ -188,8 +188,9 @@ export interface AdminCampaignDetail {
   slug: string;
   status: AdminCampaignStatus;
   currency: string;
-  goalAmount?: number | null;
-  currentAmount?: number | null;
+  /** Decimal amounts: the API sends strings (older responses sent numbers). */
+  goalAmount?: number | string | null;
+  currentAmount?: number | string | null;
   description?: string | null;
   story?: string | null;
   startDate?: string | null;
@@ -235,7 +236,7 @@ export interface AdminCampaignReadinessIssue {
 
 export interface AdminCampaignReadiness {
   ready: boolean;
-  /** Which checks ran: SUBMIT, ACTIVATE or RESUME. */
+  /** Which checks ran: `submit`, `activate` or `resume`. */
   phase: string;
   blockers: AdminCampaignReadinessIssue[];
   warnings: AdminCampaignReadinessIssue[];

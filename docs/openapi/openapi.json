@@ -370,7 +370,13 @@
                 "type": "number"
               },
               "phase": {
-                "example": "ACTIVATE",
+                "description": "Which checks ran: to submit, to activate or to resume the campaign.",
+                "enum": [
+                  "activate",
+                  "resume",
+                  "submit"
+                ],
+                "example": "activate",
                 "type": "string"
               },
               "ready": {
@@ -793,7 +799,13 @@
             "type": "number"
           },
           "phase": {
-            "example": "ACTIVATE",
+            "description": "Which checks ran: to submit, to activate or to resume the campaign.",
+            "enum": [
+              "activate",
+              "resume",
+              "submit"
+            ],
+            "example": "activate",
             "type": "string"
           },
           "ready": {
@@ -12792,7 +12804,13 @@
                           "type": "number"
                         },
                         "phase": {
-                          "example": "ACTIVATE",
+                          "description": "Which checks ran: to submit, to activate or to resume the campaign.",
+                          "enum": [
+                            "activate",
+                            "resume",
+                            "submit"
+                          ],
+                          "example": "activate",
                           "type": "string"
                         },
                         "ready": {

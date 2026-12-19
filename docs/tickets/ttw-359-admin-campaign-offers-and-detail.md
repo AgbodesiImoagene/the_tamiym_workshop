@@ -1,7 +1,7 @@
 # TTW-359 — Show the offers, images and key facts on the admin campaign page
 
 **Epic:** 3 — Complete customer and fundraiser revenue journeys  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Standard  
 **Blocked by:** None  
 **Blocks:** None
@@ -72,7 +72,15 @@ Self-review before implementation, 2026-12-19. Blast radius: one admin page, one
 
 ## Implementation reviews
 
-Independent implementation review not done yet (Standard risk requires one before Complete).
+Round 1, 2026-12-19, independent read-only reviewer on commit f9ebb14: PASS with fixes, no blocker. Findings and what was done:
+
+- Swagger said `goalAmount` / `currentAmount` were numbers while Prisma Decimals are sent as strings: red test, then the service sends them as decimal strings, DTO and admin type updated, OpenAPI regenerated.
+- The offer carried raw database columns (`campaignId`, `productId`, `designId`, dates): red test (`Object.keys` equals `design, id, prices, product`), then the offer is built explicitly.
+- DTO phase example was `ACTIVATE` while the real value is lowercase: DTO now documents the enum `submit | activate | resume`, test mock uses lowercase.
+- A price in another currency was shown without warning: only the campaign currency is used, otherwise "No price set".
+- The closed dialogs kept a second full-size copy of each image: the big picture is now rendered only while open.
+- Fixed with it: backdrop click (dialog has no padding of its own), focus style on Close, distinct accessible names (`Photo of …` versus the product link), dead inner `canViewAnalytics` check.
+- Not fixed, with reason: hard-coded colours (the surrounding admin code does the same; a tokenising ticket would cover all of it); the product link is shown without a catalogue permission check (the destination page enforces access, UX only); a Playwright check of a product that has a picture. A first attempt gave the Classic Tee a THUMBNAIL image in the seed, but that broke the existing customer spec TTW-280 ("tee has no product photo"), so it was reverted and that spec was left untouched. The picture path is covered by the API unit tests (THUMB, first derivative, null) and by the browser check below.
 
 ## Verification evidence
 
@@ -82,8 +90,9 @@ Independent implementation review not done yet (Standard risk requires one befor
 - Playwright on a throwaway database (`tamiym_workshop_test_ttw359`, seeded, then dropped): `campaign-offers.comprehensive.spec.ts` plus the TTW-140/141 specs, 14 passed (setup included). The new spec was written before the page change but was not run red against the old page.
 - Browser check on the dev database with the real API: offers show both images (product image from a `data:` URI, design image from the API), prices (₦8,000 and ₦5,000), design status, links to the catalogue and design pages; the product image opens in a dialog, Escape closes it and focus returns to the image. A temporary second offer was added for this and removed afterwards.
 - Found while checking in the browser: the product image did not show because the shared thumbnail helper refuses `data:` URIs; fixed in the new component only (`productImageSrc`, `data:image/*;base64` only).
-- Not verified: the page on a very narrow screen; the product image with a real uploaded (non-seed) media derivative.
+- Round 1 fixes: API unit tests 88 in `campaigns.service.spec.ts` (2 new ones red first, then green); `jest src/fundraising src/admin src/orders` green; API typecheck and lint clean; `openapi:check` passes; admin typecheck clean, lint 0 errors. Playwright on a fresh throwaway database: the three admin specs plus `catalog-products-list`, `product-badge-flags` and the customer `products-cart` specs, 49 passed. The database was dropped afterwards.
+- Not verified: the page on a very narrow screen; the product image with a real uploaded (non-seed) media derivative; the Playwright spec for a product that has a picture (see above).
 
 ## Completion summary
 
-Implemented and checked as above. Waiting for the independent implementation review before moving to Complete.
+Implemented, independently reviewed once, review findings fixed and checked as above.

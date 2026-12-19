@@ -661,12 +661,15 @@ export class CampaignsService {
     if (!campaign) {
       throw new NotFoundException('Campaign not found');
     }
+    // Explicit offer fields: nothing of the raw database row leaks to the client.
     const products = campaign.products.map(
-      ({ product: { productImageRoles, ...product }, ...offer }) => {
+      ({ id, design, prices, product: { productImageRoles, ...product } }) => {
         const derivatives =
           productImageRoles[0]?.image?.mediaAsset?.derivatives ?? [];
         return {
-          ...offer,
+          id,
+          design,
+          prices,
           product: {
             ...product,
             thumbnailUrl:
@@ -687,6 +690,9 @@ export class CampaignsService {
     const readiness = await this.readiness.evaluate(id, phase);
     return {
       ...campaign,
+      // Decimal columns go out as decimal strings, as the offer prices do.
+      goalAmount: campaign.goalAmount?.toString() ?? null,
+      currentAmount: campaign.currentAmount?.toString() ?? null,
       products,
       approvedRevision: campaign.approvedRevision ?? null,
       readinessPolicyVersion: CAMPAIGN_READINESS_POLICY_VERSION,

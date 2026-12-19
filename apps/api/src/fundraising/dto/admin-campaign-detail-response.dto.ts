@@ -58,7 +58,13 @@ class AdminCampaignReadinessIssueDto {
 
 class AdminCampaignReadinessDto {
   @ApiProperty() ready!: boolean;
-  @ApiProperty({ example: 'ACTIVATE' }) phase!: string;
+  @ApiProperty({
+    enum: ['submit', 'activate', 'resume'],
+    example: 'activate',
+    description:
+      'Which checks ran: to submit, to activate or to resume the campaign.',
+  })
+  phase!: string;
   @ApiProperty({ type: [AdminCampaignReadinessIssueDto] })
   blockers!: AdminCampaignReadinessIssueDto[];
   @ApiProperty({ type: [AdminCampaignReadinessIssueDto] })

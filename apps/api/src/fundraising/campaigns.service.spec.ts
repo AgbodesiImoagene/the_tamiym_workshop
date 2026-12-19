@@ -1,3 +1,4 @@
+import { Prisma } from '../generated/prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
@@ -364,7 +365,7 @@ describe('CampaignsService', () => {
     beforeEach(() => {
       readinessService.evaluate.mockResolvedValue({
         ready: false,
-        phase: 'SUBMIT',
+        phase: 'submit',
         blockers: [{ code: 'NO_OFFERS', message: 'Add an offer.' }],
         warnings: [],
         draftRevision: 1,
@@ -419,6 +420,44 @@ describe('CampaignsService', () => {
       });
       // The raw relation is not leaked to the client.
       expect(entry.product).not.toHaveProperty('productImageRoles');
+    });
+
+    it('returns only the documented offer fields, not the raw database row (TTW-359)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [offer()],
+      });
+      const result = await service.adminFindOne('camp-1');
+      expect(Object.keys(result.products[0]).sort()).toEqual([
+        'design',
+        'id',
+        'prices',
+        'product',
+      ]);
+    });
+
+    it('sends the money fields as decimal strings, like the offer prices (TTW-359)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        goalAmount: new Prisma.Decimal('500000'),
+        currentAmount: new Prisma.Decimal('16000.5'),
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [],
+      });
+      const result = await service.adminFindOne('camp-1');
+      expect(result.goalAmount).toBe('500000');
+      expect(result.currentAmount).toBe('16000.5');
     });
 
     it('falls back to the first derivative, then to null, for the product thumbnail', async () => {
