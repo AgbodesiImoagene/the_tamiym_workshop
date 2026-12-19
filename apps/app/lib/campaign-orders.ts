@@ -16,30 +16,33 @@ export interface CampaignOrder {
   }[];
 }
 
-export async function getCampaignOrders(campaignId: string) {
-  return apiClient.get<CampaignOrder[]>(`/campaigns/${campaignId}/orders`);
-}
+export const CAMPAIGN_ORDERS_PAGE_SIZE = 20;
 
+/** Sales figures of the whole campaign, not of one page. Paid orders only. */
 export interface CampaignOrdersSummary {
   paidOrders: number;
   itemsSold: number;
-  paidTotal: number;
+  /** Decimal amount as a string. */
+  paidTotal: string;
   currency: string;
 }
 
-/** Sales figures count paid orders only: unpaid or cancelled ones are not money raised. */
-export function summarizeCampaignOrders(orders: CampaignOrder[]): CampaignOrdersSummary {
-  // A refunded or cancelled order is not money raised. A partly refunded one still counts in full:
-  // the list does not carry the refunded amount.
-  const paid = orders.filter(
-    (o) => o.paymentStatus === 'SUCCEEDED' && o.status !== 'REFUNDED' && o.status !== 'CANCELLED'
+export interface CampaignOrdersPage {
+  items: CampaignOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: CampaignOrdersSummary;
+}
+
+export async function getCampaignOrders(campaignId: string, page: number) {
+  return apiClient.get<CampaignOrdersPage>(
+    `/campaigns/${campaignId}/orders?page=${page}&pageSize=${CAMPAIGN_ORDERS_PAGE_SIZE}`
   );
-  return {
-    paidOrders: paid.length,
-    itemsSold: paid.reduce((n, o) => n + o.items.reduce((m, i) => m + i.quantity, 0), 0),
-    paidTotal: paid.reduce((sum, o) => sum + Number(o.totalAmount), 0),
-    currency: orders[0]?.currency ?? 'NGN',
-  };
+}
+
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
 }
 
 const ORDER_STATUS_LABELS: Record<string, string> = {

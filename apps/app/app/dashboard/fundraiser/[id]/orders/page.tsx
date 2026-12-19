@@ -2,11 +2,13 @@
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
 import {
+  CAMPAIGN_ORDERS_PAGE_SIZE,
   getCampaignOrders,
   orderStatusLabel,
-  summarizeCampaignOrders,
+  pageCount,
 } from '@/lib/campaign-orders';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
@@ -14,14 +16,18 @@ export default function CampaignOrdersPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
 
+  const [page, setPage] = useState(1);
+
   const ordersQuery = useQuery({
-    queryKey: ['campaign-orders', campaignId],
-    queryFn: () => getCampaignOrders(campaignId),
+    queryKey: ['campaign-orders', campaignId, page],
+    queryFn: () => getCampaignOrders(campaignId, page),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
-  const orders = ordersQuery.data ?? [];
-  const summary = summarizeCampaignOrders(orders);
+  const orders = ordersQuery.data?.items ?? [];
+  const summary = ordersQuery.data?.summary;
+  const pages = pageCount(ordersQuery.data?.total ?? 0, CAMPAIGN_ORDERS_PAGE_SIZE);
 
   return (
     <div className="mt-10 space-y-8 lg:mt-0" data-testid="campaign-orders">
@@ -62,7 +68,7 @@ export default function CampaignOrdersPage() {
         </div>
       ) : null}
 
-      {ordersQuery.isSuccess ? (
+      {ordersQuery.isSuccess && summary ? (
         <>
           <dl className="grid gap-4 sm:grid-cols-3" data-testid="campaign-orders-summary">
             <div className="rounded-2xl border border-black/15 bg-white p-4">
@@ -76,7 +82,7 @@ export default function CampaignOrdersPage() {
             <div className="rounded-2xl border border-black/15 bg-white p-4">
               <dt className="text-xs font-semibold uppercase text-black/60">Raised</dt>
               <dd className="text-2xl font-bold text-black/90">
-                {formatCurrency(summary.paidTotal, summary.currency)}
+                {formatCurrency(Number(summary.paidTotal), summary.currency)}
               </dd>
             </div>
           </dl>
@@ -117,6 +123,34 @@ export default function CampaignOrdersPage() {
               ))}
             </ul>
           )}
+
+          {pages > 1 ? (
+            <nav
+              className="flex items-center justify-between gap-3"
+              aria-label="Orders pages"
+              data-testid="campaign-orders-pager"
+            >
+              <button
+                type="button"
+                className="rounded-lg border border-[#004385] px-3 py-1 text-sm font-semibold text-[#004385] disabled:opacity-40"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                Previous
+              </button>
+              <p className="text-sm text-black/65" aria-live="polite">
+                Page {page} of {pages}
+              </p>
+              <button
+                type="button"
+                className="rounded-lg border border-[#004385] px-3 py-1 text-sm font-semibold text-[#004385] disabled:opacity-40"
+                disabled={page >= pages}
+                onClick={() => setPage((current) => Math.min(pages, current + 1))}
+              >
+                Next
+              </button>
+            </nav>
+          ) : null}
         </>
       ) : null}
     </div>

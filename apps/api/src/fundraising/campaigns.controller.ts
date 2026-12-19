@@ -32,7 +32,8 @@ import {
   RemoveCampaignOfferDto,
 } from './dto/campaign-offer.dto';
 import { AddCampaignProductDto } from './dto/add-campaign-product.dto';
-import { CampaignOrderResponseDto } from './dto/campaign-order-response.dto';
+import { CampaignOrdersPageResponseDto } from './dto/campaign-order-response.dto';
+import { CampaignOrdersQueryDto } from './dto/campaign-orders-query.dto';
 import { CreateOrderDto } from '../orders/dto/create-order.dto';
 import { QuoteRequestDto } from '../pricing/dto/quote-request.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
@@ -314,8 +315,8 @@ export class CampaignsController {
   @ApiResponse({
     status: 200,
     description:
-      'Every order of the campaign, newest first. No buyer identity, contact or delivery area.',
-    type: [CampaignOrderResponseDto],
+      'One page of the campaign orders, newest first, with the total and the sales summary of the whole campaign. No buyer identity, contact or delivery area.',
+    type: CampaignOrdersPageResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -323,8 +324,14 @@ export class CampaignsController {
   async getCampaignOrders(
     @CurrentUser() user: RequestUser,
     @Param('id') id: string,
+    @Query() query: CampaignOrdersQueryDto,
   ) {
-    return this.ordersService.findOrdersByCampaignForOrganizer(id, user.id);
+    return this.ordersService.findOrdersByCampaignForOrganizer(
+      id,
+      user.id,
+      query.page,
+      query.pageSize,
+    );
   }
 
   /**

@@ -163,6 +163,11 @@ describe('OrdersService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: null } }),
+      },
+      orderItem: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
       shipment: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -1755,7 +1760,11 @@ describe('OrdersService', () => {
 
       await expect(
         service.findOrdersByCampaignForOrganizer('camp-1', 'org-1'),
-      ).resolves.toEqual([{ id: 'order-1' }]);
+      ).resolves.toMatchObject({
+        items: [{ id: 'order-1' }],
+        page: 1,
+        pageSize: 20,
+      });
 
       const select = (prisma.order.findMany as jest.Mock).mock.calls[0][0]
         .select;
@@ -1771,6 +1780,79 @@ describe('OrdersService', () => {
       ]) {
         expect(JSON.stringify(select)).not.toContain(key);
       }
+    });
+
+    it('returns one page with the total, and a summary that covers every page', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        id: 'camp-1',
+        organizerId: 'org-1',
+        currency: 'NGN',
+      });
+      (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: 'o-21' }]);
+      (prisma.order.count as jest.Mock)
+        .mockResolvedValueOnce(45) // all orders
+        .mockResolvedValueOnce(30); // paid orders
+      (prisma.order.aggregate as jest.Mock).mockResolvedValue({
+        _sum: { totalAmount: 480000 },
+      });
+      (prisma.orderItem.aggregate as jest.Mock).mockResolvedValue({
+        _sum: { quantity: 77 },
+      });
+
+      const result = await service.findOrdersByCampaignForOrganizer(
+        'camp-1',
+        'org-1',
+        2,
+        20,
+      );
+
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { campaignId: 'camp-1' },
+          skip: 20,
+          take: 20,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        }),
+      );
+      expect(result).toMatchObject({
+        total: 45,
+        page: 2,
+        pageSize: 20,
+        summary: {
+          paidOrders: 30,
+          itemsSold: 77,
+          paidTotal: '480000',
+          currency: 'NGN',
+        },
+      });
+      // The summary counts paid orders only, refunded and cancelled ones left out.
+      const paidWhere = (prisma.order.count as jest.Mock).mock.calls[1][0]
+        .where;
+      expect(paidWhere).toMatchObject({
+        campaignId: 'camp-1',
+        paymentStatus: 'SUCCEEDED',
+        status: { notIn: ['REFUNDED', 'CANCELLED'] },
+      });
+    });
+
+    it('summarises an empty campaign as zero', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        id: 'camp-1',
+        organizerId: 'org-1',
+        currency: 'NGN',
+      });
+      (prisma.order.findMany as jest.Mock).mockResolvedValue([]);
+      const result = await service.findOrdersByCampaignForOrganizer(
+        'camp-1',
+        'org-1',
+      );
+      expect(result.total).toBe(0);
+      expect(result.summary).toEqual({
+        paidOrders: 0,
+        itemsSold: 0,
+        paidTotal: '0',
+        currency: 'NGN',
+      });
     });
 
     it("refuses another organiser's campaign and reads no orders", async () => {

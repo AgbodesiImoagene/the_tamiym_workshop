@@ -112,3 +112,38 @@ export class CampaignOrderResponseDto {
   @ApiProperty({ type: [CampaignOrderItemDto] })
   items!: CampaignOrderItemDto[];
 }
+
+/** Sales figures of the whole campaign, whatever page is shown. Paid orders only. */
+export class CampaignOrdersSummaryDto {
+  @ApiProperty({
+    example: 30,
+    description: 'Paid orders, refunded and cancelled ones left out',
+  })
+  paidOrders!: number;
+
+  @ApiProperty({ example: 77 })
+  itemsSold!: number;
+
+  @ApiProperty({ type: String, example: '480000' })
+  paidTotal!: string;
+
+  @ApiProperty({ example: 'NGN' })
+  currency!: string;
+}
+
+export class CampaignOrdersPageResponseDto {
+  @ApiProperty({ type: [CampaignOrderResponseDto] })
+  items!: CampaignOrderResponseDto[];
+
+  @ApiProperty({ example: 45, description: 'All orders of the campaign' })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  pageSize!: number;
+
+  @ApiProperty({ type: CampaignOrdersSummaryDto })
+  summary!: CampaignOrdersSummaryDto;
+}

@@ -800,10 +800,12 @@ export class OrdersService {
   async findOrdersByCampaignForOrganizer(
     campaignId: string,
     organizerId: string,
+    page = 1,
+    pageSize = 20,
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
-      select: { id: true, organizerId: true },
+      select: { id: true, organizerId: true, currency: true },
     });
     if (!campaign) {
       throw new NotFoundException('Campaign not found');
@@ -812,40 +814,74 @@ export class OrdersService {
       throw new ForbiddenException('Access denied to this campaign');
     }
 
-    return this.prisma.order.findMany({
-      where: { campaignId },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        status: true,
-        paymentStatus: true,
-        currency: true,
-        subtotalAmount: true,
-        shippingFee: true,
-        discountAmount: true,
-        totalAmount: true,
-        createdAt: true,
-        updatedAt: true,
-        expiresAt: true,
-        cancelledAt: true,
-        items: {
-          select: {
-            id: true,
-            productId: true,
-            variantId: true,
-            designId: true,
-            quantity: true,
-            unitFinalPrice: true,
-            unitBasePrice: true,
-            unitViewSurcharge: true,
-            unitDiscountAmount: true,
-            organizerCostBasis: true,
-            product: { select: { id: true, name: true, slug: true } },
-            variant: { select: { id: true, name: true, sku: true } },
+    // Money raised counts paid orders only: a refunded or cancelled order is not.
+    const paidWhere = {
+      campaignId,
+      paymentStatus: PaymentStatus.SUCCEEDED,
+      status: { notIn: [OrderStatus.REFUNDED, OrderStatus.CANCELLED] },
+    };
+    const [items, total, paidOrders, paidTotal, itemsSold] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { campaignId },
+        // The id breaks ties so that no order is skipped or repeated across pages.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          status: true,
+          paymentStatus: true,
+          currency: true,
+          subtotalAmount: true,
+          shippingFee: true,
+          discountAmount: true,
+          totalAmount: true,
+          createdAt: true,
+          updatedAt: true,
+          expiresAt: true,
+          cancelledAt: true,
+          items: {
+            select: {
+              id: true,
+              productId: true,
+              variantId: true,
+              designId: true,
+              quantity: true,
+              unitFinalPrice: true,
+              unitBasePrice: true,
+              unitViewSurcharge: true,
+              unitDiscountAmount: true,
+              organizerCostBasis: true,
+              product: { select: { id: true, name: true, slug: true } },
+              variant: { select: { id: true, name: true, sku: true } },
+            },
           },
         },
+      }),
+      this.prisma.order.count({ where: { campaignId } }),
+      this.prisma.order.count({ where: paidWhere }),
+      this.prisma.order.aggregate({
+        where: paidWhere,
+        _sum: { totalAmount: true },
+      }),
+      this.prisma.orderItem.aggregate({
+        where: { order: paidWhere },
+        _sum: { quantity: true },
+      }),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      summary: {
+        paidOrders,
+        itemsSold: itemsSold._sum.quantity ?? 0,
+        paidTotal: String(paidTotal._sum.totalAmount ?? 0),
+        currency: campaign.currency,
       },
-    });
+    };
   }
 
   /**

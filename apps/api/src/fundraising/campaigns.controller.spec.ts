@@ -1,4 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
+import { CampaignOrdersQueryDto } from './dto/campaign-orders-query.dto';
 import { CampaignsController } from './campaigns.controller';
 import { CampaignsService } from './campaigns.service';
 import { OrdersService } from '../orders/orders.service';
@@ -175,6 +178,40 @@ describe('CampaignsController', () => {
         'camp-1',
         'user-1',
       );
+    });
+  });
+
+  describe('organiser orders paging (TTW-139)', () => {
+    it('passes the page and page size to the service', async () => {
+      const ordersService = {
+        findOrdersByCampaignForOrganizer: jest.fn().mockResolvedValue({}),
+      };
+      const c = new CampaignsController(
+        {} as never,
+        ordersService as never,
+        {} as never,
+      );
+      await c.getCampaignOrders({ id: 'user-1' } as never, 'camp-1', {
+        page: 3,
+        pageSize: 50,
+      });
+      expect(
+        ordersService.findOrdersByCampaignForOrganizer,
+      ).toHaveBeenCalledWith('camp-1', 'user-1', 3, 50);
+    });
+
+    it('rejects a page size above 100 and a page below 1', async () => {
+      const tooBig = plainToInstance(CampaignOrdersQueryDto, {
+        pageSize: '500',
+      });
+      const zero = plainToInstance(CampaignOrdersQueryDto, { page: '0' });
+      const fine = plainToInstance(CampaignOrdersQueryDto, {
+        page: '2',
+        pageSize: '100',
+      });
+      expect(await validate(tooBig)).not.toHaveLength(0);
+      expect(await validate(zero)).not.toHaveLength(0);
+      expect(await validate(fine)).toHaveLength(0);
     });
   });
 });
