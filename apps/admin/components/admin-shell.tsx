@@ -12,6 +12,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Skeleton,
   cn,
@@ -70,6 +71,16 @@ const primaryNavItems: AdminNavItem[] = [
     href: '/admin/payouts/runs',
     hint: 'Runs and adjustments',
     permission: 'payouts.view',
+  },
+];
+
+/** Always visible to every admin: their own account, never gated by a permission. */
+const accountNavItems: AdminNavItem[] = [
+  {
+    key: 'account',
+    label: 'My account',
+    href: '/admin/account',
+    hint: 'Name, email, password',
   },
 ];
 
@@ -447,6 +458,7 @@ export function AdminShell({ activeNav, title, description, actions, children }:
               items={visible(secondaryNavItems)}
               activeNav={activeNav}
             />
+            <SidebarSection label="Your account" items={accountNavItems} activeNav={activeNav} />
           </div>
         </aside>
 
@@ -498,6 +510,17 @@ export function AdminShell({ activeNav, title, description, actions, children }:
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    {user?.email ? (
+                      <>
+                        <div className="px-2 py-1.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/45">
+                            Signed in with
+                          </p>
+                          <p className="mt-0.5 break-all text-sm font-medium">{user.email}</p>
+                        </div>
+                        <DropdownMenuSeparator />
+                      </>
+                    ) : null}
                     <DropdownMenuItem onSelect={() => router.push('/admin/account')}>
                       My account
                     </DropdownMenuItem>
