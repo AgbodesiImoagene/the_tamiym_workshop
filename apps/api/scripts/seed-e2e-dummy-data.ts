@@ -57,6 +57,10 @@ import {
   hashRecoveryCode,
   MFA_TOTP_KEY_VERSION,
 } from '../src/auth/admin-mfa.crypto';
+import {
+  ORGANIZER_ONBOARDING_POLICY_VERSION,
+  ORGANIZER_TERMS_VERSION,
+} from '../src/organizer/organizer.constants';
 
 const FIXTURE_PASSWORD = 'TestPassword1!';
 
@@ -781,6 +785,19 @@ async function main() {
       });
     }
 
+    // TTW-141: the organiser has accepted the current terms, which campaign activation and resume require.
+    await prisma.organizerApplication.create({
+      data: {
+        userId: IDS.users.organizer,
+        organisationName: 'E2E Organiser',
+        intendedUse: 'Fundraising campaigns for the e2e suite.',
+        termsVersion: ORGANIZER_TERMS_VERSION,
+        termsAcceptedAt: new Date(),
+        status: 'APPROVED',
+        policyVersion: ORGANIZER_ONBOARDING_POLICY_VERSION,
+      },
+    });
+
     await prisma.userPayoutProfile.create({
       data: {
         id: IDS.payoutProfile,
@@ -792,6 +809,25 @@ async function main() {
         accountNumber: '0123456789',
         recipientCode: 'RCP_e2e_organizer',
         isDefault: true,
+      },
+    });
+
+    // TTW-141: a verified destination of its own for the lifecycle campaign, so the default profile
+    // other specs rely on stays untouched.
+    await prisma.userPayoutProfile.create({
+      data: {
+        id: 'e2e-payout-profile-organizer-verified',
+        userId: IDS.users.organizer,
+        label: 'Verified settlement account',
+        bankName: 'Access Bank',
+        bankCode: '044',
+        accountName: 'Tobi Organizer',
+        accountNumber: '0987654321',
+        recipientCode: 'RCP_e2e_organizer_verified',
+        isDefault: false,
+        status: 'VERIFIED',
+        bankResolutionStatus: 'RESOLVED',
+        verifiedAt: new Date(),
       },
     });
 
@@ -1637,7 +1673,7 @@ async function main() {
           currentAmount: toAmount(0),
           startDate: daysAgo(7),
           endDate: daysFromNow(40),
-          payoutProfileId: IDS.payoutProfile,
+          payoutProfileId: 'e2e-payout-profile-organizer-verified',
           payoutModeOverride: PayoutMode.MANUAL,
         },
       ],
