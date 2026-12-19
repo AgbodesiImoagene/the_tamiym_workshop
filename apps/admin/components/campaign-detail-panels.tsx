@@ -52,7 +52,7 @@ function EnlargeableImage({
 
   if (!src) {
     return (
-      <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-black/15 bg-white p-2 text-center text-xs text-black/45">
+      <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card p-2 text-center text-xs text-muted-foreground">
         {emptyLabel}
       </div>
     );
@@ -64,7 +64,7 @@ function EnlargeableImage({
         type="button"
         aria-label={label}
         onClick={() => setOpen(true)}
-        className="h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-black/8 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- admin media comes from the API host */}
         <img src={src} alt="" className="h-full w-full object-cover" />
@@ -77,7 +77,7 @@ function EnlargeableImage({
           // The dialog has no padding of its own, so only a click on the backdrop targets it.
           if (event.target === dialogRef.current) setOpen(false);
         }}
-        className="m-auto max-h-[90vh] max-w-[90vw] rounded-2xl bg-white p-0 backdrop:bg-black/60"
+        className="m-auto max-h-[90vh] max-w-[90vw] rounded-2xl bg-card p-0 backdrop:bg-foreground/60"
       >
         {/* The big picture only exists while open, so a closed dialog does not hold a second copy. */}
         {open ? (
@@ -88,12 +88,12 @@ function EnlargeableImage({
               alt={alt}
               className="max-h-[75vh] max-w-full rounded-xl object-contain"
             />
-            <div className="mt-3 flex items-center justify-between gap-4 text-sm text-black/65">
+            <div className="mt-3 flex items-center justify-between gap-4 text-sm text-muted-foreground">
               <span className="truncate">{caption}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg border border-black/15 px-3 py-1 font-medium text-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="rounded-lg border border-border px-3 py-1 font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Close
               </button>
@@ -141,7 +141,7 @@ function OfferRow({
   return (
     <div
       data-testid="campaign-offer"
-      className="flex flex-wrap items-start gap-4 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4"
+      className="flex flex-wrap items-start gap-4 rounded-2xl border border-border bg-muted p-4"
     >
       <EnlargeableImage
         src={productImageSrc(offer.product.thumbnailUrl)}
@@ -160,7 +160,9 @@ function OfferRow({
 
       <div className="min-w-0 flex-1 space-y-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">Product</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Product
+          </p>
           <Link
             href={`/admin/catalog/products/${offer.product.id}`}
             className="text-sm font-semibold text-tamiym-blue hover:underline"
@@ -169,7 +171,9 @@ function OfferRow({
           </Link>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">Design</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Design
+          </p>
           {offer.design ? (
             canModerate ? (
               <Link
@@ -179,13 +183,15 @@ function OfferRow({
                 {offer.design.name}
               </Link>
             ) : (
-              <p className="text-sm font-semibold text-black">{offer.design.name}</p>
+              <p className="text-sm font-semibold text-foreground">{offer.design.name}</p>
             )
           ) : (
-            <p className="text-sm text-black/55">No design attached</p>
+            <p className="text-sm text-muted-foreground">No design attached</p>
           )}
           {offer.design?.moderationNotes ? (
-            <p className="mt-1 text-xs text-amber-700">{offer.design.moderationNotes}</p>
+            <p className="mt-1 border-l-2 border-warning pl-2 text-xs text-foreground">
+              {offer.design.moderationNotes}
+            </p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -195,13 +201,13 @@ function OfferRow({
       </div>
 
       <div className="text-right">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Selling price
         </p>
         {price ? (
           <p className="mt-1 text-lg font-semibold text-tamiym-blue">{price}</p>
         ) : (
-          <p className="mt-1 text-sm font-medium text-red-700">No price set</p>
+          <p className="mt-1 text-sm font-medium text-error">No price set</p>
         )}
       </div>
     </div>
@@ -218,11 +224,11 @@ export function CampaignOffersPanel({
 }) {
   return (
     <section aria-label="Offers">
-      <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+      <Card className="rounded-[1.75rem] border-border shadow-none">
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <CardTitle>Offers</CardTitle>
-            <span className="text-sm text-black/55">
+            <span className="text-sm text-muted-foreground">
               {campaign.products.length} in this campaign
             </span>
           </div>
@@ -238,7 +244,9 @@ export function CampaignOffersPanel({
               />
             ))
           ) : (
-            <p className="text-sm text-black/55">This campaign has no product offers yet.</p>
+            <p className="text-sm text-muted-foreground">
+              This campaign has no product offers yet.
+            </p>
           )}
         </CardContent>
       </Card>
@@ -254,7 +262,7 @@ export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDe
 
   return (
     <section aria-label="Readiness">
-      <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+      <Card className="rounded-[1.75rem] border-border shadow-none">
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <CardTitle>Readiness</CardTitle>
@@ -265,7 +273,7 @@ export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDe
             ) : null}
           </div>
           {readiness ? (
-            <p className="text-sm text-black/55">
+            <p className="text-sm text-muted-foreground">
               {PHASE_LABEL[readiness.phase.toUpperCase()] ?? readiness.phase}
             </p>
           ) : null}
@@ -273,10 +281,10 @@ export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDe
         <CardContent className="space-y-4 text-sm">
           {readiness?.blockers.length ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-red-700">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-error">
                 Blockers
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-black/75">
+              <ul className="list-disc space-y-1 pl-5 text-foreground">
                 {readiness.blockers.map((issue, index) => (
                   <li key={`${issue.code}-${index}`}>{issue.message}</li>
                 ))}
@@ -285,10 +293,10 @@ export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDe
           ) : null}
           {readiness?.warnings.length ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
+              <p className="mb-1 border-l-2 border-warning pl-2 text-xs font-semibold uppercase tracking-wider text-foreground">
                 Warnings
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-black/75">
+              <ul className="list-disc space-y-1 pl-5 text-foreground">
                 {readiness.warnings.map((issue, index) => (
                   <li key={`${issue.code}-${index}`}>{issue.message}</li>
                 ))}
@@ -296,22 +304,22 @@ export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDe
             </div>
           ) : null}
           {readiness && !readiness.blockers.length && !readiness.warnings.length ? (
-            <p className="text-black/65">No blockers or warnings.</p>
+            <p className="text-muted-foreground">No blockers or warnings.</p>
           ) : null}
           {campaign.rejectionReason ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-black/45">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Rejection reason
               </p>
-              <p className="text-black/75">{campaign.rejectionReason}</p>
+              <p className="text-foreground">{campaign.rejectionReason}</p>
             </div>
           ) : null}
           {campaign.moderationNotes ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-black/45">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Moderation notes
               </p>
-              <p className="text-black/75">{campaign.moderationNotes}</p>
+              <p className="text-foreground">{campaign.moderationNotes}</p>
             </div>
           ) : null}
         </CardContent>

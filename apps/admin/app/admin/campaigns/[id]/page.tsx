@@ -217,15 +217,15 @@ export default function AdminCampaignDetailPage() {
                       <AdminStatusBadge value={campaign.moderationStatus} />
                     ) : null}
                   </div>
-                  <dl className="mt-3 space-y-1 text-sm text-black/65">
+                  <dl className="mt-3 space-y-1 text-sm text-foreground">
                     <div className="flex gap-2">
-                      <dt className="text-black/45">Starts</dt>
+                      <dt className="text-muted-foreground">Starts</dt>
                       <dd>
                         {campaign.startDate ? formatAdminDate(campaign.startDate) : 'Not set'}
                       </dd>
                     </div>
                     <div className="flex gap-2">
-                      <dt className="text-black/45">Ends</dt>
+                      <dt className="text-muted-foreground">Ends</dt>
                       <dd>{campaign.endDate ? formatAdminDate(campaign.endDate) : 'Not set'}</dd>
                     </div>
                   </dl>
@@ -242,7 +242,7 @@ export default function AdminCampaignDetailPage() {
                   <p className="mt-1 text-sm text-black/65">
                     {campaign.organizer?.email ?? 'No email'}
                   </p>
-                  <p className="mt-3 text-xs text-black/55">
+                  <p className="mt-3 text-xs text-muted-foreground">
                     Created {formatAdminDate(campaign.createdAt)} · updated{' '}
                     {formatAdminDate(campaign.updatedAt)}
                   </p>
