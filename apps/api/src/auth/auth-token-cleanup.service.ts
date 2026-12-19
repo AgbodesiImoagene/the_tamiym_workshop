@@ -41,6 +41,17 @@ export class AuthTokenCleanupService {
               this.logger.log(`Deleted ${result.count} expired auth token(s)`);
             }
 
+            // TTW-351: a pending sign-in email change past its expiry is dead.
+            const emailChanges =
+              await this.prisma.emailChangeRequest.deleteMany({
+                where: { expiresAt: { lt: now } },
+              });
+            if (emailChanges.count > 0) {
+              this.logger.log(
+                `Deleted ${emailChanges.count} expired email change request(s)`,
+              );
+            }
+
             // TTW-254: a pending sign-up goes only once its code has expired and its hourly
             // send window has ended, so deleting it can never reset the send cap.
             const pending = await this.prisma.pendingSignup.deleteMany({

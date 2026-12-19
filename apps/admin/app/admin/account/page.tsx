@@ -11,6 +11,13 @@ import {
   type PasswordFormValues,
   type ProfileFormValues,
 } from '@/lib/account';
+import {
+  cancelEmailChange,
+  emailChangeFormSchema,
+  getPendingEmailChange,
+  requestEmailChange,
+  type EmailChangeFormValues,
+} from '@/lib/account-email';
 import { authApi } from '@/lib/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -176,6 +183,146 @@ function ProfileCard() {
   );
 }
 
+function EmailCard() {
+  const queryClient = useQueryClient();
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const pendingQuery = useQuery({
+    queryKey: ['admin-pending-email-change'],
+    queryFn: getPendingEmailChange,
+  });
+  const form = useForm<EmailChangeFormValues>({
+    resolver: zodResolver(emailChangeFormSchema),
+    defaultValues: { newEmail: '', currentPassword: '', totp: '' },
+  });
+  const { errors } = form.formState;
+
+  const requestMutation = useMutation({
+    mutationFn: requestEmailChange,
+    onSuccess: (_data, values) => {
+      setSentTo(values.newEmail);
+      form.reset();
+      void queryClient.invalidateQueries({ queryKey: ['admin-pending-email-change'] });
+    },
+  });
+  const cancelMutation = useMutation({
+    mutationFn: cancelEmailChange,
+    onSuccess: () => {
+      setSentTo(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-pending-email-change'] });
+    },
+  });
+  const pending = pendingQuery.data ?? null;
+
+  return (
+    <Card className="rounded-3xl border-black/8">
+      <CardHeader>
+        <CardTitle>Sign-in email</CardTitle>
+        <CardDescription>
+          We send a confirmation link to the new address. Your sign-in email stays the same until
+          you use it, and you are then signed out everywhere.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {pending ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
+          >
+            <p className="text-sm text-amber-900">
+              Waiting for you to confirm <strong>{pending.newEmail}</strong>. The link expires at{' '}
+              {new Date(pending.expiresAt).toLocaleTimeString()}.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-lg"
+              disabled={cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate()}
+            >
+              {cancelMutation.isPending ? 'Cancelling…' : 'Cancel the change'}
+            </Button>
+          </div>
+        ) : null}
+        {cancelMutation.isError ? (
+          <p role="alert" className="text-sm text-red-700">
+            {cancelMutation.error.message || 'We could not cancel the change.'}
+          </p>
+        ) : null}
+        {sentTo && !pending ? (
+          <p role="status" className="text-sm text-green-700">
+            If that address can be used, a confirmation link is on its way.
+          </p>
+        ) : null}
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={form.handleSubmit((values) => {
+            setSentTo(null);
+            requestMutation.mutate(values);
+          })}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="account-new-email">New email address</Label>
+            <Input
+              id="account-new-email"
+              type="email"
+              autoComplete="off"
+              aria-invalid={errors.newEmail ? true : undefined}
+              aria-describedby={errors.newEmail ? 'account-new-email-error' : undefined}
+              className="rounded-xl"
+              {...form.register('newEmail')}
+            />
+            <FieldError id="account-new-email-error" message={errors.newEmail?.message} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="account-email-password">Current password</Label>
+              <Input
+                id="account-email-password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={errors.currentPassword ? true : undefined}
+                aria-describedby={
+                  errors.currentPassword ? 'account-email-password-error' : undefined
+                }
+                className="rounded-xl"
+                {...form.register('currentPassword')}
+              />
+              <FieldError
+                id="account-email-password-error"
+                message={errors.currentPassword?.message}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="account-email-totp">Authenticator code</Label>
+              <Input
+                id="account-email-totp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                aria-invalid={errors.totp ? true : undefined}
+                aria-describedby={errors.totp ? 'account-email-totp-error' : undefined}
+                className="rounded-xl"
+                {...form.register('totp')}
+              />
+              <FieldError id="account-email-totp-error" message={errors.totp?.message} />
+            </div>
+          </div>
+          {requestMutation.isError ? (
+            <p role="alert" className="text-sm text-red-700">
+              {requestMutation.error.message || 'We could not start the change.'}
+            </p>
+          ) : null}
+          <Button type="submit" className="rounded-xl" disabled={requestMutation.isPending}>
+            {requestMutation.isPending ? 'Sending…' : 'Send confirmation link'}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 function PasswordCard() {
   const router = useRouter();
   const form = useForm<PasswordFormValues>({
@@ -285,10 +432,11 @@ export default function AdminAccountPage() {
     <AdminShell
       activeNav="account"
       title="My account"
-      description="Update your own name, phone number and password."
+      description="Update your own name, phone number, sign-in email and password."
     >
       <div className="grid max-w-3xl gap-6">
         <ProfileCard />
+        <EmailCard />
         <PasswordCard />
       </div>
     </AdminShell>

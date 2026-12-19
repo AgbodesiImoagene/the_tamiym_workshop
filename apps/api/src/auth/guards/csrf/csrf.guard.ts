@@ -52,6 +52,9 @@ const CSRF_EXEMPT_PUBLIC_PATHS = [
   // TTW-315: public, authenticated by the single-use token in the body. The invitee may hold an
   // admin cookie of their own (another admin's browser), which must not make this a 403.
   'auth/admin/accept-invitation',
+  // TTW-351: public, authenticated by the single-use token in the body (the link is opened in a
+  // browser that may hold another admin's cookie).
+  'auth/admin/change-email/confirm',
   'auth/verify-email',
   'auth/resend-verification',
   // Paystack webhook (see WebhooksController) — signature-authenticated,

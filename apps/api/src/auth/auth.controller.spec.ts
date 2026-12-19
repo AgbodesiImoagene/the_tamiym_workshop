@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { SignupCodeService } from './signup-code.service';
 import { AdminInvitationsService } from './admin-invitations.service';
+import { AdminEmailChangeService } from './admin-email-change.service';
 import { AUTH_RATE_LIMIT_BUCKET_KEY } from './auth-rate-limit';
 import { IS_PUBLIC_KEY } from './decorators/public.decorator';
 import { surfaceCookieNames } from './auth-cookies';
@@ -64,6 +65,12 @@ describe('AuthController', () => {
     resend: jest.Mock;
   };
   let adminInvitations: { accept: jest.Mock };
+  let adminEmailChange: {
+    request: jest.Mock;
+    pending: jest.Mock;
+    cancel: jest.Mock;
+    confirm: jest.Mock;
+  };
   let mockRes: jest.Mocked<Pick<Response, 'cookie'>>;
 
   beforeEach(async () => {
@@ -101,6 +108,15 @@ describe('AuthController', () => {
           provide: AdminInvitationsService,
           useValue: { accept: jest.fn() },
         },
+        {
+          provide: AdminEmailChangeService,
+          useValue: {
+            request: jest.fn(),
+            pending: jest.fn(),
+            cancel: jest.fn(),
+            confirm: jest.fn(),
+          },
+        },
       ],
     })
       .overrideGuard(AuthRateLimitGuard)
@@ -111,6 +127,7 @@ describe('AuthController', () => {
     authService = module.get(AuthService);
     signupCode = module.get(SignupCodeService);
     adminInvitations = module.get(AdminInvitationsService);
+    adminEmailChange = module.get(AdminEmailChangeService);
   });
 
   describe('accept admin invitation (TTW-315)', () => {
@@ -134,6 +151,54 @@ describe('AuthController', () => {
       expect(Reflect.getMetadata(AUTH_RATE_LIMIT_BUCKET_KEY, handler)).toBe(
         'admin_invitation_accept',
       );
+    });
+  });
+
+  describe('admin email change (TTW-351)', () => {
+    const admin = { id: 'u1' } as never;
+
+    it('hands the signed-in admin and the body to the service', async () => {
+      adminEmailChange.request.mockResolvedValue({ message: 'sent' });
+      const dto = {
+        newEmail: 'n@example.com',
+        currentPassword: 'p',
+        totp: '123456',
+      };
+      await expect(
+        controller.requestAdminEmailChange(admin, dto),
+      ).resolves.toEqual({ message: 'sent' });
+      expect(adminEmailChange.request).toHaveBeenCalledWith(admin, dto);
+    });
+
+    it('wraps the pending change in { pending } and cancels through the service', async () => {
+      adminEmailChange.pending.mockResolvedValue(null);
+      await expect(controller.getAdminEmailChange(admin)).resolves.toEqual({
+        pending: null,
+      });
+      adminEmailChange.cancel.mockResolvedValue({ cancelled: true });
+      await expect(controller.cancelAdminEmailChange(admin)).resolves.toEqual({
+        cancelled: true,
+      });
+    });
+
+    it('confirms with the token only, on a public route in the invitation bucket', async () => {
+      adminEmailChange.confirm.mockResolvedValue({ message: 'ok' });
+      await controller.confirmAdminEmailChange({ token: 'tok' });
+      expect(adminEmailChange.confirm).toHaveBeenCalledWith('tok');
+      const handler = AuthController.prototype.confirmAdminEmailChange;
+      expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBe(true);
+      expect(Reflect.getMetadata(AUTH_RATE_LIMIT_BUCKET_KEY, handler)).toBe(
+        'admin_invitation_accept',
+      );
+    });
+
+    it('asks for its own rate-limit bucket when requesting a change', () => {
+      expect(
+        Reflect.getMetadata(
+          AUTH_RATE_LIMIT_BUCKET_KEY,
+          AuthController.prototype.requestAdminEmailChange,
+        ),
+      ).toBe('admin_email_change');
     });
   });
 

@@ -8,6 +8,8 @@ import {
   JOB_SIGNUP_CODE_EMAIL,
   JOB_PASSWORD_RESET_EMAIL,
   JOB_ADMIN_INVITATION_EMAIL,
+  JOB_ADMIN_EMAIL_CHANGE_EMAIL,
+  JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL,
   JOB_ADMIN_INVITATION_ACCEPTED_EMAIL,
   JOB_NOTIFICATION_OUTBOX,
   JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL,
@@ -19,6 +21,8 @@ import {
   SendSignupCodeEmailPayload,
   SendPasswordResetEmailPayload,
   SendAdminInvitationEmailPayload,
+  SendAdminEmailChangeEmailPayload,
+  SendAdminEmailChangeNoticePayload,
   SendAdminInvitationAcceptedEmailPayload,
   SendGoogleLinkedPasswordRemovedEmailPayload,
   SendGoogleLinkedAccountSuspendedEmailPayload,
@@ -51,6 +55,8 @@ export class MailProcessor extends WorkerHost {
       | SendVerificationEmailPayload
       | SendPasswordResetEmailPayload
       | SendAdminInvitationEmailPayload
+      | SendAdminEmailChangeEmailPayload
+      | SendAdminEmailChangeNoticePayload
       | SendAdminInvitationAcceptedEmailPayload
       | SendGoogleLinkedPasswordRemovedEmailPayload
       | SendGoogleLinkedAccountSuspendedEmailPayload
@@ -138,6 +144,41 @@ export class MailProcessor extends WorkerHost {
               );
               this.logger.log(
                 `Sent admin invitation accepted notice (job ${job.id ?? 'unknown'})`,
+              );
+              break;
+            case JOB_ADMIN_EMAIL_CHANGE_EMAIL: {
+              // A retry can come after the request was replaced, cancelled, used or expired:
+              // never deliver a link that no longer works (TTW-351). No address and no link in
+              // any log line (TTW-184).
+              const data = job.data as SendAdminEmailChangeEmailPayload;
+              const pending =
+                Date.parse(data.expiresAt) > Date.now()
+                  ? await this.prisma.emailChangeRequest.findFirst({
+                      where: {
+                        id: data.requestId,
+                        expiresAt: { gt: new Date() },
+                      },
+                      select: { id: true },
+                    })
+                  : null;
+              if (!pending) {
+                this.logger.log(
+                  `Skipped admin email-change email, request no longer pending (job ${job.id ?? 'unknown'})`,
+                );
+                break;
+              }
+              await this.mailService.sendAdminEmailChangeEmail(data);
+              this.logger.log(
+                `Sent admin email-change email (job ${job.id ?? 'unknown'})`,
+              );
+              break;
+            }
+            case JOB_ADMIN_EMAIL_CHANGE_NOTICE_EMAIL:
+              await this.mailService.sendAdminEmailChangeNotice(
+                job.data as SendAdminEmailChangeNoticePayload,
+              );
+              this.logger.log(
+                `Sent admin email-change notice (job ${job.id ?? 'unknown'})`,
               );
               break;
             case JOB_GOOGLE_LINKED_PASSWORD_REMOVED_EMAIL:

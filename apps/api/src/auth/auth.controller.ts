@@ -33,6 +33,13 @@ import {
 } from './dto/signup-code.dto';
 import { SignupCodeService } from './signup-code.service';
 import { AdminInvitationsService } from './admin-invitations.service';
+import { AdminEmailChangeService } from './admin-email-change.service';
+import {
+  ChangeAdminEmailDto,
+  ConfirmAdminEmailChangeDto,
+} from './dto/change-admin-email.dto';
+import { RolesGuard } from './guards/roles/roles.guard';
+import { Roles } from './decorators/roles.decorator';
 import { AcceptAdminInvitationDto } from './dto/accept-admin-invitation.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
@@ -89,6 +96,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly signupCode: SignupCodeService,
     private readonly adminInvitations: AdminInvitationsService,
+    private readonly adminEmailChange: AdminEmailChangeService,
   ) {}
 
   /**
@@ -734,6 +742,130 @@ export class AuthController {
   })
   acceptAdminInvitation(@Body() dto: AcceptAdminInvitationDto) {
     return this.adminInvitations.accept(dto.token, dto.password);
+  }
+
+  /**
+   * TTW-351: an admin asks to change their own sign-in email. Needs the current password and a
+   * fresh TOTP code. Nothing changes until the link sent to the new address is used.
+   */
+  @Post('admin/change-email')
+  @UseGuards(RolesGuard, AuthRateLimitGuard)
+  @Roles(UserRole.ADMIN)
+  @AuthRateLimit('admin_email_change')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Ask to change the signed-in admin sign-in email',
+    description:
+      'Checks the current password and a fresh authenticator code, stores a pending change and emails a single-use link (1 hour) to the NEW address. The old address is warned. The answer is the same whether or not the new address already has an account.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('ttw_admin_access')
+  @ApiBody({ type: ChangeAdminEmailDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Request accepted',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string' },
+        expiresAt: { type: 'string', format: 'date-time', nullable: true },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid address, wrong password or wrong code',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Not an admin' })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
+  requestAdminEmailChange(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: ChangeAdminEmailDto,
+  ) {
+    return this.adminEmailChange.request(user, dto);
+  }
+
+  /** TTW-351: the change waiting for the admin's click, or `{ pending: null }`. */
+  @Get('admin/change-email')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Read the pending sign-in email change' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('ttw_admin_access')
+  @ApiResponse({
+    status: 200,
+    description: 'The pending change, never its token',
+    schema: {
+      type: 'object',
+      properties: {
+        pending: {
+          type: 'object',
+          nullable: true,
+          properties: {
+            newEmail: { type: 'string' },
+            expiresAt: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Not an admin' })
+  async getAdminEmailChange(@CurrentUser() user: RequestUser) {
+    return { pending: await this.adminEmailChange.pending(user) };
+  }
+
+  /** TTW-351: cancel the pending change; its link stops working. */
+  @Delete('admin/change-email')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel the pending sign-in email change' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('ttw_admin_access')
+  @ApiResponse({
+    status: 200,
+    description: 'Cancelled (or nothing was pending)',
+    schema: {
+      type: 'object',
+      properties: { cancelled: { type: 'boolean' } },
+    },
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Not an admin' })
+  cancelAdminEmailChange(@CurrentUser() user: RequestUser) {
+    return this.adminEmailChange.cancel(user);
+  }
+
+  /**
+   * TTW-351: confirm the new address with the single-use token from the emailed link. Public and
+   * exempt from CSRF (see `CSRF_EXEMPT_PUBLIC_PATHS`): the token in the body is the credential.
+   * Ends every session of the account.
+   */
+  @Public()
+  @Post('admin/change-email/confirm')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthRateLimitGuard)
+  @AuthRateLimit('admin_invitation_accept')
+  @ApiOperation({
+    summary: 'Confirm a new admin sign-in email',
+    description:
+      'Consumes the single-use token and changes the sign-in email. Every session of the account is ended. Every unusable link (unknown, expired, used, cancelled, replaced, or address taken) gets the same 400.',
+  })
+  @ApiBody({ type: ConfirmAdminEmailChangeDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Email changed',
+    schema: { type: 'object', properties: { message: { type: 'string' } } },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid or expired link (code INVALID_EMAIL_CHANGE_LINK)',
+  })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
+  confirmAdminEmailChange(@Body() dto: ConfirmAdminEmailChangeDto) {
+    return this.adminEmailChange.confirm(dto.token);
   }
 
   /**

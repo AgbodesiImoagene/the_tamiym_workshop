@@ -22,6 +22,9 @@ describe('AuthTokenCleanupService', () => {
       adminInvitation: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      emailChangeRequest: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -63,6 +66,25 @@ describe('AuthTokenCleanupService', () => {
       await service.handleExpiredTokensCleanup();
 
       expect(log).toHaveBeenCalledWith('Deleted 2 expired admin invitation(s)');
+      log.mockRestore();
+    });
+
+    it('deletes expired email change requests only and logs the count, never an address (TTW-351)', async () => {
+      const log = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      (prisma.emailChangeRequest.deleteMany as jest.Mock).mockResolvedValue({
+        count: 2,
+      });
+
+      await service.handleExpiredTokensCleanup();
+
+      expect(prisma.emailChangeRequest.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: expect.any(Date) } },
+      });
+      expect(log).toHaveBeenCalledWith(
+        'Deleted 2 expired email change request(s)',
+      );
       log.mockRestore();
     });
 

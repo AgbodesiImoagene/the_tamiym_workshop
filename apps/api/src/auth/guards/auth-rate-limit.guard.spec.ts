@@ -135,6 +135,31 @@ describe('AuthRateLimitGuard', () => {
     });
   });
 
+  it('keys the admin email change by the signed-in admin, whatever the body says (TTW-351)', async () => {
+    reflector.getAllAndOverride.mockReturnValue('admin_email_change');
+    const context = {
+      getHandler: () => ({}),
+      getClass: () => ({}),
+      switchToHttp: () => ({
+        getRequest: () => ({
+          body: { token: 'other', email: 'x@example.com' },
+          path: '/v1/auth/admin/change-email',
+          cookies: {},
+          ip: '127.0.0.1',
+          user: { id: 'admin-7' },
+        }),
+      }),
+    } as unknown as ExecutionContext;
+    await guard.canActivate(context);
+    expect(rateLimit.consume).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bucket: 'admin_email_change',
+        identity: 'user:admin-7',
+        surface: 'ADMIN',
+      }),
+    );
+  });
+
   it('keys password reset by hashed token not shared anon', async () => {
     reflector.getAllAndOverride.mockReturnValue('password_reset');
     const token = 'reset-token-value';

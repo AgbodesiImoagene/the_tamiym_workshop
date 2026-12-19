@@ -135,6 +135,77 @@ describe('MailService', () => {
     });
   });
 
+  describe('admin email change (TTW-351)', () => {
+    it('sends the confirmation link to the new address and the notice to the old one', async () => {
+      const mailer = {
+        sendMail: jest.fn().mockResolvedValue(undefined),
+      } as unknown as MailTransportService;
+      const service = new MailService(mailer);
+      await service.sendAdminEmailChangeEmail({
+        to: 'new@example.com',
+        firstName: 'Ada',
+        confirmUrl:
+          'https://admin.example.com/auth/confirm-email-change#token=abc',
+        requestId: 'req-1',
+        expiresAt: new Date().toISOString(),
+      });
+      expect(mailer.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'new@example.com',
+          template: 'admin-email-change',
+        }),
+      );
+      await service.sendAdminEmailChangeNotice({
+        to: 'old@example.com',
+        firstName: 'Ada',
+        kind: 'REQUESTED',
+        newEmailMasked: 'n***@example.com',
+      });
+      expect(mailer.sendMail).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          to: 'old@example.com',
+          template: 'admin-email-change-notice',
+          context: expect.objectContaining({ requested: true, changed: false }),
+        }),
+      );
+    });
+
+    it('has real templates: the link, the 1-hour limit and the masked address', () => {
+      const env = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      try {
+        const real = buildMailTemplateRenderer(join(__dirname, 'templates'));
+        const link = real.render('admin-email-change', {
+          firstName: 'Ada',
+          confirmUrl:
+            'https://admin.example.com/auth/confirm-email-change#token=abc',
+        });
+        expect(link.replaceAll('&#x3D;', '=')).toContain(
+          'https://admin.example.com/auth/confirm-email-change#token=abc',
+        );
+        expect(link).toContain('1 hour');
+        const requested = real.render('admin-email-change-notice', {
+          firstName: 'Ada',
+          newEmailMasked: 'n***@example.com',
+          requested: true,
+          changed: false,
+        });
+        expect(requested).toContain('n***@example.com');
+        expect(requested).toContain('was requested');
+        const changed = real.render('admin-email-change-notice', {
+          firstName: 'Ada',
+          newEmailMasked: 'n***@example.com',
+          requested: false,
+          changed: true,
+        });
+        expect(changed).toContain('was changed');
+        expect(changed).not.toContain('was requested');
+      } finally {
+        process.env.NODE_ENV = env;
+      }
+    });
+  });
+
   describe('Google-linked password-removed notice (TTW-179)', () => {
     it('sends the notice template to the account address', async () => {
       const mailer = {

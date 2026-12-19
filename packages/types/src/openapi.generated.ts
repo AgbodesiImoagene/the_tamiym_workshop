@@ -2481,6 +2481,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/admin/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the pending sign-in email change */
+        get: operations["AuthController_getAdminEmailChange"];
+        put?: never;
+        /**
+         * Ask to change the signed-in admin sign-in email
+         * @description Checks the current password and a fresh authenticator code, stores a pending change and emails a single-use link (1 hour) to the NEW address. The old address is warned. The answer is the same whether or not the new address already has an account.
+         */
+        post: operations["AuthController_requestAdminEmailChange"];
+        /** Cancel the pending sign-in email change */
+        delete: operations["AuthController_cancelAdminEmailChange"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/admin/change-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a new admin sign-in email
+         * @description Consumes the single-use token and changes the sign-in email. Every session of the account is ended. Every unusable link (unknown, expired, used, cancelled, replaced, or address taken) gets the same 400.
+         */
+        post: operations["AuthController_confirmAdminEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/admin/login": {
         parameters: {
             query?: never;
@@ -4329,11 +4371,29 @@ export interface components {
         };
         /** @enum {string} */
         CampaignStatus: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
+        ChangeAdminEmailDto: {
+            /** @description The current password of the signed-in admin. */
+            currentPassword: string;
+            /**
+             * @description The new sign-in address. It only takes effect once the link sent to it is used.
+             * @example new.address@example.com
+             */
+            newEmail: string;
+            /**
+             * @description A fresh 6-digit code from the admin authenticator app.
+             * @example 123456
+             */
+            totp: string;
+        };
         ChangePasswordDto: {
             /** @description Current password */
             currentPassword: string;
             /** @example NewPassword123! */
             newPassword: string;
+        };
+        ConfirmAdminEmailChangeDto: {
+            /** @description Token from the confirmation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here. */
+            token: string;
         };
         CreateAddressDto: {
             /** @example 123 Main Street */
@@ -15161,6 +15221,194 @@ export interface operations {
             };
             /** @description Rate limiter unavailable (fails closed) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_getAdminEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending change, never its token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pending?: {
+                            /** Format: date-time */
+                            expiresAt?: string;
+                            newEmail?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_requestAdminEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The current password of the signed-in admin. */
+                    currentPassword: string;
+                    /**
+                     * @description The new sign-in address. It only takes effect once the link sent to it is used.
+                     * @example new.address@example.com
+                     */
+                    newEmail: string;
+                    /**
+                     * @description A fresh 6-digit code from the admin authenticator app.
+                     * @example 123456
+                     */
+                    totp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Request accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        expiresAt?: string | null;
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Invalid address, wrong password or wrong code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_cancelAdminEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled (or nothing was pending) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cancelled?: boolean;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_confirmAdminEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Token from the confirmation link. It travels in the URL fragment, which the browser never sends to a server; the admin page reads it and posts it here. */
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Email changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Invalid or expired link (code INVALID_EMAIL_CHANGE_LINK) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -46,18 +46,25 @@ export class AuthRateLimitGuard implements CanActivate {
       bucket === 'session_refresh' || bucket === 'csrf_token';
     // Refresh and CSRF-token calls are keyed by the session cookie only: a body field must
     // not buy a fresh identity.
+    // TTW-351: a signed-in admin's own route is counted per admin (the JWT guard ran first).
+    const signedInUserId =
+      bucket === 'admin_email_change'
+        ? (req as Request & { user?: { id?: unknown } }).user?.id
+        : null;
     const identity = sessionBucket
       ? this.identityFromSessionCookie(bucket, req)
-      : (this.identityFromMfaToken(
-          typeof body.mfa_token === 'string' ? body.mfa_token : null,
-        ) ??
-        this.identityFromResetToken(
-          typeof body.token === 'string' ? body.token : null,
-        ) ??
-        this.identityFromSignupToken(
-          typeof body.signupToken === 'string' ? body.signupToken : null,
-        ) ??
-        this.identityFromSessionCookie(bucket, req));
+      : typeof signedInUserId === 'string' && signedInUserId
+        ? `user:${signedInUserId}`
+        : (this.identityFromMfaToken(
+            typeof body.mfa_token === 'string' ? body.mfa_token : null,
+          ) ??
+          this.identityFromResetToken(
+            typeof body.token === 'string' ? body.token : null,
+          ) ??
+          this.identityFromSignupToken(
+            typeof body.signupToken === 'string' ? body.signupToken : null,
+          ) ??
+          this.identityFromSessionCookie(bucket, req));
     // No session credential at all: the handler answers 401 at once, so there is nothing to
     // protect, and counting by IP would make every signed-out visitor share one budget.
     if (sessionBucket && identity === null) {
