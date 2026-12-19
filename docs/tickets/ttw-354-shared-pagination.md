@@ -20,8 +20,8 @@ Lists are paginated in five different ways, and several are not paginated at all
 One contract, one helper, one component.
 
 - API (`apps/api/src/common/pagination/`): `PageQueryDto` (`page` ≥ 1, `limit` 1–50, default 10), `paginate()` (count + page in one place, stable order, clamps), `PageResponse<T>` shape `{ items, total, page, limit, totalPages }`, and `@ApiPaginatedResponse(Dto)` for Swagger.
-- Front: `Pagination` component and `usePagination` hook in `packages/ui` (page in the URL as `?page=`, reset to 1 when a filter changes, previous page kept while loading, clamp when the page is out of range). A `Page<T>` type and `buildPageQuery` helper in the app clients.
-- First migrated screen: admin Orders. `GET /admin/orders` becomes paginated and takes `status`, `paymentStatus`, `attention` and `q`, so the filters that ran in the browser run on the server. The admin overview calls it with `attention=true&limit=5` and reads `total`.
+- Front: `Pagination` component and `useLocalPage`/`useClampPage` hooks in `packages/ui` (and `useUrlPage` in the admin app, page in the URL as `?page=`, reset to 1 when a filter changes, previous page kept while loading, clamp when the page is out of range). A `Page<T>` type and `buildPageQuery` helper in the app clients.
+- First migrated screen: admin Orders. `GET /admin/orders` becomes paginated and takes `status`, `payment`, `intervention` and `q`, so the filters that ran in the browser run on the server. The admin overview calls it with `attention=true&limit=5` and reads `total`.
 - `TeamPager` is replaced by `Pagination`.
 - Cursor lists (audit log, dead letters, reconciliation) stay cursor-based: they are append-only feeds. They are not changed here.
 - Rejected: keeping per-feature DTOs and only sharing the UI (the duplicated contract is the real cost); cursor everywhere (admin tables need "page 3 of 8").
@@ -36,7 +36,7 @@ One contract, one helper, one component.
 
 ## Implementation plan
 
-1. Ticket, then tests first: `paginate` unit tests, orders service/e2e tests, `Pagination` and `usePagination` tests.
+1. Ticket, then tests first: `paginate` unit tests, orders service/e2e tests, `Pagination` and page-hook tests.
 2. API pagination module and Swagger decorator.
 3. Migrate `GET /admin/orders` (+ filters); regenerate OpenAPI and shared types.
 4. `Pagination` + `usePagination` in `packages/ui`.
@@ -60,7 +60,7 @@ One contract, one helper, one component.
 ## Acceptance criteria
 
 - [ ] One `PageQueryDto`, `paginate()` and Swagger decorator are used by admin Orders.
-- [ ] `Pagination` and `usePagination` live in `packages/ui` and drive admin Orders and the team tables.
+- [ ] `Pagination` and the page hooks live in `packages/ui`; admin Orders uses `useUrlPage`, the team tables use the `Pagination` component.
 - [ ] Admin Orders is paginated on the server; status, payment and search filters work across all pages and reset to page 1.
 - [ ] Admin overview still shows the right "needs attention" count.
 - [ ] Required quality gates pass with evidence recorded below.

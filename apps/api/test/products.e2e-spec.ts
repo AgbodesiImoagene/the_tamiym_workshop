@@ -49,11 +49,12 @@ describe('Products (e2e)', () => {
       expect(new Set(ids).size).toBe(total);
     });
 
-    it('refuses a bad page, a limit above 50 and the removed offset', async () => {
+    it('refuses a page below 1, a page above the cap and a limit above 50', async () => {
       const get = (query: Record<string, string>) =>
         request(app.getHttpServer()).get('/v1/products').query(query);
       await get({ limit: '51' }).expect(400);
       await get({ page: '0' }).expect(400);
+      await get({ page: '1000001' }).expect(400);
     });
 
     it('should accept query params categoryId and available', async () => {

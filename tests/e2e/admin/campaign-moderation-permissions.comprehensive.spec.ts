@@ -16,9 +16,9 @@ const test = base.extend<{ admin: APIRequestContext; campaignId: string }>({
     await admin.dispose();
   },
   campaignId: async ({ admin }, use) => {
-    const response = await admin.get('admin/campaigns');
+    const response = await admin.get('admin/campaigns?limit=1');
     expect(response.ok()).toBeTruthy();
-    const campaigns = (await response.json()) as Array<{ id: string }>;
+    const { items: campaigns } = (await response.json()) as { items: Array<{ id: string }> };
     expect(campaigns.length).toBeGreaterThan(0);
     await use(campaigns[0].id);
   },

@@ -1,6 +1,8 @@
 /** One pagination contract for every table-style list (page numbers). Feeds use cursors instead. */
 export const DEFAULT_PAGE_LIMIT = 10;
 export const MAX_PAGE_LIMIT = 50;
+/** Highest page number accepted: keeps `skip` inside the database integer range. */
+export const MAX_PAGE_NUMBER = 1_000_000;
 
 /** Dropdown "options" routes are not paged: they return id + label only, up to this many rows. */
 export const ADMIN_OPTIONS_LIMIT = 500;

@@ -19,7 +19,7 @@ export interface StorefrontProduct {
 
 export async function getFeaturedProducts(): Promise<StorefrontProduct[]> {
   try {
-    const response = await fetch(`${API_BASE_URL}/products`, {
+    const response = await fetch(`${API_BASE_URL}/products?limit=4`, {
       next: { revalidate: 300 },
     });
 
@@ -27,8 +27,9 @@ export async function getFeaturedProducts(): Promise<StorefrontProduct[]> {
       return [];
     }
 
-    const products = (await response.json()) as StorefrontProduct[];
-    return products.slice(0, 4);
+    // The catalogue is paged: `{ items, total, page, limit, totalPages }`.
+    const { items } = (await response.json()) as { items: StorefrontProduct[] };
+    return items.slice(0, 4);
   } catch {
     return [];
   }

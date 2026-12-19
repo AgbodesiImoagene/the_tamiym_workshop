@@ -14,8 +14,10 @@ test.describe('Admin campaign page controls @comprehensive @admin', () => {
     adminPage,
   }) => {
     const admin = await createAdminApi();
-    const response = await admin.get('admin/campaigns');
-    const campaigns = (await response.json()) as Array<{ id: string; slug: string }>;
+    const response = await admin.get(`admin/campaigns?q=${E2E_CAMPAIGN_SLUG_ACTIVE}&limit=50`);
+    const { items: campaigns } = (await response.json()) as {
+      items: Array<{ id: string; slug: string }>;
+    };
     const campaign = campaigns.find((entry) => entry.slug === E2E_CAMPAIGN_SLUG_ACTIVE);
     await admin.dispose();
     expect(campaign, 'the seeded active campaign').toBeTruthy();

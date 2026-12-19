@@ -63,6 +63,7 @@ Not done yet.
 - Browser (customer app, dev seed customer): Home "01 Pending", latest order 16 000 ₦; Orders "1–2 of 2 orders"; Design "1–1 of 1 design"; Fundraiser "1–2 of 2 campaigns", header "2" campaigns and 16 000 ₦ raised. A real page 2 was not seen (few rows in the dev DB); it is covered by the e2e and the Jest test.
 - Batch 2: `pnpm --filter api test` (whole API): 248 suites, 3908 tests pass. e2e `products`, `product-badge-flags`, `product-colour-options`, `campaign-orders-organiser`, `customer-lists-pagination`, `admin-catalog-pagination`: 58 tests pass (new: catalogue walk without duplicate or gap, 400 on limit 51 and page 0). `pnpm --filter app test` on lib, products, orders, components, fundraiser: 506 tests pass. typecheck app, admin, ui; lint 0 errors; `openapi:check` passes.
 - Batch 2 browser: catalogue "1–12 of 22 products · Page 1 of 2", Next gives "13–22 of 22 · Page 2 of 2" with Next disabled; campaign orders page shows its summary and an empty state (the dev campaign has no order).
+- Review fix: `campaign-orders.comprehensive.spec.ts` now walks the pages of `/campaigns`; `GET /products` caps `page` at 1,000,000 (400 above); the product list keeps its pager on a single page ("has nowhere to go" test) instead of hiding it.
 - Not run: Playwright specs (`products-cart.comprehensive.spec.ts` was updated to the new pager labels); `coverage:diff`.
 
 ## Completion summary

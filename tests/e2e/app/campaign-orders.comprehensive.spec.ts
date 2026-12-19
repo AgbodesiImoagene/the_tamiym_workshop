@@ -25,12 +25,18 @@ test.describe('Organiser campaign orders @comprehensive @app', () => {
 
   async function activeCampaignId(page: Page): Promise<string> {
     await page.goto('/dashboard/fundraiser');
-    const response = await apiGet(page, '/campaigns');
-    expect(response.status).toBe(200);
-    const campaigns = response.body as Array<{ id: string; slug: string }>;
-    const campaign = campaigns.find((entry) => entry.slug === E2E_CAMPAIGN_SLUG_ACTIVE);
-    expect(campaign, 'the seeded active campaign').toBeTruthy();
-    return campaign!.id;
+    // TTW-356: /campaigns is paged (no search), so walk the pages until the seeded one shows up.
+    for (let pageNumber = 1; ; pageNumber += 1) {
+      const response = await apiGet(page, `/campaigns?page=${pageNumber}&limit=50`);
+      expect(response.status).toBe(200);
+      const body = response.body as {
+        items: Array<{ id: string; slug: string }>;
+        totalPages: number;
+      };
+      const campaign = body.items.find((entry) => entry.slug === E2E_CAMPAIGN_SLUG_ACTIVE);
+      if (campaign) return campaign.id;
+      expect(pageNumber, 'the seeded active campaign').toBeLessThan(body.totalPages);
+    }
   }
 
   test('the organiser sees their orders and the paid total (TTW-139)', async ({

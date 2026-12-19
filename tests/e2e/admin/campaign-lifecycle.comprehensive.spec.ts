@@ -14,12 +14,11 @@ test.describe('Campaign lifecycle: resume, end, archive, extend @comprehensive @
     adminPage,
   }) => {
     const admin = await createAdminApi();
-    const list = await admin.get('admin/campaigns');
-    const campaigns = (await list.json()) as Array<{
-      id: string;
-      slug: string;
-      endDate: string | null;
-    }>;
+    // TTW-355: the list is paged and searchable; ask for the seeded campaign by its slug.
+    const list = await admin.get(`admin/campaigns?q=${E2E_CAMPAIGN_SLUG_LIFECYCLE}&limit=50`);
+    const { items: campaigns } = (await list.json()) as {
+      items: Array<{ id: string; slug: string; endDate: string | null }>;
+    };
     const campaign = campaigns.find((entry) => entry.slug === E2E_CAMPAIGN_SLUG_LIFECYCLE);
     expect(campaign, 'the seeded lifecycle campaign').toBeTruthy();
     const id = campaign!.id;
@@ -30,14 +29,12 @@ test.describe('Campaign lifecycle: resume, end, archive, extend @comprehensive @
       new Date(from.getTime() + days * 86_400_000).toISOString().slice(0, 10);
     const publicUrl = `${urls.web}/fundraiser/${E2E_CAMPAIGN_SLUG_LIFECYCLE}`;
     const stateOf = async () => {
-      const response = await admin.get('admin/campaigns');
+      const response = await admin.get(`admin/campaigns?q=${E2E_CAMPAIGN_SLUG_LIFECYCLE}&limit=50`);
       return (
-        (await response.json()) as Array<{
-          id: string;
-          status: string;
-          endDate: string | null;
-        }>
-      ).find((entry) => entry.id === id);
+        (await response.json()) as {
+          items: Array<{ id: string; status: string; endDate: string | null }>;
+        }
+      ).items.find((entry) => entry.id === id);
     };
     const statusOf = async () => (await stateOf())?.status;
 

@@ -73,7 +73,7 @@ Use the TTW-354 contract (`PageQueryDto`, `paginate`, `Pagination`) for all of t
 
 ## Design review
 
-Self-review by the implementing session, 2026-12-19. Blast radius: the five list routes and their consumers (checked with grep: admin pages only; e2e callers check status codes). Duplication check: reuses TTW-354 module. Edge cases: page past the end, one `createdAt`, route order (`queue-counts`, `options`, `preview` before `:id`). Verdict: go.
+Self-review by the implementing session, 2026-12-19. Blast radius: the five list routes and their consumers (checked with grep: admin pages only; the independent review then found four Playwright specs still reading the old array through `admin.get('admin/campaigns')` and `apiGet(page,'/campaigns')`, fixed after the review). Duplication check: reuses TTW-354 module. Edge cases: page past the end, one `createdAt`, route order (`queue-counts`, `options`, `preview` before `:id`). Verdict: go.
 
 ## Implementation reviews
 
