@@ -154,4 +154,4 @@ Coverage after the fixes: 247 suites, 3873 tests pass; `coverage:diff` 843/903 c
 
 ## Completion summary
 
-Not complete. API, migration, mails, admin UI and tests are written and pass where listed; the browser journey, Playwright coverage and the independent review remain. Nothing committed.
+Not complete. Shipped and merged into local main (not pushed): API (table, routes, two mails), admin UI, tests, two independent reviews (both PASS WITH FIXES, fixes made), coverage gates, architecture doc. Remaining: run the Playwright spec on a clean `NODE_ENV=test` stack, and play the journey by hand in a browser. Accepted minors: see Review 2. Follow-up not ticketed: also delete the pending row on suspension, role change and admin delete.
