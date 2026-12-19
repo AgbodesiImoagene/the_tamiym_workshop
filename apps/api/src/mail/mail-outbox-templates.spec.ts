@@ -18,6 +18,7 @@ import {
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_APPROVED,
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_REJECTED,
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED,
+  OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED,
 } from './mail-outbox-templates';
 
 describe('resolveOutboxMail', () => {
@@ -289,6 +290,21 @@ describe('resolveOutboxMail', () => {
       campaignTitle: 'School Drive',
     });
     expect(r?.template).toBe('organizer-campaign-resumed');
+  });
+
+  it('maps organiser campaign ended with its raised amount (TTW-141)', () => {
+    const r = resolveOutboxMail(OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED, {
+      firstName: 'Ada',
+      campaignTitle: 'School Drive',
+      raised: '₦42,000',
+      paidOrderCount: 5,
+    });
+    expect(r?.template).toBe('organizer-campaign-ended');
+    expect(r?.subject).toBe('Your campaign has ended');
+    expect(r?.context).toMatchObject({
+      campaignTitle: 'School Drive',
+      raised: '₦42,000',
+    });
   });
 
   it('defaults organiser rejection reason when missing', () => {

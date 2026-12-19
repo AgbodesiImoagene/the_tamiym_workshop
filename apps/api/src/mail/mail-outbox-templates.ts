@@ -24,6 +24,7 @@ export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_REJECTED =
   'organiser.campaign.rejected';
 export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED =
   'organiser.campaign.resumed';
+export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED = 'organiser.campaign.ended';
 export const OUTBOX_EVENT_ORGANIZER_PAYOUT_SUCCEEDED =
   'OrganizerPayoutSucceeded';
 export const OUTBOX_EVENT_ORGANIZER_PAYOUT_FAILED = 'OrganizerPayoutFailed';
@@ -253,6 +254,17 @@ export function resolveOutboxMail(
         template: 'organizer-campaign-resumed',
         subject: 'Your campaign was resumed',
         context: { firstName, campaignTitle },
+      };
+    }
+    case OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED: {
+      const firstName = asScalarString(p.firstName);
+      const campaignTitle = asScalarString(p.campaignTitle, 'Your campaign');
+      const raised = asScalarString(p.raised);
+      const paidOrderCount = asScalarString(p.paidOrderCount);
+      return {
+        template: 'organizer-campaign-ended',
+        subject: 'Your campaign has ended',
+        context: { firstName, campaignTitle, raised, paidOrderCount },
       };
     }
 

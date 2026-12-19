@@ -1,7 +1,7 @@
 # TTW-141 — Complete campaign end handling
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In progress\
 **Risk:** High\
 **Blocked by:** TTW-131; client answers Q17 and Q35; client decision on Q23 and Q25\
 **Blocks:** None
@@ -66,16 +66,21 @@ Client answers:
 
 ## Design review
 
-Pending.
+Risk High. Invariant "a campaign ends once": the ACTIVE to ENDED change is now a conditional `updateMany` (`where status = ACTIVE`) inside a transaction that also queues the organiser email with a dedupe key, so cron and a public page hit cannot both end it or send two emails. Orders on an ended campaign were already refused (`pricing.service.ts`: campaign must be ACTIVE). The public archive returns no offers. Extension: admin-only route `POST /admin/campaigns/:id/extend`, permission `campaigns.review`; new end date must be in the future and later than the current one; an ENDED campaign returns to ACTIVE only if it passes the same readiness checks and revision match as a resume. Client answers used: Q24 (extend: yes), Q32 (archive visible). Not built, waiting for Q17/Q35: production hand-off and final payout. No schema change.
 
 ## Implementation reviews
 
-Pending.
+Pending: independent review not yet run (this session wrote the code).
 
 ## Verification evidence
 
-Pending implementation.
+- API unit tests (written first, seen failing): `campaigns.service.spec.ts` (end once, mail once, no second end when the claim is lost, archive summary with no offers, extend rules), `mail-outbox-templates.spec.ts`, `admin-route-permissions.spec.ts`. `jest src/fundraising src/mail src/orders src/admin`: all pass after the permission entry was added.
+- Two existing tests were rewritten because they encoded the old rule "an expired or ended campaign answers 404" which this ticket changes on purpose (`getBySlug` expired test, `endExpiredCampaigns` first test).
+- Web: `apps/web/__tests__/fundraiser-archive.test.ts` (red then green); `pnpm --filter web typecheck/lint/test`: clean, 187 tests pass.
+- `pnpm openapi:generate` then `pnpm openapi:check`: passed. `pnpm build`: exit 0.
+- Replayed by hand on the dev database: ENDED public page shows "Campaign ended", amount raised, "1 paid order" and no products; admin Extend to 30 April 2027 gave ACTIVE with the product on sale again; forcing the end date into the past and loading the public page 3 times created exactly one `organiser.campaign.ended` outbox row (SENT).
+- Not automated in Playwright: the ended and extend journey (same seed limit as TTW-140, see that ticket).
 
 ## Completion summary
 
-Pending implementation.
+Done: organiser end email (new template `organizer-campaign-ended`), archived public page with summary, admin extension (API + button with date field). Left: production and final payout (Q17/Q35), Playwright journey (needs a seeded campaign that passes readiness), independent review. TTW-131 (Critical) and TTW-134 listed as blockers were not built.

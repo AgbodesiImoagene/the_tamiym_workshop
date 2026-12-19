@@ -216,4 +216,12 @@ export class PublicFundraiserResponseDto {
     description: 'Sellable campaign product offers only',
   })
   products!: PublicCampaignOfferDto[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description:
+      'Number of paid orders. Only set once the campaign has ended (archive summary); null while it is live.',
+  })
+  paidOrderCount?: number | null;
 }

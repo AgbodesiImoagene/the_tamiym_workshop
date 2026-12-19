@@ -33,6 +33,7 @@ import {
   ModerationSubjectType,
   NotificationChannel,
   PayoutMode,
+  PaymentStatus,
 } from '../generated/prisma/enums';
 import { isPayoutAutoExecuteEnabled } from '../payouts/payout-eligibility';
 import { assertAutoExecuteModeAllowed } from '../payouts/payout-eligibility.helpers';
@@ -64,6 +65,7 @@ import {
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_APPROVED,
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_REJECTED,
   OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED,
+  OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED,
 } from './campaign-readiness.constants';
 import { readinessBadRequest } from './campaign-readiness.helpers';
 import { CampaignReadinessService } from './campaign-readiness.service';
@@ -173,14 +175,56 @@ export class CampaignsService {
     return !!endDate && endDate.getTime() <= now.getTime();
   }
 
+  /**
+   * ACTIVE → ENDED, exactly once: the conditional update is the claim, so two runs (cron and a public
+   * page hit) cannot both end the campaign, audit it or email the organiser (TTW-141).
+   * Returns false when someone else already ended it.
+   */
   private async transitionCampaignToEnded(
-    campaign: { id: string; title: string; status: CampaignStatus },
+    campaign: {
+      id: string;
+      title: string;
+      status: CampaignStatus;
+      organizerId: string;
+      endDate: Date | null;
+      currentAmount: unknown;
+      currency: string | null;
+    },
     now: Date,
-  ) {
-    const updated = await this.prisma.campaign.update({
-      where: { id: campaign.id },
-      data: { status: CampaignStatus.ENDED },
+  ): Promise<boolean> {
+    const { claimed, outboxId } = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.campaign.updateMany({
+        where: { id: campaign.id, status: CampaignStatus.ACTIVE },
+        data: { status: CampaignStatus.ENDED },
+      });
+      if (result.count !== 1) {
+        return { claimed: false, outboxId: null as string | null };
+      }
+      const paidOrderCount = await tx.order.count({
+        where: {
+          campaignId: campaign.id,
+          paymentStatus: PaymentStatus.SUCCEEDED,
+        },
+      });
+      const currency = campaign.currency ?? DEFAULT_CURRENCY;
+      const raised = new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency,
+      }).format(Number(campaign.currentAmount ?? 0));
+      const outboxId = await this.enqueueOrganiserCampaignMail(tx, {
+        eventName: OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED,
+        dedupeKey: `${OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED}:${campaign.id}:endDate:${campaign.endDate?.toISOString() ?? 'none'}`,
+        organizerId: campaign.organizerId,
+        payload: {
+          campaignId: campaign.id,
+          campaignTitle: campaign.title,
+          raised,
+          paidOrderCount,
+        },
+      });
+      return { claimed: true, outboxId };
     });
+    if (!claimed) return false;
 
     await this.audit.log({
       eventName: 'system.campaign.ended',
@@ -201,8 +245,10 @@ export class CampaignsService {
       newStatus: CampaignStatus.ENDED,
       actorUserId: '',
     });
-
-    return updated;
+    if (outboxId) {
+      await this.outboxDelivery.enqueueDelivery(outboxId);
+    }
+    return true;
   }
 
   /**
@@ -1189,7 +1235,10 @@ export class CampaignsService {
   async getBySlug(slug: string) {
     const currency = DEFAULT_CURRENCY;
     const campaign = await this.prisma.campaign.findUnique({
-      where: { slug, status: CampaignStatus.ACTIVE },
+      where: {
+        slug,
+        status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
+      },
       include: {
         organizer: {
           select: { firstName: true, lastName: true },
@@ -1258,18 +1307,33 @@ export class CampaignsService {
       throw new NotFoundException('Campaign not found');
     }
     const now = new Date();
-    if (campaign.startDate && campaign.startDate.getTime() > now.getTime()) {
-      throw new NotFoundException('Campaign not found');
-    }
-    if (this.isCampaignExpired(campaign.endDate, now)) {
-      await this.transitionCampaignToEnded(campaign, now);
-      throw new NotFoundException('Campaign not found');
+    let status: CampaignStatus = campaign.status;
+    if (status === CampaignStatus.ACTIVE) {
+      if (campaign.startDate && campaign.startDate.getTime() > now.getTime()) {
+        throw new NotFoundException('Campaign not found');
+      }
+      if (this.isCampaignExpired(campaign.endDate, now)) {
+        await this.transitionCampaignToEnded(campaign, now);
+        status = CampaignStatus.ENDED;
+      }
     }
 
-    const products = this.pricingService.buildPublicCampaignOffers(
-      campaign.products,
-      campaign.currency ?? currency,
-    );
+    // TTW-141 (Q32): an ended campaign stays visible as an archive: summary only, nothing to buy.
+    const archived = status === CampaignStatus.ENDED;
+    const paidOrderCount = archived
+      ? await this.prisma.order.count({
+          where: {
+            campaignId: campaign.id,
+            paymentStatus: PaymentStatus.SUCCEEDED,
+          },
+        })
+      : null;
+    const products = archived
+      ? []
+      : this.pricingService.buildPublicCampaignOffers(
+          campaign.products,
+          campaign.currency ?? currency,
+        );
 
     return {
       id: campaign.id,
@@ -1277,7 +1341,7 @@ export class CampaignsService {
       slug: campaign.slug,
       description: campaign.description,
       story: campaign.story,
-      status: campaign.status,
+      status,
       goalAmount: campaign.goalAmount ? Number(campaign.goalAmount) : null,
       currentAmount: Number(campaign.currentAmount),
       currency: campaign.currency,
@@ -1296,6 +1360,7 @@ export class CampaignsService {
       },
       offerPolicyVersion: PUBLIC_CAMPAIGN_OFFER_POLICY_VERSION,
       products,
+      paidOrderCount,
     };
   }
 
@@ -1849,20 +1914,111 @@ export class CampaignsService {
         id: true,
         title: true,
         status: true,
+        organizerId: true,
+        endDate: true,
+        currentAmount: true,
+        currency: true,
       },
     });
 
-    if (campaigns.length === 0) {
-      return 0;
-    }
-
+    let ended = 0;
     for (const campaign of campaigns) {
-      await this.transitionCampaignToEnded(campaign, now);
+      if (await this.transitionCampaignToEnded(campaign, now)) ended += 1;
     }
 
-    this.logger.log(
-      `Automatically ended ${campaigns.length} expired campaign(s)`,
-    );
-    return campaigns.length;
+    if (ended > 0) {
+      this.logger.log(`Automatically ended ${ended} expired campaign(s)`);
+    }
+    return ended;
+  }
+
+  /**
+   * Extend a campaign (admin, TTW-141, Q24): a later end date. An ENDED campaign goes back to ACTIVE
+   * when it passes the same readiness checks as a resume and its approved revision still matches.
+   */
+  async extendForAdmin(
+    id: string,
+    endDateIso: string,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ) {
+    const campaign = await this.prisma.campaign.findUnique({ where: { id } });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    if (
+      campaign.status !== CampaignStatus.ACTIVE &&
+      campaign.status !== CampaignStatus.ENDED
+    ) {
+      throw new BadRequestException(
+        `Only ACTIVE or ENDED campaigns can be extended (current: ${campaign.status})`,
+      );
+    }
+    const newEnd = new Date(endDateIso);
+    if (Number.isNaN(newEnd.getTime()) || newEnd.getTime() <= Date.now()) {
+      throw new BadRequestException('The new end date must be in the future');
+    }
+    if (campaign.endDate && newEnd.getTime() <= campaign.endDate.getTime()) {
+      throw new BadRequestException(
+        'The new end date must be later than the current end date',
+      );
+    }
+
+    const reopening = campaign.status === CampaignStatus.ENDED;
+    if (reopening) {
+      const readiness = await this.readiness.evaluate(
+        id,
+        CampaignReadinessPhase.RESUME,
+      );
+      if (!readiness.ready) {
+        throw readinessBadRequest(readiness);
+      }
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (reopening) {
+        await assertAccountActive(tx, campaign.organizerId);
+      }
+      const claimed = await tx.campaign.updateMany({
+        where: {
+          id,
+          status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
+          approvedRevision: campaign.draftRevision,
+        },
+        data: { status: CampaignStatus.ACTIVE, endDate: newEnd },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException(
+          'Campaign could not be extended (status or revision changed)',
+        );
+      }
+      return tx.campaign.findUniqueOrThrow({ where: { id } });
+    });
+
+    await this.audit.log({
+      eventName: 'admin.campaign.extended',
+      action: AuditAction.STATUS_CHANGE,
+      entityType: 'Campaign',
+      entityId: id,
+      actorUserId: actorUserId ?? null,
+      actorRole: actorRole ?? null,
+      before: {
+        status: campaign.status,
+        endDate: campaign.endDate?.toISOString() ?? null,
+      },
+      after: {
+        status: CampaignStatus.ACTIVE,
+        endDate: newEnd.toISOString(),
+      },
+      note: 'Admin extended the campaign end date',
+    });
+    if (reopening) {
+      await this.adminNotify.emit(ADMIN_NOTIF_CAMPAIGN_STATUS_CHANGED, {
+        campaignId: id,
+        campaignTitle: campaign.title,
+        previousStatus: CampaignStatus.ENDED,
+        newStatus: CampaignStatus.ACTIVE,
+        actorUserId: actorUserId ?? '',
+      });
+    }
+    return updated;
   }
 }

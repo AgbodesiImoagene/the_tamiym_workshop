@@ -426,6 +426,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/campaigns/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend a campaign with a later end date
+         * @description ACTIVE or ENDED campaigns only. The new end date must be in the future and later than the current one. An ENDED campaign goes back to ACTIVE when it passes the same readiness checks as a resume.
+         */
+        post: operations["AdminCampaignsController_extend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/campaigns/{id}/payout-policy": {
         parameters: {
             query?: never;
@@ -5375,6 +5395,13 @@ export interface components {
             /** @description Variants to enable. Each must belong to the product, be unavailable, have no order or stock history and still have option rows. */
             variantIds: string[];
         };
+        ExtendCampaignDto: {
+            /**
+             * @description New end date (ISO 8601). It must be in the future and later than the current end date.
+             * @example 2027-03-31T23:59:59.000Z
+             */
+            endDate: string;
+        };
         ForgotPasswordDto: {
             /** @example user@example.com */
             email: string;
@@ -5773,6 +5800,8 @@ export interface components {
                 firstName?: Record<string, never> | null;
                 lastName?: Record<string, never> | null;
             } | null;
+            /** @description Number of paid orders. Only set once the campaign has ended (archive summary); null while it is live. */
+            paidOrderCount?: number | null;
             performance: {
                 /** @example NGN */
                 currency: string;
@@ -8222,6 +8251,65 @@ export interface operations {
                 content?: never;
             };
             /** @description Not in REVIEW status, or readiness blockers (stable CAMPAIGN_READINESS_* codes) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Campaign not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCampaignsController_extend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Campaign ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description New end date (ISO 8601). It must be in the future and later than the current end date.
+                     * @example 2027-03-31T23:59:59.000Z
+                     */
+                    endDate: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Campaign extended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not ACTIVE or ENDED, invalid or not-later end date, revision mismatch, or readiness blockers (stable CAMPAIGN_READINESS_* codes) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -20159,6 +20247,8 @@ export interface operations {
                             firstName?: Record<string, never> | null;
                             lastName?: Record<string, never> | null;
                         } | null;
+                        /** @description Number of paid orders. Only set once the campaign has ended (archive summary); null while it is live. */
+                        paidOrderCount?: number | null;
                         performance: {
                             /** @example NGN */
                             currency: string;

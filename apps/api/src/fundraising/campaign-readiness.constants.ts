@@ -12,6 +12,7 @@ export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_REJECTED =
   'organiser.campaign.rejected';
 export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_RESUMED =
   'organiser.campaign.resumed';
+export const OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED = 'organiser.campaign.ended';
 
 export const CampaignReadinessPhase = {
   SUBMIT: 'submit',

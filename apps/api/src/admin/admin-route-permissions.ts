@@ -51,6 +51,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'GET /admin/campaigns/:id': 'ANY_ADMIN',
   'POST /admin/campaigns/:id/activate': 'campaigns.review',
   'PATCH /admin/campaigns/:id/payout-policy': 'payouts.approve',
+  'POST /admin/campaigns/:id/extend': 'campaigns.review',
   'POST /admin/campaigns/:id/reject': 'campaigns.review',
   'POST /admin/campaigns/:id/resume': 'campaigns.review',
   'PATCH /admin/campaigns/:id/status': 'campaigns.review',

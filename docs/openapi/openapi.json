@@ -3385,6 +3385,19 @@
         ],
         "type": "object"
       },
+      "ExtendCampaignDto": {
+        "properties": {
+          "endDate": {
+            "description": "New end date (ISO 8601). It must be in the future and later than the current end date.",
+            "example": "2027-03-31T23:59:59.000Z",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endDate"
+        ],
+        "type": "object"
+      },
       "ForgotPasswordDto": {
         "properties": {
           "email": {
@@ -4456,6 +4469,11 @@
               }
             ],
             "nullable": true
+          },
+          "paidOrderCount": {
+            "description": "Number of paid orders. Only set once the campaign has ended (archive summary); null while it is live.",
+            "nullable": true,
+            "type": "number"
           },
           "performance": {
             "properties": {
@@ -10266,6 +10284,72 @@
           }
         ],
         "summary": "Activate campaign after review (REVIEW → ACTIVE)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/campaigns/{id}/extend": {
+      "post": {
+        "description": "ACTIVE or ENDED campaigns only. The new end date must be in the future and later than the current one. An ENDED campaign goes back to ACTIVE when it passes the same readiness checks as a resume.",
+        "operationId": "AdminCampaignsController_extend",
+        "parameters": [
+          {
+            "description": "Campaign ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "endDate": {
+                    "description": "New end date (ISO 8601). It must be in the future and later than the current end date.",
+                    "example": "2027-03-31T23:59:59.000Z",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "endDate"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Campaign extended"
+          },
+          "400": {
+            "description": "Not ACTIVE or ENDED, invalid or not-later end date, revision mismatch, or readiness blockers (stable CAMPAIGN_READINESS_* codes)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Campaign not found"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Extend a campaign with a later end date",
         "tags": [
           "Admin"
         ]
@@ -28824,6 +28908,11 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "paidOrderCount": {
+                      "description": "Number of paid orders. Only set once the campaign has ended (archive summary); null while it is live.",
+                      "nullable": true,
+                      "type": "number"
                     },
                     "performance": {
                       "properties": {

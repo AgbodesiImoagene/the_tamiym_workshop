@@ -25,6 +25,7 @@ import { CampaignsService } from '../fundraising/campaigns.service';
 import { UpdateCampaignStatusDto } from './dto/update-campaign-status.dto';
 import { UpdateCampaignPayoutPolicyDto } from './dto/update-campaign-payout-policy.dto';
 import { RejectCampaignDto } from './dto/reject-campaign.dto';
+import { ExtendCampaignDto } from './dto/extend-campaign.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -133,6 +134,43 @@ export class AdminCampaignsController {
   @ApiResponse({ status: 404, description: 'Campaign not found' })
   async resume(@Param('id') id: string, @CurrentUser() user: RequestUser) {
     return this.campaignsService.resumeForAdmin(id, user.id, user.role);
+  }
+
+  /**
+   * Extend a campaign: a later end date, reopening an ENDED campaign (ENDED → ACTIVE).
+   */
+  @Post(':id/extend')
+  @RequirePermission('campaigns.review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Extend a campaign with a later end date',
+    description:
+      'ACTIVE or ENDED campaigns only. The new end date must be in the future and later than the current one. An ENDED campaign goes back to ACTIVE when it passes the same readiness checks as a resume.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'id', description: 'Campaign ID' })
+  @ApiBody({ type: ExtendCampaignDto })
+  @ApiResponse({ status: 200, description: 'Campaign extended' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Not ACTIVE or ENDED, invalid or not-later end date, revision mismatch, or readiness blockers (stable CAMPAIGN_READINESS_* codes)',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Campaign not found' })
+  async extend(
+    @Param('id') id: string,
+    @Body() dto: ExtendCampaignDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.campaignsService.extendForAdmin(
+      id,
+      dto.endDate,
+      user.id,
+      user.role,
+    );
   }
 
   /**

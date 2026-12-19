@@ -60,8 +60,12 @@ export interface PublicFundraiser {
   id: string;
   title: string;
   slug: string;
-  /** Present on API payload; only ACTIVE campaigns are returned from the public slug endpoint. */
+  /** Present on API payload: ACTIVE, or ENDED for the archive page (TTW-141). */
   status?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  /** Paid orders: only set once the campaign has ended. */
+  paidOrderCount?: number | null;
   description?: string | null;
   story?: string | null;
   goalAmount?: number | null;
@@ -78,6 +82,28 @@ export interface PublicFundraiser {
     currency: string;
   };
   products: PublicFundraiserProduct[];
+}
+
+export interface FundraiserArchiveSummary {
+  raised: number;
+  goal: number | null;
+  currency: string;
+  paidOrderCount: number | null;
+  endDate: string | null;
+}
+
+/** Archive summary of an ended campaign (TTW-141, Q32); null while the campaign is live. */
+export function fundraiserArchiveSummary(
+  fundraiser: PublicFundraiser
+): FundraiserArchiveSummary | null {
+  if (fundraiser.status !== 'ENDED') return null;
+  return {
+    raised: fundraiser.performance.currentAmount ?? fundraiser.currentAmount,
+    goal: fundraiser.performance.goalAmount ?? fundraiser.goalAmount ?? null,
+    currency: fundraiser.performance.currency || fundraiser.currency || 'NGN',
+    paidOrderCount: fundraiser.paidOrderCount ?? null,
+    endDate: fundraiser.endDate ?? null,
+  };
 }
 
 /**

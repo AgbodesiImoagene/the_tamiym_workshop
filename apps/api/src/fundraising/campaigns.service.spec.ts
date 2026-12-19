@@ -121,6 +121,7 @@ describe('CampaignsService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     };
+    mockPrisma.order = { count: jest.fn().mockResolvedValue(0) };
     mockPrisma.product = { findUnique: jest.fn() };
     mockPrisma.design = { findUnique: jest.fn() };
     mockPrisma.user = {
@@ -400,30 +401,61 @@ describe('CampaignsService', () => {
       );
     });
 
-    it('ends an expired active campaign before returning the public payload', async () => {
+    it('ends an expired active campaign once and returns its archive summary (TTW-141)', async () => {
       (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
         ...mockCampaign,
         status: CampaignStatus.ACTIVE,
         endDate: new Date(Date.now() - 60_000),
+        organizer: { firstName: 'Ada', lastName: 'Okeke' },
+        products: [],
+      });
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.order.count as jest.Mock).mockResolvedValue(3);
+
+      const result = await service.getBySlug('school-fundraiser');
+
+      expect(result.status).toBe(CampaignStatus.ENDED);
+      expect(result.products).toEqual([]);
+      expect(result.paidOrderCount).toBe(3);
+      expect(prisma.campaign.updateMany).toHaveBeenCalledWith({
+        where: { id: 'camp-1', status: CampaignStatus.ACTIVE },
+        data: { status: CampaignStatus.ENDED },
+      });
+      expect(auditService.log).toHaveBeenCalled();
+      expect(adminNotifyService.emit).toHaveBeenCalled();
+      expect(outboxDelivery.enqueueDelivery).toHaveBeenCalledWith('outbox-1');
+    });
+
+    it('keeps an ended campaign visible as an archive with no offers (TTW-141, Q32)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ENDED,
+        currentAmount: 42000,
+        endDate: new Date(Date.now() - 86_400_000),
+        organizer: { firstName: 'Ada', lastName: 'Okeke' },
+        products: [{ id: 'cp-1' }],
+      });
+      (prisma.order.count as jest.Mock).mockResolvedValue(5);
+
+      const result = await service.getBySlug('school-fundraiser');
+
+      expect(result.status).toBe(CampaignStatus.ENDED);
+      expect(result.products).toEqual([]);
+      expect(result.paidOrderCount).toBe(5);
+      expect(result.currentAmount).toBe(42000);
+      expect(prisma.campaign.updateMany).not.toHaveBeenCalled();
+      expect(pricingService.buildPublicCampaignOffers).not.toHaveBeenCalled();
+    });
+
+    it('does not report a supporter count for a live campaign (TTW-141)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ACTIVE,
         organizer: {},
         products: [],
       });
-      (prisma.campaign.update as jest.Mock).mockResolvedValue({
-        ...mockCampaign,
-        status: CampaignStatus.ENDED,
-      });
-
-      await expect(service.getBySlug('school-fundraiser')).rejects.toThrow(
-        NotFoundException,
-      );
-
-      expect(prisma.campaign.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ status: CampaignStatus.ENDED }),
-        }),
-      );
-      expect(auditService.log).toHaveBeenCalled();
-      expect(adminNotifyService.emit).toHaveBeenCalled();
+      const result = await service.getBySlug('school-fundraiser');
+      expect(result.paidOrderCount).toBeNull();
     });
 
     it('maps sellable offers through PricingService and omits disclosure-sensitive fields', async () => {
@@ -1161,37 +1193,141 @@ describe('CampaignsService', () => {
   });
 
   describe('endExpiredCampaigns', () => {
-    it('transitions expired ACTIVE campaigns to ENDED', async () => {
-      (prisma.campaign.findMany as jest.Mock).mockResolvedValue([
-        {
-          id: 'camp-1',
-          title: 'School Fundraiser',
-          status: CampaignStatus.ACTIVE,
-        },
-      ]);
-      (prisma.campaign.update as jest.Mock).mockResolvedValue({
-        ...mockCampaign,
-        status: CampaignStatus.ENDED,
-      });
+    const expired = {
+      id: 'camp-1',
+      title: 'School Fundraiser',
+      status: CampaignStatus.ACTIVE,
+      organizerId: 'user-1',
+      endDate: new Date('2026-12-01T23:59:59.000Z'),
+    };
+
+    it('transitions expired ACTIVE campaigns to ENDED and emails the organiser once (TTW-141)', async () => {
+      (prisma.campaign.findMany as jest.Mock).mockResolvedValue([expired]);
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
 
       const count = await service.endExpiredCampaigns(new Date());
 
       expect(count).toBe(1);
-      expect(prisma.campaign.update).toHaveBeenCalledWith(
+      expect(prisma.campaign.updateMany).toHaveBeenCalledWith({
+        where: { id: 'camp-1', status: CampaignStatus.ACTIVE },
+        data: { status: CampaignStatus.ENDED },
+      });
+      expect(notificationDispatch.dispatch).toHaveBeenCalledTimes(1);
+      expect(notificationDispatch.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'camp-1' },
-          data: { status: CampaignStatus.ENDED },
+          eventName: 'organiser.campaign.ended',
+          dedupeKey: expect.stringContaining('organiser.campaign.ended:camp-1'),
         }),
       );
+      expect(outboxDelivery.enqueueDelivery).toHaveBeenCalledWith('outbox-1');
       expect(auditService.log).toHaveBeenCalled();
-      expect(adminNotifyService.emit).toHaveBeenCalled();
+    });
+
+    it('does nothing more when another run already ended the campaign (a campaign ends once)', async () => {
+      (prisma.campaign.findMany as jest.Mock).mockResolvedValue([expired]);
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+      await service.endExpiredCampaigns(new Date());
+
+      expect(notificationDispatch.dispatch).not.toHaveBeenCalled();
+      expect(auditService.log).not.toHaveBeenCalled();
+      expect(outboxDelivery.enqueueDelivery).not.toHaveBeenCalled();
     });
 
     it('returns zero when there are no expired active campaigns', async () => {
       (prisma.campaign.findMany as jest.Mock).mockResolvedValue([]);
 
       await expect(service.endExpiredCampaigns(new Date())).resolves.toBe(0);
-      expect(prisma.campaign.update).not.toHaveBeenCalled();
+      expect(prisma.campaign.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('extendForAdmin (TTW-141, Q24)', () => {
+    const future = () => new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+    it('reopens an ENDED campaign with a later end date', async () => {
+      const ended = {
+        ...mockCampaign,
+        status: CampaignStatus.ENDED,
+        draftRevision: 2,
+        approvedRevision: 2,
+        endDate: new Date(Date.now() - 86_400_000),
+      };
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(ended);
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.campaign.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+        ...ended,
+        status: CampaignStatus.ACTIVE,
+      });
+      readinessService.evaluate.mockResolvedValue({
+        ...READY_RESULT,
+        phase: CampaignReadinessPhase.RESUME,
+        ready: true,
+      });
+
+      const result = await service.extendForAdmin(
+        'camp-1',
+        future(),
+        'admin-1',
+      );
+
+      expect(result.status).toBe(CampaignStatus.ACTIVE);
+      expect(prisma.campaign.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'camp-1',
+            status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
+          }),
+          data: expect.objectContaining({ status: CampaignStatus.ACTIVE }),
+        }),
+      );
+      expect(auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ eventName: 'admin.campaign.extended' }),
+      );
+    });
+
+    it('refuses an end date that is not in the future', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ENDED,
+        endDate: new Date(Date.now() - 86_400_000),
+      });
+      await expect(
+        service.extendForAdmin(
+          'camp-1',
+          new Date(Date.now() - 1000).toISOString(),
+          'admin-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.campaign.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses an end date before the current one', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.ACTIVE,
+        endDate: new Date(Date.now() + 60 * 86_400_000),
+      });
+      await expect(
+        service.extendForAdmin('camp-1', future(), 'admin-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a campaign that is neither ACTIVE nor ENDED', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        status: CampaignStatus.PAUSED,
+      });
+      await expect(
+        service.extendForAdmin('camp-1', future(), 'admin-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('answers 404 for an unknown campaign', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.extendForAdmin('nope', future(), 'admin-1'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
