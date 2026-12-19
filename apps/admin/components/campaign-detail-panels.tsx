@@ -1,0 +1,306 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@tamiym/ui';
+import { formatAdminCurrency } from '@/components/admin-shell';
+import type { AdminCampaignDetail } from '@/lib/dashboard';
+import { designThumbnailSrc } from '@/lib/design-thumbnail';
+
+type Offer = AdminCampaignDetail['products'][number];
+
+const DESIGN_STATUS_BADGE: Record<
+  string,
+  { variant: 'brand' | 'accent' | 'neutral' | 'danger'; label: string }
+> = {
+  PENDING: { variant: 'neutral', label: 'Design pending' },
+  APPROVED: { variant: 'accent', label: 'Design approved' },
+  REJECTED: { variant: 'danger', label: 'Design rejected' },
+  FLAGGED: { variant: 'brand', label: 'Design flagged' },
+};
+
+const PHASE_LABEL: Record<string, string> = {
+  SUBMIT: 'Checks to submit for review',
+  ACTIVATE: 'Checks to activate',
+  RESUME: 'Checks to resume',
+};
+
+/** A picture that opens larger in a dialog. Esc, the Close button or a click outside close it. */
+function EnlargeableImage({
+  src,
+  alt,
+  label,
+  emptyLabel,
+}: {
+  src: string | null;
+  alt: string;
+  label: string;
+  emptyLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  if (!src) {
+    return (
+      <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-black/15 bg-white p-2 text-center text-xs text-black/45">
+        {emptyLabel}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setOpen(true)}
+        className="h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-black/8 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- admin media comes from the API host */}
+        <img src={src} alt="" className="h-full w-full object-cover" />
+      </button>
+      <dialog
+        ref={dialogRef}
+        aria-label={alt}
+        onClose={() => setOpen(false)}
+        onClick={(event) => {
+          if (event.target === dialogRef.current) setOpen(false);
+        }}
+        className="m-auto max-h-[90vh] max-w-[90vw] rounded-2xl bg-white p-4 backdrop:bg-black/60"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- admin media comes from the API host */}
+        <img src={src} alt={alt} className="max-h-[75vh] max-w-full rounded-xl object-contain" />
+        <div className="mt-3 flex items-center justify-between gap-4 text-sm text-black/65">
+          <span className="truncate">{alt}</span>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="rounded-lg border border-black/15 px-3 py-1 font-medium text-black/75"
+          >
+            Close
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+/** Product pictures come as a link or, for catalogue seed data, as an inline `data:image/...` URI. */
+function productImageSrc(url: string | null | undefined): string | null {
+  const value = url?.trim();
+  if (value && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value)) return value;
+  return designThumbnailSrc(value);
+}
+
+function priceOf(offer: Offer, currency: string): string | null {
+  // `prices` is always sent by the API now; the fallback keeps the page up during a rolling deploy.
+  const prices = offer.prices ?? [];
+  const price = prices.find((entry) => entry.currency === currency) ?? prices[0];
+  if (!price) return null;
+  return formatAdminCurrency(Number(price.amount), price.currency);
+}
+
+function OfferRow({
+  offer,
+  currency,
+  canModerate,
+}: {
+  offer: Offer;
+  currency: string;
+  canModerate: boolean;
+}) {
+  const designBadge = offer.design
+    ? (DESIGN_STATUS_BADGE[offer.design.moderationStatus] ?? {
+        variant: 'neutral' as const,
+        label: offer.design.moderationStatus,
+      })
+    : null;
+  const price = priceOf(offer, currency);
+  const productInactive = Boolean(offer.product.status) && offer.product.status !== 'ACTIVE';
+
+  return (
+    <div
+      data-testid="campaign-offer"
+      className="flex flex-wrap items-start gap-4 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4"
+    >
+      <EnlargeableImage
+        src={productImageSrc(offer.product.thumbnailUrl)}
+        alt={offer.product.name}
+        label={`Enlarge product image: ${offer.product.name}`}
+        emptyLabel="No product image"
+      />
+      <EnlargeableImage
+        src={designThumbnailSrc(offer.design?.thumbnailUrl)}
+        alt={offer.design?.name ?? 'Design'}
+        label={`Enlarge design image: ${offer.design?.name ?? 'Design'}`}
+        emptyLabel={offer.design ? 'No design image' : 'No design attached'}
+      />
+
+      <div className="min-w-0 flex-1 space-y-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">Product</p>
+          <Link
+            href={`/admin/catalog/products/${offer.product.id}`}
+            className="text-sm font-semibold text-tamiym-blue hover:underline"
+          >
+            {offer.product.name}
+          </Link>
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">Design</p>
+          {offer.design ? (
+            canModerate ? (
+              <Link
+                href={`/admin/moderation/designs/${offer.design.id}`}
+                className="text-sm font-semibold text-tamiym-blue hover:underline"
+              >
+                {offer.design.name}
+              </Link>
+            ) : (
+              <p className="text-sm font-semibold text-black">{offer.design.name}</p>
+            )
+          ) : (
+            <p className="text-sm text-black/55">No design attached</p>
+          )}
+          {offer.design?.moderationNotes ? (
+            <p className="mt-1 text-xs text-amber-700">{offer.design.moderationNotes}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {designBadge ? <Badge variant={designBadge.variant}>{designBadge.label}</Badge> : null}
+          {productInactive ? <Badge variant="danger">Product not active</Badge> : null}
+        </div>
+      </div>
+
+      <div className="text-right">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+          Selling price
+        </p>
+        {price ? (
+          <p className="mt-1 text-lg font-semibold text-tamiym-blue">{price}</p>
+        ) : (
+          <p className="mt-1 text-sm font-medium text-red-700">No price set</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Every offer of the campaign with its images, links, price and the problems an admin should see. */
+export function CampaignOffersPanel({
+  campaign,
+  canModerate,
+}: {
+  campaign: AdminCampaignDetail;
+  canModerate: boolean;
+}) {
+  return (
+    <section aria-label="Offers">
+      <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Offers</CardTitle>
+            <span className="text-sm text-black/55">
+              {campaign.products.length} in this campaign
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {campaign.products.length ? (
+            campaign.products.map((offer) => (
+              <OfferRow
+                key={offer.id}
+                offer={offer}
+                currency={campaign.currency}
+                canModerate={canModerate}
+              />
+            ))
+          ) : (
+            <p className="text-sm text-black/55">This campaign has no product offers yet.</p>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+/** What stops this campaign from moving forward, and the admin notes already on it. */
+export function CampaignReadinessPanel({ campaign }: { campaign: AdminCampaignDetail }) {
+  const readiness = campaign.readiness;
+  const hasNotes = Boolean(campaign.rejectionReason || campaign.moderationNotes);
+  if (!readiness && !hasNotes) return null;
+
+  return (
+    <section aria-label="Readiness">
+      <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Readiness</CardTitle>
+            {readiness ? (
+              <Badge variant={readiness.ready ? 'accent' : 'danger'}>
+                {readiness.ready ? 'Ready' : 'Not ready'}
+              </Badge>
+            ) : null}
+          </div>
+          {readiness ? (
+            <p className="text-sm text-black/55">
+              {PHASE_LABEL[readiness.phase.toUpperCase()] ?? readiness.phase}
+            </p>
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          {readiness?.blockers.length ? (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-red-700">
+                Blockers
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-black/75">
+                {readiness.blockers.map((issue, index) => (
+                  <li key={`${issue.code}-${index}`}>{issue.message}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {readiness?.warnings.length ? (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
+                Warnings
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-black/75">
+                {readiness.warnings.map((issue, index) => (
+                  <li key={`${issue.code}-${index}`}>{issue.message}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {readiness && !readiness.blockers.length && !readiness.warnings.length ? (
+            <p className="text-black/65">No blockers or warnings.</p>
+          ) : null}
+          {campaign.rejectionReason ? (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-black/45">
+                Rejection reason
+              </p>
+              <p className="text-black/75">{campaign.rejectionReason}</p>
+            </div>
+          ) : null}
+          {campaign.moderationNotes ? (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-black/45">
+                Moderation notes
+              </p>
+              <p className="text-black/75">{campaign.moderationNotes}</p>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}

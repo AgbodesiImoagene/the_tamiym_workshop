@@ -21,6 +21,7 @@ import {
   ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { CampaignsService } from '../fundraising/campaigns.service';
+import { AdminCampaignDetailResponseDto } from '../fundraising/dto/admin-campaign-detail-response.dto';
 import { UpdateCampaignStatusDto } from './dto/update-campaign-status.dto';
 import { UpdateCampaignPayoutPolicyDto } from './dto/update-campaign-payout-policy.dto';
 import { RejectCampaignDto } from './dto/reject-campaign.dto';
@@ -92,7 +93,9 @@ export class AdminCampaignsController {
   @ApiParam({ name: 'id', description: 'Campaign ID' })
   @ApiResponse({
     status: 200,
-    description: 'Campaign detail with organizer, products, and designs',
+    description:
+      'Campaign detail with organizer, offers (product image, design, selling prices) and readiness',
+    type: AdminCampaignDetailResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Campaign not found' })
   async findOne(@Param('id') id: string) {

@@ -6,6 +6,8 @@ import { platformAccess } from '@/lib/platform-access';
 import { payoutAccess } from '@/lib/payout-access';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
+import { CampaignOffersPanel, CampaignReadinessPanel } from '@/components/campaign-detail-panels';
+import { CampaignReviewContent } from '@/components/campaign-review-panels';
 import {
   activateAdminCampaign,
   extendAdminCampaign,
@@ -58,7 +60,7 @@ export default function AdminCampaignDetailPage() {
   const permissions = useMyAdminPermissions();
   const access = payoutAccess(permissions.held, !permissions.isLoading && !permissions.isError);
   const permissionsReady = !permissions.isLoading && !permissions.isError;
-  const { canReview } = campaignAccess(permissions.held, permissionsReady);
+  const { canReview, canModerate } = campaignAccess(permissions.held, permissionsReady);
   // TTW-326: the snapshot (balance, paid orders, last payout) needs `analytics.view`.
   const { canViewAnalytics } = platformAccess(permissions.held, permissionsReady);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -215,6 +217,18 @@ export default function AdminCampaignDetailPage() {
                       <AdminStatusBadge value={campaign.moderationStatus} />
                     ) : null}
                   </div>
+                  <dl className="mt-3 space-y-1 text-sm text-black/65">
+                    <div className="flex gap-2">
+                      <dt className="text-black/45">Starts</dt>
+                      <dd>
+                        {campaign.startDate ? formatAdminDate(campaign.startDate) : 'Not set'}
+                      </dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="text-black/45">Ends</dt>
+                      <dd>{campaign.endDate ? formatAdminDate(campaign.endDate) : 'Not set'}</dd>
+                    </div>
+                  </dl>
                 </div>
                 <div className="rounded-2xl bg-[#f7f9fc] p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
@@ -229,8 +243,8 @@ export default function AdminCampaignDetailPage() {
                     {campaign.organizer?.email ?? 'No email'}
                   </p>
                   <p className="mt-3 text-xs text-black/55">
-                    Last updated context comes from the list endpoint and fundraising analytics
-                    snapshot.
+                    Created {formatAdminDate(campaign.createdAt)} · updated{' '}
+                    {formatAdminDate(campaign.updatedAt)}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#f7f9fc] p-4">
@@ -263,64 +277,44 @@ export default function AdminCampaignDetailPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-              <CardHeader>
-                <CardTitle>Fundraising snapshot</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4 md:grid-cols-3">
-                {canViewAnalytics ? (
-                  <>
-                    <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                        Eligible balance
-                      </p>
-                      <p className="mt-2 text-xl font-semibold text-tamiym-blue">
-                        {formatAdminCurrency(
-                          Number(snapshotQuery.data?.eligibleBalance ?? 0),
-                          campaign.currency
-                        )}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                        Paid orders
-                      </p>
-                      <p className="mt-2 text-xl font-semibold text-tamiym-blue">
-                        {snapshotQuery.data?.paidOrdersCount ?? 0}
-                      </p>
-                    </div>
-                  </>
-                ) : null}
-                <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
-                    Products in campaign
-                  </p>
-                  <p className="mt-2 text-xl font-semibold text-tamiym-blue">
-                    {campaign.products?.length ?? 0}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <CampaignOffersPanel campaign={campaign} canModerate={canModerate} />
 
-            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-              <CardHeader>
-                <CardTitle>Products</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {campaign.products?.length ? (
-                  campaign.products.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="rounded-2xl border border-black/8 bg-[#f7f9fc] px-4 py-3 text-sm font-medium text-black/75"
-                    >
-                      {entry.product.name}
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-black/55">No campaign products were returned.</p>
-                )}
-              </CardContent>
-            </Card>
+            <CampaignReviewContent campaign={campaign} />
+
+            <CampaignReadinessPanel campaign={campaign} />
+
+            {canViewAnalytics ? (
+              <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+                <CardHeader>
+                  <CardTitle>Fundraising snapshot</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-4 md:grid-cols-2">
+                  {canViewAnalytics ? (
+                    <>
+                      <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                          Eligible balance
+                        </p>
+                        <p className="mt-2 text-xl font-semibold text-tamiym-blue">
+                          {formatAdminCurrency(
+                            Number(snapshotQuery.data?.eligibleBalance ?? 0),
+                            campaign.currency
+                          )}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/45">
+                          Paid orders
+                        </p>
+                        <p className="mt-2 text-xl font-semibold text-tamiym-blue">
+                          {snapshotQuery.data?.paidOrdersCount ?? 0}
+                        </p>
+                      </div>
+                    </>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
           </div>
 
           <div className="space-y-6">

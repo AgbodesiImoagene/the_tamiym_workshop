@@ -4356,6 +4356,91 @@ export interface components {
             } | null;
             variantId?: string | null;
         };
+        AdminCampaignDetailResponseDto: {
+            approvedRevision: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example NGN */
+            currency: string;
+            currentAmount?: number | null;
+            description?: string | null;
+            draftRevision: number;
+            /** Format: date-time */
+            endDate?: string | null;
+            goalAmount?: number | null;
+            id: string;
+            moderationNotes?: string | null;
+            moderationStatus?: string | null;
+            organizer: {
+                /** @example organiser@example.com */
+                email: string;
+                firstName: string | null;
+                id: string;
+                lastName: string | null;
+            };
+            payoutModeOverride?: string | null;
+            products: {
+                design: {
+                    id: string;
+                    moderationNotes: string | null;
+                    /** @example APPROVED */
+                    moderationStatus: string;
+                    name: string;
+                    thumbnailUrl: string | null;
+                } | null;
+                id: string;
+                prices: {
+                    /**
+                     * @description Decimal amount as a string, without trailing zeros
+                     * @example 7500
+                     */
+                    amount: string;
+                    /** @example NGN */
+                    currency: string;
+                }[];
+                product: {
+                    id: string;
+                    /** @example Classic Tee */
+                    name: string;
+                    /** @example classic-tee */
+                    slug: string;
+                    /** @example ACTIVE */
+                    status: string;
+                    /** @description Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none. */
+                    thumbnailUrl: string | null;
+                };
+            }[];
+            readiness: {
+                approvedRevision: number | null;
+                blockers: {
+                    /** @example NO_OFFERS */
+                    code: string;
+                    /** @example Add at least one product offer. */
+                    message: string;
+                }[];
+                draftRevision: number;
+                /** @example ACTIVATE */
+                phase: string;
+                ready: boolean;
+                warnings: {
+                    /** @example NO_OFFERS */
+                    code: string;
+                    /** @example Add at least one product offer. */
+                    message: string;
+                }[];
+            };
+            readinessPolicyVersion: string;
+            rejectionReason?: string | null;
+            slug: string;
+            /** Format: date-time */
+            startDate?: string | null;
+            /** @example REVIEW */
+            status: string;
+            story?: string | null;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         AdminCampaignListItemDto: {
             /** Format: date-time */
             createdAt: string;
@@ -4382,6 +4467,97 @@ export interface components {
             title: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        AdminCampaignOfferDesignDto: {
+            id: string;
+            moderationNotes: string | null;
+            /** @example APPROVED */
+            moderationStatus: string;
+            name: string;
+            thumbnailUrl: string | null;
+        };
+        AdminCampaignOfferDto: {
+            design: {
+                id: string;
+                moderationNotes: string | null;
+                /** @example APPROVED */
+                moderationStatus: string;
+                name: string;
+                thumbnailUrl: string | null;
+            } | null;
+            id: string;
+            prices: {
+                /**
+                 * @description Decimal amount as a string, without trailing zeros
+                 * @example 7500
+                 */
+                amount: string;
+                /** @example NGN */
+                currency: string;
+            }[];
+            product: {
+                id: string;
+                /** @example Classic Tee */
+                name: string;
+                /** @example classic-tee */
+                slug: string;
+                /** @example ACTIVE */
+                status: string;
+                /** @description Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none. */
+                thumbnailUrl: string | null;
+            };
+        };
+        AdminCampaignOfferPriceDto: {
+            /**
+             * @description Decimal amount as a string, without trailing zeros
+             * @example 7500
+             */
+            amount: string;
+            /** @example NGN */
+            currency: string;
+        };
+        AdminCampaignOfferProductDto: {
+            id: string;
+            /** @example Classic Tee */
+            name: string;
+            /** @example classic-tee */
+            slug: string;
+            /** @example ACTIVE */
+            status: string;
+            /** @description Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none. */
+            thumbnailUrl: string | null;
+        };
+        AdminCampaignOrganizerDto: {
+            /** @example organiser@example.com */
+            email: string;
+            firstName: string | null;
+            id: string;
+            lastName: string | null;
+        };
+        AdminCampaignReadinessDto: {
+            approvedRevision: number | null;
+            blockers: {
+                /** @example NO_OFFERS */
+                code: string;
+                /** @example Add at least one product offer. */
+                message: string;
+            }[];
+            draftRevision: number;
+            /** @example ACTIVATE */
+            phase: string;
+            ready: boolean;
+            warnings: {
+                /** @example NO_OFFERS */
+                code: string;
+                /** @example Add at least one product offer. */
+                message: string;
+            }[];
+        };
+        AdminCampaignReadinessIssueDto: {
+            /** @example NO_OFFERS */
+            code: string;
+            /** @example Add at least one product offer. */
+            message: string;
         };
         AdminCategoryListItemDto: {
             /** Format: date-time */
@@ -8941,12 +9117,98 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Campaign detail with organizer, products, and designs */
+            /** @description Campaign detail with organizer, offers (product image, design, selling prices) and readiness */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        approvedRevision: number | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** @example NGN */
+                        currency: string;
+                        currentAmount?: number | null;
+                        description?: string | null;
+                        draftRevision: number;
+                        /** Format: date-time */
+                        endDate?: string | null;
+                        goalAmount?: number | null;
+                        id: string;
+                        moderationNotes?: string | null;
+                        moderationStatus?: string | null;
+                        organizer: {
+                            /** @example organiser@example.com */
+                            email: string;
+                            firstName: string | null;
+                            id: string;
+                            lastName: string | null;
+                        };
+                        payoutModeOverride?: string | null;
+                        products: {
+                            design: {
+                                id: string;
+                                moderationNotes: string | null;
+                                /** @example APPROVED */
+                                moderationStatus: string;
+                                name: string;
+                                thumbnailUrl: string | null;
+                            } | null;
+                            id: string;
+                            prices: {
+                                /**
+                                 * @description Decimal amount as a string, without trailing zeros
+                                 * @example 7500
+                                 */
+                                amount: string;
+                                /** @example NGN */
+                                currency: string;
+                            }[];
+                            product: {
+                                id: string;
+                                /** @example Classic Tee */
+                                name: string;
+                                /** @example classic-tee */
+                                slug: string;
+                                /** @example ACTIVE */
+                                status: string;
+                                /** @description Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none. */
+                                thumbnailUrl: string | null;
+                            };
+                        }[];
+                        readiness: {
+                            approvedRevision: number | null;
+                            blockers: {
+                                /** @example NO_OFFERS */
+                                code: string;
+                                /** @example Add at least one product offer. */
+                                message: string;
+                            }[];
+                            draftRevision: number;
+                            /** @example ACTIVATE */
+                            phase: string;
+                            ready: boolean;
+                            warnings: {
+                                /** @example NO_OFFERS */
+                                code: string;
+                                /** @example Add at least one product offer. */
+                                message: string;
+                            }[];
+                        };
+                        readinessPolicyVersion: string;
+                        rejectionReason?: string | null;
+                        slug: string;
+                        /** Format: date-time */
+                        startDate?: string | null;
+                        /** @example REVIEW */
+                        status: string;
+                        story?: string | null;
+                        title: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
             };
             /** @description Campaign not found */
             404: {

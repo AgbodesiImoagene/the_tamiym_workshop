@@ -160,6 +160,301 @@
         ],
         "type": "object"
       },
+      "AdminCampaignDetailResponseDto": {
+        "properties": {
+          "approvedRevision": {
+            "nullable": true,
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "example": "NGN",
+            "type": "string"
+          },
+          "currentAmount": {
+            "nullable": true,
+            "type": "number"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "draftRevision": {
+            "type": "number"
+          },
+          "endDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "goalAmount": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "moderationNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "moderationStatus": {
+            "nullable": true,
+            "type": "string"
+          },
+          "organizer": {
+            "properties": {
+              "email": {
+                "example": "organiser@example.com",
+                "type": "string"
+              },
+              "firstName": {
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "lastName": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "firstName",
+              "id",
+              "lastName"
+            ],
+            "type": "object"
+          },
+          "payoutModeOverride": {
+            "nullable": true,
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "properties": {
+                "design": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "moderationNotes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "moderationStatus": {
+                          "example": "APPROVED",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "thumbnailUrl": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "moderationNotes",
+                        "moderationStatus",
+                        "name",
+                        "thumbnailUrl"
+                      ],
+                      "type": "object"
+                    }
+                  ],
+                  "nullable": true
+                },
+                "id": {
+                  "type": "string"
+                },
+                "prices": {
+                  "items": {
+                    "properties": {
+                      "amount": {
+                        "description": "Decimal amount as a string, without trailing zeros",
+                        "example": "7500",
+                        "type": "string"
+                      },
+                      "currency": {
+                        "example": "NGN",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "product": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "example": "Classic Tee",
+                      "type": "string"
+                    },
+                    "slug": {
+                      "example": "classic-tee",
+                      "type": "string"
+                    },
+                    "status": {
+                      "example": "ACTIVE",
+                      "type": "string"
+                    },
+                    "thumbnailUrl": {
+                      "description": "Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none.",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "status",
+                    "thumbnailUrl"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "design",
+                "id",
+                "prices",
+                "product"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "readiness": {
+            "properties": {
+              "approvedRevision": {
+                "nullable": true,
+                "type": "number"
+              },
+              "blockers": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "example": "NO_OFFERS",
+                      "type": "string"
+                    },
+                    "message": {
+                      "example": "Add at least one product offer.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "draftRevision": {
+                "type": "number"
+              },
+              "phase": {
+                "example": "ACTIVATE",
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "warnings": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "example": "NO_OFFERS",
+                      "type": "string"
+                    },
+                    "message": {
+                      "example": "Add at least one product offer.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "approvedRevision",
+              "blockers",
+              "draftRevision",
+              "phase",
+              "ready",
+              "warnings"
+            ],
+            "type": "object"
+          },
+          "readinessPolicyVersion": {
+            "type": "string"
+          },
+          "rejectionReason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "example": "REVIEW",
+            "type": "string"
+          },
+          "story": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approvedRevision",
+          "createdAt",
+          "currency",
+          "draftRevision",
+          "id",
+          "organizer",
+          "products",
+          "readiness",
+          "readinessPolicyVersion",
+          "slug",
+          "status",
+          "title",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "AdminCampaignListItemDto": {
         "properties": {
           "createdAt": {
@@ -257,6 +552,298 @@
           "status",
           "title",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignOfferDesignDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "moderationNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "moderationStatus": {
+            "example": "APPROVED",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "moderationNotes",
+          "moderationStatus",
+          "name",
+          "thumbnailUrl"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignOfferDto": {
+        "properties": {
+          "design": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "moderationNotes": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "moderationStatus": {
+                    "example": "APPROVED",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "moderationNotes",
+                  "moderationStatus",
+                  "name",
+                  "thumbnailUrl"
+                ],
+                "type": "object"
+              }
+            ],
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal amount as a string, without trailing zeros",
+                  "example": "7500",
+                  "type": "string"
+                },
+                "currency": {
+                  "example": "NGN",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "product": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "example": "Classic Tee",
+                "type": "string"
+              },
+              "slug": {
+                "example": "classic-tee",
+                "type": "string"
+              },
+              "status": {
+                "example": "ACTIVE",
+                "type": "string"
+              },
+              "thumbnailUrl": {
+                "description": "Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none.",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug",
+              "status",
+              "thumbnailUrl"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "design",
+          "id",
+          "prices",
+          "product"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignOfferPriceDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal amount as a string, without trailing zeros",
+            "example": "7500",
+            "type": "string"
+          },
+          "currency": {
+            "example": "NGN",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignOfferProductDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "example": "Classic Tee",
+            "type": "string"
+          },
+          "slug": {
+            "example": "classic-tee",
+            "type": "string"
+          },
+          "status": {
+            "example": "ACTIVE",
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "description": "Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "status",
+          "thumbnailUrl"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignOrganizerDto": {
+        "properties": {
+          "email": {
+            "example": "organiser@example.com",
+            "type": "string"
+          },
+          "firstName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "firstName",
+          "id",
+          "lastName"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignReadinessDto": {
+        "properties": {
+          "approvedRevision": {
+            "nullable": true,
+            "type": "number"
+          },
+          "blockers": {
+            "items": {
+              "properties": {
+                "code": {
+                  "example": "NO_OFFERS",
+                  "type": "string"
+                },
+                "message": {
+                  "example": "Add at least one product offer.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "draftRevision": {
+            "type": "number"
+          },
+          "phase": {
+            "example": "ACTIVATE",
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "properties": {
+                "code": {
+                  "example": "NO_OFFERS",
+                  "type": "string"
+                },
+                "message": {
+                  "example": "Add at least one product offer.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "approvedRevision",
+          "blockers",
+          "draftRevision",
+          "phase",
+          "ready",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "AdminCampaignReadinessIssueDto": {
+        "properties": {
+          "code": {
+            "example": "NO_OFFERS",
+            "type": "string"
+          },
+          "message": {
+            "example": "Add at least one product offer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
         ],
         "type": "object"
       },
@@ -11993,7 +12580,306 @@
         ],
         "responses": {
           "200": {
-            "description": "Campaign detail with organizer, products, and designs"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "approvedRevision": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "example": "NGN",
+                      "type": "string"
+                    },
+                    "currentAmount": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "description": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "draftRevision": {
+                      "type": "number"
+                    },
+                    "endDate": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "goalAmount": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "moderationNotes": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "moderationStatus": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "organizer": {
+                      "properties": {
+                        "email": {
+                          "example": "organiser@example.com",
+                          "type": "string"
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "firstName",
+                        "id",
+                        "lastName"
+                      ],
+                      "type": "object"
+                    },
+                    "payoutModeOverride": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "products": {
+                      "items": {
+                        "properties": {
+                          "design": {
+                            "allOf": [
+                              {
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "moderationNotes": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "moderationStatus": {
+                                    "example": "APPROVED",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "thumbnailUrl": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "moderationNotes",
+                                  "moderationStatus",
+                                  "name",
+                                  "thumbnailUrl"
+                                ],
+                                "type": "object"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "prices": {
+                            "items": {
+                              "properties": {
+                                "amount": {
+                                  "description": "Decimal amount as a string, without trailing zeros",
+                                  "example": "7500",
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "example": "NGN",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "product": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "example": "Classic Tee",
+                                "type": "string"
+                              },
+                              "slug": {
+                                "example": "classic-tee",
+                                "type": "string"
+                              },
+                              "status": {
+                                "example": "ACTIVE",
+                                "type": "string"
+                              },
+                              "thumbnailUrl": {
+                                "description": "Thumbnail of the product (THUMB derivative of its THUMBNAIL image), or null when it has none.",
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "slug",
+                              "status",
+                              "thumbnailUrl"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "design",
+                          "id",
+                          "prices",
+                          "product"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "readiness": {
+                      "properties": {
+                        "approvedRevision": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "blockers": {
+                          "items": {
+                            "properties": {
+                              "code": {
+                                "example": "NO_OFFERS",
+                                "type": "string"
+                              },
+                              "message": {
+                                "example": "Add at least one product offer.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "draftRevision": {
+                          "type": "number"
+                        },
+                        "phase": {
+                          "example": "ACTIVATE",
+                          "type": "string"
+                        },
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "warnings": {
+                          "items": {
+                            "properties": {
+                              "code": {
+                                "example": "NO_OFFERS",
+                                "type": "string"
+                              },
+                              "message": {
+                                "example": "Add at least one product offer.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "approvedRevision",
+                        "blockers",
+                        "draftRevision",
+                        "phase",
+                        "ready",
+                        "warnings"
+                      ],
+                      "type": "object"
+                    },
+                    "readinessPolicyVersion": {
+                      "type": "string"
+                    },
+                    "rejectionReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "startDate": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "example": "REVIEW",
+                      "type": "string"
+                    },
+                    "story": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "approvedRevision",
+                    "createdAt",
+                    "currency",
+                    "draftRevision",
+                    "id",
+                    "organizer",
+                    "products",
+                    "readiness",
+                    "readinessPolicyVersion",
+                    "slug",
+                    "status",
+                    "title",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Campaign detail with organizer, offers (product image, design, selling prices) and readiness"
           },
           "404": {
             "description": "Campaign not found"

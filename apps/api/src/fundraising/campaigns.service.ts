@@ -29,6 +29,7 @@ import { AddCampaignProductDto } from './dto/add-campaign-product.dto';
 import {
   AuditAction,
   CampaignStatus,
+  MediaDerivativeType,
   ModerationStatus,
   ModerationSubjectType,
   NotificationChannel,
@@ -618,7 +619,30 @@ export class CampaignsService {
         },
         products: {
           include: {
-            product: { select: { id: true, name: true, slug: true } },
+            product: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                status: true,
+                // Same image rule as the admin product list: the THUMBNAIL role image.
+                productImageRoles: {
+                  where: { role: 'THUMBNAIL' },
+                  take: 1,
+                  select: {
+                    image: {
+                      select: {
+                        mediaAsset: {
+                          select: {
+                            derivatives: { select: { type: true, url: true } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
             design: {
               select: {
                 id: true,
@@ -628,6 +652,7 @@ export class CampaignsService {
                 moderationNotes: true,
               },
             },
+            prices: { select: { currency: true, amount: true } },
           },
           orderBy: { createdAt: 'asc' },
         },
@@ -636,6 +661,23 @@ export class CampaignsService {
     if (!campaign) {
       throw new NotFoundException('Campaign not found');
     }
+    const products = campaign.products.map(
+      ({ product: { productImageRoles, ...product }, ...offer }) => {
+        const derivatives =
+          productImageRoles[0]?.image?.mediaAsset?.derivatives ?? [];
+        return {
+          ...offer,
+          product: {
+            ...product,
+            thumbnailUrl:
+              derivatives.find((d) => d.type === MediaDerivativeType.THUMB)
+                ?.url ??
+              derivatives[0]?.url ??
+              null,
+          },
+        };
+      },
+    );
     const phase =
       campaign.status === CampaignStatus.PAUSED
         ? CampaignReadinessPhase.RESUME
@@ -645,6 +687,7 @@ export class CampaignsService {
     const readiness = await this.readiness.evaluate(id, phase);
     return {
       ...campaign,
+      products,
       approvedRevision: campaign.approvedRevision ?? null,
       readinessPolicyVersion: CAMPAIGN_READINESS_POLICY_VERSION,
       readiness: {

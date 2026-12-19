@@ -322,6 +322,173 @@ describe('CampaignsService', () => {
     });
   });
 
+  // -------------------------------------------------------------------------
+  // adminFindOne (TTW-359)
+  // -------------------------------------------------------------------------
+
+  describe('adminFindOne', () => {
+    const offer = (overrides: Record<string, unknown> = {}) => ({
+      id: 'cp-1',
+      campaignId: 'camp-1',
+      productId: 'prod-1',
+      designId: 'design-1',
+      product: {
+        id: 'prod-1',
+        name: 'Classic tee',
+        slug: 'classic-tee',
+        status: 'ACTIVE',
+        productImageRoles: [
+          {
+            image: {
+              mediaAsset: {
+                derivatives: [
+                  { type: 'WEBP', url: '/media/tee-large.webp' },
+                  { type: 'THUMB', url: '/media/tee-thumb.webp' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      design: {
+        id: 'design-1',
+        name: 'Crest',
+        thumbnailUrl: '/media/crest.png',
+        moderationStatus: 'APPROVED',
+        moderationNotes: null,
+      },
+      prices: [{ currency: 'NGN', amount: '7500' }],
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      readinessService.evaluate.mockResolvedValue({
+        ready: false,
+        phase: 'SUBMIT',
+        blockers: [{ code: 'NO_OFFERS', message: 'Add an offer.' }],
+        warnings: [],
+        draftRevision: 1,
+        approvedRevision: null,
+      });
+    });
+
+    it('throws NotFoundException when the campaign does not exist', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(service.adminFindOne('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('keeps the readiness answer and the campaign fields the page relies on', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [],
+      });
+      const result = await service.adminFindOne('camp-1');
+      expect(result.readiness.blockers).toHaveLength(1);
+      expect(result.description).toBe('Raising funds for a new library');
+      expect(result.story).toBe('We need books.');
+      expect(result.organizer.email).toBe('o@x.test');
+    });
+
+    it('returns, per offer, the selling prices, the product status and its thumbnail (TTW-359)', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [offer()],
+      });
+      const result = await service.adminFindOne('camp-1');
+      const [entry] = result.products;
+      expect(entry.prices).toEqual([{ currency: 'NGN', amount: '7500' }]);
+      expect(entry.product).toMatchObject({
+        id: 'prod-1',
+        name: 'Classic tee',
+        status: 'ACTIVE',
+        thumbnailUrl: '/media/tee-thumb.webp',
+      });
+      // The raw relation is not leaked to the client.
+      expect(entry.product).not.toHaveProperty('productImageRoles');
+    });
+
+    it('falls back to the first derivative, then to null, for the product thumbnail', async () => {
+      const noThumb = offer({
+        id: 'cp-2',
+        product: {
+          id: 'prod-2',
+          name: 'Hoodie',
+          slug: 'hoodie',
+          status: 'ACTIVE',
+          productImageRoles: [
+            {
+              image: {
+                mediaAsset: {
+                  derivatives: [{ type: 'WEBP', url: '/media/hoodie.webp' }],
+                },
+              },
+            },
+          ],
+        },
+      });
+      const noImage = offer({
+        id: 'cp-3',
+        product: {
+          id: 'prod-3',
+          name: 'Cap',
+          slug: 'cap',
+          status: 'DRAFT',
+          productImageRoles: [],
+        },
+      });
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [noThumb, noImage],
+      });
+      const result = await service.adminFindOne('camp-1');
+      expect(result.products[0].product.thumbnailUrl).toBe(
+        '/media/hoodie.webp',
+      );
+      expect(result.products[1].product.thumbnailUrl).toBeNull();
+    });
+
+    it('asks the database only for the THUMBNAIL role image and the offer prices', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        ...mockCampaign,
+        organizer: {
+          id: 'u1',
+          email: 'o@x.test',
+          firstName: 'A',
+          lastName: 'B',
+        },
+        products: [],
+      });
+      await service.adminFindOne('camp-1');
+      const include = (prisma.campaign.findUnique as jest.Mock).mock.calls[0][0]
+        .include.products.include;
+      expect(include.prices).toBeDefined();
+      expect(include.product.select.productImageRoles.where).toEqual({
+        role: 'THUMBNAIL',
+      });
+      expect(include.product.select.status).toBe(true);
+    });
+  });
+
   describe('findAllForAdmin', () => {
     it('includes linked design moderation context for moderation queues', async () => {
       (prisma.campaign.findMany as jest.Mock).mockResolvedValue([

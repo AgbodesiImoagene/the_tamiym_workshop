@@ -208,7 +208,13 @@ export interface AdminCampaignDetail {
   };
   products: Array<{
     id: string;
-    product: { id: string; name: string; slug: string };
+    product: {
+      id: string;
+      name: string;
+      slug: string;
+      status: string;
+      thumbnailUrl: string | null;
+    };
     design: {
       id: string;
       name: string;
@@ -216,7 +222,23 @@ export interface AdminCampaignDetail {
       moderationStatus: string;
       moderationNotes: string | null;
     } | null;
+    /** Selling prices of the offer; `amount` is a decimal string. */
+    prices: Array<{ currency: string; amount: string }>;
   }>;
+  readiness?: AdminCampaignReadiness;
+}
+
+export interface AdminCampaignReadinessIssue {
+  code: string;
+  message: string;
+}
+
+export interface AdminCampaignReadiness {
+  ready: boolean;
+  /** Which checks ran: SUBMIT, ACTIVATE or RESUME. */
+  phase: string;
+  blockers: AdminCampaignReadinessIssue[];
+  warnings: AdminCampaignReadinessIssue[];
 }
 
 export interface AdminProduct {
