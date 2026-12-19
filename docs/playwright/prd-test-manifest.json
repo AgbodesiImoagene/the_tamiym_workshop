@@ -413,6 +413,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-EMAIL-CHANGE",
+      "surface": "admin",
+      "feature": "Admin changes their own sign-in email from My account (TTW-351): needs the current password and an authenticator code, a single-use link sent to the new address changes the email and ends every session, the old address stops working and the new one signs in, the pending change can be cancelled (its link then does nothing), and an address that already has an account looks the same but no link is sent to it",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/admin-email-change.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-TEAM-PAGE",
       "surface": "admin",
       "feature": "Admin team page (TTW-318): Admins and Invitations tabs with a pending-count badge, paged tables whose pager is the last element, search and status filters kept in the URL, status/two-factor/last sign-in columns, an Invite dialog opened from a button in the table toolbar (Escape, focus return, validation), a details drawer for each admin and invitation row (row click or View details, ?detail= in the URL, focus return, Delete account / Revoke from the drawer), a confirm dialog before deleting an admin's account (Cancel changes nothing; confirming deletes the account, which frees the address for a new invitation, TTW-320), an error state with Retry, and the last-admin and own-row protections",
