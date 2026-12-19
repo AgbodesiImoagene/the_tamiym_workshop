@@ -32,6 +32,7 @@ import {
   RemoveCampaignOfferDto,
 } from './dto/campaign-offer.dto';
 import { AddCampaignProductDto } from './dto/add-campaign-product.dto';
+import { CampaignOrderResponseDto } from './dto/campaign-order-response.dto';
 import { CreateOrderDto } from '../orders/dto/create-order.dto';
 import { QuoteRequestDto } from '../pricing/dto/quote-request.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
@@ -310,7 +311,12 @@ export class CampaignsController {
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'id', description: 'Campaign ID' })
-  @ApiResponse({ status: 200, description: 'List of orders (redacted)' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Every order of the campaign, newest first. No buyer identity, contact or delivery area.',
+    type: [CampaignOrderResponseDto],
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Campaign not found' })

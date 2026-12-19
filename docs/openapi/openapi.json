@@ -833,6 +833,333 @@
         ],
         "type": "object"
       },
+      "CampaignOrderItemDto": {
+        "properties": {
+          "designId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "example": "item-1",
+            "type": "string"
+          },
+          "organizerCostBasis": {
+            "description": "What the order cost the organiser to produce, per unit",
+            "nullable": true,
+            "type": "string"
+          },
+          "product": {
+            "properties": {
+              "id": {
+                "example": "prod-1",
+                "type": "string"
+              },
+              "name": {
+                "example": "Classic Tee",
+                "type": "string"
+              },
+              "slug": {
+                "example": "classic-tee",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "productId": {
+            "example": "prod-1",
+            "type": "string"
+          },
+          "quantity": {
+            "example": 2,
+            "type": "number"
+          },
+          "unitBasePrice": {
+            "example": "7500.00",
+            "type": "string"
+          },
+          "unitDiscountAmount": {
+            "example": "0.00",
+            "type": "string"
+          },
+          "unitFinalPrice": {
+            "description": "Decimal amount as a string",
+            "example": "8000.00",
+            "type": "string"
+          },
+          "unitViewSurcharge": {
+            "example": "500.00",
+            "type": "string"
+          },
+          "variant": {
+            "properties": {
+              "id": {
+                "example": "var-1",
+                "type": "string"
+              },
+              "name": {
+                "example": "Black / L",
+                "type": "string"
+              },
+              "sku": {
+                "example": "TEE-BLK-L",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "sku"
+            ],
+            "type": "object"
+          },
+          "variantId": {
+            "example": "var-1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "designId",
+          "id",
+          "organizerCostBasis",
+          "product",
+          "productId",
+          "quantity",
+          "unitBasePrice",
+          "unitDiscountAmount",
+          "unitFinalPrice",
+          "unitViewSurcharge",
+          "variant",
+          "variantId"
+        ],
+        "type": "object"
+      },
+      "CampaignOrderProductDto": {
+        "properties": {
+          "id": {
+            "example": "prod-1",
+            "type": "string"
+          },
+          "name": {
+            "example": "Classic Tee",
+            "type": "string"
+          },
+          "slug": {
+            "example": "classic-tee",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "type": "object"
+      },
+      "CampaignOrderResponseDto": {
+        "properties": {
+          "cancelledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "example": "NGN",
+            "type": "string"
+          },
+          "discountAmount": {
+            "example": "0.00",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "example": "order-1",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "designId": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "example": "item-1",
+                  "type": "string"
+                },
+                "organizerCostBasis": {
+                  "description": "What the order cost the organiser to produce, per unit",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "product": {
+                  "properties": {
+                    "id": {
+                      "example": "prod-1",
+                      "type": "string"
+                    },
+                    "name": {
+                      "example": "Classic Tee",
+                      "type": "string"
+                    },
+                    "slug": {
+                      "example": "classic-tee",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug"
+                  ],
+                  "type": "object"
+                },
+                "productId": {
+                  "example": "prod-1",
+                  "type": "string"
+                },
+                "quantity": {
+                  "example": 2,
+                  "type": "number"
+                },
+                "unitBasePrice": {
+                  "example": "7500.00",
+                  "type": "string"
+                },
+                "unitDiscountAmount": {
+                  "example": "0.00",
+                  "type": "string"
+                },
+                "unitFinalPrice": {
+                  "description": "Decimal amount as a string",
+                  "example": "8000.00",
+                  "type": "string"
+                },
+                "unitViewSurcharge": {
+                  "example": "500.00",
+                  "type": "string"
+                },
+                "variant": {
+                  "properties": {
+                    "id": {
+                      "example": "var-1",
+                      "type": "string"
+                    },
+                    "name": {
+                      "example": "Black / L",
+                      "type": "string"
+                    },
+                    "sku": {
+                      "example": "TEE-BLK-L",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sku"
+                  ],
+                  "type": "object"
+                },
+                "variantId": {
+                  "example": "var-1",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "designId",
+                "id",
+                "organizerCostBasis",
+                "product",
+                "productId",
+                "quantity",
+                "unitBasePrice",
+                "unitDiscountAmount",
+                "unitFinalPrice",
+                "unitViewSurcharge",
+                "variant",
+                "variantId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "paymentStatus": {
+            "example": "SUCCEEDED",
+            "type": "string"
+          },
+          "shippingFee": {
+            "example": "1500.00",
+            "type": "string"
+          },
+          "status": {
+            "example": "PAID",
+            "type": "string"
+          },
+          "subtotalAmount": {
+            "example": "16000.00",
+            "type": "string"
+          },
+          "totalAmount": {
+            "example": "17500.00",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cancelledAt",
+          "createdAt",
+          "currency",
+          "discountAmount",
+          "expiresAt",
+          "id",
+          "items",
+          "paymentStatus",
+          "shippingFee",
+          "status",
+          "subtotalAmount",
+          "totalAmount",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "CampaignOrderVariantDto": {
+        "properties": {
+          "id": {
+            "example": "var-1",
+            "type": "string"
+          },
+          "name": {
+            "example": "Black / L",
+            "type": "string"
+          },
+          "sku": {
+            "example": "TEE-BLK-L",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku"
+        ],
+        "type": "object"
+      },
       "CampaignStatus": {
         "enum": [
           "ACTIVE",
@@ -23822,7 +24149,192 @@
         ],
         "responses": {
           "200": {
-            "description": "List of orders (redacted)"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "cancelledAt": {
+                        "format": "date-time",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "currency": {
+                        "example": "NGN",
+                        "type": "string"
+                      },
+                      "discountAmount": {
+                        "example": "0.00",
+                        "type": "string"
+                      },
+                      "expiresAt": {
+                        "format": "date-time",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "id": {
+                        "example": "order-1",
+                        "type": "string"
+                      },
+                      "items": {
+                        "items": {
+                          "properties": {
+                            "designId": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "id": {
+                              "example": "item-1",
+                              "type": "string"
+                            },
+                            "organizerCostBasis": {
+                              "description": "What the order cost the organiser to produce, per unit",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "product": {
+                              "properties": {
+                                "id": {
+                                  "example": "prod-1",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "example": "Classic Tee",
+                                  "type": "string"
+                                },
+                                "slug": {
+                                  "example": "classic-tee",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "slug"
+                              ],
+                              "type": "object"
+                            },
+                            "productId": {
+                              "example": "prod-1",
+                              "type": "string"
+                            },
+                            "quantity": {
+                              "example": 2,
+                              "type": "number"
+                            },
+                            "unitBasePrice": {
+                              "example": "7500.00",
+                              "type": "string"
+                            },
+                            "unitDiscountAmount": {
+                              "example": "0.00",
+                              "type": "string"
+                            },
+                            "unitFinalPrice": {
+                              "description": "Decimal amount as a string",
+                              "example": "8000.00",
+                              "type": "string"
+                            },
+                            "unitViewSurcharge": {
+                              "example": "500.00",
+                              "type": "string"
+                            },
+                            "variant": {
+                              "properties": {
+                                "id": {
+                                  "example": "var-1",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "example": "Black / L",
+                                  "type": "string"
+                                },
+                                "sku": {
+                                  "example": "TEE-BLK-L",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "sku"
+                              ],
+                              "type": "object"
+                            },
+                            "variantId": {
+                              "example": "var-1",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "designId",
+                            "id",
+                            "organizerCostBasis",
+                            "product",
+                            "productId",
+                            "quantity",
+                            "unitBasePrice",
+                            "unitDiscountAmount",
+                            "unitFinalPrice",
+                            "unitViewSurcharge",
+                            "variant",
+                            "variantId"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "paymentStatus": {
+                        "example": "SUCCEEDED",
+                        "type": "string"
+                      },
+                      "shippingFee": {
+                        "example": "1500.00",
+                        "type": "string"
+                      },
+                      "status": {
+                        "example": "PAID",
+                        "type": "string"
+                      },
+                      "subtotalAmount": {
+                        "example": "16000.00",
+                        "type": "string"
+                      },
+                      "totalAmount": {
+                        "example": "17500.00",
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cancelledAt",
+                      "createdAt",
+                      "currency",
+                      "discountAmount",
+                      "expiresAt",
+                      "id",
+                      "items",
+                      "paymentStatus",
+                      "shippingFee",
+                      "status",
+                      "subtotalAmount",
+                      "totalAmount",
+                      "updatedAt"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Every order of the campaign, newest first. No buyer identity, contact or delivery area."
           },
           "401": {
             "description": "Unauthorized"

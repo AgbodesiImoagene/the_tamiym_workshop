@@ -1951,6 +1951,7 @@ export class CampaignsService {
   /**
    * Extend a campaign (admin, TTW-141, Q24): a later end date. An ENDED campaign goes back to ACTIVE
    * when it passes the same readiness checks as a resume and its approved revision still matches.
+   * Extending a campaign that is still ACTIVE only moves its end date.
    */
   async extendForAdmin(
     id: string,
@@ -1997,7 +1998,8 @@ export class CampaignsService {
         where: {
           id,
           status: { in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED] },
-          approvedRevision: campaign.draftRevision,
+          // Only a reopening needs the approved revision to match: a live campaign keeps its approval.
+          ...(reopening ? { approvedRevision: campaign.draftRevision } : {}),
         },
         data: { status: CampaignStatus.ACTIVE, endDate: newEnd },
       });

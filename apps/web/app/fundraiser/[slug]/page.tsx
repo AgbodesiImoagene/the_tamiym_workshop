@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: FundraiserDetailPageProps): P
     story: fundraiser.story,
     slug: fundraiser.slug,
     previewImageUrl: pickFundraiserPreviewImage(fundraiser.products ?? []),
+    ended: fundraiser.status === 'ENDED',
   });
 }
 

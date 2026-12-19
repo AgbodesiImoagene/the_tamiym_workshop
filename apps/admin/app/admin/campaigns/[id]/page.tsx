@@ -46,6 +46,11 @@ const statusOptions = [
   CampaignStatus.DRAFT,
 ];
 
+/** The earliest day an end date can be set to: tomorrow, as a UTC date (YYYY-MM-DD). */
+function tomorrowUtc(): string {
+  return new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+}
+
 export default function AdminCampaignDetailPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
@@ -367,9 +372,15 @@ export default function AdminCampaignDetailPage() {
                         <Input
                           id="extendDate"
                           type="date"
+                          min={tomorrowUtc()}
+                          aria-describedby="extendDateHelp"
                           value={extendDate}
                           onChange={(event) => setExtendDate(event.target.value)}
                         />
+                        <p id="extendDateHelp" className="text-xs text-muted-foreground">
+                          The campaign runs until the end of this day, UTC (one hour into the next
+                          day in Lagos).
+                        </p>
                         <Button
                           className="w-full"
                           disabled={extendMutation.isPending || !extendDate}
@@ -415,8 +426,16 @@ export default function AdminCampaignDetailPage() {
                       {rejectMutation.isPending ? 'Rejecting...' : 'Reject campaign'}
                     </Button>
 
-                    {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-                    {error ? <p className="text-sm text-red-700">{error}</p> : null}
+                    {message ? (
+                      <p role="status" className="text-sm text-emerald-700">
+                        {message}
+                      </p>
+                    ) : null}
+                    {error ? (
+                      <p role="alert" className="text-sm text-red-700">
+                        {error}
+                      </p>
+                    ) : null}
                   </>
                 ) : null}
               </CardContent>

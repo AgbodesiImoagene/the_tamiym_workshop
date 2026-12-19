@@ -1,21 +1,14 @@
 'use client';
 
 import { formatCurrency } from '@/components/customer-dashboard-shell';
-import { getCampaignOrders, summarizeCampaignOrders } from '@/lib/campaign-orders';
+import {
+  getCampaignOrders,
+  orderStatusLabel,
+  summarizeCampaignOrders,
+} from '@/lib/campaign-orders';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-
-const STATUS_LABELS: Record<string, string> = {
-  PAID: 'Paid',
-  PENDING_PAYMENT: 'Waiting for payment',
-  CANCELLED: 'Cancelled',
-  EXPIRED: 'Expired',
-};
-
-function statusLabel(status: string) {
-  return STATUS_LABELS[status] ?? status.replaceAll('_', ' ').toLowerCase();
-}
 
 export default function CampaignOrdersPage() {
   const params = useParams<{ id: string }>();
@@ -114,7 +107,7 @@ export default function CampaignOrdersPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#cfddf8] px-3 py-1 text-xs font-medium text-[#004385]">
-                      {statusLabel(order.status)}
+                      {orderStatusLabel(order.status)}
                     </span>
                     <span className="text-sm font-bold text-black/90">
                       {formatCurrency(Number(order.totalAmount), order.currency)}

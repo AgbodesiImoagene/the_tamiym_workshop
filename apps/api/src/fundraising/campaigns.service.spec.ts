@@ -1333,6 +1333,29 @@ describe('CampaignsService', () => {
       );
     });
 
+    it('extends a live campaign even when its revisions differ, with no readiness check', async () => {
+      const live = {
+        ...mockCampaign,
+        status: CampaignStatus.ACTIVE,
+        draftRevision: 3,
+        approvedRevision: 2,
+        endDate: new Date(Date.now() + 86_400_000),
+      };
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(live);
+      (prisma.campaign.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.campaign.findUniqueOrThrow as jest.Mock).mockResolvedValue(live);
+
+      await service.extendForAdmin('camp-1', future(), 'admin-1');
+
+      expect(readinessService.evaluate).not.toHaveBeenCalled();
+      const where = (prisma.campaign.updateMany as jest.Mock).mock.calls[0][0]
+        .where;
+      expect(where).not.toHaveProperty('approvedRevision');
+      expect(where.status).toEqual({
+        in: [CampaignStatus.ACTIVE, CampaignStatus.ENDED],
+      });
+    });
+
     it('refuses an end date that is not in the future', async () => {
       (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
         ...mockCampaign,

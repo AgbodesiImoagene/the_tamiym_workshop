@@ -58,6 +58,8 @@ export function buildFundraiserMetadata(input: {
   story?: string | null;
   slug: string;
   previewImageUrl?: string | null;
+  /** An ended campaign stays visible as an archive but is kept out of search results. */
+  ended?: boolean;
 }): Metadata {
   const description = truncateDescription(
     input.description?.trim() ||
@@ -69,7 +71,7 @@ export function buildFundraiserMetadata(input: {
     title: input.title,
     description,
     path: `/fundraiser/${input.slug}`,
-    index: true,
+    index: !input.ended,
     previewImageUrl: input.previewImageUrl,
   });
 }

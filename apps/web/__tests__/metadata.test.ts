@@ -55,6 +55,18 @@ describe('web metadata helpers', () => {
     );
   });
 
+  it('keeps an ended fundraiser out of search results (TTW-141)', () => {
+    const metadata = buildFundraiserMetadata({
+      title: 'School Drive',
+      description: 'Help our school',
+      story: null,
+      slug: 'school-drive',
+      ended: true,
+    });
+
+    expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
+
   it('uses campaign preview images in fundraiser metadata when provided', () => {
     const metadata = buildFundraiserMetadata({
       title: 'School Drive',

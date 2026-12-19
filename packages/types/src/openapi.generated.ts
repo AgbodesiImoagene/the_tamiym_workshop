@@ -4389,6 +4389,128 @@ export interface components {
             }[];
             nextCursor: string | null;
         };
+        CampaignOrderItemDto: {
+            designId: string | null;
+            /** @example item-1 */
+            id: string;
+            /** @description What the order cost the organiser to produce, per unit */
+            organizerCostBasis: string | null;
+            product: {
+                /** @example prod-1 */
+                id: string;
+                /** @example Classic Tee */
+                name: string;
+                /** @example classic-tee */
+                slug: string;
+            };
+            /** @example prod-1 */
+            productId: string;
+            /** @example 2 */
+            quantity: number;
+            /** @example 7500.00 */
+            unitBasePrice: string;
+            /** @example 0.00 */
+            unitDiscountAmount: string;
+            /**
+             * @description Decimal amount as a string
+             * @example 8000.00
+             */
+            unitFinalPrice: string;
+            /** @example 500.00 */
+            unitViewSurcharge: string;
+            variant: {
+                /** @example var-1 */
+                id: string;
+                /** @example Black / L */
+                name: string;
+                /** @example TEE-BLK-L */
+                sku: string;
+            };
+            /** @example var-1 */
+            variantId: string;
+        };
+        CampaignOrderProductDto: {
+            /** @example prod-1 */
+            id: string;
+            /** @example Classic Tee */
+            name: string;
+            /** @example classic-tee */
+            slug: string;
+        };
+        CampaignOrderResponseDto: {
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example NGN */
+            currency: string;
+            /** @example 0.00 */
+            discountAmount: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** @example order-1 */
+            id: string;
+            items: {
+                designId: string | null;
+                /** @example item-1 */
+                id: string;
+                /** @description What the order cost the organiser to produce, per unit */
+                organizerCostBasis: string | null;
+                product: {
+                    /** @example prod-1 */
+                    id: string;
+                    /** @example Classic Tee */
+                    name: string;
+                    /** @example classic-tee */
+                    slug: string;
+                };
+                /** @example prod-1 */
+                productId: string;
+                /** @example 2 */
+                quantity: number;
+                /** @example 7500.00 */
+                unitBasePrice: string;
+                /** @example 0.00 */
+                unitDiscountAmount: string;
+                /**
+                 * @description Decimal amount as a string
+                 * @example 8000.00
+                 */
+                unitFinalPrice: string;
+                /** @example 500.00 */
+                unitViewSurcharge: string;
+                variant: {
+                    /** @example var-1 */
+                    id: string;
+                    /** @example Black / L */
+                    name: string;
+                    /** @example TEE-BLK-L */
+                    sku: string;
+                };
+                /** @example var-1 */
+                variantId: string;
+            }[];
+            /** @example SUCCEEDED */
+            paymentStatus: string;
+            /** @example 1500.00 */
+            shippingFee: string;
+            /** @example PAID */
+            status: string;
+            /** @example 16000.00 */
+            subtotalAmount: string;
+            /** @example 17500.00 */
+            totalAmount: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CampaignOrderVariantDto: {
+            /** @example var-1 */
+            id: string;
+            /** @example Black / L */
+            name: string;
+            /** @example TEE-BLK-L */
+            sku: string;
+        };
         /** @enum {string} */
         CampaignStatus: "ACTIVE" | "DISABLED" | "DRAFT" | "ENDED" | "PAUSED" | "REVIEW";
         ChangeAdminEmailDto: {
@@ -17030,12 +17152,79 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of orders (redacted) */
+            /** @description Every order of the campaign, newest first. No buyer identity, contact or delivery area. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        cancelledAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** @example NGN */
+                        currency: string;
+                        /** @example 0.00 */
+                        discountAmount: string;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        /** @example order-1 */
+                        id: string;
+                        items: {
+                            designId: string | null;
+                            /** @example item-1 */
+                            id: string;
+                            /** @description What the order cost the organiser to produce, per unit */
+                            organizerCostBasis: string | null;
+                            product: {
+                                /** @example prod-1 */
+                                id: string;
+                                /** @example Classic Tee */
+                                name: string;
+                                /** @example classic-tee */
+                                slug: string;
+                            };
+                            /** @example prod-1 */
+                            productId: string;
+                            /** @example 2 */
+                            quantity: number;
+                            /** @example 7500.00 */
+                            unitBasePrice: string;
+                            /** @example 0.00 */
+                            unitDiscountAmount: string;
+                            /**
+                             * @description Decimal amount as a string
+                             * @example 8000.00
+                             */
+                            unitFinalPrice: string;
+                            /** @example 500.00 */
+                            unitViewSurcharge: string;
+                            variant: {
+                                /** @example var-1 */
+                                id: string;
+                                /** @example Black / L */
+                                name: string;
+                                /** @example TEE-BLK-L */
+                                sku: string;
+                            };
+                            /** @example var-1 */
+                            variantId: string;
+                        }[];
+                        /** @example SUCCEEDED */
+                        paymentStatus: string;
+                        /** @example 1500.00 */
+                        shippingFee: string;
+                        /** @example PAID */
+                        status: string;
+                        /** @example 16000.00 */
+                        subtotalAmount: string;
+                        /** @example 17500.00 */
+                        totalAmount: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    }[];
+                };
             };
             /** @description Unauthorized */
             401: {
