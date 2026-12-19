@@ -70,7 +70,13 @@ Risk High. Invariant "a campaign ends once": the ACTIVE to ENDED change is now a
 
 ## Implementation reviews
 
-Pending: independent review not yet run (this session wrote the code).
+Independent review (separate reviewer, read-only, 2026-12-19): verdict FAIL until fixed, now fixed as follows.
+
+- Blocker: `organiser.campaign.ended` was not registered in `notification-policy.ts`, so the dispatcher classified it as unmapped and suppressed the email. Fixed (registered as organiser operational, opt-out applies); test `notification-policy.spec.ts` uses the real classifier.
+- Race between extend and end: the end claim now also matches the end date that was read; test checks the `where`.
+- Setting ENDED by hand from DRAFT, REVIEW or DISABLED would have made the page public: now refused (only ACTIVE or PAUSED); tests added.
+- Policy doc `docs/fundraising/ttw-034-interim-policy.md` updated (transitions, new event).
+- Still open from the review: no real-Postgres concurrency test and no Playwright journey; the archive page is indexable (no noindex, no sitemap entry), to be decided with the product owner; extending an ACTIVE campaign requires approvedRevision = draftRevision (not traced); the end email shows a snapshot at end time.
 
 ## Verification evidence
 
@@ -78,6 +84,8 @@ Pending: independent review not yet run (this session wrote the code).
 - Two existing tests were rewritten because they encoded the old rule "an expired or ended campaign answers 404" which this ticket changes on purpose (`getBySlug` expired test, `endExpiredCampaigns` first test).
 - Web: `apps/web/__tests__/fundraiser-archive.test.ts` (red then green); `pnpm --filter web typecheck/lint/test`: clean, 187 tests pass.
 - `pnpm openapi:generate` then `pnpm openapi:check`: passed. `pnpm build`: exit 0.
+- After the review fixes: `pnpm --filter api typecheck` clean, lint 0 errors, `jest src/fundraising src/notifications src/orders src/mail src/admin`: 77 suites, 912 tests pass.
+- CORRECTION: the hand replay below ran before the review. The reviewer showed the email should have been suppressed by the policy; yet an outbox row was seen. That discrepancy is unexplained, so the email delivery claim rests only on the new classifier test, not on that replay. Replay it again before closing the ticket.
 - Replayed by hand on the dev database: ENDED public page shows "Campaign ended", amount raised, "1 paid order" and no products; admin Extend to 30 April 2027 gave ACTIVE with the product on sale again; forcing the end date into the past and loading the public page 3 times created exactly one `organiser.campaign.ended` outbox row (SENT).
 - Not automated in Playwright: the ended and extend journey (same seed limit as TTW-140, see that ticket).
 

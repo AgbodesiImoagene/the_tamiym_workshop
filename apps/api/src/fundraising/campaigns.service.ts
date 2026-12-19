@@ -194,7 +194,13 @@ export class CampaignsService {
   ): Promise<boolean> {
     const { claimed, outboxId } = await this.prisma.$transaction(async (tx) => {
       const result = await tx.campaign.updateMany({
-        where: { id: campaign.id, status: CampaignStatus.ACTIVE },
+        where: {
+          id: campaign.id,
+          status: CampaignStatus.ACTIVE,
+          // The end date that was read: if an admin extended the campaign since, it no longer
+          // matches and this late run ends nothing.
+          endDate: campaign.endDate,
+        },
         data: { status: CampaignStatus.ENDED },
       });
       if (result.count !== 1) {
@@ -1878,6 +1884,16 @@ export class CampaignsService {
     }
     const campaign = await this.prisma.campaign.findUnique({ where: { id } });
     if (!campaign) throw new NotFoundException('Campaign not found');
+    // An ended campaign is public as an archive: only a campaign that was live can end (TTW-141).
+    if (
+      status === CampaignStatus.ENDED &&
+      campaign.status !== CampaignStatus.ACTIVE &&
+      campaign.status !== CampaignStatus.PAUSED
+    ) {
+      throw new BadRequestException(
+        `Only ACTIVE or PAUSED campaigns can be ended (current: ${campaign.status})`,
+      );
+    }
 
     const updated = await this.prisma.campaign.update({
       where: { id },

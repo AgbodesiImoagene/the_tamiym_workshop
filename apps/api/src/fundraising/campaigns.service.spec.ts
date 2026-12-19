@@ -418,7 +418,11 @@ describe('CampaignsService', () => {
       expect(result.products).toEqual([]);
       expect(result.paidOrderCount).toBe(3);
       expect(prisma.campaign.updateMany).toHaveBeenCalledWith({
-        where: { id: 'camp-1', status: CampaignStatus.ACTIVE },
+        where: {
+          id: 'camp-1',
+          status: CampaignStatus.ACTIVE,
+          endDate: expect.any(Date),
+        },
         data: { status: CampaignStatus.ENDED },
       });
       expect(auditService.log).toHaveBeenCalled();
@@ -1122,6 +1126,43 @@ describe('CampaignsService', () => {
         service.updateStatusForAdmin('camp-1', CampaignStatus.ACTIVE),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it.each([
+      CampaignStatus.DRAFT,
+      CampaignStatus.REVIEW,
+      CampaignStatus.DISABLED,
+    ])(
+      'refuses to end a %s campaign, which would make its page public (TTW-141)',
+      async (from) => {
+        (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+          ...mockCampaign,
+          status: from,
+        });
+        await expect(
+          service.updateStatusForAdmin('camp-1', CampaignStatus.ENDED),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.campaign.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([CampaignStatus.ACTIVE, CampaignStatus.PAUSED])(
+      'lets an admin end a %s campaign',
+      async (from) => {
+        (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+          ...mockCampaign,
+          status: from,
+        });
+        (prisma.campaign.update as jest.Mock).mockResolvedValue({
+          ...mockCampaign,
+          status: CampaignStatus.ENDED,
+        });
+        const result = await service.updateStatusForAdmin(
+          'camp-1',
+          CampaignStatus.ENDED,
+        );
+        expect(result.status).toBe(CampaignStatus.ENDED);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -1208,8 +1249,14 @@ describe('CampaignsService', () => {
       const count = await service.endExpiredCampaigns(new Date());
 
       expect(count).toBe(1);
+      // The claim also names the end date that was read: an admin who extended the campaign in the
+      // meantime changed it, so a late run cannot end the extended campaign.
       expect(prisma.campaign.updateMany).toHaveBeenCalledWith({
-        where: { id: 'camp-1', status: CampaignStatus.ACTIVE },
+        where: {
+          id: 'camp-1',
+          status: CampaignStatus.ACTIVE,
+          endDate: expired.endDate,
+        },
         data: { status: CampaignStatus.ENDED },
       });
       expect(notificationDispatch.dispatch).toHaveBeenCalledTimes(1);

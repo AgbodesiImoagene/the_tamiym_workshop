@@ -58,7 +58,7 @@ High risk (access control). The API route `GET /campaigns/:id/orders` already ex
 
 ## Implementation reviews
 
-Pending: independent review not yet run (this session wrote the code).
+Independent review (separate reviewer, read-only, 2026-12-19): PASS with fixes. Ownership logic judged correct. Fixed: the route returned `shippingBreakdown` (holds the buyer's delivery area) and the variant and pricing snapshots; they are no longer selected, and the unit test now checks for them by name. Still open: no response DTO or Swagger schema for the route, no pagination, missing status labels (processing, fulfilled, delivered, refunded), refunded orders may count in the paid total, and the cross-organiser case is only covered by the unit test.
 
 ## Verification evidence
 

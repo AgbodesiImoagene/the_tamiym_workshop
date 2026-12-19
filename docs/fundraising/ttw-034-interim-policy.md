@@ -69,14 +69,18 @@ See `docs/payouts/ttw-042-interim-policy.md`.
 
 ## Transition matrix (slice 1 enforced paths)
 
-| From   | To     | Actor     | Gate                                       |
-| ------ | ------ | --------- | ------------------------------------------ |
-| DRAFT  | REVIEW | Organiser | Submit readiness + AI pre-screen           |
-| REVIEW | DRAFT  | Admin/AI  | Reject reason (customer-visible only)      |
-| REVIEW | ACTIVE | Admin     | Activate readiness; set `approvedRevision` |
-| ACTIVE | PAUSED | Admin     | Existing status update                     |
-| PAUSED | ACTIVE | Admin     | Resume readiness + revision match          |
-| ACTIVE | ENDED  | System    | Expiry job (unchanged)                     |
+| From   | To     | Actor     | Gate                                                                                     |
+| ------ | ------ | --------- | ---------------------------------------------------------------------------------------- |
+| DRAFT  | REVIEW | Organiser | Submit readiness + AI pre-screen                                                         |
+| REVIEW | DRAFT  | Admin/AI  | Reject reason (customer-visible only)                                                    |
+| REVIEW | ACTIVE | Admin     | Activate readiness; set `approvedRevision`                                               |
+| ACTIVE | PAUSED | Admin     | Existing status update                                                                   |
+| PAUSED | ACTIVE | Admin     | Resume readiness + revision match                                                        |
+| ACTIVE | ENDED  | System    | Expiry job: one conditional update on status and end date, one organiser email (TTW-141) |
+| ENDED  | ACTIVE | Admin     | Extend: later end date, resume readiness + revision match (TTW-141)                      |
+| ACTIVE | ACTIVE | Admin     | Extend: later end date (TTW-141)                                                         |
+
+An admin can only set ENDED by hand from ACTIVE or PAUSED, because an ended campaign is public as an archive (TTW-141).
 
 Deferred to later slices: pause-edit → DRAFT invalidation UX, DISABLED recovery, immutable transition table, concurrent effect keys beyond notification `dedupeKey`.
 
@@ -84,13 +88,14 @@ Deferred to later slices: pause-edit → DRAFT invalidation UX, DISABLED recover
 
 Use `NotificationOutbox` + TTW-043 delivery machinery. Never include internal moderation notes, AI scores, or admin-only fields.
 
-| Event                         | When                                             |
-| ----------------------------- | ------------------------------------------------ |
-| `organiser.campaign.approved` | Admin activate (payload `mode`: live\|scheduled) |
-| `organiser.campaign.rejected` | Admin reject or AI auto-reject                   |
-| `organiser.campaign.resumed`  | Admin resume from PAUSED                         |
+| Event                         | When                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `organiser.campaign.approved` | Admin activate (payload `mode`: live\|scheduled)                             |
+| `organiser.campaign.rejected` | Admin reject or AI auto-reject                                               |
+| `organiser.campaign.resumed`  | Admin resume from PAUSED                                                     |
+| `organiser.campaign.ended`    | Expiry job ended the campaign (organiser operational email, opt-out applies) |
 
-Submission acknowledgment, pause, disable, and end templates are deferred to a later slice.
+Submission acknowledgment, pause and disable templates are deferred to a later slice.
 
 ## Customer-visible vs internal
 

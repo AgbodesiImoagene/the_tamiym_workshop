@@ -22,7 +22,15 @@ import {
   toPreferenceChannel,
 } from './notification-policy';
 
+import { OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED } from '../mail/mail-outbox-templates';
+
 describe('notification-policy', () => {
+  it('knows the organiser campaign-ended event, so its email is not suppressed (TTW-141)', () => {
+    expect(
+      classifyNotificationEvent(OUTBOX_EVENT_ORGANIZER_CAMPAIGN_ENDED),
+    ).not.toBeNull();
+  });
+
   it('classifies transactional events as required', () => {
     const entry = classifyNotificationEvent(OUTBOX_EVENT_PAYMENT_CONFIRMED);
     expect(entry?.category).toBe(NotificationCategory.TRANSACTIONAL);

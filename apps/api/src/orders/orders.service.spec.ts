@@ -1762,6 +1762,15 @@ describe('OrdersService', () => {
       expect(JSON.stringify(select)).not.toMatch(
         /email|phone|firstName|lastName|address|userId|customerNote/i,
       );
+      // The shipping quote holds the buyer's delivery area, and the snapshots are not needed to list
+      // sales: none of them leaves the API (review of TTW-139).
+      for (const key of [
+        'shippingBreakdown',
+        'variantSnapshot',
+        'pricingBreakdown',
+      ]) {
+        expect(JSON.stringify(select)).not.toContain(key);
+      }
     });
 
     it("refuses another organiser's campaign and reads no orders", async () => {

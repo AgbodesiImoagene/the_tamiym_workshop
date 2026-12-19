@@ -828,7 +828,6 @@ export class OrdersService {
         updatedAt: true,
         expiresAt: true,
         cancelledAt: true,
-        shippingBreakdown: true,
         items: {
           select: {
             id: true,
@@ -841,8 +840,6 @@ export class OrdersService {
             unitViewSurcharge: true,
             unitDiscountAmount: true,
             organizerCostBasis: true,
-            variantSnapshot: true,
-            pricingBreakdown: true,
             product: { select: { id: true, name: true, slug: true } },
             variant: { select: { id: true, name: true, sku: true } },
           },
