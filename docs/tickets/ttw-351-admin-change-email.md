@@ -149,7 +149,8 @@ Coverage after the fixes: 247 suites, 3873 tests pass; `coverage:diff` 843/903 c
 - `pnpm --filter api test` (unit): the first full run found one failure, `admin-route-permissions.spec.ts` (the three new routes had no decision); fixed in `admin-route-permissions.ts`. A later complete run with coverage: 247 suites, 3871 tests pass.
 - `pnpm --filter api typecheck`, `pnpm --filter api lint` (0 errors), `pnpm --filter admin typecheck`, `pnpm --filter admin lint` (0 errors), `pnpm --filter admin test` (23 suites, 228 tests), `pnpm format:check`, `pnpm migrations:check`, `pnpm openapi:check`, `pnpm observability:validate`: OK.
 - Coverage: a first full `test:coverage` hung for over 10 hours without output and was killed (cause unknown, not investigated). A second run finished in 544 s (the text-summary reporter failed to load, `coverage-final.json` was written). On it: `pnpm coverage:diff` passed (750/809 changed lines, 92.71%, floor 80%) and `pnpm coverage:ratchet` passed (lines 87.28%, floors unchanged). The failing reporter was not looked into.
-- NOT done: the signed-in journey in a browser (request, mail, confirm, sign in with the new address), and a Playwright spec for it.
+- Playwright: `tests/e2e/admin/admin-email-change.comprehensive.spec.ts` (manifest `ADMIN-EMAIL-CHANGE`, helper `fixtures/admin-email-change-link.ts`) is written and typechecks, but has NOT been run: Playwright reuses whatever is on ports 3000-3003, which today are the developer's dev servers (not `NODE_ENV=test`, so the mail worker would eat the link, and not on the seeded e2e database). It needs a clean run with `migrate deploy` + `seed:e2e` on a throw-away database and `pnpm build`. It uses throw-away admins, never the seeded one.
+- NOT done: the same journey played by hand in a browser.
 
 ## Completion summary
 
