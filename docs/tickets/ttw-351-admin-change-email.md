@@ -1,7 +1,7 @@
 # TTW-351 — Let an admin change their own sign-in email
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review\
+**Status:** In review (reviews passed; browser journey and Playwright spec still to do)\
 **Risk:** Critical (authentication: the email is the sign-in identity and the password-reset address)\
 **Blocked by:** None (TTW-350 is merged in local main; the three decisions below were answered)\
 **Blocks:** None
@@ -138,7 +138,9 @@ Not addressed (minor, decided to leave): 5 TOTP replay window (documented in doc
 
 Coverage after the fixes: 247 suites, 3873 tests pass; `coverage:diff` 843/903 changed lines (93.36%), `coverage:ratchet` OK (lines 87.85%).
 
-**Review 2 (independent, on the fixes): not done yet.**
+**Review 2 — independent subagent (fresh context, read-only), 2026-12-19, commit `20b7050`. Verdict: PASS WITH FIXES, no critical or important finding.** It confirmed the three first-review issues closed from the code and ran `pnpm --filter api test -- src/auth src/privacy src/organizer src/admin` (74 suites, 723 tests pass); it ran no e2e. Minor findings: (1) the admin client typed `expiresAt` as nullable: fixed (`lib/account-email.ts`); (2) `POST /auth/sessions/revoke-all` also cancels a pending change: documented in doc 14; (3) suspension, role change and admin delete leave the row in place, so a suspension lifted or a demotion reversed within the hour would revive an old link (needs the old link, held only by the owner of the new address): NOT fixed, accepted as low risk, can be hardened later; (4) timing and queue-outage differences between a taken and a free address: accepted. The reviewer did not run the e2e specs; I ran them (39 tests pass) before the review.
+
+**Verdict: PASS (with the accepted minors above).**
 
 ## Verification evidence
 
