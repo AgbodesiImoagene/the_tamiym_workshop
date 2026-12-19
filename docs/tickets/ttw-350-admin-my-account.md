@@ -93,3 +93,7 @@ Not done yet. An independent review (new session or `/code-review`) is required 
 ## Completion summary
 
 Not complete. Code is written and unit-tested; the walkthrough, the Playwright run and the independent review remain. Nothing committed. The email change stays out of scope: a separate ticket still has to be created.
+
+## Follow-up: menu entry made visible (2026-12-19)
+
+The user found the link to My account hard to see: it was a small "Account ▾" text next to the role badge. The whole "Signed in as <name>" card in the header is now the button (label `Account menu`, with a ▾) that opens "My account" and "Sign out" (`apps/admin/components/admin-shell.tsx`). The `Account menu` accessible name is unchanged, so `admin-my-account.comprehensive.spec.ts` still applies; it was not re-run. Checked: admin typecheck OK, admin lint 0 errors, admin tests pass. NOT checked: looked at in a signed-in browser (needs the admin's authenticator code).
