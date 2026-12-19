@@ -532,10 +532,6 @@ export async function getAdminCampaignSnapshot(campaignId: string) {
   } satisfies AdminCampaignSnapshot;
 }
 
-export async function getAdminProducts() {
-  return apiClient.get<AdminProduct[]>('/admin/products');
-}
-
 export async function getAdminPayoutOverview() {
   const response = await apiClient.get<{
     payoutRunsTotal: number;

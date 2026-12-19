@@ -79,7 +79,11 @@ Self-review by the implementing session (no separate reviewer yet), 2026-12-19. 
 
 ## Implementation reviews
 
-Not done yet: an independent review is still required before this ticket is complete.
+Two independent reviews of the whole chantier (TTW-354 to TTW-358), 2026-12-19:
+
+- 1st pass FAIL: four Playwright specs still read the old campaign array; fixed in 772127b together with the `page` cap (1,000,000), the web featured products call and the stale `PaginatedResponse` type.
+- 2nd pass FAIL (one conditional point): `bulk-pricing.comprehensive.spec.ts` created its tier on page 2 of a shared database; the spec now filters on Classic Tee first. Also fixed: `maximum` on `page` in OpenAPI, cap in `parsePageParam`, new `page-query.dto.spec.ts`, dead `getAdminProducts()` removed.
+- Left open on purpose: `products-cart` and `roles-pagination` Playwright specs assume a fresh database or a C collation.
 
 ## Verification evidence
 
@@ -89,8 +93,9 @@ Not done yet: an independent review is still required before this ticket is comp
 - `pnpm --filter api|admin|app|@tamiym/ui typecheck`: no error. `pnpm lint`: 0 errors (existing warnings only). `pnpm openapi:check`, `pnpm playwright:validate`, `pnpm docs:validate`: pass.
 - `pnpm format:check`: only `docs/tickets/ROADMAP.md` (local file, not part of this change).
 - Browser check (dev DB, 7 orders, API rebuilt and restarted on :3001): pager shows "1–7 of 7 orders · Page 1 of 1"; payment filter "Needs attention" gives 6 orders and removes `page`; `?page=9` is brought back to page 1; the overview card "Orders needing intervention" shows 6. A real page 2 was not seen in the browser (only 7 orders), it is covered by the e2e test.
-- Not run: the new Playwright step (orders-workspace spec).
+- Review fixes: `pnpm --filter api test -- src/common/pagination` 11 tests pass; `pnpm --filter app test -- __tests__/lib` 285 pass; `pnpm --filter api test:e2e -- test/products.e2e-spec.ts` 5 pass; typecheck api/admin/ui 0 errors; `pnpm openapi:check` passes.
+- Not run: Playwright (orders-workspace step and the specs fixed after the reviews), `coverage:diff`, a third review after the last fixes.
 
 ## Completion summary
 
-To record.
+Code complete and committed locally (81523a3, 772127b) with TTW-355 to TTW-358; not pushed. Remaining: Playwright run on a throwaway database, `coverage:diff`, visual check of the admin screens, push when asked.

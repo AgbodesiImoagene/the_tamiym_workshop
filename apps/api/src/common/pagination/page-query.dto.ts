@@ -9,7 +9,7 @@ import {
 
 /** Base query of every paginated list: filter DTOs extend it. */
 export class PageQueryDto {
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
+  @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE_NUMBER, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

@@ -32,6 +32,10 @@ async function deleteLeftoverTier(page: Page) {
 test.describe('Admin bulk pricing @comprehensive @admin', () => {
   test('saves, edits and filters a tier with no maximum', async ({ adminPage }) => {
     await adminPage.goto('/admin/pricing/bulk-pricing');
+    // TTW-357: the list is paged (10 a page) and a shared database holds many tiers, so work
+    // on Classic Tee only: its tier is then always on the first page.
+    await adminPage.getByLabel('Filter by product').click();
+    await adminPage.getByRole('option', { name: /Classic Tee/ }).click();
     await deleteLeftoverTier(adminPage);
 
     await adminPage.getByLabel('Product', { exact: true }).click();
@@ -48,7 +52,7 @@ test.describe('Admin bulk pricing @comprehensive @admin', () => {
     await adminPage.getByRole('option', { name: /Campus Hoodie/ }).click();
     await expect(adminPage.getByText(OPEN_ENDED)).toBeHidden();
     await adminPage.getByLabel('Filter by product').click();
-    await adminPage.getByRole('option', { name: 'All products' }).click();
+    await adminPage.getByRole('option', { name: /Classic Tee/ }).click();
     await expect(adminPage.getByText(OPEN_ENDED)).toBeVisible();
 
     await editTier(adminPage, OPEN_ENDED);

@@ -8,9 +8,13 @@ export interface Page<T> {
 }
 
 /** Reads a `?page=` value: any whole number from 1, else 1. */
+/** Highest page the API accepts (`MAX_PAGE_NUMBER` in `apps/api/src/common/pagination`). */
+const MAX_PAGE_NUMBER = 1_000_000;
+
 export function parsePageParam(value: string | null | undefined): number {
   const parsed = Number.parseInt(value ?? '', 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  // Same cap as the API (400 above it): an absurd `?page=` falls back to the last real page.
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, MAX_PAGE_NUMBER) : 1;
 }
 
 /** Keeps a page inside 1..totalPages (a page past the end after a delete or a new filter). */
