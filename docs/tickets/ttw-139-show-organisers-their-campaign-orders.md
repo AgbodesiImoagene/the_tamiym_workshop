@@ -64,7 +64,7 @@ Independent review (separate reviewer, read-only, 2026-12-19): PASS with fixes. 
 
 - Unit tests added for the existing service behaviour: `orders.service.spec.ts` "findOrdersByCampaignForOrganizer (TTW-139)": no personal fields selected, other organiser refused with no read, unknown campaign 404.
 - App: `apps/app/__tests__/lib/campaign-orders.test.ts` (red then green); `pnpm --filter app typecheck/lint`: clean; `pnpm --filter app test`: 84 suites, 901 tests pass.
-- Pagination round: `jest src/fundraising src/orders src/admin src/notifications src/mail` and `pnpm --filter app test` pass; `pnpm openapi:check` passes; app typecheck and lint clean. Playwright not rerun after pagination (port 3001 held by another session's server). The pager itself is not exercised by Playwright: the seed has only 2 orders.
+- Pagination round: `jest src/fundraising src/orders src/admin src/notifications src/mail` and `pnpm --filter app test` pass; `pnpm openapi:check` passes; app typecheck and lint clean. Playwright rerun after pagination and the new build (`campaign-orders` and `campaign-resume` specs, projects setup, chromium-admin, chromium-app): 14 passed. The pager itself is not exercised by Playwright: the seed has only 2 orders.
 - Playwright `tests/e2e/app/campaign-orders.comprehensive.spec.ts` (`--project=setup --project=chromium-app`): 2 passed. The organiser sees order rows and the paid summary and no `@`; a customer account gets 403 from the API and a "could not be loaded" message on the screen.
 - Limit: the "another user" case uses the seeded customer account, not a second organiser (none is seeded); the other-organiser rule is covered by the unit test.
 
