@@ -1743,6 +1743,46 @@ describe('OrdersService', () => {
     );
   });
 
+  describe('findOrdersByCampaignForOrganizer (TTW-139)', () => {
+    it("returns the organiser's orders without any buyer personal data", async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        id: 'camp-1',
+        organizerId: 'org-1',
+      });
+      (prisma.order.findMany as jest.Mock).mockResolvedValue([
+        { id: 'order-1' },
+      ]);
+
+      await expect(
+        service.findOrdersByCampaignForOrganizer('camp-1', 'org-1'),
+      ).resolves.toEqual([{ id: 'order-1' }]);
+
+      const select = (prisma.order.findMany as jest.Mock).mock.calls[0][0]
+        .select;
+      expect(JSON.stringify(select)).not.toMatch(
+        /email|phone|firstName|lastName|address|userId|customerNote/i,
+      );
+    });
+
+    it("refuses another organiser's campaign and reads no orders", async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue({
+        id: 'camp-1',
+        organizerId: 'org-1',
+      });
+      await expect(
+        service.findOrdersByCampaignForOrganizer('camp-1', 'org-2'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.order.findMany).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for an unknown campaign', async () => {
+      (prisma.campaign.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.findOrdersByCampaignForOrganizer('nope', 'org-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('findAll', () => {
     it('should return customer-safe list projection for user', async () => {
       (prisma.order.findMany as jest.Mock).mockResolvedValue([

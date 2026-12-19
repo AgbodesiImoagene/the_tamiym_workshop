@@ -332,11 +332,21 @@ export default function CampaignAuthoringPage() {
               .
             </p>
           </div>
-          {detail ? (
-            <span className="rounded-full bg-[#cfddf8] px-3 py-1 text-xs font-medium text-[#004385]">
-              {detail.status.replaceAll('_', ' ')} · rev {detail.draftRevision}
-            </span>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {detail && detail.status !== 'DRAFT' && detail.status !== 'REVIEW' ? (
+              <Link
+                href={`/dashboard/fundraiser/${campaignId}/orders`}
+                className="rounded-lg border border-[#004385] px-3 py-1 text-xs font-semibold text-[#004385]"
+              >
+                View orders
+              </Link>
+            ) : null}
+            {detail ? (
+              <span className="rounded-full bg-[#cfddf8] px-3 py-1 text-xs font-medium text-[#004385]">
+                {detail.status.replaceAll('_', ' ')} · rev {detail.draftRevision}
+              </span>
+            ) : null}
+          </div>
         </div>
 
         {staleNotice ? (

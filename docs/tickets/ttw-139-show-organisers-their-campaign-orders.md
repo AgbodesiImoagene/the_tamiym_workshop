@@ -1,7 +1,7 @@
 # TTW-139 — Show organisers their campaign orders
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** In progress\
 **Risk:** High\
 **Blocked by:** TTW-134; client decision on Q23 and Q25\
 **Blocks:** None
@@ -54,16 +54,19 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 ## Design review
 
-Pending.
+High risk (access control). The API route `GET /campaigns/:id/orders` already existed and redacts buyer data (no user id, email, phone, address or note); ownership is checked in the service (403 for another organiser, 404 unknown). No API change: this ticket adds the screen `apps/app/app/dashboard/fundraiser/[id]/orders` and a `View orders` link on the campaign editor (not shown for DRAFT or REVIEW). Anonymous supporters stay anonymous because nothing identifying is ever returned.
 
 ## Implementation reviews
 
-Pending.
+Pending: independent review not yet run (this session wrote the code).
 
 ## Verification evidence
 
-Pending implementation.
+- Unit tests added for the existing service behaviour: `orders.service.spec.ts` "findOrdersByCampaignForOrganizer (TTW-139)": no personal fields selected, other organiser refused with no read, unknown campaign 404.
+- App: `apps/app/__tests__/lib/campaign-orders.test.ts` (red then green); `pnpm --filter app typecheck/lint`: clean; `pnpm --filter app test`: 84 suites, 901 tests pass.
+- Playwright `tests/e2e/app/campaign-orders.comprehensive.spec.ts` (`--project=setup --project=chromium-app`): 2 passed. The organiser sees order rows and the paid summary and no `@`; a customer account gets 403 from the API and a "could not be loaded" message on the screen.
+- Limit: the "another user" case uses the seeded customer account, not a second organiser (none is seeded); the other-organiser rule is covered by the unit test.
 
 ## Completion summary
 
-Pending implementation.
+Done: organiser orders screen with summary (paid orders, items sold, raised), list, loading, empty, error and retry states. Left: second seeded organiser for a true cross-organiser e2e; independent review; no pagination (the API returns all orders).
