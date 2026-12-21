@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { EmailVerificationBanner } from '@/components/email-verification-banner';
 import { authApi } from '@/lib/auth';
 import { customerAssets } from '@/lib/assets';
@@ -82,32 +83,34 @@ export function CustomerDashboardShell({
             )}
 
             <nav className="space-y-8">
-              {desktopNavItems.map(({ key, label, href, icon: Icon }) => {
-                const isActive = key === activeNav;
-                const content = (
-                  <span
-                    className={cn(
-                      'flex h-10 w-full items-center gap-2 rounded-b-[10px] border-b px-4 text-left text-base font-medium transition',
-                      isActive
-                        ? 'border-white bg-white text-[#004385]'
-                        : 'border-white text-white hover:bg-white/10'
-                    )}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </span>
-                );
+              {desktopNavItems
+                .filter((item) => item.key !== 'fundraiser' || fundraisingEnabled)
+                .map(({ key, label, href, icon: Icon }) => {
+                  const isActive = key === activeNav;
+                  const content = (
+                    <span
+                      className={cn(
+                        'flex h-10 w-full items-center gap-2 rounded-b-[10px] border-b px-4 text-left text-base font-medium transition',
+                        isActive
+                          ? 'border-white bg-white text-[#004385]'
+                          : 'border-white text-white hover:bg-white/10'
+                      )}
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                    </span>
+                  );
 
-                return href ? (
-                  <Link key={key} href={href}>
-                    {content}
-                  </Link>
-                ) : (
-                  <button key={key} type="button" className="w-full text-left">
-                    {content}
-                  </button>
-                );
-              })}
+                  return href ? (
+                    <Link key={key} href={href}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <button key={key} type="button" className="w-full text-left">
+                      {content}
+                    </button>
+                  );
+                })}
             </nav>
           </div>
 

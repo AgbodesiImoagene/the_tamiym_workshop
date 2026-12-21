@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import type { RemotePattern } from 'next/dist/shared/lib/image-config';
 import path from 'node:path';
+import { fundraisingRedirects } from './lib/features';
 
 /**
  * Next reads a pattern's hostname and path as globs, so a value holding a glob
@@ -49,6 +50,9 @@ const localStorage = storage !== null && LOOPBACK_HOSTNAMES.includes(storage.hos
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  async redirects() {
+    return fundraisingRedirects();
+  },
   // Monorepo: trace files from the workspace root (TTW-063 images).
   outputFileTracingRoot: path.join(__dirname, '../..'),
   images: {

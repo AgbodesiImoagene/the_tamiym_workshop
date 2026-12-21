@@ -48,10 +48,11 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
 import { QuoteResponseDto } from '../pricing/dto/quote-response.dto';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 @ApiTags('Fundraising')
 @Controller('campaigns')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard)
 export class CampaignsController {
   constructor(
     private readonly campaignsService: CampaignsService,

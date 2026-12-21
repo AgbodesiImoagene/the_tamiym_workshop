@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CampaignsService } from './campaigns.service';
+import { isFundraisingEnabled } from '../config/fundraising-switch';
 import { runWithRequestContext } from '../request-context/request-context.store';
 
 /**
@@ -15,6 +16,8 @@ export class CampaignExpiryService {
 
   @Cron('*/5 * * * *')
   async endExpiredCampaigns() {
+    // TTW-360: campaigns are on hold; leave them as they are.
+    if (!isFundraisingEnabled()) return;
     const now = new Date();
     return runWithRequestContext(
       {

@@ -13,6 +13,7 @@ import {
   isPayoutAutoExecuteEnabled,
   resolveSchedulerPayoutMode,
 } from './payout-eligibility';
+import { isFundraisingEnabled } from '../config/fundraising-switch';
 
 /**
  * Cron: create due payout runs from site policy.
@@ -36,6 +37,8 @@ export class PayoutRunSchedulerService {
    */
   @Cron('0 2 * * *')
   async scheduleDuePayoutRuns() {
+    // TTW-360: payouts belong to the campaigns that are on hold.
+    if (!isFundraisingEnabled()) return;
     const now = new Date();
     return runWithRequestContext(
       {

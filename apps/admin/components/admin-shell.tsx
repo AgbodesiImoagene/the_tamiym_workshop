@@ -1,6 +1,7 @@
 'use client';
 
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
+import { fundraisingEnabled } from '@/lib/features';
 import { authApi, type ApiError, type User } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
 import {
@@ -101,8 +102,8 @@ const secondaryNavItems: AdminNavItem[] = [
   {
     key: 'moderation',
     label: 'Moderation',
-    href: '/admin/moderation/campaigns',
-    hint: 'Campaigns, designs, media',
+    href: fundraisingEnabled ? '/admin/moderation/campaigns' : '/admin/moderation/designs',
+    hint: fundraisingEnabled ? 'Campaigns, designs, media' : 'Designs, media',
   },
   {
     key: 'notifications',
@@ -450,7 +451,11 @@ export function AdminShell({ activeNav, title, description, actions, children }:
 
             <SidebarSection
               label="Core work"
-              items={visible(primaryNavItems)}
+              items={visible(
+                primaryNavItems.filter(
+                  (item) => fundraisingEnabled || !['campaigns', 'payouts'].includes(item.key)
+                )
+              )}
               activeNav={activeNav}
             />
             <SidebarSection

@@ -31,10 +31,11 @@ import {
 import { OrganizerApplicationsService } from '../organizer/organizer-applications.service';
 import { ApproveOrganizerApplicationDto } from '../organizer/dto/approve-organizer-application.dto';
 import { RejectOrganizerApplicationDto } from '../organizer/dto/reject-organizer-application.dto';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 @ApiTags('Admin')
 @Controller('admin/organiser/applications')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @RequirePermission('campaigns.review')
 @ApiResponse({

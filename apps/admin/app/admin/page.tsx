@@ -1,5 +1,7 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
+
 import { AdminShell, formatAdminCurrency } from '@/components/admin-shell';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
@@ -85,12 +87,12 @@ export default function AdminDashboardPage() {
   const payoutOverviewQuery = useQuery({
     queryKey: ['admin-payout-overview'],
     queryFn: getAdminPayoutOverview,
-    enabled: canViewAnalytics,
+    enabled: canViewAnalytics && fundraisingEnabled,
   });
   const moneyMetricsQuery = useQuery({
     queryKey: ['admin-money-metrics'],
     queryFn: getAdminMoneyMetrics,
-    enabled: canViewAnalytics,
+    enabled: canViewAnalytics && fundraisingEnabled,
   });
   const ordersQuery = useQuery({
     queryKey: ['admin-orders', 'overview'],
@@ -101,10 +103,12 @@ export default function AdminDashboardPage() {
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns', 'overview'],
     queryFn: () => getAdminCampaignsPage({ attention: true, limit: 5 }),
+    enabled: fundraisingEnabled,
   });
   const campaignCountsQuery = useQuery({
     queryKey: ['admin-campaigns', 'queue-counts'],
     queryFn: getAdminCampaignQueueCounts,
+    enabled: fundraisingEnabled,
   });
 
   const ordersNeedingIntervention = ordersQuery.data?.items ?? [];
@@ -178,7 +182,7 @@ export default function AdminDashboardPage() {
                     Download orders CSV
                   </Button>
                 )}
-                {canExport && (
+                {canExport && fundraisingEnabled && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -213,21 +217,25 @@ export default function AdminDashboardPage() {
               helper="Payment succeeded"
               tone="accent"
             />
-            <StatCard
-              label="Active campaigns"
-              value={String(overviewQuery.data?.campaignsActiveCount ?? 0)}
-              helper="Currently live"
-            />
-            <StatCard
-              label="Awaiting payout approval"
-              value={String(payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0)}
-              helper="Runs queued for sign-off"
-            />
-            <StatCard
-              label="Failed payouts"
-              value={String(payoutOverviewQuery.data?.failedPayoutsCount ?? 0)}
-              helper="Needs retry or manual review"
-            />
+            {fundraisingEnabled && (
+              <>
+                <StatCard
+                  label="Active campaigns"
+                  value={String(overviewQuery.data?.campaignsActiveCount ?? 0)}
+                  helper="Currently live"
+                />
+                <StatCard
+                  label="Awaiting payout approval"
+                  value={String(payoutOverviewQuery.data?.pendingApprovalRunsCount ?? 0)}
+                  helper="Runs queued for sign-off"
+                />
+                <StatCard
+                  label="Failed payouts"
+                  value={String(payoutOverviewQuery.data?.failedPayoutsCount ?? 0)}
+                  helper="Needs retry or manual review"
+                />
+              </>
+            )}
           </div>
         ) : null}
 
@@ -240,13 +248,15 @@ export default function AdminDashboardPage() {
               count={ordersNeedingInterventionCount}
             />
           ) : null}
-          <ActionQueueCard
-            title="Campaign review queue"
-            description="Open campaigns that are waiting for activation or rejection."
-            href="/admin/campaigns?status=REVIEW"
-            count={campaignsForReviewCount}
-          />
-          {canViewAnalytics ? (
+          {fundraisingEnabled && (
+            <ActionQueueCard
+              title="Campaign review queue"
+              description="Open campaigns that are waiting for activation or rejection."
+              href="/admin/campaigns?status=REVIEW"
+              count={campaignsForReviewCount}
+            />
+          )}
+          {canViewAnalytics && fundraisingEnabled ? (
             <>
               <ActionQueueCard
                 title="Payout approval queue"
@@ -288,45 +298,49 @@ export default function AdminDashboardPage() {
                     Gross revenue visible through overview analytics.
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                    Eligible ledger balance
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                    {formatAdminCurrency(
-                      Number(moneyMetricsQuery.data?.eligibleLedgerBalance ?? 0),
-                      moneyMetricsQuery.data?.currency ?? 'NGN'
-                    )}
-                  </p>
-                  <p className="mt-2 text-sm text-black/60">
-                    Amount currently available to feed payout workflows.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                    Paid out
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                    {formatAdminCurrency(
-                      Number(moneyMetricsQuery.data?.totalPaidOut ?? 0),
-                      moneyMetricsQuery.data?.currency ?? 'NGN'
-                    )}
-                  </p>
-                  <p className="mt-2 text-sm text-black/60">
-                    Completed payouts recorded in the pipeline.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#f7f9fc] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
-                    Manual approvals pending
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
-                    {moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0}
-                  </p>
-                  <p className="mt-2 text-sm text-black/60">
-                    Adjustments that still need second-admin approval.
-                  </p>
-                </div>
+                {fundraisingEnabled && (
+                  <>
+                    <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                        Eligible ledger balance
+                      </p>
+                      <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                        {formatAdminCurrency(
+                          Number(moneyMetricsQuery.data?.eligibleLedgerBalance ?? 0),
+                          moneyMetricsQuery.data?.currency ?? 'NGN'
+                        )}
+                      </p>
+                      <p className="mt-2 text-sm text-black/60">
+                        Amount currently available to feed payout workflows.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                        Paid out
+                      </p>
+                      <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                        {formatAdminCurrency(
+                          Number(moneyMetricsQuery.data?.totalPaidOut ?? 0),
+                          moneyMetricsQuery.data?.currency ?? 'NGN'
+                        )}
+                      </p>
+                      <p className="mt-2 text-sm text-black/60">
+                        Completed payouts recorded in the pipeline.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#f7f9fc] p-4">
+                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-black/45">
+                        Manual approvals pending
+                      </p>
+                      <p className="mt-2 text-2xl font-semibold text-tamiym-blue">
+                        {moneyMetricsQuery.data?.pendingManualAdjustmentsCount ?? 0}
+                      </p>
+                      <p className="mt-2 text-sm text-black/60">
+                        Adjustments that still need second-admin approval.
+                      </p>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           ) : null}
@@ -399,91 +413,97 @@ export default function AdminDashboardPage() {
             </Card>
           ) : null}
 
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Campaign queue</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {campaignsQuery.isLoading ? (
-                <div className="space-y-3">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-14 w-full rounded-2xl" />
-                  ))}
-                </div>
-              ) : campaignsQuery.isError ? (
-                <p className="text-sm text-red-700">We could not load campaigns right now.</p>
-              ) : campaignsNeedingAttention.length ? (
-                <div className="space-y-3">
-                  {campaignsNeedingAttention.map((campaign) => (
-                    <Link
-                      key={campaign.id}
-                      href={`/admin/campaigns/${campaign.id}`}
-                      className="block rounded-2xl border border-black/8 bg-[#f7f9fc] p-4 transition hover:border-primary/25"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <p className="text-sm font-semibold text-tamiym-blue">{campaign.title}</p>
-                          <p className="text-xs text-black/55">{campaign.slug}</p>
+          {fundraisingEnabled && (
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Campaign queue</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {campaignsQuery.isLoading ? (
+                  <div className="space-y-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-14 w-full rounded-2xl" />
+                    ))}
+                  </div>
+                ) : campaignsQuery.isError ? (
+                  <p className="text-sm text-red-700">We could not load campaigns right now.</p>
+                ) : campaignsNeedingAttention.length ? (
+                  <div className="space-y-3">
+                    {campaignsNeedingAttention.map((campaign) => (
+                      <Link
+                        key={campaign.id}
+                        href={`/admin/campaigns/${campaign.id}`}
+                        className="block rounded-2xl border border-black/8 bg-[#f7f9fc] p-4 transition hover:border-primary/25"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold text-tamiym-blue">
+                              {campaign.title}
+                            </p>
+                            <p className="text-xs text-black/55">{campaign.slug}</p>
+                          </div>
+                          <AdminStatusBadge value={campaign.status} />
                         </div>
-                        <AdminStatusBadge value={campaign.status} />
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {campaign.moderationStatus ? (
-                          <AdminStatusBadge value={campaign.moderationStatus} />
-                        ) : null}
-                        {campaign.payoutModeOverride ? (
-                          <AdminStatusBadge value={campaign.payoutModeOverride} />
-                        ) : null}
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="No campaigns need review"
-                  description="Campaigns in review, paused, or disabled states will surface here."
-                />
-              )}
-            </CardContent>
-          </Card>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {campaign.moderationStatus ? (
+                            <AdminStatusBadge value={campaign.moderationStatus} />
+                          ) : null}
+                          {campaign.payoutModeOverride ? (
+                            <AdminStatusBadge value={campaign.payoutModeOverride} />
+                          ) : null}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No campaigns need review"
+                    description="Campaigns in review, paused, or disabled states will surface here."
+                  />
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <div className="grid gap-6 xl:grid-cols-2">
-          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-            <CardHeader>
-              <CardTitle>Payout reliability</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm leading-6 text-black/65">
-              <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
-                <span>Run count</span>
-                <span className="font-semibold text-tamiym-blue">
-                  {payoutOverviewQuery.data?.payoutRunsCount ?? 0}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
-                <span>Total payouts</span>
-                <span className="font-semibold text-tamiym-blue">
-                  {payoutOverviewQuery.data?.payoutsCount ?? 0}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
-                <span>Failed payouts</span>
-                <span className="font-semibold text-tamiym-blue">
-                  {payoutOverviewQuery.data?.failedPayoutsCount ?? 0}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
-                <span>Money pipeline status</span>
-                <AdminStatusBadge
-                  value={
-                    (payoutOverviewQuery.data?.failedPayoutsCount ?? 0) > 0
-                      ? PayoutStatus.FAILED
-                      : 'STABLE'
-                  }
-                />
-              </div>
-            </CardContent>
-          </Card>
+          {fundraisingEnabled && (
+            <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+              <CardHeader>
+                <CardTitle>Payout reliability</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm leading-6 text-black/65">
+                <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
+                  <span>Run count</span>
+                  <span className="font-semibold text-tamiym-blue">
+                    {payoutOverviewQuery.data?.payoutRunsCount ?? 0}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
+                  <span>Total payouts</span>
+                  <span className="font-semibold text-tamiym-blue">
+                    {payoutOverviewQuery.data?.payoutsCount ?? 0}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
+                  <span>Failed payouts</span>
+                  <span className="font-semibold text-tamiym-blue">
+                    {payoutOverviewQuery.data?.failedPayoutsCount ?? 0}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-2xl bg-[#f7f9fc] px-4 py-3">
+                  <span>Money pipeline status</span>
+                  <AdminStatusBadge
+                    value={
+                      (payoutOverviewQuery.data?.failedPayoutsCount ?? 0) > 0
+                        ? PayoutStatus.FAILED
+                        : 'STABLE'
+                    }
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card className="rounded-[1.75rem] border-black/8 shadow-none">
             <CardHeader>
@@ -498,11 +518,13 @@ export default function AdminDashboardPage() {
                 '/admin/payouts/runs',
                 '/admin/payouts/runs/[id]',
                 '/admin/payouts/manual',
-              ].map((route) => (
-                <div key={route} className="rounded-2xl bg-[#f7f9fc] px-4 py-3 font-mono text-xs">
-                  {route}
-                </div>
-              ))}
+              ]
+                .filter((route) => fundraisingEnabled || !/campaigns|payouts/.test(route))
+                .map((route) => (
+                  <div key={route} className="rounded-2xl bg-[#f7f9fc] px-4 py-3 font-mono text-xs">
+                    {route}
+                  </div>
+                ))}
             </CardContent>
           </Card>
         </div>

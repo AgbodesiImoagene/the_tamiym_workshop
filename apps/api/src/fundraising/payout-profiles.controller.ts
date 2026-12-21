@@ -28,10 +28,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 @ApiTags('Fundraising')
 @Controller('payout-profiles')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
 export class PayoutProfilesController {
   constructor(private readonly payoutProfilesService: PayoutProfilesService) {}

@@ -1,4 +1,5 @@
 import { customerAppPath } from '@/lib/site';
+import { isHiddenFundraisingPath } from '@/lib/features';
 import { getPublicPage, PUBLIC_PAGES } from '@/lib/content/registry';
 import type { BreadcrumbItem } from '@/lib/content/types';
 
@@ -7,12 +8,14 @@ export interface NavLink {
   href: string;
 }
 
+const shown = (link: NavLink) => !isHiddenFundraisingPath(link.href);
+
 export const PRIMARY_NAV: readonly NavLink[] = [
   { label: 'Bulk orders', href: '/solutions/bulk' },
   { label: 'Fundraisers', href: '/fundraiser' },
   { label: 'Workshop', href: customerAppPath('/auth/register') },
   { label: 'About', href: '/about' },
-] as const;
+].filter(shown);
 
 export const FOOTER_LINK_GROUPS = {
   company: [
@@ -21,7 +24,7 @@ export const FOOTER_LINK_GROUPS = {
     { label: 'Fundraisers', href: '/fundraiser' },
     { label: 'Workshop', href: customerAppPath('/auth/register') },
     { label: 'Contact Us', href: 'mailto:info@tamiym.org' },
-  ],
+  ].filter(shown),
   information: [
     { label: 'Privacy Policy', href: '/policies/privacy' },
     { label: 'Terms & Conditions', href: '/policies/terms' },

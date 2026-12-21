@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import Link from 'next/link';
 import { MarketingShell } from '@/components/marketing-shell';
 import { MarketingHero } from '@/components/marketing-hero';
@@ -74,11 +75,13 @@ export default function BulkSolutionsPage() {
               Design workshop on the home page
             </Link>
           </li>
-          <li>
-            <Link href="/fundraiser" className="font-semibold text-tamiym-blue hover:underline">
-              Fundraise with custom merchandise
-            </Link>
-          </li>
+          {fundraisingEnabled && (
+            <li>
+              <Link href="/fundraiser" className="font-semibold text-tamiym-blue hover:underline">
+                Fundraise with custom merchandise
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
     </MarketingShell>

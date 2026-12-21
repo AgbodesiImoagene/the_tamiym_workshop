@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { campaignAccess } from '@/lib/campaign-access';
+import { fundraisingEnabled } from '@/lib/features';
 
 const tabs = [
   { label: 'Campaigns', href: '/admin/moderation/campaigns', needsModeration: false },
@@ -19,7 +20,9 @@ export function ModerationQueueNav() {
     permissions.held,
     !permissions.isLoading && !permissions.isError
   );
-  const visibleTabs = tabs.filter((tab) => !tab.needsModeration || canModerate);
+  const visibleTabs = tabs
+    .filter((tab) => fundraisingEnabled || tab.href !== '/admin/moderation/campaigns')
+    .filter((tab) => !tab.needsModeration || canModerate);
 
   return (
     <div className="mb-6 flex w-fit gap-1 rounded-xl bg-gray-100 p-1">

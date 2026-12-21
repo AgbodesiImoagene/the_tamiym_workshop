@@ -1,4 +1,6 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
+
 import {
   ApiTags,
   ApiOperation,
@@ -15,6 +17,7 @@ import { PublicFundraiserSitemapResponseDto } from './dto/public-fundraiser-site
 @ApiTags('Fundraising')
 @ApiExtraModels(PublicFundraiserResponseDto, PublicFundraiserSitemapResponseDto)
 @Controller('public/fundraisers')
+@UseGuards(FundraisingEnabledGuard)
 export class PublicFundraisersController {
   constructor(private readonly campaignsService: CampaignsService) {}
 

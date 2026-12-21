@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import type { MetadataRoute } from 'next';
 import { listPublicFundraiserSlugs } from '@/lib/fundraisers';
 import { listIndexableStaticPaths } from '@/lib/content/registry';
@@ -10,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path === '/' ? 1 : 0.8,
   }));
 
-  const fundraisers = await listPublicFundraiserSlugs();
+  const fundraisers = fundraisingEnabled ? await listPublicFundraiserSlugs() : [];
   const fundraiserEntries: MetadataRoute.Sitemap = fundraisers.map((entry) => ({
     url: absoluteWebUrl(`/fundraiser/${entry.slug}`),
     lastModified: entry.updatedAt,

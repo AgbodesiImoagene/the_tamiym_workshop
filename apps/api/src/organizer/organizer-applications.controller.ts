@@ -22,10 +22,11 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { OrganizerApplicationsService } from './organizer-applications.service';
 import { SubmitOrganizerApplicationDto } from './dto/submit-organizer-application.dto';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 @ApiTags('Organiser applications')
 @Controller('organiser/applications')
-@UseGuards(JwtAuthGuard, ThrottlerGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, ThrottlerGuard)
 @ApiBearerAuth('JWT-auth')
 @ApiCookieAuth('access_token')
 export class OrganizerApplicationsController {

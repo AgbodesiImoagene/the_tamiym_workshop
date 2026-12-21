@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import { MarketingShell } from '@/components/marketing-shell';
 import { MarketingHero } from '@/components/marketing-hero';
 import { MarketingPageSideDecor } from '@/components/marketing-page-decor';
@@ -80,16 +81,18 @@ export default function Home() {
             ctaHref={webRegisterWithNext('/')}
           />
 
-          <MarketingSplitSection
-            id="design"
-            title="Fund-raise with Custom Merch"
-            description="Raise funds effortlessly by creating and selling custom apparel for your cause."
-            imageUrl={marketingAssets.homeFundraiser}
-            imageAlt="Laptop showing custom apparel setup"
-            ctaLabel="Get Started"
-            ctaHref="/fundraiser"
-            reverse
-          />
+          {fundraisingEnabled && (
+            <MarketingSplitSection
+              id="design"
+              title="Fund-raise with Custom Merch"
+              description="Raise funds effortlessly by creating and selling custom apparel for your cause."
+              imageUrl={marketingAssets.homeFundraiser}
+              imageAlt="Laptop showing custom apparel setup"
+              ctaLabel="Get Started"
+              ctaHref="/fundraiser"
+              reverse
+            />
+          )}
         </div>
       </section>
     </MarketingShell>

@@ -25,6 +25,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { PayoutProfileStatus, UserRole } from '../generated/prisma/enums';
 import { PayoutProfilesService } from '../fundraising/payout-profiles.service';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 class AdminUpdatePayoutProfileStatusDto {
   @ApiProperty({
@@ -38,7 +39,7 @@ class AdminUpdatePayoutProfileStatusDto {
 
 @ApiTags('Admin')
 @Controller('admin/payout-profiles')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminPayoutProfilesController {
   constructor(private readonly payoutProfiles: PayoutProfilesService) {}

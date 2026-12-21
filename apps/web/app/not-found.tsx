@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { MarketingShell } from '@/components/marketing-shell';
@@ -15,19 +16,24 @@ export default function NotFound() {
             Not Found
           </p>
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-tamiym-blue">
-            This fundraiser link is no longer available.
+            {fundraisingEnabled
+              ? 'This fundraiser link is no longer available.'
+              : 'This page is not available.'}
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-[1.6] text-black/75">
-            The campaign may be inactive, moved, or not published yet. You can still start your own
-            fundraiser or create an account to continue in the workshop.
+            {fundraisingEnabled
+              ? 'The campaign may be inactive, moved, or not published yet. You can still start your own fundraiser or create an account to continue in the workshop.'
+              : 'The page may have moved. You can create an account to continue in the workshop.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link
-              href="/fundraiser"
-              className="inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-bold text-tamiym-blue"
-            >
-              Back to Fundraiser
-            </Link>
+            {fundraisingEnabled && (
+              <Link
+                href="/fundraiser"
+                className="inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-bold text-tamiym-blue"
+              >
+                Back to Fundraiser
+              </Link>
+            )}
             <Link
               href={webRegisterWithNext('/')}
               className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"

@@ -1,3 +1,4 @@
+import { isHiddenFundraisingPath } from '@/lib/features';
 import { marketingAssets } from '@/lib/assets';
 import type {
   EditorialSectionContent,
@@ -218,7 +219,8 @@ export function getPublicPage(path: string): PublicPageDefinition | undefined {
 }
 
 export function listIndexableStaticPaths(): string[] {
-  return PUBLIC_PAGES.filter((page) => page.indexable && page.lifecycle === 'published').map(
-    (page) => page.path
-  );
+  return PUBLIC_PAGES.filter(
+    (page) =>
+      page.indexable && page.lifecycle === 'published' && !isHiddenFundraisingPath(page.path)
+  ).map((page) => page.path);
 }

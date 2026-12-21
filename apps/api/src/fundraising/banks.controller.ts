@@ -19,6 +19,7 @@ import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import { PaystackTransferProviderService } from '../payouts/paystack-transfer.provider';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 // Account-number probing is a privacy/fraud risk: tighten the rate limit
 // relative to the global default (3 req/min → 10 req/min per route).
@@ -27,7 +28,7 @@ const RESOLVE_THROTTLE_TTL_MS = 60_000;
 
 @ApiTags('Fundraising')
 @Controller('banks')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ORGANIZER, UserRole.ADMIN)
 export class BanksController {
   constructor(

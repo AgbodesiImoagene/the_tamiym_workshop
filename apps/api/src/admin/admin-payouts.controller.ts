@@ -27,10 +27,11 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '../generated/prisma/enums';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
 
 @ApiTags('Admin')
 @Controller('admin/campaigns')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(FundraisingEnabledGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminPayoutsController {
   constructor(private readonly payoutsService: PayoutsService) {}
