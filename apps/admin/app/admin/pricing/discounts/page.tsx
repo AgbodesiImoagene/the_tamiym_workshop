@@ -2,6 +2,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect -- Selection changes intentionally reset the discount editor. */
 
+import { fundraisingEnabled } from '@/lib/features';
 import { AdminShell, formatAdminCurrency, formatAdminDate } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { useCatalogAccess } from '@/lib/use-catalog-access';
@@ -201,6 +202,7 @@ export default function AdminPricingDiscountsPage() {
   const campaignsQuery = useQuery({
     queryKey: ['admin-campaigns', 'options'],
     queryFn: () => getAdminCampaignOptions(),
+    enabled: fundraisingEnabled,
   });
   const productsQuery = useQuery({
     queryKey: ['admin-products-list'],
@@ -281,7 +283,7 @@ export default function AdminPricingDiscountsPage() {
     <AdminShell
       activeNav="pricing"
       title="Discounts"
-      description="Manage sitewide, campaign, product, and variant discounts with the same active-subject guardrails enforced by the API."
+      description={`Manage sitewide, ${fundraisingEnabled ? 'campaign, ' : ''}product, and variant discounts with the same active-subject guardrails enforced by the API.`}
     >
       <CatalogAccessNotice
         state={access.state}
@@ -334,7 +336,7 @@ export default function AdminPricingDiscountsPage() {
             ) : (
               <EmptyState
                 title="No discounts yet"
-                description="Create the first active pricing rule for sitewide, campaign, product, or variant checkout."
+                description={`Create the first active pricing rule for sitewide, ${fundraisingEnabled ? 'campaign, ' : ''}product, or variant checkout.`}
               />
             )}
           </CardContent>
@@ -418,7 +420,9 @@ export default function AdminPricingDiscountsPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value={DiscountScope.ORDER}>Order</SelectItem>
-                          <SelectItem value={DiscountScope.CAMPAIGN}>Campaign</SelectItem>
+                          {fundraisingEnabled && (
+                            <SelectItem value={DiscountScope.CAMPAIGN}>Campaign</SelectItem>
+                          )}
                           <SelectItem value={DiscountScope.PRODUCT}>Product</SelectItem>
                           <SelectItem value={DiscountScope.VARIANT}>Variant</SelectItem>
                         </SelectContent>

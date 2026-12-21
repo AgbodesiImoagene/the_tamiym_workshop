@@ -1,10 +1,11 @@
+import { fundraisingEnabled } from '@/lib/features';
 import Link from 'next/link';
 import { Badge, Card, CardContent, CardHeader, CardTitle, SectionHeading } from '@tamiym/ui';
 
 const adminAreas = [
   'Orders and refunds',
   'Products and catalogue',
-  'Campaign performance',
+  ...(fundraisingEnabled ? ['Campaign performance'] : []),
   'Operational analytics',
 ];
 
@@ -17,11 +18,14 @@ export default function Home() {
             <Badge variant="accent">Admin console</Badge>
             <div className="space-y-4">
               <h1 className="font-heading text-5xl uppercase tracking-headline md:text-6xl">
-                Run orders, products, and campaigns from one operational surface.
+                {fundraisingEnabled
+                  ? 'Run orders, products, and campaigns from one operational surface.'
+                  : 'Run orders and products from one operational surface.'}
               </h1>
               <p className="max-w-2xl text-base leading-7 text-white/80 md:text-lg">
-                The admin frontend is now wired to live analytics, order, campaign, and catalogue
-                endpoints so operations can evolve around the actual backend surface.
+                {fundraisingEnabled
+                  ? 'The admin frontend is now wired to live analytics, order, campaign, and catalogue endpoints so operations can evolve around the actual backend surface.'
+                  : 'The admin frontend is now wired to live analytics, order, and catalogue endpoints so operations can evolve around the actual backend surface.'}
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -59,7 +63,7 @@ export default function Home() {
         <SectionHeading
           eyebrow="Admin rollout"
           title="The scaffold is replaced with a live operations shell"
-          description="Use the sign-in flow to reach an overview that reads admin analytics, orders, campaigns, and products from the API."
+          description={`Use the sign-in flow to reach an overview that reads admin analytics, orders, ${fundraisingEnabled ? 'campaigns, ' : ''}and products from the API.`}
           className="[&_h2]:text-white [&_p]:text-white/80 [&_p:first-child]:text-accent-200"
         />
       </section>

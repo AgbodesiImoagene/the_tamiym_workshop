@@ -104,6 +104,8 @@ const secondaryNavItems: AdminNavItem[] = [
     label: 'Moderation',
     href: fundraisingEnabled ? '/admin/moderation/campaigns' : '/admin/moderation/designs',
     hint: fundraisingEnabled ? 'Campaigns, designs, media' : 'Designs, media',
+    // TTW-360: without the campaign queue, the page behind this entry needs the moderation right.
+    permission: fundraisingEnabled ? undefined : 'moderation.manage',
   },
   {
     key: 'notifications',
@@ -445,7 +447,9 @@ export function AdminShell({ activeNav, title, description, actions, children }:
               </p>
               <p className="mt-3 text-xl font-semibold">Operations Console</p>
               <p className="mt-2 text-sm text-white/65">
-                Queue-driven admin surface for orders, campaigns, and payouts.
+                {fundraisingEnabled
+                  ? 'Queue-driven admin surface for orders, campaigns, and payouts.'
+                  : 'Queue-driven admin surface for orders and the catalogue.'}
               </p>
             </Link>
 

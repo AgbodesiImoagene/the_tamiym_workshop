@@ -57,7 +57,19 @@ Plan approved by the product owner on 2026-12-21 (switch rather than commented o
 
 ## Implementation reviews
 
-Not done yet.
+Round 1, 2026-12-21, independent read-only reviewer on `b081acc..09da382`: **FAIL**. Findings and what was done:
+
+1. `docker/Dockerfile.next` did not pass `NEXT_PUBLIC_FUNDRAISING_ENABLED`: ARG/ENV added, `ci.yml` and `release-candidate.yml` pass the repository variable `FUNDRAISING_ENABLED`, `infra/runtime/secrets/README.md` documents both variables.
+2. Discounts screen still called the campaign list and offered the Campaign scope: both behind the switch.
+3. Payout settings card, "Make organizer", campaign and payout counters and the organizer application stayed visible: behind the switch.
+4. The Moderation menu entry led an admin without `moderation.manage` to a refusal: it now asks for that right while the switch is off.
+5. Payout and campaign analytics routes still served: `payouts`, `money-metrics`, `campaigns/:id/snapshot`, `drilldowns/payouts` and `export?entity=campaigns` answer 404 (red first).
+6. Admin routes were only checked anonymously: the e2e spec now signs in a super admin (19 cases).
+7. Visible campaign and fundraiser wording on sign-in, landing, about and verification screens, and page descriptions: behind the switch.
+
+Left open, business decisions for later: a campaign order still awaiting payment could be paid, and a payout job already queued would still run. Neither exists in the dev data, and nothing is in production.
+
+Round 2: not done.
 
 ## Verification evidence
 
@@ -68,6 +80,8 @@ Not done yet.
 - Dev database: dumped to `../tamiym_workshop_dev-before-ttw360-2026-12-21.dump` (outside the repository), then 2 campaigns, 1 campaign order and 1 ledger entry deleted; 6 standard orders kept; no payout existed. Payout profiles and organiser applications were kept.
 - Dev servers, switch off: `/v1/public/fundraisers` 404 and `/v1/products` 200; app `/dashboard/fundraiser` redirects to `/dashboard` and its sidebar has no Fundraiser entry; admin `/admin/campaigns`, `/admin/payouts/runs` and `/admin/moderation/campaigns` redirect, and the menu has no Campaigns entry (the test admin holds only `admins.*`, so Payouts and Orders were hidden by permission anyway).
 - Not verified: the admin overview cards with an admin holding the analytics and payout rights; existing Playwright specs with the switch on.
+
+Round 1 fixes: API `jest` 3936 pass plus the OpenAPI determinism test, which timed out in the full run and passes alone; web 190 and app 910 tests pass; typecheck clean and lint 0 errors for the three front apps; `openapi:check` passes; `test/fundraising-switch.e2e-spec.ts` 19/19. Checked live: the admin sign-in wording and the app and admin landing pages. Not checked: a Docker build, the admin discounts, settings and users screens in the browser (the test admin lacks those rights).
 
 ## Completion summary
 

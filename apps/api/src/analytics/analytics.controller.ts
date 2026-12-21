@@ -5,6 +5,7 @@ import {
   Param,
   Res,
   UseGuards,
+  NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
 import {
@@ -26,6 +27,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../generated/prisma/enums';
 import { ANALYTICS_KPI_POLICY_VERSION } from './analytics-contract';
+import { FundraisingEnabledGuard } from '../common/fundraising-enabled.guard';
+import { isFundraisingEnabled } from '../config/fundraising-switch';
 
 @ApiTags('Admin')
 @Controller('admin/analytics')
@@ -58,6 +61,7 @@ export class AnalyticsController {
   }
 
   @Get('payouts')
+  @UseGuards(FundraisingEnabledGuard)
   @ApiOperation({
     summary: 'Get payout overview metrics (admin)',
     description:
@@ -71,6 +75,7 @@ export class AnalyticsController {
   }
 
   @Get('money-metrics')
+  @UseGuards(FundraisingEnabledGuard)
   @ApiOperation({
     summary: 'Money-truth metrics (admin)',
     description:
@@ -84,6 +89,7 @@ export class AnalyticsController {
   }
 
   @Get('campaigns/:campaignId/snapshot')
+  @UseGuards(FundraisingEnabledGuard)
   @ApiOperation({
     summary: 'Campaign fundraising snapshot (admin)',
     description:
@@ -130,6 +136,7 @@ export class AnalyticsController {
   }
 
   @Get('drilldowns/payouts')
+  @UseGuards(FundraisingEnabledGuard)
   @ApiOperation({
     summary: 'Drill-down: succeeded payouts (admin)',
   })
@@ -168,6 +175,10 @@ export class AnalyticsController {
     @CurrentUser() user: RequestUser,
     @Res({ passthrough: true }) res: Response,
   ) {
+    // TTW-360: the campaign export belongs to the section that is on hold.
+    if (query.entity === 'campaigns' && !isFundraisingEnabled()) {
+      throw new NotFoundException();
+    }
     const { entity, csv } = await this.analyticsService.exportCsv(
       query,
       user.id,

@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -63,7 +64,11 @@ function VerifyGateContent() {
     <AuthPageShell
       eyebrow="Email verification"
       title="Verify your email to checkout"
-      description="Campaign orders require a verified email. Check your inbox, or resend the verification link, then continue."
+      description={
+        fundraisingEnabled
+          ? 'Campaign orders require a verified email. Check your inbox, or resend the verification link, then continue.'
+          : 'Orders require a verified email. Check your inbox, or resend the verification link, then continue.'
+      }
       cardWidthClassName="max-w-md"
     >
       <div className="space-y-4">

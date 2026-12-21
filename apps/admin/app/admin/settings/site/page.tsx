@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { PageAccessGate } from '@/components/page-access-gate';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { platformAccess } from '@/lib/platform-access';
@@ -190,104 +191,106 @@ function AdminSiteSettingsPageContent() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-[1.75rem] border-black/8 shadow-none">
-          <CardHeader>
-            <CardTitle>Payout defaults</CardTitle>
-            <CardDescription>
-              Set the platform default used for fundraiser payout scheduling and retry policy.
-            </CardDescription>
-            {canChangePayoutSettings ? null : (
-              <p className="text-sm text-black/65" data-testid="payout-fields-read-only">
-                The payout mode, cadence, hold and minimum can only be changed by an admin who can
-                approve payouts.
-              </p>
-            )}
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="payoutMode">Default payout mode</Label>
-              <Controller
-                control={control}
-                name="payoutMode"
-                render={({ field }) => (
-                  <Select
-                    value={field.value}
-                    disabled={!canChangePayoutSettings}
-                    onValueChange={(val) => field.onChange(val as PayoutMode)}
-                  >
-                    <SelectTrigger id="payoutMode" className="h-11 w-full rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(PayoutMode).map((mode) => (
-                        <SelectItem key={mode} value={mode}>
-                          {mode.replaceAll('_', ' ')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="minimumPayoutAmount">Minimum payout amount</Label>
-              <Input
-                id="minimumPayoutAmount"
-                type="number"
-                min="0"
-                step="0.01"
-                readOnly={!canChangePayoutSettings}
-                {...register('minimumPayoutAmount')}
-                placeholder="Leave blank for no minimum"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="payoutCadenceDays">Payout cadence (days)</Label>
-              <Input
-                id="payoutCadenceDays"
-                type="number"
-                min="1"
-                max="90"
-                readOnly={!canChangePayoutSettings}
-                {...register('payoutCadenceDays')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="payoutSettlementHoldDays">Settlement hold (days)</Label>
-              <Input
-                id="payoutSettlementHoldDays"
-                type="number"
-                min="0"
-                max="365"
-                readOnly={!canChangePayoutSettings}
-                {...register('payoutSettlementHoldDays')}
-              />
-            </div>
-
-            <label className="md:col-span-2 flex items-start gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4">
-              <Controller
-                control={control}
-                name="autoRetryFailedPayouts"
-                render={({ field }) => (
-                  <Checkbox
-                    className="mt-1"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(checked === true)}
-                  />
-                )}
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-black">
-                  Automatically retry failed payouts
+        {fundraisingEnabled && (
+          <Card className="rounded-[1.75rem] border-black/8 shadow-none">
+            <CardHeader>
+              <CardTitle>Payout defaults</CardTitle>
+              <CardDescription>
+                Set the platform default used for fundraiser payout scheduling and retry policy.
+              </CardDescription>
+              {canChangePayoutSettings ? null : (
+                <p className="text-sm text-black/65" data-testid="payout-fields-read-only">
+                  The payout mode, cadence, hold and minimum can only be changed by an admin who can
+                  approve payouts.
                 </p>
-                <p className="text-xs leading-5 text-black/60">
-                  Use this to keep transient Paystack transfer failures in the automated recovery
-                  path.
-                </p>
+              )}
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="payoutMode">Default payout mode</Label>
+                <Controller
+                  control={control}
+                  name="payoutMode"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      disabled={!canChangePayoutSettings}
+                      onValueChange={(val) => field.onChange(val as PayoutMode)}
+                    >
+                      <SelectTrigger id="payoutMode" className="h-11 w-full rounded-xl">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.values(PayoutMode).map((mode) => (
+                          <SelectItem key={mode} value={mode}>
+                            {mode.replaceAll('_', ' ')}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
-            </label>
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <Label htmlFor="minimumPayoutAmount">Minimum payout amount</Label>
+                <Input
+                  id="minimumPayoutAmount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  readOnly={!canChangePayoutSettings}
+                  {...register('minimumPayoutAmount')}
+                  placeholder="Leave blank for no minimum"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payoutCadenceDays">Payout cadence (days)</Label>
+                <Input
+                  id="payoutCadenceDays"
+                  type="number"
+                  min="1"
+                  max="90"
+                  readOnly={!canChangePayoutSettings}
+                  {...register('payoutCadenceDays')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payoutSettlementHoldDays">Settlement hold (days)</Label>
+                <Input
+                  id="payoutSettlementHoldDays"
+                  type="number"
+                  min="0"
+                  max="365"
+                  readOnly={!canChangePayoutSettings}
+                  {...register('payoutSettlementHoldDays')}
+                />
+              </div>
+
+              <label className="md:col-span-2 flex items-start gap-3 rounded-2xl border border-black/8 bg-[#f7f9fc] p-4">
+                <Controller
+                  control={control}
+                  name="autoRetryFailedPayouts"
+                  render={({ field }) => (
+                    <Checkbox
+                      className="mt-1"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                  )}
+                />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-black">
+                    Automatically retry failed payouts
+                  </p>
+                  <p className="text-xs leading-5 text-black/60">
+                    Use this to keep transient Paystack transfer failures in the automated recovery
+                    path.
+                  </p>
+                </div>
+              </label>
+            </CardContent>
+          </Card>
+        )}
         <Card className="rounded-[1.75rem] border-black/8 shadow-none">
           <CardHeader>
             <CardTitle>Invoice seller details</CardTitle>

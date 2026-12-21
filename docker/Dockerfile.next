@@ -27,6 +27,9 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 # Public storage URL allowed in next/image (TTW-281). Fixed at build time; empty allows none.
 ARG NEXT_PUBLIC_S3_PUBLIC_URL=
 ENV NEXT_PUBLIC_S3_PUBLIC_URL=$NEXT_PUBLIC_S3_PUBLIC_URL
+# TTW-360: "false" hides campaigns and fundraiser. Fixed at build time; the API has FUNDRAISING_ENABLED.
+ARG NEXT_PUBLIC_FUNDRAISING_ENABLED=
+ENV NEXT_PUBLIC_FUNDRAISING_ENABLED=$NEXT_PUBLIC_FUNDRAISING_ENABLED
 COPY . .
 # Dummy DATABASE_URL for workspace packages that may touch Prisma tooling.
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build?schema=public

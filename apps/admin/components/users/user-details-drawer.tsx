@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { AccountAccess } from '@/components/users/account-access';
 import { DeleteAccount } from '@/components/users/delete-account';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
@@ -78,6 +79,7 @@ export function UserDetailsDrawer({
       returnFocusId={userId}
       error={error}
       actions={
+        fundraisingEnabled &&
         details &&
         canManage &&
         details.status === 'ACTIVE' &&
@@ -169,67 +171,71 @@ function Details({ details }: { details: AdminUserDetails }) {
 
       <dl className="grid grid-cols-2 gap-3 border-t border-border pt-4">
         <DetailItem label="Orders">{details.counts.orders}</DetailItem>
-        <DetailItem label="Campaigns">{details.counts.campaigns}</DetailItem>
+        {fundraisingEnabled && (
+          <DetailItem label="Campaigns">{details.counts.campaigns}</DetailItem>
+        )}
         <DetailItem label="Designs">{details.counts.designs}</DetailItem>
-        <DetailItem label="Payouts">{details.counts.payouts}</DetailItem>
+        {fundraisingEnabled && <DetailItem label="Payouts">{details.counts.payouts}</DetailItem>}
       </dl>
 
-      <div className="border-t border-border pt-4">
-        <DetailList>
-          <DetailItem label="Organizer application">
-            {application ? (
-              <div className="space-y-1">
-                <AdminStatusBadge value={application.status} />
-                <p className="font-medium">{application.organisationName}</p>
-                <p>{application.intendedUse}</p>
-                <p className="text-muted-foreground">
-                  Submitted {formatAdminDate(application.createdAt)}
-                  {application.reviewedAt
-                    ? ` · Reviewed ${formatAdminDate(application.reviewedAt)}`
-                    : ''}
-                </p>
-                {application.customerVisibleReason ? (
-                  <p>Message to the applicant: {application.customerVisibleReason}</p>
-                ) : null}
-              </div>
-            ) : (
-              'None'
-            )}
-          </DetailItem>
-          <DetailItem label="Addresses">
-            {details.addresses.length === 0 ? (
-              'None'
-            ) : (
-              <ul className="space-y-3">
-                {details.addresses.map((address) => (
-                  <li key={address.id}>
-                    <p className="font-medium">
-                      {address.recipientName || `${details.firstName} ${details.lastName}`}
-                      {address.isDefault ? (
-                        <span className="ml-2 text-xs text-muted-foreground">Default</span>
-                      ) : null}
-                    </p>
-                    <p>
-                      {[
-                        address.addressLine1,
-                        address.addressLine2,
-                        address.landmark,
-                        address.city,
-                        address.state,
-                        address.postalCode,
-                        address.country,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </p>
-                    {address.phone ? <p>{address.phone}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </DetailItem>
-        </DetailList>
-      </div>
+      {fundraisingEnabled && (
+        <div className="border-t border-border pt-4">
+          <DetailList>
+            <DetailItem label="Organizer application">
+              {application ? (
+                <div className="space-y-1">
+                  <AdminStatusBadge value={application.status} />
+                  <p className="font-medium">{application.organisationName}</p>
+                  <p>{application.intendedUse}</p>
+                  <p className="text-muted-foreground">
+                    Submitted {formatAdminDate(application.createdAt)}
+                    {application.reviewedAt
+                      ? ` · Reviewed ${formatAdminDate(application.reviewedAt)}`
+                      : ''}
+                  </p>
+                  {application.customerVisibleReason ? (
+                    <p>Message to the applicant: {application.customerVisibleReason}</p>
+                  ) : null}
+                </div>
+              ) : (
+                'None'
+              )}
+            </DetailItem>
+            <DetailItem label="Addresses">
+              {details.addresses.length === 0 ? (
+                'None'
+              ) : (
+                <ul className="space-y-3">
+                  {details.addresses.map((address) => (
+                    <li key={address.id}>
+                      <p className="font-medium">
+                        {address.recipientName || `${details.firstName} ${details.lastName}`}
+                        {address.isDefault ? (
+                          <span className="ml-2 text-xs text-muted-foreground">Default</span>
+                        ) : null}
+                      </p>
+                      <p>
+                        {[
+                          address.addressLine1,
+                          address.addressLine2,
+                          address.landmark,
+                          address.city,
+                          address.state,
+                          address.postalCode,
+                          address.country,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                      {address.phone ? <p>{address.phone}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DetailItem>
+          </DetailList>
+        </div>
+      )}
     </div>
   );
 }

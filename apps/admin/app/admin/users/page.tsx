@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { PageAccessGate } from '@/components/page-access-gate';
 import { formatAdminDate } from '@/components/admin-shell';
@@ -369,7 +370,8 @@ function AdminUsersPageContent() {
                                     <DropdownMenuItem onSelect={() => openDetails(u)}>
                                       View details
                                     </DropdownMenuItem>
-                                    {canManage &&
+                                    {fundraisingEnabled &&
+                                    canManage &&
                                     u.role === UserRole.CUSTOMER &&
                                     u.status === 'ACTIVE' ? (
                                       <DropdownMenuItem

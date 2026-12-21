@@ -79,6 +79,7 @@ jobs:
           build-args: |
             APP_NAME=${{ matrix.app_name }}
             APP_PORT=${{ matrix.app_port }}
+            NEXT_PUBLIC_FUNDRAISING_ENABLED=${{ vars.FUNDRAISING_ENABLED }}
           cache-from: type=gha,scope=tamiym-rc-${{ matrix.name }}
           cache-to: type=gha,mode=min,scope=tamiym-rc-${{ matrix.name }}
           provenance: true

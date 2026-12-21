@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { authApi, ApiError, type AdminMfaEnrollmentStart, type AdminMfaStatus } from '@/lib/auth';
 import { UserRole } from '@tamiym/types';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -197,14 +198,17 @@ export default function AdminLoginPage() {
             </h1>
           </div>
           <p className="max-w-lg text-base leading-7 text-white/72">
-            Sign in with your admin account to manage orders, campaigns, payouts, pricing, and other
-            operational workflows in one place.
+            {fundraisingEnabled
+              ? 'Sign in with your admin account to manage orders, campaigns, payouts, pricing, and other operational workflows in one place.'
+              : 'Sign in with your admin account to manage orders, pricing, and other operational workflows in one place.'}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="text-sm font-semibold text-white">Queue-driven workflows</p>
               <p className="mt-2 text-sm leading-6 text-white/65">
-                Review orders, campaign approvals, payout runs, and other active operations.
+                {fundraisingEnabled
+                  ? 'Review orders, campaign approvals, payout runs, and other active operations.'
+                  : 'Review orders and other active operations.'}
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">

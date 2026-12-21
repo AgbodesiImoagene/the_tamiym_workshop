@@ -1,4 +1,4 @@
-import { isHiddenFundraisingPath } from '@/lib/features';
+import { fundraisingEnabled, isHiddenFundraisingPath } from '@/lib/features';
 import { marketingAssets } from '@/lib/assets';
 import type {
   EditorialSectionContent,
@@ -135,11 +135,15 @@ export const aboutStats: readonly EditorialStat[] = [
     label: 'Years of experience',
     evidence: EVIDENCE_OPS,
   },
-  {
-    value: '100+',
-    label: 'Campaigns supported',
-    evidence: EVIDENCE_OPS,
-  },
+  ...(fundraisingEnabled
+    ? [
+        {
+          value: '100+',
+          label: 'Campaigns supported',
+          evidence: EVIDENCE_OPS,
+        },
+      ]
+    : []),
   {
     value: '5000+',
     label: 'Products delivered',

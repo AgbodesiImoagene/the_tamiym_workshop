@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import { MarketingShell } from '@/components/marketing-shell';
 import { MarketingHero } from '@/components/marketing-hero';
 import { EditorialSection, StatsStrip } from '@/components/marketing-sections';
@@ -7,8 +8,9 @@ import { buildPageMetadata } from '@/lib/metadata';
 
 export const metadata = buildPageMetadata({
   title: 'About Tamiym Workshop',
-  description:
-    'Learn how Tamiym Workshop helps Nigerian event organisers, teams, and communities create quality custom merchandise and fundraising campaigns.',
+  description: fundraisingEnabled
+    ? 'Learn how Tamiym Workshop helps Nigerian event organisers, teams, and communities create quality custom merchandise and fundraising campaigns.'
+    : 'Learn how Tamiym Workshop helps Nigerian event organisers, teams, and communities create quality custom merchandise.',
   path: '/about',
 });
 

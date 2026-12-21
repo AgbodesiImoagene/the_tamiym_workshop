@@ -1,21 +1,26 @@
+import { fundraisingEnabled } from '@/lib/features';
 import Link from 'next/link';
 import { Badge, Card, CardContent, CardHeader, CardTitle, SectionHeading } from '@tamiym/ui';
 
 const surfaces = [
   {
     title: 'Product discovery',
-    description: 'Review merchandise options, campaign-ready items, and workshop entry points.',
+    description: `Review merchandise options${fundraisingEnabled ? ', campaign-ready items' : ''}, and workshop entry points.`,
   },
   {
     title: 'Order visibility',
     description:
       'Track payment state, fulfillment progress, and recent activity from one dashboard.',
   },
-  {
-    title: 'Fundraising support',
-    description:
-      'Manage organizer campaigns and monitor their performance from your customer workspace.',
-  },
+  ...(fundraisingEnabled
+    ? [
+        {
+          title: 'Fundraising support',
+          description:
+            'Manage organizer campaigns and monitor their performance from your customer workspace.',
+        },
+      ]
+    : []),
 ];
 
 export default function Home() {
@@ -27,11 +32,14 @@ export default function Home() {
             <Badge variant="brand">Customer app</Badge>
             <div className="space-y-4">
               <h1 className="font-heading text-5xl uppercase tracking-headline text-primary md:text-6xl">
-                Manage products, campaigns, and orders in one place.
+                {fundraisingEnabled
+                  ? 'Manage products, campaigns, and orders in one place.'
+                  : 'Manage products and orders in one place.'}
               </h1>
               <p className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-                This app now provides the first customer-facing shell for authentication, campaign
-                visibility, and order tracking on top of the live API.
+                {fundraisingEnabled
+                  ? 'This app now provides the first customer-facing shell for authentication, campaign visibility, and order tracking on top of the live API.'
+                  : 'This app now provides the first customer-facing shell for authentication and order tracking on top of the live API.'}
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -62,7 +70,10 @@ export default function Home() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-white/85">
               <p>Cookie-based auth is connected to the API and protected flows redirect on 401s.</p>
-              <p>Dashboard sections now use server-state patterns for orders and campaigns.</p>
+              <p>
+                Dashboard sections now use server-state patterns for orders
+                {fundraisingEnabled ? ' and campaigns' : ''}.
+              </p>
               <p>Shared tokens and UI primitives keep this app aligned with `web` and `admin`.</p>
             </CardContent>
           </Card>

@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ApiError, authApi } from '@/lib/auth';
@@ -48,7 +49,11 @@ function VerifyEmailContent() {
     <AuthPageShell
       eyebrow="Email verification"
       title="Confirm your email"
-      description="Use the token from your verification email to unlock fundraiser checkout."
+      description={
+        fundraisingEnabled
+          ? 'Use the token from your verification email to unlock fundraiser checkout.'
+          : 'Use the token from your verification email to confirm your account.'
+      }
       cardWidthClassName="max-w-md"
     >
       <form className="space-y-4" onSubmit={(event) => void handleVerify(event)}>

@@ -1,3 +1,4 @@
+import { fundraisingEnabled } from '@/lib/features';
 import type { Metadata } from 'next';
 import './globals.css';
 import { Providers } from './providers';
@@ -5,7 +6,9 @@ import { Toaster, TooltipProvider } from '@tamiym/ui';
 
 export const metadata: Metadata = {
   title: 'Tamiym Admin',
-  description: 'Admin dashboard for orders, products, fundraising operations, and analytics.',
+  description: fundraisingEnabled
+    ? 'Admin dashboard for orders, products, fundraising operations, and analytics.'
+    : 'Admin dashboard for orders, products, and analytics.',
   icons: {
     icon: '/favicon.ico',
     shortcut: '/favicon.ico',

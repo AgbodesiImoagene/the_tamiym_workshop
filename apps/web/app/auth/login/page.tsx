@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { authApi, ApiError, GOOGLE_SIGN_IN_ERROR_MESSAGES, getGoogleSignInUrl } from '@/lib/auth';
 import { getSafeRedirectPath } from '@/lib/redirect-path';
 import Link from 'next/link';
@@ -83,7 +84,11 @@ function LoginPageContent() {
     <AuthPageShell
       eyebrow="Customer access"
       title="Sign in to continue"
-      description="Use your Tamiym account to continue from the public site into fundraiser checkout and future order tracking."
+      description={
+        fundraisingEnabled
+          ? 'Use your Tamiym account to continue from the public site into fundraiser checkout and future order tracking.'
+          : 'Use your Tamiym account to continue from the public site and track your orders.'
+      }
       meta={
         <p className="text-sm text-muted-foreground">
           New here?{' '}

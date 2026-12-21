@@ -52,6 +52,11 @@ output` do not contain secret values.
   `--build-arg NEXT_PUBLIC_S3_PUBLIC_URL=<the value of S3_PUBLIC_URL>`. The allowed photo
   host is fixed at build time: `secrets.env` at runtime cannot add it, and without the
   argument the app refuses storage photos.
+- Campaigns and fundraiser on hold (TTW-360): set `FUNDRAISING_ENABLED=false` in `secrets.env`
+  for the API, worker and scheduler, **and** build the web, app and admin images with
+  `--build-arg NEXT_PUBLIC_FUNDRAISING_ENABLED=false` (CI takes it from the repository variable
+  `FUNDRAISING_ENABLED`). The front value is fixed at build time. Set both or neither: unset means
+  the section is on.
 - `PAYSTACK_SECRET_KEY` (TTW-248): the API, worker and scheduler refuse to start in
   production while it is missing or still a `PLACEHOLDER_*` value. Set the real key in
   `secrets.env` before deploying.

@@ -1,5 +1,6 @@
 'use client';
 
+import { fundraisingEnabled } from '@/lib/features';
 import { authApi, ApiError, GOOGLE_SIGN_IN_ERROR_MESSAGES, getGoogleSignInUrl } from '@/lib/auth';
 import { getSafeRedirectPath } from '@/lib/redirect-path';
 import Link from 'next/link';
@@ -112,7 +113,11 @@ function RegisterPageContent() {
     <AuthPageShell
       eyebrow="Customer onboarding"
       title="Create your account"
-      description="Create an account from the public site so you can continue into fundraiser checkout and keep track of future orders."
+      description={
+        fundraisingEnabled
+          ? 'Create an account from the public site so you can continue into fundraiser checkout and keep track of future orders.'
+          : 'Create an account from the public site and keep track of future orders.'
+      }
       meta={
         <p className="text-sm text-muted-foreground">
           Already registered?{' '}

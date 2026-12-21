@@ -8,9 +8,10 @@ import { buildPageMetadata } from '@/lib/metadata';
 import { webRegisterWithNext } from '@/lib/site';
 
 export const metadata = buildPageMetadata({
-  title: 'Bulk custom apparel and fundraising',
-  description:
-    'Streamline bulk apparel orders with custom designs, high-quality printing, and seamless fundraising campaigns for Nigerian teams and communities.',
+  title: fundraisingEnabled ? 'Bulk custom apparel and fundraising' : 'Bulk custom apparel',
+  description: fundraisingEnabled
+    ? 'Streamline bulk apparel orders with custom designs, high-quality printing, and seamless fundraising campaigns for Nigerian teams and communities.'
+    : 'Streamline bulk apparel orders with custom designs and high-quality printing for Nigerian teams and communities.',
   path: '/',
 });
 
