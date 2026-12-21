@@ -229,7 +229,9 @@ function AdminUsersPageContent() {
             <CardDescription>
               {showDeleted
                 ? 'Deleted accounts can be restored until the date shown, then they are erased.'
-                : 'Making someone an organizer needs a reason and signs them out of their other sessions.'}
+                : fundraisingEnabled
+                  ? 'Making someone an organizer needs a reason and signs them out of their other sessions.'
+                  : 'Open an account to see its details.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -457,7 +459,7 @@ export default function AdminUsersPage() {
     <PageAccessGate
       activeNav="users"
       title="Users"
-      description="Find customers and organizers. Admin access is managed on the Admin team page."
+      description={`Find ${fundraisingEnabled ? 'customers and organizers' : 'customer accounts'}. Admin access is managed on the Admin team page.`}
       allowed={(held) => held.has('users.view')}
       noAccessMessage='Seeing the list of customers and organisers needs the "See users" permission. Ask an admin who can edit roles.'
     >

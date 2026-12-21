@@ -190,7 +190,7 @@ export class AdminUsersController {
   @ApiResponse({
     status: 400,
     description:
-      'Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), or an admin account (refused: delete it with DELETE /admin/users/admins/{id})',
+      'Bad request: missing or invalid reason, the ADMIN role (refused: admins are added by invitation, POST /admin/admin-invitations), the ORGANIZER role while fundraising is switched off, or an admin account (refused: delete it with DELETE /admin/users/admins/{id})',
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

@@ -2,6 +2,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect -- Selection changes intentionally reset the route editor. */
 
+import { fundraisingEnabled } from '@/lib/features';
 import { AdminShell, formatAdminDate } from '@/components/admin-shell';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { platformAccess } from '@/lib/platform-access';
@@ -606,9 +607,13 @@ export default function AdminNotificationsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="VERIFIED_CUSTOMERS">Verified customers</SelectItem>
-                      <SelectItem value="VERIFIED_ORGANIZERS">Verified organizers</SelectItem>
+                      {fundraisingEnabled && (
+                        <SelectItem value="VERIFIED_ORGANIZERS">Verified organizers</SelectItem>
+                      )}
                       <SelectItem value="VERIFIED_CUSTOMERS_AND_ORGANIZERS">
-                        Verified customers and organizers
+                        {fundraisingEnabled
+                          ? 'Verified customers and organizers'
+                          : 'All verified accounts'}
                       </SelectItem>
                       <SelectItem value="USER_IDS">Explicit user IDs</SelectItem>
                     </SelectContent>

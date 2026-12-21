@@ -4,6 +4,7 @@ import {
   CRAWLER_AGENTS,
   PRIVATE_DISALLOW_PREFIXES,
 } from '@/lib/crawler-policy/matrix';
+import { fundraisingEnabled } from '@/lib/features';
 import { absoluteWebUrl } from '@/lib/site';
 
 export const dynamic = 'force-static';
@@ -11,7 +12,9 @@ export const dynamic = 'force-static';
 export function GET() {
   const lines = [
     '# Tamiym Workshop',
-    '> Nigeria-first custom merchandise and fundraising platform (en-NG).',
+    fundraisingEnabled
+      ? '> Nigeria-first custom merchandise and fundraising platform (en-NG).'
+      : '> Nigeria-first custom merchandise platform (en-NG).',
     '',
     '## Crawler policy (interim)',
     '- Training crawlers (GPTBot, Google-Extended, CCBot, anthropic-ai, ClaudeBot): disallowed via robots.txt.',

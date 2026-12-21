@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { isFundraisingEnabled } from '../config/fundraising-switch';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -321,6 +322,13 @@ export class AdminUsersService {
 
     if (target.role === newRole) {
       return target;
+    }
+
+    // TTW-360: nobody becomes an organiser while the section is switched off.
+    if (newRole === UserRole.ORGANIZER && !isFundraisingEnabled()) {
+      throw new BadRequestException(
+        'Fundraising is switched off: an account cannot be made an organizer.',
+      );
     }
 
     // TTW-320: an admin is never downgraded to a leftover customer account; the account is deleted.

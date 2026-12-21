@@ -2,7 +2,7 @@
 
 **Epic:** Delivery — client priorities  
 **Status:** In review  
-**Risk:** Standard  
+**Risk:** Critical (touches payout routes and the payout cron)  
 **Blocked by:** None  
 **Blocks:** None
 
@@ -36,7 +36,7 @@ The client said (relayed by the product owner, 2026-12-21) that the campaign and
 
 - Unit: switch helper and guard (API); front helper and hidden navigation.
 - Integration/e2e: with the switch off, campaign routes answer 404 and the catalogue answers 200 (real Postgres).
-- Playwright: with the switch off, no campaign link and a not-found page on `/fundraiser`.
+- Playwright: with the switch off, no campaign link and a redirect home from `/fundraiser` (not written: it needs its own build with the switch off).
 
 ## Acceptance criteria
 
@@ -69,7 +69,23 @@ Round 1, 2026-12-21, independent read-only reviewer on `b081acc..09da382`: **FAI
 
 Left open, business decisions for later: a campaign order still awaiting payment could be paid, and a payout job already queued would still run. Neither exists in the dev data, and nothing is in production.
 
-Round 2: not done.
+Round 2, 2026-12-21, independent read-only reviewer on `cdb8ab2..c88497f` (HEAD `620b61d`): **PASS**, no blocking finding; the seven round-1 findings are fixed (read in code). Ran: `fundraising-switch.spec.ts` 18/18, `fundraising-switch.e2e-spec.ts` 19/19, the web (2) and app (3) switch tests, admin typecheck. Minor points, not fixed:
+
+- Tests: the `campaigns/any-id/snapshot` case passes even without the guard (unknown id is already a 404); no switched-off case for `POST admin/campaigns/:id/payouts`, `.../manual-adjustment` or `POST admin/payouts/:id/approve-manual` (the guard is in place); no test for the admin screen and wording fixes.
+- Admin wording still shown: site settings (page description, "Operational notes"), users (organizer sentences), notification audience, activity log filters, role permissions.
+- Public site: default meta description (`apps/web/lib/metadata.ts`) and `llms.txt` still say fundraising.
+- `PATCH /v1/admin/users/:id/role` can still promote an organizer (only the button is hidden).
+- Before switching off an environment that holds campaigns: an active campaign cannot be ended and blocks its organizer's account deletion; restoring a suspended account can resume campaigns. An existing CAMPAIGN-scope discount would show an empty scope when edited.
+- Process: the planned switched-off Playwright scenario does not exist (the real behaviour is a redirect, not a not-found page), existing specs were not replayed; the risk level "Standard" is to be reconsidered since payout routes and a cron are touched.
+
+Round 2 fixes (branch `claude/ttw-360-review-fixes`, not re-reviewed):
+
+- The four money routes now have switched-off cases asserting the guard's own "Not Found"; with the guards removed those four fail (checked, then restored). The `snapshot` case now asserts it too. The old `GET /v1/admin/payout-profiles` case targeted a route that does not exist and passed for nothing: replaced by the status route.
+- `PATCH /v1/admin/users/:id/role` refuses `ORGANIZER` while the switch is off (unit test, red first).
+- Site description and `llms.txt` drop fundraising (`fundraising-switch-discovery.test.ts`, red first).
+- Admin wording hidden on site settings, users and notification audience; editing an existing CAMPAIGN discount keeps its scope option. No admin unit tests exist; these screens were not checked in a browser.
+- Evidence: `admin-users` 60 tests, switch e2e 22/22, web 192/192, typecheck and lint (0 errors) for api, web, admin, `openapi:check` passes.
+- Left as is: activity-log filters and role permission names (served by the API, hiding them would hide history and rights); the product questions about active campaigns on a switched-off environment; no Playwright scenario.
 
 ## Verification evidence
 
@@ -85,4 +101,4 @@ Round 1 fixes: API `jest` 3936 pass plus the OpenAPI determinism test, which tim
 
 ## Completion summary
 
-Switch in place in the API and the three front apps, dev data wiped. Open: the Playwright run, the independent review. Not hidden: campaign wording in the site's marketing descriptions, and campaign fields on the admin user, settings and analytics screens.
+Switch in place in the API and the three front apps, dev data wiped. Open: the Playwright run. Not hidden: campaign wording in the site's marketing descriptions, and campaign fields on the admin user, settings and analytics screens.
