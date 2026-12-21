@@ -13,6 +13,8 @@
 
 - Checkout creates an `Order` in `PENDING_PAYMENT`.
 - Create Paystack transaction (initiate payment).
+  - TTW-259: the initialisation always sends `currency: NGN` and the offered `channels`. Card only at launch; `PAYSTACK_CHANNELS` (comma-separated) can open others, and an unknown name stops the API at startup. An account that cannot take NGN is refused at initialisation, before any money moves.
+  - TTW-259: card-only must also be configured in Paystack. In the dashboard (Settings → Preferences → "Accept payments via"), tick Card only and untick Bank, USSD and Bank Transfer, separately for test and live mode. The API restriction above does not change the account's own settings. To open another channel later, enable it in both places.
   - TTW-012: reserve a `PENDING` payment row **before** calling Paystack (`providerRef` = attempt reference + `Idempotency-Key`). A partial unique index allows at most one `PENDING`/`INITIATED` attempt per order. **Only the DB-reserve winner** calls Paystack initialize (single-flight). Concurrent losers poll until `INITIATED` and reuse the same `authorizationUrl`, or receive `409` while the winner is still in flight. Expired or stale-`PENDING` attempts become `FAILED` so a new attempt can start. Metrics: `payment_initiation_total{outcome=created|reused|blocked|failure}`.
 - Redirect customer to Paystack or embedded checkout (based on design).
 - Webhook confirms:

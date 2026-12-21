@@ -163,4 +163,59 @@ describe('PaystackTransactionClient', () => {
       message: 'Invalid response from payment provider',
     });
   });
+
+  describe('charge restrictions (TTW-259)', () => {
+    async function sentBody(
+      channels?: string,
+    ): Promise<Record<string, unknown>> {
+      const values: Record<string, string | undefined> = {
+        PAYSTACK_SECRET_KEY: 'sk_test',
+        PAYSTACK_CHANNELS: channels,
+      };
+      const client = new PaystackTransactionClient({
+        get: jest.fn((key: string) => values[key]),
+      } as unknown as ConfigService);
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            status: true,
+            data: {
+              authorization_url: 'https://checkout.paystack.com/x',
+              reference: 'ord_ref_1',
+              access_code: 'ac_1',
+            },
+          }),
+      } as Response);
+      await client.initialize(params);
+      return JSON.parse(fetchSpy.mock.calls[0][1]?.body as string) as Record<
+        string,
+        unknown
+      >;
+    }
+
+    it('offers card only by default', async () => {
+      expect((await sentBody()).channels).toEqual(['card']);
+    });
+
+    it('charges in NGN whatever the account currency is', async () => {
+      expect((await sentBody()).currency).toBe('NGN');
+    });
+
+    it('can open other channels through PAYSTACK_CHANNELS', async () => {
+      expect((await sentBody(' card, bank_transfer ,ussd')).channels).toEqual([
+        'card',
+        'bank_transfer',
+        'ussd',
+      ]);
+    });
+
+    it.each(['', '  ', ',', 'crypto'])(
+      'falls back to card for the unusable value "%s"',
+      async (value) => {
+        expect((await sentBody(value)).channels).toEqual(['card']);
+      },
+    );
+  });
 });

@@ -81,6 +81,27 @@ describe('env-validation', () => {
       expect(validateEnv(config)).toEqual(config);
     });
 
+    describe('PAYSTACK_CHANNELS (TTW-259)', () => {
+      beforeEach(() => {
+        process.env.NODE_ENV = 'development';
+      });
+
+      it.each([undefined, '', 'card', 'card, bank_transfer'])(
+        'accepts %p',
+        (value) => {
+          expect(() =>
+            validateEnv({ ...validBaseConfig, PAYSTACK_CHANNELS: value }),
+          ).not.toThrow();
+        },
+      );
+
+      it('refuses an unknown channel name', () => {
+        expect(() =>
+          validateEnv({ ...validBaseConfig, PAYSTACK_CHANNELS: 'card,carte' }),
+        ).toThrow('PAYSTACK_CHANNELS');
+      });
+    });
+
     describe('ADMIN_APP_URL (TTW-315)', () => {
       beforeEach(() => {
         process.env.NODE_ENV = 'development';

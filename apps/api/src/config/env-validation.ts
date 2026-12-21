@@ -1,4 +1,5 @@
 import { isIPv6 } from 'node:net';
+import { unknownPaystackChannels } from '../orders/paystack-channels';
 
 /**
  * `ConfigModule.forRoot({ validate })` implementation for the API.
@@ -216,6 +217,16 @@ export function validateEnv(
         'Environment variable MFA_TOTP_ENCRYPTION_KEY is a publicly known or filler key and is refused in production; generate a fresh one with `openssl rand -base64 32`',
       );
     }
+  }
+
+  // TTW-259: a typo must not silently change which payment methods are offered.
+  const unknownChannels = unknownPaystackChannels(
+    envString(config.PAYSTACK_CHANNELS),
+  );
+  if (unknownChannels.length > 0) {
+    throw new Error(
+      `Environment variable PAYSTACK_CHANNELS has unknown channels: ${unknownChannels.join(', ')}`,
+    );
   }
 
   // TTW-315: base URL of the admin console, used to build the invitation link. Optional: the

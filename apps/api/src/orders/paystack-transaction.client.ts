@@ -1,5 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DEFAULT_CURRENCY } from '../constants';
+import { paystackChannels } from './paystack-channels';
 
 export type PaystackInitializeResult = {
   authorizationUrl: string;
@@ -50,6 +52,12 @@ export class PaystackTransactionClient {
         body: JSON.stringify({
           email: params.email,
           amount: params.amountKobo,
+          // Never left to the account default: another currency would capture money the
+          // webhook then refuses (TTW-259).
+          currency: DEFAULT_CURRENCY,
+          channels: paystackChannels(
+            this.config.get<string>('PAYSTACK_CHANNELS'),
+          ),
           reference: params.reference,
           callback_url: params.callbackUrl,
           metadata: params.metadata,
