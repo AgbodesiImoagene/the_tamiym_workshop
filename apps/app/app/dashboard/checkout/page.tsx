@@ -33,6 +33,7 @@ import { DELIVERY_INSTRUCTIONS_MAX_LENGTH, instructionsPayload } from '@/lib/del
 import { getGeoLgas, getGeoStates, isDeliverable, lgaIdPayload } from '@/lib/geo';
 import { getUserAddresses, type ShippingAddress, upsertPrimaryAddress } from '@/lib/profile';
 import { useQuery } from '@tanstack/react-query';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
@@ -115,6 +116,25 @@ function showsRounding(quote: OrderQuote) {
   const adjustment = quote.roundingAdjustment ?? 0;
   if (adjustment === 0) return false;
   return Math.abs(adjustment) >= 1 || needsMinorUnits(quote);
+}
+
+/** The picture of a cart line, or an empty box when it has none (TTW-361). */
+function LineImage({ item }: { item: CartItem }) {
+  return (
+    <span className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+      {item.imageUrl ? (
+        <Image
+          src={item.imageUrl}
+          alt={item.productName}
+          fill
+          // As on the cart page: a design thumbnail needs the session cookie.
+          unoptimized={Boolean(item.designId)}
+          className="object-contain p-1"
+          sizes="64px"
+        />
+      ) : null}
+    </span>
+  );
 }
 
 function toOrderItems(lines: CartItem[]) {
@@ -388,9 +408,9 @@ export default function DashboardCheckoutPage() {
     void handleReviewQuote(level);
   }
 
-  function removeGoneLine() {
-    if (goneLine) removeCartItem(cartLineKey(goneLine));
-    setGoneVariantId(null);
+  function removeLine(line: CartItem) {
+    removeCartItem(cartLineKey(line));
+    if (line.variantId === goneVariantId) setGoneVariantId(null);
     setQuote(null);
   }
 
@@ -745,26 +765,46 @@ export default function DashboardCheckoutPage() {
               </div>
 
               <div className="space-y-4">
-                {items.map((item) => (
-                  <div
-                    key={cartLineKey(item)}
-                    data-testid="summary-line"
-                    className="flex items-start justify-between gap-4 text-sm"
-                  >
-                    <div>
-                      <p className="font-semibold text-black">{item.productName}</p>
-                      <p className="text-black/60">
-                        {item.variantName} x {item.quantity}
-                      </p>
-                      {item.designId ? (
+                {items.map((item) => {
+                  const unavailable = item.variantId === goneVariantId;
+                  return (
+                    <div
+                      key={cartLineKey(item)}
+                      data-testid="summary-line"
+                      className={`flex items-start gap-3 text-sm ${
+                        unavailable ? 'rounded-xl border border-destructive p-2' : ''
+                      }`}
+                    >
+                      <LineImage item={item} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-black">{item.productName}</p>
                         <p className="text-black/60">
-                          Your design: {item.designName || 'Saved design'}
+                          {item.variantName} x {item.quantity}
                         </p>
-                      ) : null}
+                        {item.designId ? (
+                          <p className="text-black/60">
+                            Your design: {item.designName || 'Saved design'}
+                          </p>
+                        ) : null}
+                        {unavailable ? (
+                          <p className="font-semibold text-destructive">Unavailable</p>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => removeLine(item)}
+                          disabled={isSubmitting}
+                          aria-label={`Remove ${item.productName} (${item.variantName})${
+                            item.designId ? `, ${item.designName || 'Saved design'}` : ''
+                          }`}
+                          className="text-sm font-semibold text-destructive underline disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <span className="font-semibold text-black">{lineAmount(item, quote)}</span>
                     </div>
-                    <span className="font-semibold text-black">{lineAmount(item, quote)}</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="space-y-2 border-t border-black/10 pt-4">
@@ -947,15 +987,19 @@ export default function DashboardCheckoutPage() {
                 <div role="alert" className="space-y-2 text-sm text-red-700">
                   {goneLine ? (
                     <>
-                      <p>
-                        <span className="font-semibold">{goneLine.productName}</span>
-                        {goneLine.variantName ? ` (${goneLine.variantName})` : ''} is no longer
-                        available for ordering. Remove it from your cart, or choose another option.
-                      </p>
+                      <div className="flex items-start gap-3">
+                        <LineImage item={goneLine} />
+                        <p>
+                          <span className="font-semibold">{goneLine.productName}</span>
+                          {goneLine.variantName ? ` (${goneLine.variantName})` : ''} is no longer
+                          available for ordering. Remove it from your cart, or choose another
+                          option.
+                        </p>
+                      </div>
                       <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
-                          onClick={removeGoneLine}
+                          onClick={() => removeLine(goneLine)}
                           className="rounded-full border border-red-700 px-3 py-1 font-semibold"
                         >
                           Remove from cart

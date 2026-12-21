@@ -41,6 +41,15 @@ export function variantNotAvailable(variantId: string): BadRequestException {
   });
 }
 
+/** TTW-361: the product is on sale but neither it nor the variant has a price. */
+export function variantNotPriced(variantId: string): BadRequestException {
+  return new BadRequestException({
+    code: 'VARIANT_NOT_PRICED',
+    message: `Variant ${variantId} has no price yet`,
+    variantId,
+  });
+}
+
 /**
  * Check the ordered products again inside the order's transaction, holding a shared
  * lock on their rows until it ends: a status change either committed before this

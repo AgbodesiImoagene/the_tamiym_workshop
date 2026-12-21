@@ -51,12 +51,14 @@ export function isAddressLgaRequired(error: unknown): boolean {
 /**
  * TTW-299: the API refuses a cart line whose variant was changed, removed or
  * switched off after it was added. The error carries the variant id, which the
- * checkout turns into the cart line's name.
+ * checkout turns into the cart line's name. TTW-361: the same goes for a line
+ * that has no price yet.
  */
 const UNAVAILABLE_LINE_CODES = [
   'VARIANT_NOT_FOUND',
   'VARIANT_NOT_AVAILABLE',
   'PRODUCT_NOT_AVAILABLE',
+  'VARIANT_NOT_PRICED',
 ];
 
 /** The variant id of the refused cart line, or null when the error is something else. */

@@ -125,6 +125,40 @@ describe('product page with a third option (TTW-297)', () => {
     expect(screen.getByLabelText('Quantity for L · Slim')).toBeInTheDocument();
   });
 
+  it('does not call a product without any price out of stock (TTW-361)', async () => {
+    detailMock.mockResolvedValue({
+      ...detail,
+      prices: [],
+      resolvedBasePrice: null,
+      variants: [makeVariant('v1', ['M', 'M'], SLIM, { resolvedPrice: null })],
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'Classic Tee', level: 1 });
+
+    expect(screen.getByTestId('stock-status')).toHaveTextContent('Unavailable');
+    expect(screen.queryByText(/out of stock/i)).not.toBeInTheDocument();
+  });
+
+  it('marks only the row without a price as unavailable (TTW-361)', async () => {
+    detailMock.mockResolvedValue({
+      ...detail,
+      prices: [],
+      resolvedBasePrice: null,
+      variants: [
+        makeVariant('v1', ['M', 'M'], SLIM),
+        makeVariant('v2', ['M', 'M'], REGULAR, { resolvedPrice: null }),
+      ],
+    });
+    renderPage();
+    await screen.findByRole('heading', { name: 'Classic Tee', level: 1 });
+
+    expect(screen.getByLabelText('Quantity for M · Slim')).toBeEnabled();
+    expect(screen.getByLabelText('Quantity for M · Regular')).toBeDisabled();
+    expect(screen.getByText('M · Regular · Unavailable')).toBeInTheDocument();
+    expect(screen.getByText('No price yet')).toBeInTheDocument();
+    expect(screen.queryByText('NGN 0 each')).not.toBeInTheDocument();
+  });
+
   it('still says which row is out of stock, with its full name', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Classic Tee', level: 1 });

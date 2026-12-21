@@ -97,6 +97,13 @@ describe('groupVariantsByColor', () => {
     expect(group.choices.map((choice) => choice.purchasable)).toEqual([true, false, false]);
   });
 
+  it('marks a variant without a price as not purchasable (TTW-361)', () => {
+    const detail = product([variant('v1', null, null, { resolvedPrice: null })]);
+    const [group] = groupVariantsByColor({ ...detail, resolvedBasePrice: null });
+
+    expect(group.choices[0].purchasable).toBe(false);
+  });
+
   it('caps the quantity at the tracked stock and leaves untracked stock uncapped', () => {
     const [group] = groupVariantsByColor(
       product([

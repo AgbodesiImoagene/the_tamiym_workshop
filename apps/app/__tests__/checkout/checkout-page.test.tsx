@@ -2,7 +2,7 @@
  * TTW-037: the standard checkout keeps one order per cart revision across retries,
  * sends designs per line, and never clears the cart before payment settles.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import DashboardCheckoutPage from '@/app/dashboard/checkout/page';
@@ -682,37 +682,39 @@ describe('DashboardCheckoutPage', () => {
       message: `Variant ${variantId} not found`,
     });
 
-    it.each(['VARIANT_NOT_FOUND', 'VARIANT_NOT_AVAILABLE', 'PRODUCT_NOT_AVAILABLE'])(
-      'names the product when placing the order is refused with %s',
-      async (code) => {
-        addCartItem(cartLine());
-        addCartItem(
-          cartLine({
-            productId: 'prod-2',
-            productName: 'Hoodie',
-            variantId: 'var-2',
-            variantName: 'Large',
-          })
-        );
-        (createOrder as jest.Mock).mockRejectedValueOnce(gone(code));
+    it.each([
+      'VARIANT_NOT_FOUND',
+      'VARIANT_NOT_AVAILABLE',
+      'PRODUCT_NOT_AVAILABLE',
+      'VARIANT_NOT_PRICED',
+    ])('names the product when placing the order is refused with %s', async (code) => {
+      addCartItem(cartLine());
+      addCartItem(
+        cartLine({
+          productId: 'prod-2',
+          productName: 'Hoodie',
+          variantId: 'var-2',
+          variantName: 'Large',
+        })
+      );
+      (createOrder as jest.Mock).mockRejectedValueOnce(gone(code));
 
-        renderCheckout();
-        await reviewQuote();
-        await placeOrder();
+      renderCheckout();
+      await reviewQuote();
+      await placeOrder();
 
-        const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Classic Tee');
-        expect(alert).toHaveTextContent('Small / Red');
-        expect(alert).toHaveTextContent(/no longer available/i);
-        expect(alert).not.toHaveTextContent('var-1');
-        expect(screen.getByRole('link', { name: 'View product' })).toHaveAttribute(
-          'href',
-          '/dashboard/products/prod-1'
-        );
-        expect(initiateOrderPayment).not.toHaveBeenCalled();
-        expect(getCart()?.lines).toHaveLength(2);
-      }
-    );
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Classic Tee');
+      expect(alert).toHaveTextContent('Small / Red');
+      expect(alert).toHaveTextContent(/no longer available/i);
+      expect(alert).not.toHaveTextContent('var-1');
+      expect(screen.getByRole('link', { name: 'View product' })).toHaveAttribute(
+        'href',
+        '/dashboard/products/prod-1'
+      );
+      expect(initiateOrderPayment).not.toHaveBeenCalled();
+      expect(getCart()?.lines).toHaveLength(2);
+    });
 
     it('names the product when the quote is refused', async () => {
       addCartItem(cartLine());
@@ -747,6 +749,45 @@ describe('DashboardCheckoutPage', () => {
 
       await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
       expect(getCart()?.lines.map((line) => line.variantId)).toEqual(['var-2']);
+    });
+
+    it('shows the picture of a line without a price and says so (TTW-361)', async () => {
+      addCartItem(cartLine({ imageUrl: '/tee.png' }));
+      (quoteOrder as jest.Mock).mockRejectedValueOnce(gone('VARIANT_NOT_PRICED'));
+
+      renderCheckout();
+      await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+      fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Classic Tee');
+      expect(alert).toHaveTextContent('Small / Red');
+      expect(alert).not.toHaveTextContent('var-1');
+      expect(within(alert).getByRole('img', { name: 'Classic Tee' })).toBeInTheDocument();
+      expect(screen.getByTestId('summary-line')).toHaveTextContent('Unavailable');
+    });
+
+    it('removes any line from the order summary (TTW-361)', async () => {
+      addCartItem(cartLine({ imageUrl: '/tee.png' }));
+      addCartItem(
+        cartLine({
+          productId: 'prod-2',
+          productName: 'Hoodie',
+          variantId: 'var-2',
+          variantName: 'Large',
+        })
+      );
+
+      renderCheckout();
+      await reviewQuote();
+      const [tee] = screen.getAllByTestId('summary-line');
+      expect(within(tee).getByRole('img', { name: 'Classic Tee' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Classic Tee (Small / Red)' }));
+
+      await waitFor(() => expect(screen.getAllByTestId('summary-line')).toHaveLength(1));
+      expect(getCart()?.lines.map((line) => line.variantId)).toEqual(['var-2']);
+      // The quote priced the removed line: it has to be asked again.
+      expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeDisabled();
     });
 
     it('falls back to a generic sentence when the line is not in the cart', async () => {

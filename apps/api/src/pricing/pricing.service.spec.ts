@@ -396,6 +396,25 @@ describe('PricingService', () => {
       },
     );
 
+    // TTW-361: a product on sale without any price names its line too.
+    it('refuses a variant without a price with a code and its id', async () => {
+      (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue({
+        ...mockVariant,
+        prices: [],
+        product: { ...mockVariant.product, status: 'ACTIVE', prices: [] },
+      });
+      await expect(service.quoteStandard('user-1', line)).rejects.toMatchObject(
+        {
+          status: 400,
+          response: {
+            code: 'VARIANT_NOT_PRICED',
+            message: 'Variant var-1 has no price yet',
+            variantId: 'var-1',
+          },
+        },
+      );
+    });
+
     // TTW-299: the checkout names the cart line from these two fields.
     it('refuses a variant that no longer exists with a code and its id', async () => {
       (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(null);

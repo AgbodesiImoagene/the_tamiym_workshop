@@ -54,6 +54,7 @@ import {
   productNotAvailable,
   variantNotAvailable,
   variantNotFound,
+  variantNotPriced,
 } from './product-orderability';
 
 /** Sellable public campaign product offer (TTW-031). */
@@ -559,6 +560,10 @@ export class PricingService {
     }
 
     if (unitBasePrice <= 0) {
+      // TTW-361: a coded refusal lets the checkout name the cart line.
+      if (mode === 'standard') {
+        throw variantNotPriced(item.variantId);
+      }
       throw new BadRequestException(
         `No price found for product ${productId} / variant ${item.variantId}`,
       );

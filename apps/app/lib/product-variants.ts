@@ -93,6 +93,7 @@ function rowLabel(variant: Variant): string {
 
 function toChoice(variant: Variant, detail: DashboardProductDetail): VariantChoice {
   const inStock = variant.inStock && (variant.availableQuantity ?? 1) > 0;
+  const unitPrice = Number(variant.resolvedPrice ?? detail.resolvedBasePrice ?? 0);
   return {
     variantId: variant.id,
     variantName: variant.name,
@@ -101,9 +102,10 @@ function toChoice(variant: Variant, detail: DashboardProductDetail): VariantChoi
       variant.optionValues
         .map((entry) => `${entry.option.name}: ${entry.optionValue.displayName}`)
         .join(' • ') || 'Default option',
-    purchasable: variant.isAvailable && inStock,
+    // TTW-361: without a price the order would be refused at checkout.
+    purchasable: variant.isAvailable && inStock && unitPrice > 0,
     maxQuantity: variant.availableQuantity ?? null,
-    unitPrice: Number(variant.resolvedPrice ?? detail.resolvedBasePrice ?? 0),
+    unitPrice,
     currency: variant.resolvedCurrency ?? detail.resolvedCurrency ?? 'NGN',
   };
 }

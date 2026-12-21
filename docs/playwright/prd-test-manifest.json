@@ -263,7 +263,8 @@
         "tests/e2e/app/checkout-idempotency.spec.ts",
         "tests/e2e/app/checkout-order-note.spec.ts",
         "tests/e2e/app/checkout-shipping-coverage.spec.ts",
-        "tests/e2e/app/checkout-undeliverable-state.spec.ts"
+        "tests/e2e/app/checkout-undeliverable-state.spec.ts",
+        "tests/e2e/app/checkout-unpriced-line.spec.ts"
       ],
       "browser_tiers": ["matrix", "journey"],
       "tags": ["@app", "@journey", "@critical"]

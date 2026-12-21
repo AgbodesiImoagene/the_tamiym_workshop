@@ -109,6 +109,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
   const price = product ? headlinePrice(product, activeGroup) : null;
   const bulkTables = product ? bulkTierTables(product, activeGroup) : [];
   const inStock = activeGroup?.choices.some((choice) => choice.purchasable) ?? false;
+  // TTW-361: a colour without any price is unavailable, which is not the same as sold out.
+  const unpriced = activeGroup?.choices.every((choice) => choice.unitPrice <= 0) ?? false;
   const showColours = groups.length > 1 || !!activeGroup?.isColor;
   const canBuy = groups.some((group) => group.choices.some((choice) => choice.purchasable));
 
@@ -349,7 +351,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                   </h1>
                   {activeGroup ? (
                     <Badge data-testid="stock-status" variant={inStock ? 'accent' : 'danger'}>
-                      {inStock ? 'In stock' : 'Out of stock'}
+                      {inStock ? 'In stock' : unpriced ? 'Unavailable' : 'Out of stock'}
                     </Badge>
                   ) : null}
                   {product.description ? (
@@ -471,10 +473,12 @@ function ProductDetailContent({ productId }: { productId: string }) {
                               <p className="text-sm font-semibold text-foreground">
                                 {choice.purchasable
                                   ? choice.sizeLabel
-                                  : `${choice.sizeLabel} · Out of stock`}
+                                  : `${choice.sizeLabel} · ${choice.unitPrice > 0 ? 'Out of stock' : 'Unavailable'}`}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {formatCurrency(choice.unitPrice, choice.currency)} each
+                                {choice.unitPrice > 0
+                                  ? `${formatCurrency(choice.unitPrice, choice.currency)} each`
+                                  : 'No price yet'}
                               </p>
                             </div>
                             <input
