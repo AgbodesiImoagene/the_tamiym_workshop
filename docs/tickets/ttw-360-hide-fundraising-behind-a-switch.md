@@ -63,11 +63,11 @@ Not done yet.
 
 - API: `jest` 250 suites / 3937 tests pass (`fundraising-switch.spec.ts`: 18); `tsc` clean; `openapi:check` passes.
 - App: 910 tests pass; web: 190 tests pass (both switch tests red first). Admin: typecheck clean, lint 0 errors; no unit tests exist for it.
-- `test/fundraising-switch.e2e-spec.ts` (real Postgres): 4 cases pass, 1 fails because the new case expects 404 on `/v1/banks` for an anonymous caller, which gets 401 first. Not yet corrected, file not committed.
+- `test/fundraising-switch.e2e-spec.ts` (real Postgres): 7 cases pass (anonymous and signed-in customer get 404 with the switch off, catalogue still 200, list back with the switch on).
 - Public site, switch off (`next dev`, port 3000): `/fundraiser`, a campaign page and the guide answer 307 to `/`; no fundraiser link on the home page, sitemap or `llms.txt`.
 - Dev database: dumped to `../tamiym_workshop_dev-before-ttw360-2026-12-21.dump` (outside the repository), then 2 campaigns, 1 campaign order and 1 ledger entry deleted; 6 standard orders kept; no payout existed. Payout profiles and organiser applications were kept.
 - Not verified: app and admin in the browser with the switch off (other dev servers held their ports); existing Playwright specs with the switch on.
 
 ## Completion summary
 
-Switch in place in the API and the three front apps, dev data wiped. Open: the e2e case above, the browser check of app and admin, the Playwright run, the independent review. Not hidden: campaign wording in the site's marketing descriptions, and campaign fields on the admin user, settings and analytics screens.
+Switch in place in the API and the three front apps, dev data wiped. Open: the browser check of app and admin, the Playwright run, the independent review. Not hidden: campaign wording in the site's marketing descriptions, and campaign fields on the admin user, settings and analytics screens.
