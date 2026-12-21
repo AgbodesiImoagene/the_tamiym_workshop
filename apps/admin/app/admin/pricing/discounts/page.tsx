@@ -420,7 +420,8 @@ export default function AdminPricingDiscountsPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value={DiscountScope.ORDER}>Order</SelectItem>
-                          {fundraisingEnabled && (
+                          {(fundraisingEnabled ||
+                            selectedDiscount?.scope === DiscountScope.CAMPAIGN) && (
                             <SelectItem value={DiscountScope.CAMPAIGN}>Campaign</SelectItem>
                           )}
                           <SelectItem value={DiscountScope.PRODUCT}>Product</SelectItem>

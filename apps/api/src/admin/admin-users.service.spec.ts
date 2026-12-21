@@ -770,6 +770,35 @@ describe('AdminUsersService', () => {
     );
   });
 
+  describe('with the fundraising switch off (TTW-360)', () => {
+    const original = process.env.FUNDRAISING_ENABLED;
+    const customer = { id: 'u3', role: UserRole.CUSTOMER };
+
+    beforeEach(() => {
+      process.env.FUNDRAISING_ENABLED = 'false';
+    });
+
+    afterEach(() => {
+      if (original === undefined) delete process.env.FUNDRAISING_ENABLED;
+      else process.env.FUNDRAISING_ENABLED = original;
+    });
+
+    it('refuses to make an account an organizer', async () => {
+      prisma.user.findFirst.mockResolvedValue(customer);
+
+      await expect(
+        service.setUserRole(
+          'admin-1',
+          UserRole.ADMIN,
+          'u3',
+          UserRole.ORGANIZER,
+          'Manual promotion after offline KYC review call.',
+        ),
+      ).rejects.toThrow('Fundraising is switched off');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('setUserRole CUSTOMER→ORGANIZER calls ensureApprovedApplicationForOverride', async () => {
     const before = {
       id: 'u3',

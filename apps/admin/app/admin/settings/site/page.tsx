@@ -345,7 +345,9 @@ function AdminSiteSettingsPageContent() {
             ) : (
               <>
                 <p className="text-sm leading-6 text-black/65">
-                  These defaults feed the payout and checkout flows used elsewhere in admin.
+                  {fundraisingEnabled
+                    ? 'These defaults feed the payout and checkout flows used elsewhere in admin.'
+                    : 'These defaults feed the checkout flows used elsewhere in admin.'}
                 </p>
                 <div className="flex flex-col gap-3">
                   <Button
@@ -390,13 +392,15 @@ function AdminSiteSettingsPageContent() {
             <CardTitle>Operational notes</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm leading-6 text-black/65">
+            {fundraisingEnabled && (
+              <p>
+                Changing payout mode here only updates the platform default. Campaign-level
+                overrides still win.
+              </p>
+            )}
             <p>
-              Changing payout mode here only updates the platform default. Campaign-level overrides
-              still win.
-            </p>
-            <p>
-              VAT and minimum payout changes affect future workflows; they do not retroactively
-              rewrite historical records.
+              {fundraisingEnabled ? 'VAT and minimum payout changes' : 'VAT changes'} affect future
+              workflows; they do not retroactively rewrite historical records.
             </p>
           </CardContent>
         </Card>
@@ -410,7 +414,11 @@ export default function AdminSiteSettingsPage() {
     <PageAccessGate
       activeNav="settings"
       title="Site settings"
-      description="Control VAT defaults and platform-wide payout policy from one admin workspace."
+      description={
+        fundraisingEnabled
+          ? 'Control VAT defaults and platform-wide payout policy from one admin workspace.'
+          : 'Control VAT defaults from one admin workspace.'
+      }
       allowed={(held) => held.has('settings.manage')}
       noAccessMessage='Changing the site settings needs the "Site settings" permission. Ask an admin who can edit roles.'
     >

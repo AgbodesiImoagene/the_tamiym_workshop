@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
+import { fundraisingEnabled } from './features';
 import { buildSocialImageFields } from './media/social';
 import { absoluteWebUrl, webPublicOrigin } from './site';
 
 export const SITE_NAME = 'Tamiym Workshop';
 
-export const DEFAULT_DESCRIPTION =
-  'Tamiym Workshop helps teams, communities, and organizers launch branded merchandise and fundraising campaigns in Nigeria.';
+export const DEFAULT_DESCRIPTION = fundraisingEnabled
+  ? 'Tamiym Workshop helps teams, communities, and organizers launch branded merchandise and fundraising campaigns in Nigeria.'
+  : 'Tamiym Workshop helps teams, communities, and organizers design and order branded merchandise in Nigeria.';
 
 export function truncateDescription(text: string, maxLength = 160): string {
   const normalized = text.replace(/\s+/g, ' ').trim();

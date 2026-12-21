@@ -105,10 +105,11 @@ describe('Fundraising switch (e2e, TTW-360)', () => {
     'answers 404 to a signed-in customer on %s when the switch is off',
     async (path) => {
       process.env.FUNDRAISING_ENABLED = 'false';
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .get(path)
         .set('Authorization', auth)
         .expect(404);
+      expect((res.body as { message: string }).message).toBe('Not Found');
     },
   );
 
@@ -116,7 +117,6 @@ describe('Fundraising switch (e2e, TTW-360)', () => {
     '/v1/admin/campaigns',
     '/v1/admin/campaigns/options',
     '/v1/admin/payout-runs',
-    '/v1/admin/payout-profiles',
     '/v1/admin/organiser/applications',
     '/v1/admin/analytics/payouts',
     '/v1/admin/analytics/money-metrics',
@@ -127,12 +127,41 @@ describe('Fundraising switch (e2e, TTW-360)', () => {
     'answers 404 to a super admin on %s when the switch is off',
     async (path) => {
       process.env.FUNDRAISING_ENABLED = 'false';
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .get(path)
         .set('Authorization', adminAuth)
         .expect(404);
+      expect((res.body as { message: string }).message).toBe('Not Found');
     },
   );
+
+  // The routes that move money. The message tells the guard apart from a service's own 404.
+  it.each([
+    '/v1/admin/campaigns/any-id/payouts',
+    '/v1/admin/campaigns/any-id/payouts/manual-adjustment',
+    '/v1/admin/payouts/any-id/approve-manual',
+  ])(
+    'answers 404 to a super admin on POST %s when the switch is off',
+    async (path) => {
+      process.env.FUNDRAISING_ENABLED = 'false';
+      const res = await request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', adminAuth)
+        .send({})
+        .expect(404);
+      expect((res.body as { message: string }).message).toBe('Not Found');
+    },
+  );
+
+  it('answers 404 to a super admin on the payout profile status when the switch is off', async () => {
+    process.env.FUNDRAISING_ENABLED = 'false';
+    const res = await request(app.getHttpServer())
+      .patch('/v1/admin/payout-profiles/any-id/status')
+      .set('Authorization', adminAuth)
+      .send({})
+      .expect(404);
+    expect((res.body as { message: string }).message).toBe('Not Found');
+  });
 
   it.each([
     '/v1/admin/analytics/overview',
