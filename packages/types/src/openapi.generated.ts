@@ -10266,7 +10266,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`) */
+            /** @description EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`). PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12045,7 +12045,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid body */
+            /** @description Invalid body. Or PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12248,7 +12248,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid body */
+            /** @description Invalid body. Or PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12960,6 +12960,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
@@ -12980,6 +12987,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
@@ -13011,6 +13025,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
@@ -13248,6 +13269,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -13296,6 +13324,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
@@ -13316,6 +13351,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {
@@ -13347,6 +13389,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing the pricing.manage permission */
             403: {
                 headers: {

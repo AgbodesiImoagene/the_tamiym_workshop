@@ -33,7 +33,8 @@ describe('Admin change history: prices, tiers, surcharges (TTW-331)', () => {
   const categoryIds: string[] = [];
   const userIds: string[] = [];
 
-  async function seedProduct() {
+  // TTW-362: tests that leave a variant without a price use a DRAFT product.
+  async function seedProduct(status: ProductStatus = ProductStatus.ACTIVE) {
     seq += 1;
     const category = await prisma.category.create({
       data: {
@@ -46,7 +47,7 @@ describe('Admin change history: prices, tiers, surcharges (TTW-331)', () => {
       data: {
         name: `T331 product ${seq}`,
         slug: `t331-product-${seq}-${suffix}`,
-        status: ProductStatus.ACTIVE,
+        status,
         categoryId: category.id,
       },
     });
@@ -191,7 +192,7 @@ describe('Admin change history: prices, tiers, surcharges (TTW-331)', () => {
 
   describe('product prices (P1 to P3)', () => {
     it('T1/T2/T8: create, change, remove: one entry each, amounts as strings, chain with no hole', async () => {
-      const { product } = await seedProduct();
+      const { product } = await seedProduct(ProductStatus.DRAFT);
       const created = await post(`/products/${product.id}/prices`, {
         currency: 'NGN',
         amount: 1500.1,
@@ -514,7 +515,7 @@ describe('Admin change history: prices, tiers, surcharges (TTW-331)', () => {
 
   describe('variant availability (X4)', () => {
     it('T15: hiding and showing a variant is recorded once each; saving the same value is not', async () => {
-      const { product, variant } = await seedProduct();
+      const { product, variant } = await seedProduct(ProductStatus.DRAFT);
       const url = `/products/${product.id}/variants/${variant.id}`;
       await patch(url, { isAvailable: true }).expect(200);
       await patch(url, { isAvailable: true }).expect(200);
@@ -535,7 +536,7 @@ describe('Admin change history: prices, tiers, surcharges (TTW-331)', () => {
     });
 
     it('T4: a failing entry leaves the availability unchanged', async () => {
-      const { product, variant } = await seedProduct();
+      const { product, variant } = await seedProduct(ProductStatus.DRAFT);
       jest
         .spyOn(AuditService.prototype, 'logStrict')
         .mockRejectedValue(new Error('audit down'));

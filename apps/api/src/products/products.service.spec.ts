@@ -731,6 +731,73 @@ describe('ProductsService', () => {
     });
   });
 
+  describe('products without a price (TTW-362)', () => {
+    const product = (status: ProductStatus, amounts: number[] = []) => ({
+      ...mockProduct,
+      status,
+      prices: amounts.map((amount) => ({ amount })),
+      variants: [{ id: 'var-1', name: 'Small', prices: [] }],
+    });
+    const stored = (...states: ReturnType<typeof product>[]) => {
+      const find = prisma.product.findUnique as jest.Mock;
+      find.mockReset();
+      states.forEach((state) => find.mockResolvedValueOnce(state));
+      find.mockResolvedValue(states[states.length - 1]);
+    };
+    const refused = { response: { code: 'PRODUCT_NOT_PRICED' } };
+
+    it('refuses to create an ACTIVE product', async () => {
+      (prisma.category.findUnique as jest.Mock).mockResolvedValue({
+        id: 'cat-1',
+      });
+      (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.create({
+          categoryId: 'cat-1',
+          name: 'Tee',
+          status: ProductStatus.ACTIVE,
+        }),
+      ).rejects.toMatchObject(refused);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
+    it.each([[[]], [[0]]])(
+      'refuses to activate with product prices %p',
+      async (amounts) => {
+        stored(product(ProductStatus.DRAFT, amounts));
+        await expect(
+          service.update('prod-1', { status: ProductStatus.ACTIVE }),
+        ).rejects.toMatchObject(refused);
+        expect(prisma.product.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('activates a priced product', async () => {
+      stored(product(ProductStatus.DRAFT, [5000]));
+      (prisma.product.update as jest.Mock).mockResolvedValue(mockProduct);
+      await service.update('prod-1', { status: ProductStatus.ACTIVE });
+      expect(prisma.product.update).toHaveBeenCalled();
+    });
+
+    it('checks again when another admin just took the product off sale', async () => {
+      stored(product(ProductStatus.ACTIVE), product(ProductStatus.DRAFT));
+      await expect(
+        service.update('prod-1', { status: ProductStatus.ACTIVE }),
+      ).rejects.toMatchObject(refused);
+      expect(prisma.product.update).not.toHaveBeenCalled();
+    });
+
+    it('still edits an ACTIVE product that already has no price', async () => {
+      stored(product(ProductStatus.ACTIVE));
+      (prisma.product.update as jest.Mock).mockResolvedValue(mockProduct);
+      await service.update('prod-1', {
+        status: ProductStatus.ACTIVE,
+        description: 'x',
+      });
+      expect(prisma.product.update).toHaveBeenCalled();
+    });
+  });
+
   describe('updateVariant', () => {
     it('should update a variant', async () => {
       (prisma.productVariant.findUnique as jest.Mock).mockResolvedValue(

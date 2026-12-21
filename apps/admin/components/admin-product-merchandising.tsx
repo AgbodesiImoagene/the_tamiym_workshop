@@ -116,6 +116,15 @@ function comboCount(options: ProductOption[]): number {
 
 // ─── Base prices ───────────────────────────────────────────────────────────────
 
+/** Why the API refused a price change, e.g. the last price of a product on sale (TTW-362). */
+function PriceError({ error }: { error: Error | null }) {
+  return error ? (
+    <p role="alert" className="w-full text-sm text-destructive">
+      {error.message}
+    </p>
+  ) : null;
+}
+
 function BasePricesSection({
   productId,
   prices,
@@ -213,6 +222,7 @@ function BasePricesSection({
             >
               {addMut.isPending ? 'Adding…' : 'Upsert base price'}
             </Button>
+            <PriceError error={addMut.error} />
           </div>
         ) : null}
       </CardContent>
@@ -275,7 +285,15 @@ function BasePriceRow({
       </div>
       {canManagePricing ? (
         <>
-          <Button type="button" size="sm" variant="secondary" onClick={() => saveMut.mutate()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              delMut.reset();
+              saveMut.mutate();
+            }}
+          >
             Save
           </Button>
           <Button
@@ -289,13 +307,17 @@ function BasePriceRow({
           </Button>
         </>
       ) : null}
+      <PriceError error={saveMut.error ?? delMut.error} />
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Remove ${price.currency} base price?`}
         confirmLabel="Remove"
         destructive
-        onConfirm={() => delMut.mutate()}
+        onConfirm={() => {
+          saveMut.reset();
+          delMut.mutate();
+        }}
       />
     </div>
   );
@@ -1493,6 +1515,7 @@ function VariantDeepCard({
             >
               Upsert price
             </Button>
+            <PriceError error={addPrice.error} />
           </div>
         ) : null}
       </div>
@@ -1612,7 +1635,15 @@ function VariantPriceRow({
       </span>
       {canManagePricing ? (
         <>
-          <Button type="button" size="sm" variant="secondary" onClick={() => save.mutate()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              del.reset();
+              save.mutate();
+            }}
+          >
             Save
           </Button>
           <Button
@@ -1626,13 +1657,17 @@ function VariantPriceRow({
           </Button>
         </>
       ) : null}
+      <PriceError error={save.error ?? del.error} />
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Remove variant price?"
         confirmLabel="Remove"
         destructive
-        onConfirm={() => del.mutate()}
+        onConfirm={() => {
+          save.reset();
+          del.mutate();
+        }}
       />
     </div>
   );

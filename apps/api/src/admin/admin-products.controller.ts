@@ -159,7 +159,11 @@ export class AdminProductsController {
     description: 'Product created',
     schema: ADMIN_PRODUCT_SCHEMA,
   })
-  @ApiResponse({ status: 400, description: 'Invalid body' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body. Or PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -180,7 +184,11 @@ export class AdminProductsController {
     description: 'Product updated',
     schema: ADMIN_PRODUCT_SCHEMA,
   })
-  @ApiResponse({ status: 400, description: 'Invalid body' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body. Or PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({
     status: 403,
@@ -766,6 +774,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Upsert product price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async upsertProductPrice(
     @Param('productId') productId: string,
     @Body() dto: CreateProductPriceDto,
@@ -781,6 +794,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Update product price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async updateProductPrice(
     @Param('priceId') priceId: string,
     @Body() dto: UpdateProductPriceDto,
@@ -797,6 +815,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Delete product price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async deleteProductPrice(@Param('priceId') priceId: string) {
     await this.productsService.deleteProductPrice(priceId);
   }
@@ -810,6 +833,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Upsert variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async upsertVariantPrice(
     @Param('variantId') variantId: string,
     @Body() dto: CreateVariantPriceDto,
@@ -825,6 +853,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Update variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async updateVariantPrice(
     @Param('priceId') priceId: string,
     @Body() dto: UpdateVariantPriceDto,
@@ -841,6 +874,11 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Delete variant price (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async deleteVariantPrice(@Param('priceId') priceId: string) {
     await this.productsService.deleteVariantPrice(priceId);
   }
@@ -873,6 +911,11 @@ export class AdminProductsController {
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'productId', description: 'Product ID' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async enableVariants(
     @Param('productId') productId: string,
     @Body() dto: EnableVariantsDto,
@@ -893,6 +936,11 @@ export class AdminProductsController {
     description: 'Missing the catalog.manage permission',
   })
   @ApiResponse({ status: 404, description: 'Variant not found' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
+  })
   async updateVariant(
     @Param('variantId') variantId: string,
     @Body() dto: UpdateVariantDto,

@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { keepingSellable } from '../products/sellable';
 import { Prisma } from '../generated/prisma/client';
 import { ObservabilityService } from '../observability/observability.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -128,7 +129,7 @@ export class InventoryService {
     const previousAvailable = await this.prisma.$transaction(async (tx) => {
       const variant = await tx.productVariant.findUnique({
         where: { id: variantId },
-        select: { id: true },
+        select: { id: true, productId: true },
       });
       if (!variant) {
         throw new NotFoundException('Variant not found');
@@ -146,79 +147,87 @@ export class InventoryService {
         }
       }
 
-      // A missing row is created empty; a row another admin just created is kept.
-      const created = await tx.inventoryItem.createMany({
-        data: [{ variantId, stockOnHand: 0, reserved: 0 }],
-        skipDuplicates: true,
-      });
+      const save = async () => {
+        // A missing row is created empty; a row another admin just created is kept.
+        const created = await tx.inventoryItem.createMany({
+          data: [{ variantId, stockOnHand: 0, reserved: 0 }],
+          skipDuplicates: true,
+        });
 
-      // Lock, then read the committed figures: nothing can move them until we commit.
-      const [current] = await tx.$queryRaw<
-        Array<{ stockOnHand: number; reserved: number }>
-      >(Prisma.sql`SELECT "stockOnHand", reserved FROM inventory_items
+        // Lock, then read the committed figures: nothing can move them until we commit.
+        const [current] = await tx.$queryRaw<
+          Array<{ stockOnHand: number; reserved: number }>
+        >(Prisma.sql`SELECT "stockOnHand", reserved FROM inventory_items
         WHERE "variantId" = ${variantId} FOR UPDATE`);
 
-      const data: Prisma.InventoryItemUpdateManyMutationInput = {};
-      if (dto.lowStockThreshold !== undefined)
-        data.lowStockThreshold = dto.lowStockThreshold;
-      if (dto.trackInventory !== undefined)
-        data.trackInventory = dto.trackInventory;
+        const data: Prisma.InventoryItemUpdateManyMutationInput = {};
+        if (dto.lowStockThreshold !== undefined)
+          data.lowStockThreshold = dto.lowStockThreshold;
+        if (dto.trackInventory !== undefined)
+          data.trackInventory = dto.trackInventory;
 
-      if (dto.stockOnHand !== undefined) {
-        if (current.stockOnHand !== dto.expectedStockOnHand) {
-          throw new ConflictException({
-            code: 'STOCK_CHANGED',
-            message:
-              'The stock changed since this page was loaded. Reload and enter it again.',
-            current: {
+        if (dto.stockOnHand !== undefined) {
+          if (current.stockOnHand !== dto.expectedStockOnHand) {
+            throw new ConflictException({
+              code: 'STOCK_CHANGED',
+              message:
+                'The stock changed since this page was loaded. Reload and enter it again.',
+              current: {
+                stockOnHand: current.stockOnHand,
+                reserved: current.reserved,
+              },
+            });
+          }
+          if (dto.stockOnHand < current.reserved) {
+            throw new BadRequestException({
+              code: 'STOCK_BELOW_RESERVED',
+              message: `Stock cannot be lower than the ${current.reserved} unit(s) reserved by open orders`,
+              current: {
+                stockOnHand: current.stockOnHand,
+                reserved: current.reserved,
+              },
+            });
+          }
+          data.stockOnHand = dto.stockOnHand;
+        }
+
+        if (Object.keys(data).length > 0) {
+          // Conditional on what we read under the lock: it cannot match nothing, but the
+          // invariant then holds even if this path is ever called without the lock.
+          const written = await tx.inventoryItem.updateMany({
+            where: {
+              variantId,
               stockOnHand: current.stockOnHand,
-              reserved: current.reserved,
+              reserved: { lte: dto.stockOnHand ?? current.stockOnHand },
             },
+            data,
+          });
+          if (written.count !== 1) {
+            throw new ConflictException({
+              code: 'STOCK_CHANGED',
+              message:
+                'The stock changed since this page was loaded. Reload and enter it again.',
+            });
+          }
+        }
+
+        if (dto.isAvailable !== undefined) {
+          await tx.productVariant.update({
+            where: { id: variantId },
+            data: { isAvailable: dto.isAvailable },
           });
         }
-        if (dto.stockOnHand < current.reserved) {
-          throw new BadRequestException({
-            code: 'STOCK_BELOW_RESERVED',
-            message: `Stock cannot be lower than the ${current.reserved} unit(s) reserved by open orders`,
-            current: {
-              stockOnHand: current.stockOnHand,
-              reserved: current.reserved,
-            },
-          });
-        }
-        data.stockOnHand = dto.stockOnHand;
-      }
 
-      if (Object.keys(data).length > 0) {
-        // Conditional on what we read under the lock: it cannot match nothing, but the
-        // invariant then holds even if this path is ever called without the lock.
-        const written = await tx.inventoryItem.updateMany({
-          where: {
-            variantId,
-            stockOnHand: current.stockOnHand,
-            reserved: { lte: dto.stockOnHand ?? current.stockOnHand },
-          },
-          data,
-        });
-        if (written.count !== 1) {
-          throw new ConflictException({
-            code: 'STOCK_CHANGED',
-            message:
-              'The stock changed since this page was loaded. Reload and enter it again.',
-          });
-        }
-      }
+        return created.count === 1
+          ? Number.MAX_SAFE_INTEGER
+          : current.stockOnHand - current.reserved;
+      };
 
-      if (dto.isAvailable !== undefined) {
-        await tx.productVariant.update({
-          where: { id: variantId },
-          data: { isAvailable: dto.isAvailable },
-        });
-      }
-
-      return created.count === 1
-        ? Number.MAX_SAFE_INTEGER
-        : current.stockOnHand - current.reserved;
+      // TTW-362: enabling is refused on a product on sale without a price for the
+      // variant. The product is locked before the stock row, as a checkout does.
+      return dto.isAvailable === true
+        ? keepingSellable(tx, variant.productId, save)
+        : save();
     }, TX_OPTIONS);
 
     // After commit; an alert failure must not turn a saved write into an error.

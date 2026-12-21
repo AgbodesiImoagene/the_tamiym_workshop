@@ -62,6 +62,8 @@ describe('Workshop route and unpublished products (e2e)', () => {
         slug: `workshop-product-${label}`,
         status,
         views: { create: { key: 'front', displayName: 'Front' } },
+        // TTW-362: a product needs a price to be made ACTIVE again.
+        prices: { create: { currency: 'NGN', amount: 5000 } },
       },
     });
   }

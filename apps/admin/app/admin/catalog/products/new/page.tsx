@@ -43,7 +43,7 @@ export default function AdminNewProductPage() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<'DRAFT' | 'ACTIVE' | 'ARCHIVED'>('DRAFT');
+  const [status, setStatus] = useState<'DRAFT' | 'ARCHIVED'>('DRAFT');
   const [error, setError] = useState<string | null>(null);
 
   const effectiveCategoryId = categoryId || defaultCategoryId;
@@ -172,10 +172,12 @@ export default function AdminNewProductPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="DRAFT">Draft</SelectItem>
-                      <SelectItem value="ACTIVE">Active</SelectItem>
                       <SelectItem value="ARCHIVED">Archived</SelectItem>
                     </SelectContent>
                   </Select>
+                  <p className="text-xs text-muted-foreground">
+                    To put it on sale, add a price on the product page, then set it to Active.
+                  </p>
                 </div>
                 {error ? <p className="text-sm text-red-600">{error}</p> : null}
                 <Button

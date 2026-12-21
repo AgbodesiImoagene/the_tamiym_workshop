@@ -32,7 +32,7 @@ export class AdminInventoryController {
   @ApiResponse({
     status: 400,
     description:
-      'EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`)',
+      'EXPECTED_STOCK_REQUIRED (stockOnHand sent without expectedStockOnHand), STOCK_BELOW_RESERVED (stock below the quantity reserved by open orders), or a field that is not accepted (for example `reserved`). PRODUCT_NOT_PRICED: a product on sale needs a price for every available variant (TTW-362)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({

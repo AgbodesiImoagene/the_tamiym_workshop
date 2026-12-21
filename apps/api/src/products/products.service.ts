@@ -67,6 +67,11 @@ import { summarizeProductCard } from './product-card-summary';
 import { BULK_TIER_SELECT, toBulkTiers } from './bulk-tiers';
 import { AuditService } from '../audit/audit.service';
 import {
+  assertCanBeActivated,
+  keepingSellable,
+  productNotPriced,
+} from './sellable';
+import {
   buildPlanFingerprint,
   hashFingerprint,
   normaliseAmount,
@@ -830,6 +835,12 @@ export class ProductsService {
    * Create a product (admin)
    */
   async create(dto: CreateProductDto) {
+    // TTW-362: a new product has no price yet.
+    if (dto.status === ProductStatus.ACTIVE) {
+      throw productNotPriced(
+        'Create the product as Draft, add a price, then set it to Active.',
+      );
+    }
     const category = await this.prisma.category.findUnique({
       where: { id: dto.categoryId },
     });
@@ -896,7 +907,7 @@ export class ProductsService {
         );
       }
     }
-    return this.prisma.product.update({
+    const args = {
       where: { id },
       data: {
         ...(dto.categoryId && { categoryId: dto.categoryId }),
@@ -924,6 +935,14 @@ export class ProductsService {
       include: {
         category: { select: { id: true, name: true, slug: true } },
       },
+    };
+    // The status read above may be stale: the check reads it again under a lock.
+    if (dto.status !== ProductStatus.ACTIVE) {
+      return this.prisma.product.update(args);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await assertCanBeActivated(tx, id);
+      return tx.product.update(args);
     });
   }
 
@@ -1081,28 +1100,33 @@ export class ProductsService {
         where: { id: variantId },
         select: { isAvailable: true },
       });
-      const updated = await tx.productVariant.update({
-        where: { id: variantId },
-        data: {
-          ...(dto.name && { name: dto.name }),
-          ...(dto.sku && { sku: dto.sku }),
-          ...(dto.isAvailable !== undefined && {
-            isAvailable: dto.isAvailable,
-          }),
-          ...(dto.weightGrams !== undefined && {
-            weightGrams: dto.weightGrams,
-          }),
-          ...(dto.packageLengthMm !== undefined && {
-            packageLengthMm: dto.packageLengthMm,
-          }),
-          ...(dto.packageWidthMm !== undefined && {
-            packageWidthMm: dto.packageWidthMm,
-          }),
-          ...(dto.packageHeightMm !== undefined && {
-            packageHeightMm: dto.packageHeightMm,
-          }),
-        },
-      });
+      const write = () =>
+        tx.productVariant.update({
+          where: { id: variantId },
+          data: {
+            ...(dto.name && { name: dto.name }),
+            ...(dto.sku && { sku: dto.sku }),
+            ...(dto.isAvailable !== undefined && {
+              isAvailable: dto.isAvailable,
+            }),
+            ...(dto.weightGrams !== undefined && {
+              weightGrams: dto.weightGrams,
+            }),
+            ...(dto.packageLengthMm !== undefined && {
+              packageLengthMm: dto.packageLengthMm,
+            }),
+            ...(dto.packageWidthMm !== undefined && {
+              packageWidthMm: dto.packageWidthMm,
+            }),
+            ...(dto.packageHeightMm !== undefined && {
+              packageHeightMm: dto.packageHeightMm,
+            }),
+          },
+        });
+      const updated =
+        dto.isAvailable === true
+          ? await keepingSellable(tx, variant.productId, write)
+          : await write();
       if (current && current.isAvailable !== updated.isAvailable) {
         await this.audit.logStrict(
           {
@@ -1244,10 +1268,13 @@ export class ProductsService {
           });
         }
 
-        await tx.productVariant.updateMany({
-          where: { id: { in: dto.variantIds }, productId },
-          data: { isAvailable: true },
-        });
+        // TTW-362: acknowledging covers a base price, never no price at all.
+        await keepingSellable(tx, productId, () =>
+          tx.productVariant.updateMany({
+            where: { id: { in: dto.variantIds }, productId },
+            data: { isAvailable: true },
+          }),
+        );
         await this.audit.log(
           {
             eventName: 'catalog.variants.bulk-enabled',
@@ -2079,53 +2106,55 @@ export class ProductsService {
     return this.runPriceWrite(async () =>
       this.prisma.$transaction(async (tx) => {
         await lockForAudit(tx, 'product_price', productId);
-        const existing = await tx.productPrice.findUnique({
-          where: {
-            productId_currency: { productId, currency: dto.currency },
-          },
+        return keepingSellable(tx, productId, async () => {
+          const existing = await tx.productPrice.findUnique({
+            where: {
+              productId_currency: { productId, currency: dto.currency },
+            },
+          });
+          const before = existing ? priceSnapshot(existing) : null;
+          if (
+            existing &&
+            before &&
+            !snapshotChanged(before, {
+              currency: dto.currency,
+              amount: money(dto.amount),
+              compareAt:
+                dto.compareAt === undefined
+                  ? before.compareAt
+                  : money(dto.compareAt),
+            })
+          ) {
+            return existing;
+          }
+          const row = await tx.productPrice.upsert({
+            where: {
+              productId_currency: { productId, currency: dto.currency },
+            },
+            create: {
+              productId,
+              currency: dto.currency,
+              amount: dto.amount,
+              compareAt: dto.compareAt,
+            },
+            update: { amount: dto.amount, compareAt: dto.compareAt },
+          });
+          await this.audit.logStrict(
+            {
+              eventName: 'catalog.product_price.set',
+              action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
+              entityType: 'ProductPrice',
+              entityId: row.id,
+              targetType: 'Product',
+              targetId: productId,
+              before,
+              after: priceSnapshot(row),
+              metadata: changeMetadata(before, priceSnapshot(row)),
+            },
+            tx,
+          );
+          return row;
         });
-        const before = existing ? priceSnapshot(existing) : null;
-        if (
-          existing &&
-          before &&
-          !snapshotChanged(before, {
-            currency: dto.currency,
-            amount: money(dto.amount),
-            compareAt:
-              dto.compareAt === undefined
-                ? before.compareAt
-                : money(dto.compareAt),
-          })
-        ) {
-          return existing;
-        }
-        const row = await tx.productPrice.upsert({
-          where: {
-            productId_currency: { productId, currency: dto.currency },
-          },
-          create: {
-            productId,
-            currency: dto.currency,
-            amount: dto.amount,
-            compareAt: dto.compareAt,
-          },
-          update: { amount: dto.amount, compareAt: dto.compareAt },
-        });
-        await this.audit.logStrict(
-          {
-            eventName: 'catalog.product_price.set',
-            action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
-            entityType: 'ProductPrice',
-            entityId: row.id,
-            targetType: 'Product',
-            targetId: productId,
-            before,
-            after: priceSnapshot(row),
-            metadata: changeMetadata(before, priceSnapshot(row)),
-          },
-          tx,
-        );
-        return row;
       }),
     );
   }
@@ -2144,47 +2173,50 @@ export class ProductsService {
     return this.runPriceWrite(async () =>
       this.prisma.$transaction(async (tx) => {
         await lockForAudit(tx, 'product_price', found.productId);
-        const price = await tx.productPrice.findUnique({
-          where: { id: priceId },
+        return keepingSellable(tx, found.productId, async () => {
+          const price = await tx.productPrice.findUnique({
+            where: { id: priceId },
+          });
+          if (!price) {
+            throw new NotFoundException('Product price not found');
+          }
+          const before = priceSnapshot(price);
+          const target = {
+            currency: dto.currency ?? price.currency,
+            amount:
+              dto.amount !== undefined ? money(dto.amount) : before.amount,
+            compareAt:
+              dto.compareAt !== undefined
+                ? money(dto.compareAt)
+                : before.compareAt,
+          };
+          if (!snapshotChanged(before, target)) {
+            return price;
+          }
+          const row = await tx.productPrice.update({
+            where: { id: priceId },
+            data: {
+              ...(dto.currency && { currency: dto.currency }),
+              ...(dto.amount !== undefined && { amount: dto.amount }),
+              ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
+            },
+          });
+          await this.audit.logStrict(
+            {
+              eventName: 'catalog.product_price.update',
+              action: AuditAction.UPDATE,
+              entityType: 'ProductPrice',
+              entityId: row.id,
+              targetType: 'Product',
+              targetId: found.productId,
+              before,
+              after: priceSnapshot(row),
+              metadata: changeMetadata(before, priceSnapshot(row)),
+            },
+            tx,
+          );
+          return row;
         });
-        if (!price) {
-          throw new NotFoundException('Product price not found');
-        }
-        const before = priceSnapshot(price);
-        const target = {
-          currency: dto.currency ?? price.currency,
-          amount: dto.amount !== undefined ? money(dto.amount) : before.amount,
-          compareAt:
-            dto.compareAt !== undefined
-              ? money(dto.compareAt)
-              : before.compareAt,
-        };
-        if (!snapshotChanged(before, target)) {
-          return price;
-        }
-        const row = await tx.productPrice.update({
-          where: { id: priceId },
-          data: {
-            ...(dto.currency && { currency: dto.currency }),
-            ...(dto.amount !== undefined && { amount: dto.amount }),
-            ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
-          },
-        });
-        await this.audit.logStrict(
-          {
-            eventName: 'catalog.product_price.update',
-            action: AuditAction.UPDATE,
-            entityType: 'ProductPrice',
-            entityId: row.id,
-            targetType: 'Product',
-            targetId: found.productId,
-            before,
-            after: priceSnapshot(row),
-            metadata: changeMetadata(before, priceSnapshot(row)),
-          },
-          tx,
-        );
-        return row;
       }),
     );
   }
@@ -2202,27 +2234,29 @@ export class ProductsService {
     }
     await this.prisma.$transaction(async (tx) => {
       await lockForAudit(tx, 'product_price', found.productId);
-      const price = await tx.productPrice.findUnique({
-        where: { id: priceId },
+      return keepingSellable(tx, found.productId, async () => {
+        const price = await tx.productPrice.findUnique({
+          where: { id: priceId },
+        });
+        if (!price) {
+          throw new NotFoundException('Product price not found');
+        }
+        await tx.productPrice.delete({ where: { id: priceId } });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.product_price.delete',
+            action: AuditAction.DELETE,
+            entityType: 'ProductPrice',
+            entityId: price.id,
+            targetType: 'Product',
+            targetId: found.productId,
+            before: priceSnapshot(price),
+            after: null,
+            metadata: changeMetadata(priceSnapshot(price), null),
+          },
+          tx,
+        );
       });
-      if (!price) {
-        throw new NotFoundException('Product price not found');
-      }
-      await tx.productPrice.delete({ where: { id: priceId } });
-      await this.audit.logStrict(
-        {
-          eventName: 'catalog.product_price.delete',
-          action: AuditAction.DELETE,
-          entityType: 'ProductPrice',
-          entityId: price.id,
-          targetType: 'Product',
-          targetId: found.productId,
-          before: priceSnapshot(price),
-          after: null,
-          metadata: changeMetadata(priceSnapshot(price), null),
-        },
-        tx,
-      );
     });
   }
 
@@ -2239,52 +2273,58 @@ export class ProductsService {
     return this.runPriceWrite(async () =>
       this.prisma.$transaction(async (tx) => {
         await lockForAudit(tx, 'variant_price', variantId);
-        const existing = await tx.variantPrice.findUnique({
-          where: { variantId_currency: { variantId, currency: dto.currency } },
+        return keepingSellable(tx, variant.productId, async () => {
+          const existing = await tx.variantPrice.findUnique({
+            where: {
+              variantId_currency: { variantId, currency: dto.currency },
+            },
+          });
+          const before = existing ? priceSnapshot(existing) : null;
+          if (
+            existing &&
+            before &&
+            !snapshotChanged(before, {
+              currency: dto.currency,
+              amount: money(dto.amount),
+              compareAt:
+                dto.compareAt === undefined
+                  ? before.compareAt
+                  : money(dto.compareAt),
+            })
+          ) {
+            return existing;
+          }
+          const row = await tx.variantPrice.upsert({
+            where: {
+              variantId_currency: { variantId, currency: dto.currency },
+            },
+            create: {
+              variantId,
+              currency: dto.currency,
+              amount: dto.amount,
+              compareAt: dto.compareAt,
+            },
+            update: { amount: dto.amount, compareAt: dto.compareAt },
+          });
+          await this.audit.logStrict(
+            {
+              eventName: 'catalog.variant_price.set',
+              action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
+              entityType: 'VariantPrice',
+              entityId: row.id,
+              targetType: 'ProductVariant',
+              targetId: variantId,
+              before,
+              after: priceSnapshot(row),
+              metadata: changeMetadata(before, priceSnapshot(row), {
+                productId: variant.productId,
+                sku: variant.sku,
+              }),
+            },
+            tx,
+          );
+          return row;
         });
-        const before = existing ? priceSnapshot(existing) : null;
-        if (
-          existing &&
-          before &&
-          !snapshotChanged(before, {
-            currency: dto.currency,
-            amount: money(dto.amount),
-            compareAt:
-              dto.compareAt === undefined
-                ? before.compareAt
-                : money(dto.compareAt),
-          })
-        ) {
-          return existing;
-        }
-        const row = await tx.variantPrice.upsert({
-          where: { variantId_currency: { variantId, currency: dto.currency } },
-          create: {
-            variantId,
-            currency: dto.currency,
-            amount: dto.amount,
-            compareAt: dto.compareAt,
-          },
-          update: { amount: dto.amount, compareAt: dto.compareAt },
-        });
-        await this.audit.logStrict(
-          {
-            eventName: 'catalog.variant_price.set',
-            action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
-            entityType: 'VariantPrice',
-            entityId: row.id,
-            targetType: 'ProductVariant',
-            targetId: variantId,
-            before,
-            after: priceSnapshot(row),
-            metadata: changeMetadata(before, priceSnapshot(row), {
-              productId: variant.productId,
-              sku: variant.sku,
-            }),
-          },
-          tx,
-        );
-        return row;
       }),
     );
   }
@@ -2306,50 +2346,53 @@ export class ProductsService {
     return this.runPriceWrite(async () =>
       this.prisma.$transaction(async (tx) => {
         await lockForAudit(tx, 'variant_price', found.variantId);
-        const price = await tx.variantPrice.findUnique({
-          where: { id: priceId },
+        return keepingSellable(tx, found.variant.productId, async () => {
+          const price = await tx.variantPrice.findUnique({
+            where: { id: priceId },
+          });
+          if (!price) {
+            throw new NotFoundException('Variant price not found');
+          }
+          const before = priceSnapshot(price);
+          const target = {
+            currency: dto.currency ?? price.currency,
+            amount:
+              dto.amount !== undefined ? money(dto.amount) : before.amount,
+            compareAt:
+              dto.compareAt !== undefined
+                ? money(dto.compareAt)
+                : before.compareAt,
+          };
+          if (!snapshotChanged(before, target)) {
+            return price;
+          }
+          const row = await tx.variantPrice.update({
+            where: { id: priceId },
+            data: {
+              ...(dto.currency && { currency: dto.currency }),
+              ...(dto.amount !== undefined && { amount: dto.amount }),
+              ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
+            },
+          });
+          await this.audit.logStrict(
+            {
+              eventName: 'catalog.variant_price.update',
+              action: AuditAction.UPDATE,
+              entityType: 'VariantPrice',
+              entityId: row.id,
+              targetType: 'ProductVariant',
+              targetId: found.variantId,
+              before,
+              after: priceSnapshot(row),
+              metadata: changeMetadata(before, priceSnapshot(row), {
+                productId: found.variant.productId,
+                sku: found.variant.sku,
+              }),
+            },
+            tx,
+          );
+          return row;
         });
-        if (!price) {
-          throw new NotFoundException('Variant price not found');
-        }
-        const before = priceSnapshot(price);
-        const target = {
-          currency: dto.currency ?? price.currency,
-          amount: dto.amount !== undefined ? money(dto.amount) : before.amount,
-          compareAt:
-            dto.compareAt !== undefined
-              ? money(dto.compareAt)
-              : before.compareAt,
-        };
-        if (!snapshotChanged(before, target)) {
-          return price;
-        }
-        const row = await tx.variantPrice.update({
-          where: { id: priceId },
-          data: {
-            ...(dto.currency && { currency: dto.currency }),
-            ...(dto.amount !== undefined && { amount: dto.amount }),
-            ...(dto.compareAt !== undefined && { compareAt: dto.compareAt }),
-          },
-        });
-        await this.audit.logStrict(
-          {
-            eventName: 'catalog.variant_price.update',
-            action: AuditAction.UPDATE,
-            entityType: 'VariantPrice',
-            entityId: row.id,
-            targetType: 'ProductVariant',
-            targetId: found.variantId,
-            before,
-            after: priceSnapshot(row),
-            metadata: changeMetadata(before, priceSnapshot(row), {
-              productId: found.variant.productId,
-              sku: found.variant.sku,
-            }),
-          },
-          tx,
-        );
-        return row;
       }),
     );
   }
@@ -2370,30 +2413,32 @@ export class ProductsService {
     }
     await this.prisma.$transaction(async (tx) => {
       await lockForAudit(tx, 'variant_price', found.variantId);
-      const price = await tx.variantPrice.findUnique({
-        where: { id: priceId },
+      return keepingSellable(tx, found.variant.productId, async () => {
+        const price = await tx.variantPrice.findUnique({
+          where: { id: priceId },
+        });
+        if (!price) {
+          throw new NotFoundException('Variant price not found');
+        }
+        await tx.variantPrice.delete({ where: { id: priceId } });
+        await this.audit.logStrict(
+          {
+            eventName: 'catalog.variant_price.delete',
+            action: AuditAction.DELETE,
+            entityType: 'VariantPrice',
+            entityId: price.id,
+            targetType: 'ProductVariant',
+            targetId: found.variantId,
+            before: priceSnapshot(price),
+            after: null,
+            metadata: changeMetadata(priceSnapshot(price), null, {
+              productId: found.variant.productId,
+              sku: found.variant.sku,
+            }),
+          },
+          tx,
+        );
       });
-      if (!price) {
-        throw new NotFoundException('Variant price not found');
-      }
-      await tx.variantPrice.delete({ where: { id: priceId } });
-      await this.audit.logStrict(
-        {
-          eventName: 'catalog.variant_price.delete',
-          action: AuditAction.DELETE,
-          entityType: 'VariantPrice',
-          entityId: price.id,
-          targetType: 'ProductVariant',
-          targetId: found.variantId,
-          before: priceSnapshot(price),
-          after: null,
-          metadata: changeMetadata(priceSnapshot(price), null, {
-            productId: found.variant.productId,
-            sku: found.variant.sku,
-          }),
-        },
-        tx,
-      );
     });
   }
 

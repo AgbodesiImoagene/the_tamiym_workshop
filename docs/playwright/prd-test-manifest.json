@@ -501,6 +501,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-CATALOG-SALE-PRICE",
+      "surface": "admin",
+      "feature": "A product without a price cannot be put on sale: activation is refused with the reason, and the last price of a product on sale cannot be removed",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/product-activation-price.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-CATALOG-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin sees and changes products, prices, discounts and stock only with the matching right: an Admin manager reads the catalog and discounts with a read-only notice and no editing controls; the pricing right adds price controls only, without signing in again; a Super admin keeps every control",
