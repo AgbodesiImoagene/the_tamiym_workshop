@@ -6,6 +6,7 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { ADMIN_REFUNDS_PAGE_SIZE, getAdminRefundsPage } from '@/lib/dashboard';
 import { orderAccess } from '@/lib/order-access';
+import { refundDetailHref, refundReasonLabel } from '@/lib/refunds';
 import { useClampPage, useUrlPage } from '@/lib/use-page';
 import { RefundStatus } from '@tamiym/types';
 import {
@@ -152,52 +153,82 @@ function AdminRefundsPageContent() {
                           <th className="px-4 py-2">Started</th>
                           <th className="px-4 py-2">Status</th>
                           <th className="px-4 py-2">Amount</th>
-                          <th className="px-4 py-2">Note</th>
+                          <th className="px-4 py-2">Reason</th>
+                          <th className="px-4 py-2">
+                            <span className="sr-only">Details</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {refunds.map((refund) => (
-                          <tr key={refund.id} className="bg-white">
-                            <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
-                              <Link
-                                href={`/admin/orders/${refund.orderId}`}
-                                className="block text-sm font-semibold text-tamiym-blue"
-                              >
-                                {refund.orderId}
-                              </Link>
-                              {refund.providerRef ? (
-                                <p className="text-xs text-black/55">
-                                  Paystack ref {refund.providerRef}
+                        {refunds.map((refund) => {
+                          const detailHref = refundDetailHref(refund.id, searchParams.toString());
+                          return (
+                            <tr
+                              key={refund.id}
+                              className="cursor-pointer bg-white transition hover:bg-[#f7f9fc]"
+                              onClick={(event) => {
+                                // A click on a link or a button keeps its own target.
+                                if ((event.target as HTMLElement).closest('a, button')) return;
+                                // Selecting text to copy (an email, a reference) is not a click.
+                                if (window.getSelection()?.toString()) return;
+                                router.push(detailHref);
+                              }}
+                            >
+                              <td className="rounded-l-2xl border-y border-l border-black/8 px-4 py-4">
+                                <Link
+                                  href={`/admin/orders/${refund.orderId}`}
+                                  className="block text-sm font-semibold text-tamiym-blue"
+                                >
+                                  {refund.orderId}
+                                </Link>
+                                {refund.providerRef ? (
+                                  <p className="text-xs text-black/55">
+                                    Paystack ref {refund.providerRef}
+                                  </p>
+                                ) : null}
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                                <p className="font-medium text-black">
+                                  {[refund.customer.firstName, refund.customer.lastName]
+                                    .filter(Boolean)
+                                    .join(' ') || 'Unnamed customer'}
                                 </p>
-                              ) : null}
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                              <p className="font-medium text-black">
-                                {[refund.customer.firstName, refund.customer.lastName]
-                                  .filter(Boolean)
-                                  .join(' ') || 'Unnamed customer'}
-                              </p>
-                              <p className="text-xs text-black/55">{refund.customer.email}</p>
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
-                              {formatAdminDate(refund.createdAt)}
-                              {refund.settledAt ? (
-                                <p className="text-xs text-black/55">
-                                  Settled {formatAdminDate(refund.settledAt)}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4">
-                              <AdminStatusBadge value={refund.status} />
-                            </td>
-                            <td className="border-y border-black/8 px-4 py-4 text-sm font-semibold text-black">
-                              {formatAdminCurrency(Number(refund.amount), refund.currency)}
-                            </td>
-                            <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4 text-sm text-black/68">
-                              {refund.reason ?? 'No note'}
-                            </td>
-                          </tr>
-                        ))}
+                                <p className="text-xs text-black/55">{refund.customer.email}</p>
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                                {formatAdminDate(refund.createdAt)}
+                                {refund.settledAt ? (
+                                  <p className="text-xs text-black/55">
+                                    Settled {formatAdminDate(refund.settledAt)}
+                                  </p>
+                                ) : null}
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4">
+                                <AdminStatusBadge value={refund.status} />
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm font-semibold text-black">
+                                {formatAdminCurrency(Number(refund.amount), refund.currency)}
+                              </td>
+                              <td className="border-y border-black/8 px-4 py-4 text-sm text-black/68">
+                                {refund.reasonCode ? (
+                                  <p className="font-medium text-black">
+                                    {refundReasonLabel(refund.reasonCode)}
+                                  </p>
+                                ) : null}
+                                <p>{refund.note ?? (refund.reasonCode ? '' : 'No note')}</p>
+                              </td>
+                              <td className="rounded-r-2xl border-y border-r border-black/8 px-4 py-4">
+                                <Link
+                                  href={detailHref}
+                                  className="text-sm font-semibold text-tamiym-blue underline"
+                                >
+                                  Details
+                                  <span className="sr-only"> of refund {refund.id}</span>
+                                </Link>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

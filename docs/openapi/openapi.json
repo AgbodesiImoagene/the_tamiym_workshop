@@ -1280,6 +1280,413 @@
         ],
         "type": "object"
       },
+      "AdminRefundDetailDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal amount",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer": {
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "firstName": {
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "lastName": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "id"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "description": "`reason` without its code",
+            "nullable": true,
+            "type": "string"
+          },
+          "order": {
+            "properties": {
+              "createdAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "paymentStatus": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "FAILED",
+                      "INITIATED",
+                      "PENDING",
+                      "SUCCEEDED"
+                    ],
+                    "type": "string"
+                  }
+                ]
+              },
+              "status": {
+                "allOf": [
+                  {
+                    "enum": [
+                      "CANCELLED",
+                      "DELIVERED",
+                      "DRAFT",
+                      "FULFILLED",
+                      "PAID",
+                      "PARTIALLY_REFUNDED",
+                      "PENDING_PAYMENT",
+                      "PROCESSING",
+                      "REFUNDED"
+                    ],
+                    "type": "string"
+                  }
+                ]
+              },
+              "totalAmount": {
+                "description": "Decimal amount",
+                "type": "string"
+              }
+            },
+            "required": [
+              "createdAt",
+              "currency",
+              "id",
+              "paymentStatus",
+              "status",
+              "totalAmount"
+            ],
+            "type": "object"
+          },
+          "orderId": {
+            "description": "Order the refund belongs to",
+            "type": "string"
+          },
+          "otherRefunds": {
+            "description": "Up to 20 other refunds of the same order, newest first",
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal amount",
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "FAILED",
+                        "INITIATED",
+                        "NEEDS_ATTENTION",
+                        "PROCESSING",
+                        "SUCCEEDED"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "amount",
+                "createdAt",
+                "currency",
+                "id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "payment": {
+            "allOf": [
+              {
+                "properties": {
+                  "amount": {
+                    "description": "Decimal amount",
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "providerRef": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "status": {
+                    "allOf": [
+                      {
+                        "enum": [
+                          "FAILED",
+                          "INITIATED",
+                          "PENDING",
+                          "SUCCEEDED"
+                        ],
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "createdAt",
+                  "currency",
+                  "id",
+                  "providerRef",
+                  "status"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The captured payment this refund targets, if recorded",
+            "nullable": true
+          },
+          "providerRef": {
+            "description": "Paystack refund reference; null until Paystack has answered (never the internal placeholder)",
+            "nullable": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone",
+            "nullable": true,
+            "type": "string"
+          },
+          "reasonCode": {
+            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+            "nullable": true,
+            "type": "string"
+          },
+          "sentToProvider": {
+            "description": "True once Paystack holds the refund (a provider reference exists)",
+            "type": "boolean"
+          },
+          "settledAt": {
+            "description": "When the provider confirmation was applied; null until then",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "FAILED",
+                  "INITIATED",
+                  "NEEDS_ATTENTION",
+                  "PROCESSING",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "createdAt",
+          "currency",
+          "customer",
+          "id",
+          "note",
+          "order",
+          "orderId",
+          "otherRefunds",
+          "payment",
+          "providerRef",
+          "reason",
+          "reasonCode",
+          "sentToProvider",
+          "settledAt",
+          "status",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminRefundDetailOrderDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "enum": [
+                  "FAILED",
+                  "INITIATED",
+                  "PENDING",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "CANCELLED",
+                  "DELIVERED",
+                  "DRAFT",
+                  "FULFILLED",
+                  "PAID",
+                  "PARTIALLY_REFUNDED",
+                  "PENDING_PAYMENT",
+                  "PROCESSING",
+                  "REFUNDED"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "currency",
+          "id",
+          "paymentStatus",
+          "status",
+          "totalAmount"
+        ],
+        "type": "object"
+      },
+      "AdminRefundDetailOtherDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal amount",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "FAILED",
+                  "INITIATED",
+                  "NEEDS_ATTENTION",
+                  "PROCESSING",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "createdAt",
+          "currency",
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AdminRefundDetailPaymentDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal amount",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "providerRef": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "enum": [
+                  "FAILED",
+                  "INITIATED",
+                  "PENDING",
+                  "SUCCEEDED"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "createdAt",
+          "currency",
+          "id",
+          "providerRef",
+          "status"
+        ],
+        "type": "object"
+      },
       "AdminRefundListCustomerDto": {
         "properties": {
           "email": {
@@ -1342,16 +1749,27 @@
           "id": {
             "type": "string"
           },
+          "note": {
+            "description": "`reason` without its code",
+            "nullable": true,
+            "type": "string"
+          },
           "orderId": {
             "description": "Order the refund belongs to",
             "type": "string"
           },
           "providerRef": {
+            "description": "Paystack refund reference; null until Paystack has answered (never the internal placeholder)",
             "nullable": true,
             "type": "string"
           },
           "reason": {
-            "description": "Free-text note given when the refund was started; the reason code is not stored on the refund",
+            "description": "Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone",
+            "nullable": true,
+            "type": "string"
+          },
+          "reasonCode": {
+            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
             "nullable": true,
             "type": "string"
           },
@@ -1386,9 +1804,11 @@
           "currency",
           "customer",
           "id",
+          "note",
           "orderId",
           "providerRef",
           "reason",
+          "reasonCode",
           "settledAt",
           "status",
           "updatedAt"
@@ -20610,16 +21030,27 @@
                           "id": {
                             "type": "string"
                           },
+                          "note": {
+                            "description": "`reason` without its code",
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "orderId": {
                             "description": "Order the refund belongs to",
                             "type": "string"
                           },
                           "providerRef": {
+                            "description": "Paystack refund reference; null until Paystack has answered (never the internal placeholder)",
                             "nullable": true,
                             "type": "string"
                           },
                           "reason": {
-                            "description": "Free-text note given when the refund was started; the reason code is not stored on the refund",
+                            "description": "Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reasonCode": {
+                            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
                             "nullable": true,
                             "type": "string"
                           },
@@ -20654,9 +21085,11 @@
                           "currency",
                           "customer",
                           "id",
+                          "note",
                           "orderId",
                           "providerRef",
                           "reason",
+                          "reasonCode",
                           "settledAt",
                           "status",
                           "updatedAt"
@@ -20714,6 +21147,318 @@
           }
         ],
         "summary": "List the refunds of all orders (admin)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/refunds/{id}": {
+      "get": {
+        "description": "Read-only. The reason is split into reasonCode and note. providerRef is null until Paystack has answered. Never returns idempotency keys, transaction references or provider payloads.",
+        "operationId": "AdminRefundsController_findOne",
+        "parameters": [
+          {
+            "description": "Refund ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "amount": {
+                      "description": "Decimal amount",
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "customer": {
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "description": "`reason` without its code",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "order": {
+                      "properties": {
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "paymentStatus": {
+                          "allOf": [
+                            {
+                              "enum": [
+                                "FAILED",
+                                "INITIATED",
+                                "PENDING",
+                                "SUCCEEDED"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "allOf": [
+                            {
+                              "enum": [
+                                "CANCELLED",
+                                "DELIVERED",
+                                "DRAFT",
+                                "FULFILLED",
+                                "PAID",
+                                "PARTIALLY_REFUNDED",
+                                "PENDING_PAYMENT",
+                                "PROCESSING",
+                                "REFUNDED"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "totalAmount": {
+                          "description": "Decimal amount",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "createdAt",
+                        "currency",
+                        "id",
+                        "paymentStatus",
+                        "status",
+                        "totalAmount"
+                      ],
+                      "type": "object"
+                    },
+                    "orderId": {
+                      "description": "Order the refund belongs to",
+                      "type": "string"
+                    },
+                    "otherRefunds": {
+                      "description": "Up to 20 other refunds of the same order, newest first",
+                      "items": {
+                        "properties": {
+                          "amount": {
+                            "description": "Decimal amount",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "allOf": [
+                              {
+                                "enum": [
+                                  "FAILED",
+                                  "INITIATED",
+                                  "NEEDS_ATTENTION",
+                                  "PROCESSING",
+                                  "SUCCEEDED"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "createdAt",
+                          "currency",
+                          "id",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "payment": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "amount": {
+                              "description": "Decimal amount",
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "currency": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "providerRef": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "status": {
+                              "allOf": [
+                                {
+                                  "enum": [
+                                    "FAILED",
+                                    "INITIATED",
+                                    "PENDING",
+                                    "SUCCEEDED"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "createdAt",
+                            "currency",
+                            "id",
+                            "providerRef",
+                            "status"
+                          ],
+                          "type": "object"
+                        }
+                      ],
+                      "description": "The captured payment this refund targets, if recorded",
+                      "nullable": true
+                    },
+                    "providerRef": {
+                      "description": "Paystack refund reference; null until Paystack has answered (never the internal placeholder)",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reason": {
+                      "description": "Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reasonCode": {
+                      "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "sentToProvider": {
+                      "description": "True once Paystack holds the refund (a provider reference exists)",
+                      "type": "boolean"
+                    },
+                    "settledAt": {
+                      "description": "When the provider confirmation was applied; null until then",
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "allOf": [
+                        {
+                          "enum": [
+                            "FAILED",
+                            "INITIATED",
+                            "NEEDS_ATTENTION",
+                            "PROCESSING",
+                            "SUCCEEDED"
+                          ],
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "createdAt",
+                    "currency",
+                    "customer",
+                    "id",
+                    "note",
+                    "order",
+                    "orderId",
+                    "otherRefunds",
+                    "payment",
+                    "providerRef",
+                    "reason",
+                    "reasonCode",
+                    "sentToProvider",
+                    "settledAt",
+                    "status",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The refund"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Refund not found"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Get one refund with its order, payment and the other refunds (admin)",
         "tags": [
           "Admin"
         ]

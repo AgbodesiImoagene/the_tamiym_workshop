@@ -1,14 +1,16 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
   ApiCookieAuth,
+  ApiParam,
 } from '@nestjs/swagger';
 import { AdminRefundsListService } from '../orders/admin-refunds-list.service';
 import { ListAdminRefundsQueryDto } from './dto/list-admin-refunds-query.dto';
 import { AdminRefundListItemDto } from './dto/admin-refund-list-item.dto';
+import { AdminRefundDetailDto } from './dto/admin-refund-detail.dto';
 import { ApiPaginatedResponse } from '../common/pagination';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
@@ -42,5 +44,28 @@ export class AdminRefundsController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async findAll(@Query() query: ListAdminRefundsQueryDto) {
     return this.refunds.list(query);
+  }
+
+  @Get(':id')
+  @RequirePermission('orders.view')
+  @ApiOperation({
+    summary:
+      'Get one refund with its order, payment and the other refunds (admin)',
+    description:
+      'Read-only. The reason is split into reasonCode and note. providerRef is null until Paystack has answered. Never returns idempotency keys, transaction references or provider payloads.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'id', description: 'Refund ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'The refund',
+    type: AdminRefundDetailDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Refund not found' })
+  async findOne(@Param('id') id: string) {
+    return this.refunds.findOne(id);
   }
 }

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RefundStatus } from '../../generated/prisma/enums';
 
-class AdminRefundListCustomerDto {
+export class AdminRefundListCustomerDto {
   @ApiProperty() id!: string;
   @ApiProperty() email!: string;
   @ApiPropertyOptional({ nullable: true, type: String }) firstName?:
@@ -25,10 +25,28 @@ export class AdminRefundListItemDto {
     nullable: true,
     type: String,
     description:
-      'Free-text note given when the refund was started; the reason code is not stored on the refund',
+      'Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone',
   })
   reason!: string | null;
-  @ApiProperty({ nullable: true, type: String })
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The reason code read from the start of `reason`, when it is a known one (TTW-368)',
+  })
+  reasonCode!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: '`reason` without its code',
+  })
+  note!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Paystack refund reference; null until Paystack has answered (never the internal placeholder)',
+  })
   providerRef!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;

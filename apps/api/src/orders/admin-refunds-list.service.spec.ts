@@ -1,4 +1,5 @@
 import { AdminRefundsListService } from './admin-refunds-list.service';
+import { NotFoundException } from '@nestjs/common';
 import { RefundStatus } from '../generated/prisma/enums';
 
 /** TTW-367: how the filters become a database query, and what a row exposes. */
@@ -19,7 +20,11 @@ describe('AdminRefundsListService', () => {
       user: { id: 'u1', email: 'a@b.c', firstName: 'A', lastName: 'B' },
     },
   };
-  const refund = { count: jest.fn(), findMany: jest.fn() };
+  const refund = {
+    count: jest.fn(),
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+  };
   const service = new AdminRefundsListService({ refund } as never);
 
   beforeEach(() => {
@@ -66,7 +71,10 @@ describe('AdminRefundsListService', () => {
       orderId: { contains: 'abc', mode: 'insensitive' },
     });
     expect(or[1]).toEqual({
-      providerRef: { contains: 'abc', mode: 'insensitive' },
+      AND: [
+        { providerRef: { contains: 'abc', mode: 'insensitive' } },
+        { NOT: { providerRef: { startsWith: 'driving:' } } },
+      ],
     });
     expect(or[2].order.user.OR).toHaveLength(3);
   });
@@ -93,12 +101,32 @@ describe('AdminRefundsListService', () => {
       amount: '250.5',
       currency: 'NGN',
       reason: null,
+      reasonCode: null,
+      note: null,
       providerRef: '123',
       createdAt: createdAt.toISOString(),
       updatedAt: createdAt.toISOString(),
       settledAt: null,
       customer: row.order.user,
     });
+  });
+
+  it('splits the reason into a code and a note', async () => {
+    refund.findMany.mockResolvedValue([
+      { ...row, reason: 'ADMIN_GOODWILL: Late parcel' },
+    ]);
+    const page = await service.list({});
+    expect(page.items[0]).toMatchObject({
+      reason: 'ADMIN_GOODWILL: Late parcel',
+      reasonCode: 'ADMIN_GOODWILL',
+      note: 'Late parcel',
+    });
+  });
+
+  it('does not show the in-flight placeholder as a provider reference', async () => {
+    refund.findMany.mockResolvedValue([{ ...row, providerRef: 'driving:r1' }]);
+    const page = await service.list({});
+    expect(page.items[0].providerRef).toBeNull();
   });
 
   it('gives the settlement date once the provider confirmation was applied', async () => {
@@ -108,5 +136,87 @@ describe('AdminRefundsListService', () => {
     ]);
     const page = await service.list({});
     expect(page.items[0].settledAt).toBe(settled.toISOString());
+  });
+
+  describe('findOne', () => {
+    const detailRow = {
+      ...row,
+      reason: 'DEFECT_OR_NOT_AS_DESCRIBED: Torn seam',
+      order: {
+        id: 'o1',
+        status: 'PAID',
+        paymentStatus: 'SUCCEEDED',
+        totalAmount: { toString: () => '1000' },
+        currency: 'NGN',
+        createdAt,
+        user: row.order.user,
+      },
+      payment: {
+        id: 'p1',
+        providerRef: 'txn_1',
+        status: 'SUCCEEDED',
+        amount: { toString: () => '1000' },
+        currency: 'NGN',
+        createdAt,
+      },
+    };
+
+    it('returns the refund with its order, payment and the other refunds', async () => {
+      refund.findUnique.mockResolvedValue(detailRow);
+      refund.findMany.mockResolvedValue([
+        {
+          id: 'r2',
+          status: RefundStatus.FAILED,
+          amount: { toString: () => '100' },
+          currency: 'NGN',
+          createdAt,
+        },
+      ]);
+      const out = await service.findOne('r1');
+      expect(out).toMatchObject({
+        id: 'r1',
+        reasonCode: 'DEFECT_OR_NOT_AS_DESCRIBED',
+        note: 'Torn seam',
+        sentToProvider: true,
+        order: { id: 'o1', totalAmount: '1000', paymentStatus: 'SUCCEEDED' },
+        payment: { providerRef: 'txn_1', amount: '1000' },
+        otherRefunds: [{ id: 'r2', status: 'FAILED', amount: '100' }],
+      });
+      expect(refund.findMany.mock.calls[0][0]).toMatchObject({
+        where: { orderId: 'o1', id: { not: 'r1' } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 20,
+      });
+    });
+
+    it('gives a null payment when the refund has none, and no provider reference for a placeholder', async () => {
+      refund.findUnique.mockResolvedValue({
+        ...detailRow,
+        payment: null,
+        providerRef: 'driving:r1',
+      });
+      refund.findMany.mockResolvedValue([]);
+      const out = await service.findOne('r1');
+      expect(out.payment).toBeNull();
+      expect(out.providerRef).toBeNull();
+      expect(out.sentToProvider).toBe(false);
+      expect(out.otherRefunds).toEqual([]);
+    });
+
+    it('answers 404, without asking the database, for an id that cannot exist', async () => {
+      for (const id of ['\u0000', 'a'.repeat(65), 'a b', '']) {
+        await expect(service.findOne(id)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+      }
+      expect(refund.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for an unknown id', async () => {
+      refund.findUnique.mockResolvedValue(null);
+      await expect(service.findOne('nope')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
   });
 });

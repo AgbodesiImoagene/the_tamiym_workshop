@@ -409,8 +409,11 @@ export interface AdminRefundRow {
   status: string;
   amount: string;
   currency: string;
-  /** The free-text note given when the refund was started; the reason code is not stored. */
+  /** What was typed when the refund was started: `CODE: note`, or only a note. */
   reason: string | null;
+  /** TTW-368: the reason code read from the start of `reason`, and the rest. */
+  reasonCode: string | null;
+  note: string | null;
   providerRef: string | null;
   createdAt: string;
   updatedAt: string;
@@ -429,6 +432,39 @@ export interface AdminRefundsPageParams {
   /** A refund status, or "open" for every refund still in flight. */
   status?: string;
   q?: string;
+}
+
+/** TTW-368: the detail of one refund. */
+export interface AdminRefundDetail extends AdminRefundRow {
+  /** True once Paystack holds the refund (a provider reference exists). */
+  sentToProvider: boolean;
+  order: {
+    id: string;
+    status: string;
+    paymentStatus: string;
+    totalAmount: string;
+    currency: string;
+    createdAt: string;
+  };
+  payment: {
+    id: string;
+    providerRef: string | null;
+    status: string;
+    amount: string;
+    currency: string;
+    createdAt: string;
+  } | null;
+  otherRefunds: Array<{
+    id: string;
+    status: string;
+    amount: string;
+    currency: string;
+    createdAt: string;
+  }>;
+}
+
+export async function getAdminRefund(id: string) {
+  return apiClient.get<AdminRefundDetail>(`/admin/refunds/${encodeURIComponent(id)}`);
 }
 
 /** TTW-367: one page of refunds of every order. Filters run on the server, across all pages. */
