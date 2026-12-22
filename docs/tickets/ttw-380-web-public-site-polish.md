@@ -1,7 +1,7 @@
 # TTW-380 — Polish the public site (sign-in link, customer wording, error pages, theme colours)
 
 **Epic:** Public site (`apps/web`)
-**Status:** In review (reopened 2026-12-22 for the footer logos)
+**Status:** Complete (with the gaps above)
 **Risk:** Standard
 **Blocked by:** None
 **Blocks:** None
@@ -71,7 +71,8 @@ Self-review, 2026-12-22: blast radius limited to `apps/web` presentation; no sha
 - `pnpm --filter web lint`: pass, 0 errors.
 - `pnpm --filter web test`: 22 suites, 207 tests passed (192 before + `auth-alert.test.tsx` and `theme-colours.test.ts`, written first and failing 13/13 before the change).
 - Browser check (Next dev on port 3010, desktop 1280 and mobile 375): header shows "Sign in" (`/auth/login?next=%2F`) on desktop and the mobile menu is unchanged; home hero title fits at 375 px; login shows the new wording and an error banner with theme colours (API was not running, so the message was "Failed to fetch").
-- NOT run: Playwright e2e (needs migrate, seed and build); the new header assertion in `marketing-navigation.comprehensive.spec.ts` is unexecuted. `error.tsx`, `global-error.tsx` and `loading.tsx` were not exercised in the browser.
+- Error and loading pages exercised in the browser (2026-12-22, with temporary routes, since removed): a page that throws shows "Something went wrong" with a "Try again" button (`app/error.tsx`); a slow server page opened by client navigation shows "Loading…" (`app/loading.tsx`) until it renders.
+- NOT run: Playwright e2e (needs migrate, seed and build); the new header assertion in `marketing-navigation.comprehensive.spec.ts` is unexecuted. `app/global-error.tsx` (only used when the root layout itself fails) was not exercised. Mobile rendering of the footer was not checked.
 
 ### Footer logos (reopened)
 
