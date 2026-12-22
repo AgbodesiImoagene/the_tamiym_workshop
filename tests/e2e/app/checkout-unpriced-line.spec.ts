@@ -92,6 +92,7 @@ test.describe('Checkout with a product that has no price @app @journey', () => {
       },
     });
     expect(register.ok(), await register.text()).toBeTruthy();
+    const accountId = ((await register.json()) as { user: { id: string } }).user.id;
     const csrf = (await context.cookies()).find((c) => c.name === 'ttw_customer_csrf')?.value ?? '';
     headers['x-csrf-token'] = csrf;
 
@@ -140,9 +141,10 @@ test.describe('Checkout with a product that has no price @app @journey', () => {
     const page = await context.newPage();
     await page.goto('/dashboard/checkout');
     await page.evaluate(
-      (lines) =>
+      ({ lines, accountId }) =>
+        // TTW-363: the cart is kept under the signed-in account's id.
         localStorage.setItem(
-          'ttw.app.customer-cart.v2',
+          `ttw.app.customer-cart.v2:${accountId}`,
           JSON.stringify({
             schemaVersion: 2,
             lines,
@@ -151,7 +153,13 @@ test.describe('Checkout with a product that has no price @app @journey', () => {
             updatedAt: new Date().toISOString(),
           })
         ),
-      [line(SOURCE_PRODUCT, priced, 'Campus Hoodie'), line(PRODUCT_ID, VARIANT_ID, PRODUCT_NAME)]
+      {
+        accountId,
+        lines: [
+          line(SOURCE_PRODUCT, priced, 'Campus Hoodie'),
+          line(PRODUCT_ID, VARIANT_ID, PRODUCT_NAME),
+        ],
+      }
     );
     await page.reload();
 

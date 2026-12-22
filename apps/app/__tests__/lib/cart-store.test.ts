@@ -8,9 +8,11 @@ import {
   addCartItem,
   cartLineKey,
   clearCartIfPendingOrder,
+  clearCartOwner,
   getCart,
   removeCartItem,
   rotateCartIdempotencyKey,
+  setCartOwner,
   setCartPendingOrder,
   updateCartItemQuantity,
   type CartItem,
@@ -39,6 +41,7 @@ function requireCart() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  clearCartOwner();
 });
 
 describe('cart line identity', () => {
@@ -233,5 +236,105 @@ describe('cart storage', () => {
 
     expect(getCart()).toBeNull();
     expect(window.localStorage.getItem(CUSTOMER_CART_STORAGE_KEY)).toBeNull();
+  });
+});
+
+/** TTW-363: one browser, several accounts: each account has its own cart. */
+describe('cart owner', () => {
+  it("does not show the first account's cart, nor its pending order, to a second account", () => {
+    setCartOwner('user-a');
+    addCartItem(line());
+    setCartPendingOrder('order-a');
+    clearCartOwner();
+
+    setCartOwner('user-b');
+
+    expect(getCart()).toBeNull();
+  });
+
+  it('gives the first account its cart back, with the same idempotency key', () => {
+    setCartOwner('user-a');
+    addCartItem(line({ quantity: 2 }));
+    const before = requireCart();
+    clearCartOwner();
+    setCartOwner('user-b');
+    addCartItem(line({ productId: 'prod-b', variantId: 'var-b' }));
+    clearCartOwner();
+
+    setCartOwner('user-a');
+
+    const after = requireCart();
+    expect(after.lines.map((item) => item.variantId)).toEqual(['var-1']);
+    expect(after.lines[0].quantity).toBe(2);
+    expect(after.idempotencyKey).toBe(before.idempotencyKey);
+  });
+
+  it('keeps the cart when the same account is confirmed again', () => {
+    setCartOwner('user-a');
+    addCartItem(line());
+
+    setCartOwner('user-a');
+
+    expect(requireCart().lines).toHaveLength(1);
+  });
+
+  it("clears a paid order's cart only for the account that owns that order", () => {
+    setCartOwner('user-a');
+    addCartItem(line());
+    setCartPendingOrder('order-a');
+    clearCartOwner();
+    setCartOwner('user-b');
+    addCartItem(line());
+
+    clearCartIfPendingOrder('order-a');
+
+    expect(requireCart().lines).toHaveLength(1);
+    setCartOwner('user-a');
+    expect(requireCart().pendingOrderId).toBe('order-a');
+  });
+
+  it('serves no cart on a fresh page load until the owner is confirmed (new tab, Google sign-in)', () => {
+    setCartOwner('user-a');
+    addCartItem(line());
+    setCartPendingOrder('order-a');
+
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const fresh = require('@/lib/cart-store') as typeof import('@/lib/cart-store');
+      expect(fresh.getCart()).toBeNull();
+      fresh.setCartOwner('user-b');
+      expect(fresh.getCart()).toBeNull();
+      fresh.setCartOwner('user-a');
+      expect(fresh.getCart()?.pendingOrderId).toBe('order-a');
+    });
+  });
+
+  it('shows no cart once the owner is cleared on logout', () => {
+    setCartOwner('user-a');
+    addCartItem(line());
+
+    clearCartOwner();
+
+    expect(getCart()).toBeNull();
+  });
+
+  it('drops the old shared cart, whose owner is unknown, when an owner is set', () => {
+    window.localStorage.setItem(
+      CUSTOMER_CART_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 2,
+        lines: [line()],
+        idempotencyKey: 'old-key',
+        pendingOrderId: 'old-order',
+        updatedAt: new Date().toISOString(),
+      })
+    );
+    window.localStorage.setItem(LEGACY_CUSTOMER_CART_STORAGE_KEY, JSON.stringify([line()]));
+
+    setCartOwner('user-b');
+
+    expect(getCart()).toBeNull();
+    expect(window.localStorage.getItem(CUSTOMER_CART_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(LEGACY_CUSTOMER_CART_STORAGE_KEY)).toBeNull();
   });
 });

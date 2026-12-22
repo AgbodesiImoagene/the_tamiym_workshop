@@ -6,6 +6,7 @@ import { apiClient, API_BASE_URL, clearCsrfToken, setCsrfToken } from './api';
 export type { ApiError } from './api';
 import { UserRole } from '@tamiym/types';
 import { resetSession } from './session-reset';
+import { clearCartOwner, setCartOwner } from './cart-store';
 
 export interface User {
   id: string;
@@ -84,6 +85,7 @@ export const authApi = {
   register: async (data: RegisterRequest): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/register', data);
     setCsrfToken(response.csrf_token);
+    setCartOwner(response.user.id);
     resetSession();
     return response;
   },
@@ -106,6 +108,7 @@ export const authApi = {
       code,
     });
     setCsrfToken(response.csrf_token);
+    setCartOwner(response.user.id);
     resetSession();
     return response;
   },
@@ -120,6 +123,7 @@ export const authApi = {
   login: async (data: LoginRequest): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/login', data);
     setCsrfToken(response.csrf_token);
+    setCartOwner(response.user.id);
     resetSession();
     return response;
   },
@@ -142,6 +146,7 @@ export const authApi = {
       await apiClient.post<void>('/auth/logout');
     } finally {
       clearCsrfToken();
+      clearCartOwner();
       resetSession();
     }
   },
@@ -156,6 +161,7 @@ export const authApi = {
     if (user.csrf_token) {
       setCsrfToken(user.csrf_token);
     }
+    setCartOwner(user.id);
     return user;
   },
 
