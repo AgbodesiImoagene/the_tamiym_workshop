@@ -1,7 +1,7 @@
 # TTW-365 — Document Resend as the email provider
 
 **Epic:** Platform
-**Status:** In progress
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None
@@ -40,9 +40,9 @@ free-plan limits, the production checklist, and the Termii warning for a future 
 
 ## Acceptance criteria
 
-- [ ] A developer can send a real email from a local API using only the docs.
-- [ ] The production checklist and the 100-a-day limit are written down.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] A developer can send a real email from a local API using only the docs. → these are the settings used on 2026-12-22 when a sign-up code reached the owner's inbox; a from-scratch walk-through by someone else is not done.
+- [x] The production checklist and the 100-a-day limit are written down. → `docs/11-development-setup.md`, `docs/07-notifications.md`.
+- [x] Required quality gates pass with evidence recorded below. → docs only; `docs:validate` fails only on the unrelated line 170.
 
 ## Out of scope
 
@@ -56,7 +56,7 @@ Docs only, no behaviour change: not required for a low-risk ticket.
 
 ## Implementation reviews
 
-To record.
+None. Low-risk documentation change with no code, env template or infrastructure edit; no independent reviewer was used.
 
 ## Verification evidence
 
@@ -67,4 +67,9 @@ comparison pages, not from the provider's own page).
 
 ## Completion summary
 
-To record.
+2026-12-22. Resend is recorded as the email provider (decision, cost reasoning, development
+settings, free-plan limit of 100 emails a day, production checklist, Termii OTP warning) in
+`docs/07-notifications.md` and `docs/11-development-setup.md`. Merged into local `main`
+(`e494006`), not pushed. The branch `claude/ttw-365-document-resend` and its worktree were
+deleted. Follow-ups, not ticketed: verify `tamiym.com` and create the production key (TTW-147);
+fix `MAIL_PORT=587` with `MAIL_SECURE=true` in `infra/runtime/secrets/.env.example`; OTP by SMS.

@@ -1,7 +1,7 @@
 # TTW-363 — Keep the customer cart per account, not per browser
 
 **Epic:** Customer app
-**Status:** In progress
+**Status:** Complete
 **Risk:** Standard
 **Blocked by:** None
 **Blocks:** None
@@ -65,9 +65,9 @@ cart (a larger change, not needed for this bug).
 
 ## Acceptance criteria
 
-- [ ] A second account on the same browser does not see the first account's cart or pending order.
-- [ ] The first account finds its cart again after signing back in.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] A second account on the same browser does not see the first account's cart or pending order. → `cart-store.test.ts`, `auth-cart-owner.test.ts`; played in the browser (see below).
+- [x] The first account finds its cart again after signing back in. → same tests and browser run.
+- [x] Required quality gates pass with evidence recorded below. → typecheck, lint, unit tests; `docs:validate` fails only on the unrelated line 170.
 
 ## Out of scope
 
@@ -131,9 +131,25 @@ From `apps/app`, 2026-12-22:
   `/dashboard/cart`, sees "Your cart is empty"; B logs out; A signs in again and finds the same
   2 items.
 
-Not verified: the Playwright spec `checkout-unpriced-line` (not run), the Google sign-in path in a
-real browser, a second review of the fixes.
+- Second independent review of the fixes: PASS with reservations (see "Implementation reviews").
+  The one important reservation was checked in TTW-364: not reproducible, pinned by tests, plus a
+  small fix in `useCurrentUser`.
+- After the TTW-364 merge, on `main`: `pnpm typecheck` exit 0; app unit tests 87 suites, 933 tests passed.
+
+Not verified: the Playwright spec `checkout-unpriced-line` (its seed was changed but it was not
+run), the Google sign-in path in a real browser.
 
 ## Completion summary
 
-To record.
+2026-12-22. The customer cart is kept per account: stored under `ttw.app.customer-cart.v2:<user id>`,
+with the owner held in memory and set by `lib/auth.ts` once the API says who is signed in (login,
+register, sign-up confirmation, `getMe`), cleared on logout and on a 401. A second account on the
+same browser no longer sees the first one's cart or pending order, and the first account gets
+its cart back. Merged into local `main` (not pushed). Deviations: the first design (owner pointer in
+`localStorage`) was replaced after the first review; the seed of
+`tests/e2e/app/checkout-unpriced-line.spec.ts` was changed (assertions untouched) and that spec
+was not run. Carts written before this change are deleted at the next sign-in (development only).
+Accounts `ttw363.a@tamiym.test` and `ttw363.b@tamiym.test` were created in the development
+database for the browser check and left there. Follow-ups: TTW-364 (done). Not ticketed: the
+fundraiser cart in `apps/web/lib/campaign-cart.ts` keeps the same shared-key behaviour (behind the
+TTW-360 switch); a server-side cart.
