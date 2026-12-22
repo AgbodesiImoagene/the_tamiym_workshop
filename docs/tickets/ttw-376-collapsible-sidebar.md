@@ -13,7 +13,7 @@ desktop. The product owner wants a button to shrink it and get more room for the
 
 ## Proposal
 
-A chevron button at the top of the sidebar toggles between expanded (300 px) and collapsed (80 px). Collapsed:
+A chevron button at the bottom of the sidebar, under the logo and logout row (moved from the top at the product owner's request), toggles between expanded (300 px) and collapsed (80 px). Collapsed:
 avatar, nav icons (with a tooltip carrying the label) and the logout button; texts, illustration and footer
 logo are hidden. The choice is kept in `localStorage` (`tamiym.sidebar.collapsed`). Desktop only; mobile has no sidebar.
 
@@ -58,3 +58,7 @@ logo are hidden. The choice is kept in `localStorage` (`tamiym.sidebar.collapsed
 ## Completion summary
 
 Chevron button at the top of the sidebar; collapsed width 80 px (icons with tooltips, avatar, logout); choice saved in `localStorage` via `useSyncExternalStore` (expanded on first render, no hydration mismatch). Not committed. Visual check still to do.
+
+## Follow-up (button moved to the bottom)
+
+Product owner preferred the button at the bottom. Moved after the logo/logout row. Tests unchanged (they find the button by name). app typecheck, lint and the dashboard tests rerun: see below.

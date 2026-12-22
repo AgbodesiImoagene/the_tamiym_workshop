@@ -96,28 +96,6 @@ export function CustomerDashboardShell({
           )}
         >
           <div className="space-y-10">
-            <Button
-              variant="ghost"
-              onClick={toggleCollapsed}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className={cn(
-                'h-8 w-8 rounded-full border border-white/20 p-0 text-white hover:bg-white/10',
-                collapsed ? 'mx-auto flex' : 'ml-auto flex'
-              )}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className={cn('h-4 w-4', collapsed && 'rotate-180')}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="m15 6-6 6 6 6" />
-              </svg>
-            </Button>
-
             {displayName ? (
               <div className={cn('flex items-center gap-3 px-1', collapsed && 'justify-center')}>
                 <UserAvatar
@@ -223,6 +201,35 @@ export function CustomerDashboardShell({
                 <TooltipContent>Sign out</TooltipContent>
               </Tooltip>
             </div>
+
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className={cn(
+                'group flex h-9 w-full items-center gap-2 border-t border-white/10 pt-3 text-xs font-medium uppercase tracking-[0.2em] text-white/50 transition hover:text-white focus-visible:text-white focus-visible:outline-none',
+                collapsed ? 'justify-center' : 'justify-start px-1'
+              )}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className={cn(
+                  'h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5',
+                  collapsed && 'rotate-180 group-hover:translate-x-0.5'
+                )}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m11 17-5-5 5-5" />
+                <path d="m18 17-5-5 5-5" />
+              </svg>
+              {!collapsed && <span aria-hidden="true">Collapse</span>}
+            </button>
           </div>
         </aside>
 
