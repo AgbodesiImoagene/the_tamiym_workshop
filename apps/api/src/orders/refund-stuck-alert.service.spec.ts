@@ -22,7 +22,7 @@ describe('RefundStuckAlertService', () => {
     updateMany: jest.fn(),
   };
   const refundStuckAlert = { create: jest.fn(), delete: jest.fn() };
-  const adminNotify = { emit: jest.fn() };
+  const adminNotify = { emit: jest.fn(), emitToEmails: jest.fn() };
   const observability = {
     startSpan: jest.fn((_n: string, _a: unknown, fn: () => unknown) => fn()),
     recordRefundSettlement: jest.fn(),
@@ -43,6 +43,7 @@ describe('RefundStuckAlertService', () => {
     refundStuckAlert.create.mockResolvedValue({});
     refundStuckAlert.delete.mockResolvedValue({});
     adminNotify.emit.mockResolvedValue(undefined);
+    adminNotify.emitToEmails.mockResolvedValue(undefined);
     config.get.mockReturnValue(undefined);
   });
 
@@ -80,6 +81,65 @@ describe('RefundStuckAlertService', () => {
     expect(refundStuckAlert.create).not.toHaveBeenCalled();
     expect(adminNotify.emit).not.toHaveBeenCalled();
     expect(refund.findMany).not.toHaveBeenCalled();
+  });
+
+  describe('addresses from REFUND_STUCK_ALERT_EMAILS', () => {
+    const withEmails = (value: string) =>
+      config.get.mockImplementation((key: string) =>
+        key === 'REFUND_STUCK_ALERT_EMAILS' ? value : undefined,
+      );
+
+    it('alerts those addresses even when no route exists', async () => {
+      adminNotificationRoute.count.mockResolvedValue(0);
+      withEmails('Ops@example.com, bad, ceo@example.com');
+      refund.findMany.mockResolvedValue([
+        stuck('r1', RefundStatus.NEEDS_ATTENTION, 1),
+      ]);
+      const result = await service.alertStuckRefunds(now);
+      expect(result).toEqual({ alerted: 1, skipped: 0, failed: 0 });
+      expect(adminNotify.emitToEmails).toHaveBeenCalledWith(
+        ADMIN_NOTIF_REFUND_STUCK,
+        expect.objectContaining({ orderId: 'order-r1', refundId: 'r1' }),
+        ['ops@example.com', 'ceo@example.com'],
+      );
+    });
+
+    it('also sends through the routes, when there are some', async () => {
+      withEmails('ops@example.com');
+      refund.findMany.mockResolvedValue([
+        stuck('r1', RefundStatus.NEEDS_ATTENTION, 1),
+      ]);
+      await service.alertStuckRefunds(now);
+      expect(adminNotify.emit).toHaveBeenCalledTimes(1);
+      expect(adminNotify.emitToEmails).toHaveBeenCalledTimes(1);
+    });
+
+    it('a list with no valid address counts as none: nothing is marked', async () => {
+      adminNotificationRoute.count.mockResolvedValue(0);
+      withEmails('nope, also-nope');
+      refund.findMany.mockResolvedValue([
+        stuck('r1', RefundStatus.NEEDS_ATTENTION, 1),
+      ]);
+      expect(await service.alertStuckRefunds(now)).toEqual({
+        alerted: 0,
+        skipped: 0,
+        failed: 0,
+      });
+      expect(refundStuckAlert.create).not.toHaveBeenCalled();
+    });
+
+    it('a failed send to the addresses gives the row back, like a failed route send', async () => {
+      withEmails('ops@example.com');
+      adminNotify.emitToEmails.mockRejectedValue(new Error('mail down'));
+      refund.findMany.mockResolvedValue([
+        stuck('r1', RefundStatus.NEEDS_ATTENTION, 1),
+      ]);
+      const result = await service.alertStuckRefunds(now);
+      expect(result.failed).toBe(1);
+      expect(refundStuckAlert.delete).toHaveBeenCalledWith({
+        where: { refundId: 'r1' },
+      });
+    });
   });
 
   it('uses the delay of the setting', async () => {

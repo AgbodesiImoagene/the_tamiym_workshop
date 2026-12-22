@@ -65,3 +65,21 @@ export function stuckRefundWhere(
     ],
   };
 }
+
+const MAX_ALERT_EMAILS = 20;
+const EMAIL_SHAPE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+/**
+ * The addresses of `REFUND_STUCK_ALERT_EMAILS`: a list separated by commas, semicolons or spaces. Lower-cased,
+ * without duplicates, anything that does not look like an address is dropped, 20 at most. A value that is
+ * not text gives no address.
+ */
+export function refundStuckAlertEmails(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  const found = new Set<string>();
+  for (const part of raw.split(/[\s,;]+/)) {
+    const email = part.trim().toLowerCase();
+    if (EMAIL_SHAPE.test(email)) found.add(email);
+  }
+  return [...found].slice(0, MAX_ALERT_EMAILS);
+}

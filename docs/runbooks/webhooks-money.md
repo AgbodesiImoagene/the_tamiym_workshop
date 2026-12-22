@@ -76,6 +76,14 @@ Steps 2 and 3 do not work, and an engineer is needed, when: two refunds of the s
 
 A reservation that never left (no `providerRequestedAt`) is retired as `FAILED` when the next refund is started on the order, 45 seconds or more after it.
 
+## Stuck refund alert (TTW-370)
+
+A refund is stuck when it needs attention, or is still `INITIATED` / `PROCESSING` after `REFUND_STUCK_AFTER_HOURS` (24 hours, confirmed by the product owner on 2026-12-22). The admin Refunds page shows a "Stuck" badge and a "Stuck" status filter.
+
+**Setup needed before the alert reaches anyone.** Set `REFUND_STUCK_ALERT_EMAILS` in the API environment (`apps/api/.env.local` locally, the host's environment elsewhere): the addresses to email, separated by commas, 20 at most, for example `owner@example.com,finance@example.com`. Restart the scheduler process after changing it. Addresses that do not look like an email are ignored. Admin notification routes for the event `admin.refund.stuck` (admin API `POST /admin/notification-routes`) work too and are used in addition. While there is no valid address and no enabled route, the job sends nothing, marks nothing and logs a warning, so the refunds stay in line and are alerted once someone can be told. Each refund is alerted once.
+
+**When alerted:** open the refund in the admin, check its status in the Paystack dashboard, and follow "Unconfirmed refund" above.
+
 ## Verification
 
 - Settlement counters show expected `settled` / `duplicate` outcomes; `rejected`, `malformed` and `failed` at zero rate. A `malformed` outcome is a signed `charge.success` without amount or currency: the order stays `PENDING_PAYMENT` with stock reserved (the expiry job skips orders with an in-flight payment), so follow "Incomplete `charge.success`" above.
