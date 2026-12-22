@@ -118,7 +118,7 @@ export function CustomerDashboardShell({
               </div>
             )}
 
-            <nav className="space-y-8">
+            <nav className="space-y-4">
               {desktopNavItems
                 .filter((item) => item.key !== 'fundraiser' || fundraisingEnabled)
                 .map(({ key, label, href, icon: Icon }) => {
