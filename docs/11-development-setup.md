@@ -75,6 +75,40 @@ Minimum API env vars (example names):
 - `OTEL_EXPORTER_OTLP_ENDPOINT` (if using OTel collector)
 - `LOG_LEVEL`
 
+## Email in development (Resend, TTW-365)
+
+The sign-up code and other emails are sent by SMTP. By default `apps/api/.env.example` points at a
+local catcher (Mailpit on `localhost:1025`). To send real emails with Resend, put these in
+`apps/api/.env.local` (never commit it; never paste the key in a ticket, a doc or a chat):
+
+```bash
+MAIL_HOST="smtp.resend.com"
+MAIL_PORT=465
+MAIL_SECURE="true"
+MAIL_USER="resend"
+MAIL_PASSWORD="<a Resend API key made for development>"
+MAIL_FROM='"Tamiym" <onboarding@resend.dev>'
+```
+
+Restart the API afterwards (it reads the file at start). Facts to know:
+
+- Without a verified domain, Resend only delivers to the email address of the Resend account, from
+  `onboarding@resend.dev`. Sign up with that address to receive the code.
+- The free plan allows 100 emails a day.
+- Port 465 goes with `MAIL_SECURE="true"`. On 587 the connection starts in clear and upgrades
+  (STARTTLS), so `MAIL_SECURE` must be `"false"`. The committed
+  `infra/runtime/secrets/.env.example` has 587 with `true`: do not copy that pair.
+- A key that was shown in a chat or a log must be deleted in Resend and replaced.
+
+Before production (TTW-147 owns the deployment):
+
+1. Verify the sending domain in Resend (DNS records) and set `MAIL_FROM` to an address on it.
+2. Create a separate production API key and store it only in the host's secrets.
+3. In production the API refuses to start without `MAIL_HOST`, `MAIL_USER`, `MAIL_PASSWORD` and
+   `MAIL_FROM` (TTW-085).
+
+Provider choice and cost: `07-notifications.md`.
+
 ## Database & Prisma workflow
 
 - `prisma migrate dev` for local migrations
