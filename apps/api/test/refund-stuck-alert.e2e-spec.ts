@@ -237,6 +237,49 @@ describe('Stuck refund alert (e2e, TTW-370)', () => {
     expect(await alertsFor(r.id)).toBe(1);
   });
 
+  it('alerts the addresses of REFUND_STUCK_ALERT_EMAILS even when no route is enabled', async () => {
+    const envRecipient = `${tag}-env@example.com`;
+    const r = await refundAged(RefundStatus.NEEDS_ATTENTION, 0);
+    await prisma.adminNotificationRoute.update({
+      where: { id: routeId },
+      data: { enabled: false },
+    });
+    const previous = process.env.REFUND_STUCK_ALERT_EMAILS;
+    process.env.REFUND_STUCK_ALERT_EMAILS = ` ${envRecipient.toUpperCase()}, not-an-email `;
+    try {
+      await drain();
+      const rows = await prisma.notificationOutbox.findMany({
+        where: {
+          recipient: envRecipient,
+          payload: { path: ['html'], string_contains: r.id },
+        },
+      });
+      expect(rows).toHaveLength(1);
+      expect(JSON.stringify(rows[0].payload)).toContain(orderId);
+      expect(await markerFor(r.id)).not.toBeNull();
+      // Never twice: a second run finds nothing more to alert.
+      await drain();
+      expect(
+        await prisma.notificationOutbox.count({
+          where: {
+            recipient: envRecipient,
+            payload: { path: ['html'], string_contains: r.id },
+          },
+        }),
+      ).toBe(1);
+    } finally {
+      if (previous === undefined) delete process.env.REFUND_STUCK_ALERT_EMAILS;
+      else process.env.REFUND_STUCK_ALERT_EMAILS = previous;
+      await prisma.notificationOutbox.deleteMany({
+        where: { recipient: envRecipient },
+      });
+      await prisma.adminNotificationRoute.update({
+        where: { id: routeId },
+        data: { enabled: true },
+      });
+    }
+  });
+
   it('never changes a refund', async () => {
     const r = await refundAged(RefundStatus.PROCESSING, 60);
     const before = await prisma.refund.findUniqueOrThrow({

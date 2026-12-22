@@ -4,6 +4,7 @@ import {
   isRefundStuck,
   refundStuckAfterMs,
   stuckRefundWhere,
+  refundStuckAlertEmails,
 } from './refund-stuck';
 
 /** TTW-370: the one rule that says a refund is stuck. */
@@ -93,6 +94,35 @@ describe('refund stuck rule', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('refundStuckAlertEmails', () => {
+    it('reads a list separated by commas, semicolons or spaces, lower-cased and without duplicates', () => {
+      expect(
+        refundStuckAlertEmails(
+          ' Ops@Example.com, ops@example.com;ceo@example.com  boss@example.com ',
+        ),
+      ).toEqual(['ops@example.com', 'ceo@example.com', 'boss@example.com']);
+    });
+
+    it('drops what is not an email, and anything that is not text', () => {
+      expect(
+        refundStuckAlertEmails(
+          'not-an-email, a@b, @x.com, ok@example.com, x@@y.com',
+        ),
+      ).toEqual(['ok@example.com']);
+      for (const raw of [undefined, null, '', '   ', 42, {}, ['a@b.com']]) {
+        expect(refundStuckAlertEmails(raw)).toEqual([]);
+      }
+    });
+
+    it('keeps at most 20 addresses', () => {
+      const many = Array.from(
+        { length: 30 },
+        (_, i) => `a${i}@example.com`,
+      ).join(',');
+      expect(refundStuckAlertEmails(many)).toHaveLength(20);
     });
   });
 });

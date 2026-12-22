@@ -6,7 +6,11 @@ import { ObservabilityService } from '../observability/observability.service';
 import { runWithRequestContext } from '../request-context/request-context.store';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
 import { ADMIN_NOTIF_REFUND_STUCK } from '../admin-notifications/admin-notification-events';
-import { refundStuckAfterMs, stuckRefundWhere } from './refund-stuck';
+import {
+  refundStuckAfterMs,
+  refundStuckAlertEmails,
+  stuckRefundWhere,
+} from './refund-stuck';
 
 /** At most this many refunds are alerted per run; the next hourly run takes the rest. */
 const ALERTS_PER_RUN = 100;
@@ -62,14 +66,17 @@ export class RefundStuckAlertService {
     const afterMs = refundStuckAfterMs(
       this.config.get('REFUND_STUCK_AFTER_HOURS'),
     );
-    // `emit` sends nothing, and says nothing, when no route listens to the event. Marking refunds as
-    // alerted then would lose them for good: wait until a route exists.
+    // `emit` sends nothing, and says nothing, when no route listens to the event and no address is set.
+    // Marking refunds as alerted then would lose them for good: wait until someone can be told.
+    const emails = refundStuckAlertEmails(
+      this.config.get('REFUND_STUCK_ALERT_EMAILS'),
+    );
     const listening = await this.prisma.adminNotificationRoute.count({
       where: { eventKey: ADMIN_NOTIF_REFUND_STUCK, enabled: true },
     });
-    if (listening === 0) {
+    if (listening === 0 && emails.length === 0) {
       this.logger.warn(
-        'No enabled admin notification route for stuck refunds: nothing was alerted',
+        'No enabled admin notification route and no REFUND_STUCK_ALERT_EMAILS for stuck refunds: nothing was alerted',
       );
       return { alerted: 0, skipped: 0, failed: 0 };
     }
@@ -102,14 +109,20 @@ export class RefundStuckAlertService {
       }
 
       try {
-        await this.adminNotify.emit(ADMIN_NOTIF_REFUND_STUCK, {
+        const context = {
           orderId: refund.orderId,
           refundId: refund.id,
           status: refund.status,
           hoursOpen: Math.floor(
             (now.getTime() - refund.createdAt.getTime()) / HOUR_MS,
           ),
-        });
+        };
+        await this.adminNotify.emit(ADMIN_NOTIF_REFUND_STUCK, context);
+        await this.adminNotify.emitToEmails(
+          ADMIN_NOTIF_REFUND_STUCK,
+          context,
+          emails,
+        );
         result.alerted += 1;
         this.observability.recordRefundSettlement('stuck_alerted');
       } catch (error) {

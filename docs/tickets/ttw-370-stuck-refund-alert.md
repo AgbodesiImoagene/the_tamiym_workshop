@@ -3,7 +3,7 @@
 **Epic:** Orders and payments
 **Status:** Complete
 **Risk:** High
-**Blocked by:** None. The delay is 24 hours, a value I proposed that the owner has not explicitly confirmed. It is a setting (`REFUND_STUCK_AFTER_HOURS`, default 24, kept between 0 and one year), so changing it needs no code. TTW-368 is done.
+**Blocked by:** None. The delay is 24 hours, a value I proposed, confirmed by the owner on 2026-12-22. It is a setting (`REFUND_STUCK_AFTER_HOURS`, default 24, kept between 0 and one year), so changing it needs no code. TTW-368 is done.
 **Blocks:** None
 
 ## Background
@@ -12,7 +12,7 @@ A refund stays `INITIATED` or `PROCESSING` until Paystack confirms it, and `NEED
 
 ## Proposal
 
-1. A scheduled job (pattern of `reconciliation-scheduler.service.ts`, lock held by one process) finds refunds `INITIATED` or `PROCESSING` older than `REFUND_STUCK_AFTER_HOURS` (default 24, proposed, not yet confirmed by the owner) and every `NEEDS_ATTENTION` one, and emits one admin notification event per refund the first time it is found stuck (no repeat every run; a marker on the refund or a deduplicating event key, decided at design review).
+1. A scheduled job (pattern of `reconciliation-scheduler.service.ts`, lock held by one process) finds refunds `INITIATED` or `PROCESSING` older than `REFUND_STUCK_AFTER_HOURS` (default 24, confirmed by the owner on 2026-12-22) and every `NEEDS_ATTENTION` one, and emits one admin notification event per refund the first time it is found stuck (no repeat every run; a marker on the refund or a deduplicating event key, decided at design review).
 2. The list and the detail show a "Stuck" badge from the same rule, computed by the API (`stuck: boolean`), so the rule lives in one place.
 3. A "Stuck" choice in the status filter.
 
@@ -125,4 +125,4 @@ Not verified: the "Stuck" badge itself in the browser (the seeded data has no st
 
 Done: one stuck rule (`orders/refund-stuck.ts`); table `refund_stuck_alerts` as the once-only guard; hourly job `RefundStuckAlertService` (read-only on refunds, retries a failed send, waits while no route exists); event `admin.refund.stuck`; `stuck` flag on the list and detail, `status=stuck` filter; admin badge and filter choice; docs and `.env.example`.
 Deviation from the plan: dedupe table instead of a column on `Refund`, so the job never writes a refund.
-Remains: the owner should confirm 24 h; an admin route for `admin.refund.stuck` must be created so the alert reaches someone; run `prisma migrate deploy` on the dev database.
+Follow-up (2026-12-22, owner request): the recipients are set by the variable `REFUND_STUCK_ALERT_EMAILS` (in addition to admin routes), `AdminNotifyService.emitToEmails`, `refundStuckAlertEmails`; documented in `docs/runbooks/webhooks-money.md`. Remains: the site owners put their address(es) in that variable; run `prisma migrate deploy` on the dev database.

@@ -34,6 +34,41 @@ export class AdminNotifyService {
   }
 
   /**
+   * Email the built-in text of an event to the given addresses, without looking at any route. Used when the
+   * recipients come from a setting (for example `REFUND_STUCK_ALERT_EMAILS`) and not from the admin routes.
+   */
+  async emitToEmails(
+    eventKey: string,
+    context: Record<string, unknown>,
+    recipients: string[],
+  ): Promise<void> {
+    if (recipients.length === 0) return;
+    const defaults = ADMIN_NOTIFICATION_DEFAULTS[eventKey];
+    if (!defaults) {
+      this.logger.error(
+        `No built-in defaults for eventKey=${eventKey} — admin alert will NOT be sent.`,
+      );
+      return;
+    }
+    const subject = this.hb.compile(defaults.subject)(context);
+    const html = this.hb.compile(defaults.emailBody)(context);
+    for (const to of recipients) {
+      const trimmed = to.trim();
+      if (!trimmed) continue;
+      const row = await this.prisma.notificationOutbox.create({
+        data: {
+          eventName: OUTBOX_EVENT_ADMIN_OPERATIONAL,
+          channel: 'EMAIL',
+          recipient: trimmed,
+          payload: { subject, html, eventKey },
+          status: 'PENDING',
+        },
+      });
+      await this.outboxDelivery.enqueueDelivery(row.id);
+    }
+  }
+
+  /**
    * Fan out to all enabled `AdminNotificationRoute` rows for this event key.
    */
   async emit(
