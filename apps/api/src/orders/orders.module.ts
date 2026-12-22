@@ -7,6 +7,7 @@ import { OrderExpiryService } from './order-expiry.service';
 import { PaymentsService } from './payments.service';
 import { PaystackWebhookService } from './paystack-webhook.service';
 import { RefundsService } from './refunds.service';
+import { AdminRefundsListService } from './admin-refunds-list.service';
 import { PaystackTransactionClient } from './paystack-transaction.client';
 import { PaystackRefundClient } from './paystack-refund.client';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -39,7 +40,13 @@ import { ShipmentsModule } from '../shipments/shipments.module';
     PaystackRefundClient,
     PaystackWebhookService,
     RefundsService,
+    AdminRefundsListService,
   ],
-  exports: [OrdersService, PaymentsService, RefundsService],
+  exports: [
+    OrdersService,
+    PaymentsService,
+    RefundsService,
+    AdminRefundsListService,
+  ],
 })
 export class OrdersModule {}
