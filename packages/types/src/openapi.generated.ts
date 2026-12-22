@@ -2059,6 +2059,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/refunds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one refund with its order, payment and the other refunds (admin)
+         * @description Read-only. The reason is split into reasonCode and note. providerRef is null until Paystack has answered. Never returns idempotency keys, transaction references or provider payloads.
+         */
+        get: operations["AdminRefundsController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/roles": {
         parameters: {
             query?: never;
@@ -4707,6 +4727,100 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        AdminRefundDetailDto: {
+            /** @description Decimal amount */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            customer: {
+                email: string;
+                firstName?: string | null;
+                id: string;
+                lastName?: string | null;
+            };
+            id: string;
+            /** @description `reason` without its code */
+            note: string | null;
+            order: {
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                id: string;
+                paymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+                status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                /** @description Decimal amount */
+                totalAmount: string;
+            };
+            /** @description Order the refund belongs to */
+            orderId: string;
+            /** @description Up to 20 other refunds of the same order, newest first */
+            otherRefunds: {
+                /** @description Decimal amount */
+                amount: string;
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                id: string;
+                status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+            }[];
+            /** @description The captured payment this refund targets, if recorded */
+            payment: {
+                /** @description Decimal amount */
+                amount: string;
+                /** Format: date-time */
+                createdAt: string;
+                currency: string;
+                id: string;
+                providerRef: string | null;
+                status: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+            } | null;
+            /** @description Paystack refund reference; null until Paystack has answered (never the internal placeholder) */
+            providerRef: string | null;
+            /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
+            reason: string | null;
+            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+            reasonCode: string | null;
+            /** @description True once Paystack holds the refund (a provider reference exists) */
+            sentToProvider: boolean;
+            /**
+             * Format: date-time
+             * @description When the provider confirmation was applied; null until then
+             */
+            settledAt: string | null;
+            status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminRefundDetailOrderDto: {
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            id: string;
+            paymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+            /** @description Decimal amount */
+            totalAmount: string;
+        };
+        AdminRefundDetailOtherDto: {
+            /** @description Decimal amount */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            id: string;
+            status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+        };
+        AdminRefundDetailPaymentDto: {
+            /** @description Decimal amount */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            id: string;
+            providerRef: string | null;
+            status: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+        };
         AdminRefundListCustomerDto: {
             email: string;
             firstName?: string | null;
@@ -4726,11 +4840,16 @@ export interface components {
                 lastName?: string | null;
             };
             id: string;
+            /** @description `reason` without its code */
+            note: string | null;
             /** @description Order the refund belongs to */
             orderId: string;
+            /** @description Paystack refund reference; null until Paystack has answered (never the internal placeholder) */
             providerRef: string | null;
-            /** @description Free-text note given when the refund was started; the reason code is not stored on the refund */
+            /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
             reason: string | null;
+            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+            reasonCode: string | null;
             /**
              * Format: date-time
              * @description When the provider confirmation was applied; null until then
@@ -14219,11 +14338,16 @@ export interface operations {
                                 lastName?: string | null;
                             };
                             id: string;
+                            /** @description `reason` without its code */
+                            note: string | null;
                             /** @description Order the refund belongs to */
                             orderId: string;
+                            /** @description Paystack refund reference; null until Paystack has answered (never the internal placeholder) */
                             providerRef: string | null;
-                            /** @description Free-text note given when the refund was started; the reason code is not stored on the refund */
+                            /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
                             reason: string | null;
+                            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+                            reasonCode: string | null;
                             /**
                              * Format: date-time
                              * @description When the provider confirmation was applied; null until then
@@ -14256,6 +14380,114 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRefundsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Refund ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refund */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Decimal amount */
+                        amount: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        currency: string;
+                        customer: {
+                            email: string;
+                            firstName?: string | null;
+                            id: string;
+                            lastName?: string | null;
+                        };
+                        id: string;
+                        /** @description `reason` without its code */
+                        note: string | null;
+                        order: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            id: string;
+                            paymentStatus: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+                            status: "CANCELLED" | "DELIVERED" | "DRAFT" | "FULFILLED" | "PAID" | "PARTIALLY_REFUNDED" | "PENDING_PAYMENT" | "PROCESSING" | "REFUNDED";
+                            /** @description Decimal amount */
+                            totalAmount: string;
+                        };
+                        /** @description Order the refund belongs to */
+                        orderId: string;
+                        /** @description Up to 20 other refunds of the same order, newest first */
+                        otherRefunds: {
+                            /** @description Decimal amount */
+                            amount: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            id: string;
+                            status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+                        }[];
+                        /** @description The captured payment this refund targets, if recorded */
+                        payment: {
+                            /** @description Decimal amount */
+                            amount: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            id: string;
+                            providerRef: string | null;
+                            status: "FAILED" | "INITIATED" | "PENDING" | "SUCCEEDED";
+                        } | null;
+                        /** @description Paystack refund reference; null until Paystack has answered (never the internal placeholder) */
+                        providerRef: string | null;
+                        /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
+                        reason: string | null;
+                        /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+                        reasonCode: string | null;
+                        /** @description True once Paystack holds the refund (a provider reference exists) */
+                        sentToProvider: boolean;
+                        /**
+                         * Format: date-time
+                         * @description When the provider confirmation was applied; null until then
+                         */
+                        settledAt: string | null;
+                        status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refund not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

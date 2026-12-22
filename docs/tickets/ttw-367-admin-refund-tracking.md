@@ -99,7 +99,7 @@ and would alter the analytics screens.
 - CSV export of refunds.
 - Customer-facing refund tracking.
 - Payout tracking (campaigns are on hold, TTW-360).
-- A date-range filter, a "stuck refund" alert, and showing the reason code (needs a schema change).
+- A date-range filter, a "stuck refund" alert, and showing the reason code (TTW-368 splits it from the text, TTW-369 gives it a column).
 
 ## Design review
 
@@ -142,9 +142,9 @@ count need no new index (re-check if volume grows).
 
 **Findings to handle in implementation.**
 
-- `Refund.reason` stores only the free-text note, not the reason code (the code is kept elsewhere,
-  not on the refund row). The list therefore shows the note, and "no reason" for refunds without one.
-  Showing the code would need a schema change: out of scope, to be ticketed if wanted. The
+- **Correction (2026-12-22, found while scoping TTW-368):** `Refund.reason` holds `CODE: note` when the
+  refund was started from the admin (`refunds.service.ts:268`), so the code is stored, glued to the note.
+  The list shows that text as it is. Splitting it is TTW-368; a column of its own is TTW-369. The
   acceptance criterion "with its reason" now reads "with its note".
 - The customer email is personal data. It is shown to the same admins who already see it on the Orders
   list; it must not appear in logs.
@@ -241,5 +241,5 @@ settlement code is untouched. Merged into local `main` (commits `1257055`, `ebdd
 Known gaps, accepted: the page states (loading, list error with "Try again", no access) have no
 automated test (no component tests in the admin app; the first-party API is not mocked); the
 hand-check in the developer's dev servers was not done by the session; colours and sizes copy the
-Orders page (existing debt). Follow-ups to ticket if wanted: show the refund reason code (needs a
-schema change), a "stuck refund" alert, a date-range filter, a trigram index if the volume grows.
+Orders page (existing debt). Follow-ups ticketed: TTW-368 (detail page), TTW-369 (reason code column), TTW-370 (stuck alert),
+TTW-371 (date filter), TTW-372 (search index).

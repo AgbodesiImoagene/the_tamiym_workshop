@@ -113,3 +113,25 @@ export function refundErrorMessage(error: { message?: string | string[] }): stri
   const message = Array.isArray(error.message) ? error.message.join(', ') : error.message;
   return message || 'Refund could not be initiated.';
 }
+
+/** The most of the list's query string the detail page keeps (a longer one is dropped). */
+const MAX_FROM_LENGTH = 500;
+
+/**
+ * TTW-368: link from a refund row to its detail. The list's own query string rides along in `from`,
+ * so "Back to refunds" can bring the admin back to the same filters and page.
+ */
+export function refundDetailHref(id: string, listQuery: string): string {
+  const base = `/admin/refunds/${encodeURIComponent(id)}`;
+  return listQuery ? `${base}?from=${encodeURIComponent(listQuery)}` : base;
+}
+
+/**
+ * The list address for "Back to refunds". `from` comes from the address bar, so it is never used as
+ * an address: it is parsed and written back as a query string on the fixed `/admin/refunds` path.
+ */
+export function refundsListHref(from: string | null | undefined): string {
+  if (!from || from.length > MAX_FROM_LENGTH) return '/admin/refunds';
+  const query = new URLSearchParams(from).toString();
+  return query ? `/admin/refunds?${query}` : '/admin/refunds';
+}

@@ -101,6 +101,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'GET /admin/orders/:orderId/shipments': 'orders.view',
   'POST /admin/orders/:orderId/shipments': 'orders.manage',
   'GET /admin/refunds': 'orders.view',
+  'GET /admin/refunds/:id': 'orders.view',
   'GET /admin/organiser/applications': 'campaigns.review',
   'GET /admin/organiser/applications/:id': 'campaigns.review',
   'POST /admin/organiser/applications/:id/approve': 'campaigns.review',

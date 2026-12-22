@@ -1,5 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { splitRefundReason } from './refund-reason-text';
+import {
+  IN_FLIGHT_PROVIDER_REF_PREFIX,
+  publicProviderRef,
+} from './refund-provider-ref';
 import { paginate } from '../common/pagination';
 import { RefundStatus } from '../generated/prisma/enums';
 import type { Prisma } from '../generated/prisma/client';
@@ -10,6 +15,12 @@ export const OPEN_REFUND_STATUSES: RefundStatus[] = [
   RefundStatus.PROCESSING,
   RefundStatus.NEEDS_ATTENTION,
 ];
+
+/** Siblings shown on the detail: the newest ones are enough to follow an order's refunds. */
+const OTHER_REFUNDS_LIMIT = 20;
+
+/** Ids are cuids; anything else (a NUL byte, a very long text) cannot exist and must not reach Postgres. */
+const REFUND_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * TTW-367: read-only list of the refunds of every order, for the admin "Refunds" page.
@@ -36,7 +47,19 @@ export class AdminRefundsListService {
         ? {
             OR: [
               { orderId: { contains: text, mode: 'insensitive' } },
-              { providerRef: { contains: text, mode: 'insensitive' } },
+              {
+                // The in-flight placeholder is never shown, so it is never searched either.
+                AND: [
+                  { providerRef: { contains: text, mode: 'insensitive' } },
+                  {
+                    NOT: {
+                      providerRef: {
+                        startsWith: IN_FLIGHT_PROVIDER_REF_PREFIX,
+                      },
+                    },
+                  },
+                ],
+              },
               {
                 order: {
                   user: {
@@ -93,7 +116,8 @@ export class AdminRefundsListService {
           amount: r.amount.toString(),
           currency: r.currency,
           reason: r.reason,
-          providerRef: r.providerRef,
+          ...splitRefundReason(r.reason),
+          providerRef: publicProviderRef(r.providerRef),
           createdAt: r.createdAt.toISOString(),
           updatedAt: r.updatedAt.toISOString(),
           settledAt: r.settlementClaim?.createdAt.toISOString() ?? null,
@@ -101,5 +125,111 @@ export class AdminRefundsListService {
         }));
       },
     });
+  }
+
+  /** TTW-368: one refund with its order, the payment it targets and the order's other refunds. */
+  async findOne(id: string) {
+    if (!REFUND_ID_PATTERN.test(id)) {
+      throw new NotFoundException('Refund not found');
+    }
+    const r = await this.prisma.refund.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        orderId: true,
+        status: true,
+        amount: true,
+        currency: true,
+        reason: true,
+        providerRef: true,
+        createdAt: true,
+        updatedAt: true,
+        settlementClaim: { select: { createdAt: true } },
+        payment: {
+          select: {
+            id: true,
+            providerRef: true,
+            status: true,
+            amount: true,
+            currency: true,
+            createdAt: true,
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            status: true,
+            paymentStatus: true,
+            totalAmount: true,
+            currency: true,
+            createdAt: true,
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!r) throw new NotFoundException('Refund not found');
+
+    const others = await this.prisma.refund.findMany({
+      where: { orderId: r.orderId, id: { not: r.id } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: OTHER_REFUNDS_LIMIT,
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        currency: true,
+        createdAt: true,
+      },
+    });
+
+    const providerRef = publicProviderRef(r.providerRef);
+    return {
+      id: r.id,
+      orderId: r.orderId,
+      status: r.status,
+      amount: r.amount.toString(),
+      currency: r.currency,
+      reason: r.reason,
+      ...splitRefundReason(r.reason),
+      providerRef,
+      sentToProvider: providerRef !== null,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      settledAt: r.settlementClaim?.createdAt.toISOString() ?? null,
+      customer: r.order.user,
+      order: {
+        id: r.order.id,
+        status: r.order.status,
+        paymentStatus: r.order.paymentStatus,
+        totalAmount: r.order.totalAmount.toString(),
+        currency: r.order.currency,
+        createdAt: r.order.createdAt.toISOString(),
+      },
+      payment: r.payment
+        ? {
+            id: r.payment.id,
+            providerRef: r.payment.providerRef,
+            status: r.payment.status,
+            amount: r.payment.amount.toString(),
+            currency: r.payment.currency,
+            createdAt: r.payment.createdAt.toISOString(),
+          }
+        : null,
+      otherRefunds: others.map((o) => ({
+        id: o.id,
+        status: o.status,
+        amount: o.amount.toString(),
+        currency: o.currency,
+        createdAt: o.createdAt.toISOString(),
+      })),
+    };
   }
 }
