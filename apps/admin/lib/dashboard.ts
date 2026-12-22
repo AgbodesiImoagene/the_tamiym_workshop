@@ -436,6 +436,8 @@ export interface AdminRefundsPageParams {
   from?: string;
   /** Last day to include, YYYY-MM-DD (Africa/Lagos). */
   to?: string;
+  /** Only the refunds started for this reason code (TTW-369). */
+  reasonCode?: string;
 }
 
 /** TTW-368: the detail of one refund. */

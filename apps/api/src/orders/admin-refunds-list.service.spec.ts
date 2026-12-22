@@ -188,6 +188,32 @@ describe('AdminRefundsListService', () => {
     });
   });
 
+  it('shows the code of the column, even when the text carries none (TTW-369)', async () => {
+    refund.findMany.mockResolvedValue([
+      {
+        ...row,
+        reason: 'Customer changed their mind',
+        reasonCode: 'CHANGE_OF_MIND',
+      },
+    ]);
+    const page = await service.list({});
+    expect(page.items[0]).toMatchObject({
+      reasonCode: 'CHANGE_OF_MIND',
+      note: 'Customer changed their mind',
+    });
+  });
+
+  it('filters on the reason code (TTW-369)', async () => {
+    await service.list({ reasonCode: 'ADMIN_GOODWILL' });
+    expect(whereOf()).toEqual({ reasonCode: 'ADMIN_GOODWILL' });
+    refund.findMany.mockClear();
+    await service.list({ reasonCode: 'ADMIN_GOODWILL', status: 'open' });
+    expect(whereOf()).toMatchObject({
+      reasonCode: 'ADMIN_GOODWILL',
+      status: { in: expect.any(Array) },
+    });
+  });
+
   it('splits the reason into a code and a note', async () => {
     refund.findMany.mockResolvedValue([
       { ...row, reason: 'ADMIN_GOODWILL: Late parcel' },
@@ -237,6 +263,23 @@ describe('AdminRefundsListService', () => {
         createdAt,
       },
     };
+
+    it('reads the code from the column first (TTW-369)', async () => {
+      refund.findUnique.mockResolvedValue({
+        ...detailRow,
+        reason: 'Customer asked by phone',
+        reasonCode: 'ADMIN_GOODWILL',
+      });
+      refund.findMany.mockResolvedValue([]);
+      const out = await service.findOne('r1');
+      expect(out).toMatchObject({
+        reasonCode: 'ADMIN_GOODWILL',
+        note: 'Customer asked by phone',
+      });
+      expect(refund.findUnique.mock.calls[0][0].select).toMatchObject({
+        reasonCode: true,
+      });
+    });
 
     it('returns the refund with its order, payment and the other refunds', async () => {
       refund.findUnique.mockResolvedValue(detailRow);

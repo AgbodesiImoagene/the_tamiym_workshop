@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsEnum,
   IsIn,
   IsOptional,
   IsString,
@@ -7,7 +8,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PageQueryDto } from '../../common/pagination';
-import { RefundStatus } from '../../generated/prisma/enums';
+import { RefundReasonCode, RefundStatus } from '../../generated/prisma/enums';
 
 const LAGOS_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -51,4 +52,12 @@ export class ListAdminRefundsQueryDto extends PageQueryDto {
   @IsOptional()
   @Matches(LAGOS_DAY, { message: 'to must be YYYY-MM-DD (Africa/Lagos day)' })
   to?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only the refunds started for this reason code (TTW-369)',
+    enum: RefundReasonCode,
+  })
+  @IsOptional()
+  @IsEnum(RefundReasonCode)
+  reasonCode?: RefundReasonCode;
 }

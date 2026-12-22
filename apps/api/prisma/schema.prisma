@@ -453,6 +453,19 @@ enum PayoutRunStatus {
   CANCELLED
 }
 
+/// Why a refund was started (TTW-041 policy). Same values as REFUND_REASON_CODES in
+/// src/orders/resolution-policy.ts; a test fails if they diverge (TTW-369).
+enum RefundReasonCode {
+  CHANGE_OF_MIND
+  DEFECT_OR_NOT_AS_DESCRIBED
+  PRODUCTION_FAILURE
+  CARRIER_LOSS_OR_DAMAGE
+  ADDRESS_FAILURE_PLATFORM
+  DUPLICATE_OR_PRICING_ERROR
+  ADMIN_GOODWILL
+  LATE_PAYMENT_AFTER_CANCELLATION
+}
+
 /// Lifecycle of a provider refund attempt (TTW-013).
 /// Financial/campaign/ledger effects apply only on SUCCEEDED after provider confirmation.
 enum RefundStatus {
@@ -2225,6 +2238,8 @@ model Refund {
   amount   Decimal      @db.Decimal(10, 2)
 
   reason String?
+  /// The reason code, written once with the row (TTW-369). Null for older rows whose text has no known code.
+  reasonCode RefundReasonCode?
 
   /// Client/admin idempotency key so retries do not create a second in-flight refund.
   idempotencyKey String? @unique

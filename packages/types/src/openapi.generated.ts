@@ -4779,7 +4779,7 @@ export interface components {
             providerRef: string | null;
             /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
             reason: string | null;
-            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+            /** @description The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code */
             reasonCode: string | null;
             /** @description True once Paystack holds the refund (a provider reference exists) */
             sentToProvider: boolean;
@@ -4848,7 +4848,7 @@ export interface components {
             providerRef: string | null;
             /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
             reason: string | null;
-            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+            /** @description The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code */
             reasonCode: string | null;
             /**
              * Format: date-time
@@ -14315,6 +14315,8 @@ export interface operations {
                 from?: string;
                 /** @description Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". Years 2000 to 2100 only. */
                 to?: string;
+                /** @description Only the refunds started for this reason code (TTW-369) */
+                reasonCode?: "ADDRESS_FAILURE_PLATFORM" | "ADMIN_GOODWILL" | "CARRIER_LOSS_OR_DAMAGE" | "CHANGE_OF_MIND" | "DEFECT_OR_NOT_AS_DESCRIBED" | "DUPLICATE_OR_PRICING_ERROR" | "LATE_PAYMENT_AFTER_CANCELLATION" | "PRODUCTION_FAILURE";
             };
             header?: never;
             path?: never;
@@ -14350,7 +14352,7 @@ export interface operations {
                             providerRef: string | null;
                             /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
                             reason: string | null;
-                            /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+                            /** @description The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code */
                             reasonCode: string | null;
                             /**
                              * Format: date-time
@@ -14461,7 +14463,7 @@ export interface operations {
                         providerRef: string | null;
                         /** @description Text given when the refund was started: the reason code, then the note (`CODE: note`), or the note alone */
                         reason: string | null;
-                        /** @description The reason code read from the start of `reason`, when it is a known one (TTW-368) */
+                        /** @description The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code */
                         reasonCode: string | null;
                         /** @description True once Paystack holds the refund (a provider reference exists) */
                         sentToProvider: boolean;

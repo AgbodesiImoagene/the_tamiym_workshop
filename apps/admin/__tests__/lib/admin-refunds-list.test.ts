@@ -4,7 +4,14 @@
  */
 import { apiClient } from '@/lib/api';
 import { ADMIN_REFUNDS_PAGE_SIZE, getAdminRefundsPage } from '@/lib/dashboard';
-import { refundDayParam, refundRangeError } from '@/lib/refunds';
+import {
+  refundDayParam,
+  refundRangeError,
+  refundReasonCodeOptions,
+  refundReasonCodeParam,
+  refundReasonLabel,
+} from '@/lib/refunds';
+import { RefundReasonCode } from '@tamiym/types';
 
 jest.mock('@/lib/api', () => ({
   apiClient: { get: jest.fn() },
@@ -66,5 +73,36 @@ describe('refund date range', () => {
     expect(refundRangeError('2026-03-10', undefined)).toBeNull();
     expect(refundRangeError(undefined, '2026-03-10')).toBeNull();
     expect(refundRangeError(undefined, undefined)).toBeNull();
+  });
+});
+
+/** TTW-369: the reason filter. */
+describe('refund reason filter', () => {
+  it('sends the reason code when it is set', async () => {
+    api.get.mockResolvedValue({ items: [] });
+    await getAdminRefundsPage({ reasonCode: 'ADMIN_GOODWILL' });
+    const params = new URLSearchParams((api.get.mock.calls[0][0] as string).split('?')[1]);
+    expect(params.get('reasonCode')).toBe('ADMIN_GOODWILL');
+  });
+
+  it('every code the API knows has a readable label and is offered in the filter', () => {
+    const codes = Object.values(RefundReasonCode);
+    expect(codes.length).toBeGreaterThan(0);
+    expect(
+      refundReasonCodeOptions()
+        .map((o) => o.code)
+        .sort()
+    ).toEqual([...codes].sort());
+    for (const code of codes) {
+      expect(refundReasonLabel(code)).not.toBe(code);
+    }
+  });
+
+  it('keeps a known reason code from the address and drops anything else', () => {
+    expect(refundReasonCodeParam('ADMIN_GOODWILL')).toBe('ADMIN_GOODWILL');
+    expect(refundReasonCodeParam('admin_goodwill')).toBeUndefined();
+    expect(refundReasonCodeParam('MADE_UP')).toBeUndefined();
+    expect(refundReasonCodeParam('')).toBeUndefined();
+    expect(refundReasonCodeParam(null)).toBeUndefined();
   });
 });

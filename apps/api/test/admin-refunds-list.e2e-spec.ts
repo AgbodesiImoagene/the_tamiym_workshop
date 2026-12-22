@@ -15,6 +15,7 @@ import {
   AuthSurface,
   OrderStatus,
   PaymentStatus,
+  RefundReasonCode,
   RefundStatus,
   UserRole,
   UserStatus,
@@ -151,14 +152,23 @@ describe('Admin refunds list (TTW-367)', () => {
       },
     });
     const createdAt = new Date('2026-01-01T10:00:00.000Z');
-    const specs: [RefundStatus, string | null][] = [
-      [RefundStatus.INITIATED, null],
-      [RefundStatus.PROCESSING, 'Customer changed their mind'],
-      [RefundStatus.NEEDS_ATTENTION, 'Bank details needed'],
-      [RefundStatus.SUCCEEDED, 'Damaged in transit'],
-      [RefundStatus.FAILED, 'Provider rejected it'],
+    // The code is in its own column (TTW-369); the text carries none, so only the column can tell it.
+    const specs: [RefundStatus, string | null, RefundReasonCode | null][] = [
+      [RefundStatus.INITIATED, null, null],
+      [
+        RefundStatus.PROCESSING,
+        'Customer changed their mind',
+        RefundReasonCode.CHANGE_OF_MIND,
+      ],
+      [RefundStatus.NEEDS_ATTENTION, 'Bank details needed', null],
+      [
+        RefundStatus.SUCCEEDED,
+        'Damaged in transit',
+        RefundReasonCode.DEFECT_OR_NOT_AS_DESCRIBED,
+      ],
+      [RefundStatus.FAILED, 'Provider rejected it', null],
     ];
-    for (const [status, reason] of specs) {
+    for (const [status, reason, reasonCode] of specs) {
       const order = await prisma.order.create({
         data: {
           user: { connect: { id: buyer.id } },
@@ -183,6 +193,7 @@ describe('Admin refunds list (TTW-367)', () => {
           amount: 250.5,
           currency: 'NGN',
           reason,
+          reasonCode,
           providerRef: `${tag}-ref-${status}`,
           transactionReference: `${tag}-secret-txn-${status}`,
           idempotencyKey: `${tag}-secret-key-${status}`,
@@ -336,6 +347,34 @@ describe('Admin refunds list (TTW-367)', () => {
     expect(row).not.toHaveProperty('transactionReference');
     expect(row).not.toHaveProperty('idempotencyKey');
     expect(row).not.toHaveProperty('paymentId');
+  });
+
+  it('shows the code of the column, and filters on it on the server (TTW-369)', async () => {
+    const all = await list('').expect(200);
+    const byStatus = new Map(
+      (all.body.items as { status: string; reasonCode: string | null }[]).map(
+        (r) => [r.status, r.reasonCode],
+      ),
+    );
+    expect(byStatus.get('PROCESSING')).toBe('CHANGE_OF_MIND');
+    expect(byStatus.get('SUCCEEDED')).toBe('DEFECT_OR_NOT_AS_DESCRIBED');
+    expect(byStatus.get('FAILED')).toBeNull();
+
+    const one = await list('reasonCode=CHANGE_OF_MIND').expect(200);
+    expect(one.body.total).toBe(1);
+    expect(one.body.items[0].id).toBe(
+      refundIdsByStatus.get(RefundStatus.PROCESSING),
+    );
+    const none = await list('reasonCode=ADMIN_GOODWILL').expect(200);
+    expect(none.body.total).toBe(0);
+    const both = await list(
+      'reasonCode=DEFECT_OR_NOT_AS_DESCRIBED&status=FAILED',
+    ).expect(200);
+    expect(both.body.total).toBe(0);
+  });
+
+  it('refuses an unknown reason code with 400', async () => {
+    await list('reasonCode=MADE_UP').expect(400);
   });
 
   it('refuses a bad page, limit or status with 400', async () => {

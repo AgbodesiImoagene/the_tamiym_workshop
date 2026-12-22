@@ -8,13 +8,13 @@ import {
   lagosDayStartUtc,
 } from '../analytics/analytics-contract';
 import { PrismaService } from '../prisma/prisma.service';
-import { splitRefundReason } from './refund-reason-text';
+import { refundReasonParts } from './refund-reason-text';
 import {
   IN_FLIGHT_PROVIDER_REF_PREFIX,
   publicProviderRef,
 } from './refund-provider-ref';
 import { paginate } from '../common/pagination';
-import { RefundStatus } from '../generated/prisma/enums';
+import { RefundReasonCode, RefundStatus } from '../generated/prisma/enums';
 import type { Prisma } from '../generated/prisma/client';
 
 /** Refund statuses still in flight (counted by the in-flight cap, TTW-013). */
@@ -87,11 +87,13 @@ export class AdminRefundsListService {
     q?: string;
     from?: string;
     to?: string;
+    reasonCode?: RefundReasonCode;
   }) {
     const text = query.q?.trim();
     const createdAt = lagosDayRange(query.from, query.to);
     const where: Prisma.RefundWhereInput = {
       ...(createdAt ? { createdAt } : {}),
+      ...(query.reasonCode ? { reasonCode: query.reasonCode } : {}),
       ...(query.status === 'open'
         ? { status: { in: OPEN_REFUND_STATUSES } }
         : query.status
@@ -145,6 +147,7 @@ export class AdminRefundsListService {
             amount: true,
             currency: true,
             reason: true,
+            reasonCode: true,
             providerRef: true,
             createdAt: true,
             updatedAt: true,
@@ -170,7 +173,7 @@ export class AdminRefundsListService {
           amount: r.amount.toString(),
           currency: r.currency,
           reason: r.reason,
-          ...splitRefundReason(r.reason),
+          ...refundReasonParts(r),
           providerRef: publicProviderRef(r.providerRef),
           createdAt: r.createdAt.toISOString(),
           updatedAt: r.updatedAt.toISOString(),
@@ -195,6 +198,7 @@ export class AdminRefundsListService {
         amount: true,
         currency: true,
         reason: true,
+        reasonCode: true,
         providerRef: true,
         createdAt: true,
         updatedAt: true,
@@ -252,7 +256,7 @@ export class AdminRefundsListService {
       amount: r.amount.toString(),
       currency: r.currency,
       reason: r.reason,
-      ...splitRefundReason(r.reason),
+      ...refundReasonParts(r),
       providerRef,
       sentToProvider: providerRef !== null,
       createdAt: r.createdAt.toISOString(),

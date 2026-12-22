@@ -10,6 +10,8 @@ import {
   refundDayParam,
   refundDetailHref,
   refundRangeError,
+  refundReasonCodeOptions,
+  refundReasonCodeParam,
   refundReasonLabel,
 } from '@/lib/refunds';
 import { useClampPage, useUrlPage } from '@/lib/use-page';
@@ -43,6 +45,8 @@ function AdminRefundsPageContent() {
   const requestedStatus = searchParams.get('status') ?? 'ALL';
   const status = statusOptions.includes(requestedStatus) ? requestedStatus : 'ALL';
   const query = searchParams.get('q') ?? '';
+  // An unknown reason in the address would only give a 400: it is dropped.
+  const reasonCode = refundReasonCodeParam(searchParams.get('reasonCode'));
   // A day the API would refuse is ignored, like an unknown status.
   const from = refundDayParam(searchParams.get('from'));
   const to = refundDayParam(searchParams.get('to'));
@@ -56,7 +60,7 @@ function AdminRefundsPageContent() {
   const needle = useDebouncedValue(query.trim());
 
   const refundsQuery = useQuery({
-    queryKey: ['admin-refunds', { status, query: needle, from, to, page }],
+    queryKey: ['admin-refunds', { status, query: needle, from, to, reasonCode, page }],
     queryFn: () =>
       getAdminRefundsPage({
         page,
@@ -64,6 +68,7 @@ function AdminRefundsPageContent() {
         q: needle || undefined,
         from,
         to,
+        reasonCode,
       }),
     enabled: access.canView && !rangeError,
     placeholderData: keepPreviousData,
@@ -122,6 +127,22 @@ function AdminRefundsPageContent() {
                   {statusOptions.map((option) => (
                     <option key={option} value={option}>
                       {option === 'open' ? 'Still in flight' : option.replaceAll('_', ' ')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="refund-reason">Reason</Label>
+                <select
+                  id="refund-reason"
+                  value={reasonCode ?? 'ALL'}
+                  onChange={(event) => updateFilter('reasonCode', event.target.value)}
+                  className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
+                >
+                  <option value="ALL">All reasons</option>
+                  {refundReasonCodeOptions().map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
