@@ -97,7 +97,19 @@ users). A user id is now in a `localStorage` key name, not in the cart body. Ver
      for account A keeps A's cart while the browser's cookies belong to B; an order would be
      created for B with A's lines. That is how cookie sessions behave and is not a leak of B's data.
    - Minor (storage write failing leaves the old owner): no longer applies, the owner is not stored.
-     Re-review of the fixes: not done yet.
+2. 2026-12-22, second independent pass on the fixes: PASS with reservations, no blocker. The
+   three findings above are confirmed fixed (37 tests in the 3 related suites pass).
+
+- Important, not fixed: the dashboard layout shows its pages before `/auth/me` answers, so an
+  "Add to cart" clicked in that short window (or when `/auth/me` fails with a non-401 error)
+  writes the base key, which `setCartOwner` then deletes: the item is lost while the page said
+  it was added. No cart reaches another account. Suggested fix: disable "Add to cart" until the
+  current user is known (`apps/app/app/dashboard/products/[id]/page.tsx`), or make the cart
+  writers do nothing without an owner (this needs the existing cart tests to set an owner first).
+  Left for a follow-up ticket: the product owner decides.
+- Minor: an old shared cart is served for a moment on first render before `/auth/me` deletes
+  it (data from before this fix only). Minor: the "ended" path of `renewSession` does not clear
+  the owner itself; the following `/auth/me` 401 does, through `useRequireUser`.
 
 ## Verification evidence
 
