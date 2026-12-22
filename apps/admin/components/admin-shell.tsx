@@ -20,7 +20,7 @@ import {
 } from '@tamiym/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 export type AdminNavKey =
   | 'overview'
@@ -159,6 +159,26 @@ const secondaryNavItems: AdminNavItem[] = [
   },
 ];
 
+const SIDEBAR_COLLAPSED_KEY = 'tamiym.admin.sidebar.collapsed';
+const collapsedListeners = new Set<() => void>();
+
+function subscribeCollapsed(listener: () => void) {
+  collapsedListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    collapsedListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** On the dark sidebar the theme ring colour is too faint: keyboard focus gets a white outline. */
 const SIDEBAR_FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
@@ -211,16 +231,23 @@ function SidebarSection({
   label,
   items,
   activeNav,
+  compact = false,
 }: {
   label: string;
   items: AdminNavItem[];
   activeNav: AdminNavKey;
+  /** Slim sidebar: one letter per entry, the name in a tooltip and for screen readers. */
+  compact?: boolean;
 }) {
   return (
     <div className="space-y-2">
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/70">
-        {label}
-      </p>
+      {compact ? (
+        <div className="mx-auto h-px w-6 bg-white/15" aria-hidden="true" />
+      ) : (
+        <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/70">
+          {label}
+        </p>
+      )}
       <div className="space-y-1">
         {items.map((item) => {
           const active = item.key === activeNav;
@@ -230,25 +257,34 @@ function SidebarSection({
               key={item.key}
               href={item.href}
               aria-current={active ? 'page' : undefined}
+              title={compact ? item.label : undefined}
               className={cn(
-                'block rounded-2xl border px-4 py-3 transition',
+                'block rounded-2xl border py-3 transition',
+                compact ? 'px-0' : 'px-4',
                 SIDEBAR_FOCUS,
                 active
                   ? 'border-accent bg-accent text-accent-foreground shadow-sm'
                   : 'border-white/10 bg-white/5 text-white/90 hover:border-white/30 hover:bg-white/10 hover:text-white'
               )}
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold">{item.label}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]',
-                    active ? 'bg-accent-foreground text-white' : 'bg-white/10 text-white/80'
-                  )}
-                >
-                  {item.hint}
-                </span>
-              </div>
+              {compact ? (
+                <div className="text-center text-sm font-semibold">
+                  <span aria-hidden="true">{item.label.charAt(0)}</span>
+                  <span className="sr-only">{item.label}</span>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-semibold">{item.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]',
+                      active ? 'bg-accent-foreground text-white' : 'bg-white/10 text-white/80'
+                    )}
+                  >
+                    {item.hint}
+                  </span>
+                </div>
+              )}
             </Link>
           );
         })}
@@ -264,6 +300,19 @@ export function AdminShell({ activeNav, title, description, actions, children }:
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Server and first client render are expanded; the saved choice applies right after hydration.
+  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
+  // The mobile drawer is always full width: only the desktop sidebar gets slim.
+  const compact = collapsed && !menuOpen;
+
+  function toggleCollapsed() {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '0' : '1');
+    } catch {
+      // Not saved: the sidebar keeps its current state.
+    }
+    collapsedListeners.forEach((listener) => listener());
+  }
   const permissions = useMyAdminPermissions();
   // Nothing with a permission code shows while the permissions load or when they failed to load.
   const visible = (items: AdminNavItem[]) =>
@@ -426,40 +475,61 @@ export function AdminShell({ activeNav, title, description, actions, children }:
           className="fixed inset-0 z-30 bg-black/60 lg:hidden"
         />
       ) : null}
-      <div className="grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div
+        className={cn(
+          'grid min-h-screen transition-[grid-template-columns]',
+          compact ? 'lg:grid-cols-[88px_minmax(0,1fr)]' : 'lg:grid-cols-[280px_minmax(0,1fr)]'
+        )}
+      >
         <aside
           id="admin-sidebar"
           ref={sidebarRef}
+          data-collapsed={compact ? 'true' : 'false'}
           // A link to the page we are already on does not remount the shell: close the drawer.
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('a')) setMenuOpen(false);
           }}
           className={cn(
-            'no-scrollbar border-r border-white/10 bg-gray-950 px-5 py-6 text-white',
+            'no-scrollbar border-r border-white/10 bg-gray-950 py-6 text-white',
+            compact ? 'px-3' : 'px-5',
             menuOpen
               ? 'fixed inset-y-0 left-0 z-40 block w-80 max-w-[85vw] overflow-y-auto overscroll-contain'
               : 'hidden',
-            'lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:block lg:h-dvh lg:w-auto lg:max-w-none lg:overflow-y-auto lg:overscroll-contain'
+            'lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:flex lg:flex-col lg:h-dvh lg:w-auto lg:max-w-none lg:overflow-y-auto lg:overscroll-contain'
           )}
         >
-          <div className="space-y-6">
-            <Link
-              href="/admin"
-              className={cn(
-                'block rounded-2xl border border-white/10 bg-white/5 p-4',
-                SIDEBAR_FOCUS
-              )}
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">
-                Tamiym Admin
-              </p>
-              <p className="mt-3 text-xl font-semibold">Operations Console</p>
-              <p className="mt-2 text-sm text-white/65">
-                {fundraisingEnabled
-                  ? 'Queue-driven admin surface for orders, campaigns, and payouts.'
-                  : 'Queue-driven admin surface for orders and the catalogue.'}
-              </p>
-            </Link>
+          <div className="space-y-6 pb-6">
+            {compact ? (
+              <Link
+                href="/admin"
+                aria-label="Tamiym Admin"
+                title="Tamiym Admin"
+                className={cn(
+                  'block rounded-2xl border border-white/10 bg-white/5 py-3 text-center text-sm font-bold text-accent',
+                  SIDEBAR_FOCUS
+                )}
+              >
+                T
+              </Link>
+            ) : (
+              <Link
+                href="/admin"
+                className={cn(
+                  'block rounded-2xl border border-white/10 bg-white/5 p-4',
+                  SIDEBAR_FOCUS
+                )}
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">
+                  Tamiym Admin
+                </p>
+                <p className="mt-3 text-xl font-semibold">Operations Console</p>
+                <p className="mt-2 text-sm text-white/65">
+                  {fundraisingEnabled
+                    ? 'Queue-driven admin surface for orders, campaigns, and payouts.'
+                    : 'Queue-driven admin surface for orders and the catalogue.'}
+                </p>
+              </Link>
+            )}
 
             <SidebarSection
               label="Core work"
@@ -469,14 +539,51 @@ export function AdminShell({ activeNav, title, description, actions, children }:
                 )
               )}
               activeNav={activeNav}
+              compact={compact}
             />
             <SidebarSection
               label="Later domains"
               items={visible(secondaryNavItems)}
               activeNav={activeNav}
+              compact={compact}
             />
-            <SidebarSection label="Your account" items={accountNavItems} activeNav={activeNav} />
+            <SidebarSection
+              label="Your account"
+              items={accountNavItems}
+              activeNav={activeNav}
+              compact={compact}
+            />
           </div>
+
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={cn(
+              'group mt-auto hidden h-9 w-full items-center gap-2 border-t border-white/10 pt-3 text-xs font-medium uppercase tracking-[0.2em] text-white/50 transition hover:text-white lg:flex',
+              SIDEBAR_FOCUS,
+              compact ? 'justify-center' : 'justify-start px-1'
+            )}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className={cn(
+                'h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5',
+                compact && 'rotate-180 group-hover:translate-x-0.5'
+              )}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m11 17-5-5 5-5" />
+              <path d="m18 17-5-5 5-5" />
+            </svg>
+            {!compact && <span aria-hidden="true">Collapse</span>}
+          </button>
         </aside>
 
         <div className="min-w-0">
