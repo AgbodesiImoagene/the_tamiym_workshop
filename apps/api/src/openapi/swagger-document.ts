@@ -19,7 +19,9 @@ export function createSwaggerDocumentConfig(): ReturnType<
 > {
   return new DocumentBuilder()
     .setTitle('Tamiym Workshop API')
-    .setDescription('API documentation for Tamiym Workshop platform')
+    .setDescription(
+      'API documentation for Tamiym Workshop platform. Any request that carries a NUL character (U+0000) in a path value, a query value or a JSON body (value or key) is refused with 400 before reaching a route.',
+    )
     .setVersion('1.0')
     .addBearerAuth(
       {

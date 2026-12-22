@@ -42,8 +42,9 @@ function productionPipe(): ValidationPipe {
   const app = {
     use: () => undefined,
     getHttpAdapter: () => ({ getInstance: () => ({ set: () => undefined }) }),
-    useGlobalPipes: (installed: ValidationPipe) => {
-      pipe = installed;
+    // TTW-373: the NUL-byte pipe is installed too; the one under test is the validation pipe.
+    useGlobalPipes: (...installed: unknown[]) => {
+      pipe = installed.find((p) => p instanceof ValidationPipe);
     },
     setGlobalPrefix: () => undefined,
   };
