@@ -339,6 +339,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-360](ttw-360-hide-fundraising-behind-a-switch.md)                             | P1       | Standard | In progress | Hide campaigns and fundraiser behind one switch (client: not a priority)                                   |
 | [TTW-363](ttw-363-cart-per-account.md)                                             | P1       | Standard | In progress | Keep the customer cart per account, not per browser                                                        |
 | [TTW-364](ttw-364-add-to-cart-needs-known-user.md)                                 | P2       | Low      | Complete    | Check that "Add to cart" cannot write a cart with no owner                                                 |
+| [TTW-365](ttw-365-document-resend.md)                                              | P2       | Low      | In progress | Document Resend as the email provider                                                                      |
 
 ## Explicitly deferred post-v1 backlog
 
