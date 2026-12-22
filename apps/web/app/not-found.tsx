@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { MarketingShell } from '@/components/marketing-shell';
 import { noIndexMetadata } from '@/lib/metadata';
-import { webRegisterWithNext } from '@/lib/site';
+import { appRegisterHref } from '@/lib/site';
 
 export const metadata: Metadata = noIndexMetadata('Page not found', '/404');
 
@@ -35,7 +35,7 @@ export default function NotFound() {
               </Link>
             )}
             <Link
-              href={webRegisterWithNext('/')}
+              href={appRegisterHref()}
               className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
             >
               Create An Account

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { marketingAssets } from '@/lib/assets';
-import { webLoginWithNext, webRegisterWithNext } from '@/lib/site';
+import { appRegisterHref, appSignInHref } from '@/lib/site';
 import { PRIMARY_NAV } from '@/lib/public-ia';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@tamiym/ui';
 
@@ -35,13 +35,13 @@ export function MarketingHeader() {
 
         <div className="flex items-center gap-3">
           <Link
-            href={webLoginWithNext('/')}
+            href={appSignInHref()}
             className="hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
           >
             Sign in
           </Link>
           <Link
-            href={webRegisterWithNext('/')}
+            href={appRegisterHref()}
             className="inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-bold text-tamiym-blue sm:px-4 sm:text-sm"
           >
             Create An Account
@@ -78,7 +78,7 @@ export function MarketingHeader() {
                 ))}
                 <SheetTrigger asChild>
                   <Link
-                    href={webLoginWithNext('/')}
+                    href={appSignInHref()}
                     className="rounded-lg px-3 py-3 text-sm font-semibold text-tamiym-blue/90 hover:bg-black/5"
                   >
                     Sign in

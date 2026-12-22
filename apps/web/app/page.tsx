@@ -6,7 +6,7 @@ import { MarketingPageSideDecor } from '@/components/marketing-page-decor';
 import { MarketingSplitSection } from '@/components/marketing-sections';
 import { marketingAssets } from '@/lib/assets';
 import { buildPageMetadata } from '@/lib/metadata';
-import { webRegisterWithNext } from '@/lib/site';
+import { appRegisterHref } from '@/lib/site';
 
 export const metadata = buildPageMetadata({
   title: fundraisingEnabled ? 'Bulk custom apparel and fundraising' : 'Bulk custom apparel',
@@ -36,7 +36,7 @@ export default function Home() {
             </p>
           </div>
           <Link
-            href={webRegisterWithNext('/')}
+            href={appRegisterHref()}
             className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
           >
             Get Started
@@ -60,7 +60,7 @@ export default function Home() {
             imageUrl={marketingAssets.homeCatalog}
             imageAlt="White t-shirt product preview"
             ctaLabel="Explore Categories"
-            ctaHref={webRegisterWithNext('/')}
+            ctaHref={appRegisterHref()}
           />
 
           <MarketingSplitSection
@@ -70,7 +70,7 @@ export default function Home() {
             imageUrl={marketingAssets.homeMockup}
             imageAlt="Design mockup workflow on a tablet"
             ctaLabel="Create Now"
-            ctaHref={webRegisterWithNext('/')}
+            ctaHref={appRegisterHref()}
             reverse
           />
 
@@ -80,7 +80,7 @@ export default function Home() {
             imageUrl={marketingAssets.homeOrders}
             imageAlt="Rows of apparel showing order volume"
             ctaLabel="View Workshop"
-            ctaHref={webRegisterWithNext('/')}
+            ctaHref={appRegisterHref()}
           />
 
           {fundraisingEnabled && (

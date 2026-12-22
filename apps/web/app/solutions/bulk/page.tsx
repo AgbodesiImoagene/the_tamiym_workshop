@@ -7,7 +7,7 @@ import { PageAnswers } from '@/components/page-answers';
 import { getPublicPage } from '@/lib/content/registry';
 import { marketingAssets } from '@/lib/assets';
 import { buildPageMetadata } from '@/lib/metadata';
-import { webRegisterWithNext } from '@/lib/site';
+import { appRegisterHref } from '@/lib/site';
 
 const page = getPublicPage('/solutions/bulk');
 
@@ -25,7 +25,7 @@ export default function BulkSolutionsPage() {
       pagePath="/solutions/bulk"
       ctaTitle="Start your bulk order"
       ctaBody="Create an account to design, price, and manage event merchandise in one workshop."
-      ctaHref={webRegisterWithNext('/solutions/bulk')}
+      ctaHref={appRegisterHref()}
     >
       <MarketingHero
         imageSrc={marketingAssets.homeOrders}
@@ -51,7 +51,7 @@ export default function BulkSolutionsPage() {
           imageUrl={marketingAssets.homeCatalog}
           imageAlt="Curated bulk apparel catalog preview"
           ctaLabel="Explore the workshop"
-          ctaHref={webRegisterWithNext('/solutions/bulk')}
+          ctaHref={appRegisterHref()}
         />
 
         <MarketingSplitSection
@@ -60,7 +60,7 @@ export default function BulkSolutionsPage() {
           imageUrl={marketingAssets.homeMockup}
           imageAlt="Design mock-up workflow on a tablet"
           ctaLabel="Create a mock-up"
-          ctaHref={webRegisterWithNext('/solutions/bulk')}
+          ctaHref={appRegisterHref()}
           reverse
         />
       </section>
