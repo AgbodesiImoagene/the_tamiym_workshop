@@ -4,6 +4,7 @@
  */
 import { apiClient } from '@/lib/api';
 import { ADMIN_REFUNDS_PAGE_SIZE, getAdminRefundsPage } from '@/lib/dashboard';
+import { refundDayParam, refundRangeError } from '@/lib/refunds';
 
 jest.mock('@/lib/api', () => ({
   apiClient: { get: jest.fn() },
@@ -30,5 +31,34 @@ describe('getAdminRefundsPage', () => {
     expect(params.get('status')).toBe('open');
     expect(params.get('q')).toBe('a@b.c');
     expect(params.get('limit')).toBe(String(ADMIN_REFUNDS_PAGE_SIZE));
+  });
+});
+
+/** TTW-371: the period filter. */
+describe('refund date range', () => {
+  it('sends from and to when they are set', async () => {
+    api.get.mockResolvedValue({ items: [] });
+    await getAdminRefundsPage({ from: '2026-03-10', to: '2026-03-12' });
+    const params = new URLSearchParams((api.get.mock.calls[0][0] as string).split('?')[1]);
+    expect(params.get('from')).toBe('2026-03-10');
+    expect(params.get('to')).toBe('2026-03-12');
+  });
+
+  it('keeps only a real day written YYYY-MM-DD from the address', () => {
+    expect(refundDayParam('2026-03-10')).toBe('2026-03-10');
+    expect(refundDayParam('2026-02-30')).toBeUndefined();
+    expect(refundDayParam('2026-3-1')).toBeUndefined();
+    expect(refundDayParam('yesterday')).toBeUndefined();
+    expect(refundDayParam('2026-03-10T10:00:00Z')).toBeUndefined();
+    expect(refundDayParam('')).toBeUndefined();
+    expect(refundDayParam(null)).toBeUndefined();
+  });
+
+  it('tells when the start day is after the end day, and only then', () => {
+    expect(refundRangeError('2026-03-11', '2026-03-10')).toMatch(/on or before/);
+    expect(refundRangeError('2026-03-10', '2026-03-10')).toBeNull();
+    expect(refundRangeError('2026-03-10', undefined)).toBeNull();
+    expect(refundRangeError(undefined, '2026-03-10')).toBeNull();
+    expect(refundRangeError(undefined, undefined)).toBeNull();
   });
 });

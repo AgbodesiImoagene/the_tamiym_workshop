@@ -14311,6 +14311,10 @@ export interface operations {
                 status?: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "open" | "PROCESSING" | "SUCCEEDED";
                 /** @description Order id, provider reference, or customer email or name substring */
                 q?: string;
+                /** @description First day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), from 00:00 that day */
+                from?: string;
+                /** @description Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". */
+                to?: string;
             };
             header?: never;
             path?: never;

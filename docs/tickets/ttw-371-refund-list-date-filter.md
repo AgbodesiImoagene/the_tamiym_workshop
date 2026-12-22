@@ -1,7 +1,7 @@
 # TTW-371 — Filter the refund list by date
 
 **Epic:** Orders and payments
-**Status:** Scoped
+**Status:** In progress
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None
@@ -47,16 +47,35 @@ Tests first (API e2e on boundaries, admin client), DTO and service, Swagger and 
 
 ## Design review
 
-To do before implementation.
+Low risk, no design review required. Choices made: days are `YYYY-MM-DD` Lagos days (UTC+1, no DST), reusing
+`lagosDayStartUtc` of the analytics contract rather than a second converter; the 366-day cap of the
+analytics window is not applied (not wanted for a list). The admin page drops a day the API would refuse
+(unknown value or a day that does not exist) instead of sending it, and shows a message for a reversed
+period without sending a request.
 
 ## Implementation reviews
 
-None yet.
+None yet: planned after Playwright has run.
 
 ## Verification evidence
 
-None yet.
+Branch `claude/ttw-371-refund-date-filter`, 2026-12-22.
+
+- Tests first: 6 service unit tests failed, 9 of the 10 tests of `test/admin-refunds-date-filter.e2e-spec.ts`
+  failed (400 on the unknown `from`; "no date" already passed), 2 admin tests failed (helpers missing).
+- `pnpm --filter api test -- src/orders/admin-refunds-list src/admin`: 298 passed.
+- `pnpm --filter api test:e2e -- test/admin-refunds-date-filter.e2e-spec.ts test/admin-refunds-list.e2e-spec.ts`:
+  22 passed. Boundaries on real Postgres: 23:59:59.999 the day before out, 00:00 in, 23:30 on the last day in,
+  00:00 the next day out; one bound alone; paging; with a status; 400 for from after to, a day that does not
+  exist, text, and a date with a time.
+- `pnpm --filter admin test`: 240 passed. `pnpm --filter api typecheck`, `pnpm --filter admin typecheck`:
+  pass. `pnpm --filter admin lint`: 0 errors (existing warnings). `pnpm openapi:generate` then
+  `pnpm openapi:check`, `pnpm playwright:validate`, `pnpm format:check`: pass.
+- `pnpm --filter api test:coverage`: 254 suites, 3995 tests passed; `pnpm coverage:ratchet`: passed; `pnpm coverage:diff`: passed.
+
+**Not verified yet:** the Playwright test of the period filter (written, not run: a dev API holds port 3001);
+the independent review; the page played by hand.
 
 ## Completion summary
 
-Not started.
+Not finished: see "Not verified yet".

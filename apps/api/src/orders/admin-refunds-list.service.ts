@@ -1,4 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AnalyticsQueryError,
+  lagosDayStartUtc,
+} from '../analytics/analytics-contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { splitRefundReason } from './refund-reason-text';
 import {
@@ -22,6 +30,35 @@ const OTHER_REFUNDS_LIMIT = 20;
 /** Ids are cuids; anything else (a NUL byte, a very long text) cannot exist and must not reach Postgres. */
 const REFUND_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * TTW-371: Lagos calendar days (UTC+1, no DST) to a `createdAt` range: `from` is 00:00 of that day,
+ * `to` is included, so the range stops before 00:00 of the next day. A bad range is a 400.
+ */
+function lagosDayRange(
+  from?: string,
+  to?: string,
+): Prisma.DateTimeFilter | undefined {
+  if (!from && !to) return undefined;
+  if (from && to && from > to) {
+    throw new BadRequestException('"from" must be on or before "to"');
+  }
+  try {
+    return {
+      ...(from ? { gte: lagosDayStartUtc(from) } : {}),
+      ...(to ? { lt: new Date(lagosDayStartUtc(to).getTime() + DAY_MS) } : {}),
+    };
+  } catch (error) {
+    if (error instanceof AnalyticsQueryError) {
+      throw new BadRequestException(
+        'from and to must be real days written YYYY-MM-DD',
+      );
+    }
+    throw error;
+  }
+}
+
 /**
  * TTW-367: read-only list of the refunds of every order, for the admin "Refunds" page.
  * Kept apart from `RefundsService` (initiation and settlement): nothing here writes.
@@ -35,9 +72,13 @@ export class AdminRefundsListService {
     limit?: number;
     status?: string;
     q?: string;
+    from?: string;
+    to?: string;
   }) {
     const text = query.q?.trim();
+    const createdAt = lagosDayRange(query.from, query.to);
     const where: Prisma.RefundWhereInput = {
+      ...(createdAt ? { createdAt } : {}),
       ...(query.status === 'open'
         ? { status: { in: OPEN_REFUND_STATUSES } }
         : query.status

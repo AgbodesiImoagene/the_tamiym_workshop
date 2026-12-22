@@ -6,7 +6,12 @@ import { AdminStatusBadge } from '@/components/admin-status-badge';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { ADMIN_REFUNDS_PAGE_SIZE, getAdminRefundsPage } from '@/lib/dashboard';
 import { orderAccess } from '@/lib/order-access';
-import { refundDetailHref, refundReasonLabel } from '@/lib/refunds';
+import {
+  refundDayParam,
+  refundDetailHref,
+  refundRangeError,
+  refundReasonLabel,
+} from '@/lib/refunds';
 import { useClampPage, useUrlPage } from '@/lib/use-page';
 import { RefundStatus } from '@tamiym/types';
 import {
@@ -38,6 +43,10 @@ function AdminRefundsPageContent() {
   const requestedStatus = searchParams.get('status') ?? 'ALL';
   const status = statusOptions.includes(requestedStatus) ? requestedStatus : 'ALL';
   const query = searchParams.get('q') ?? '';
+  // A day the API would refuse is ignored, like an unknown status.
+  const from = refundDayParam(searchParams.get('from'));
+  const to = refundDayParam(searchParams.get('to'));
+  const rangeError = refundRangeError(from, to);
 
   const permissions = useMyAdminPermissions();
   const access = orderAccess(permissions.held, !permissions.isLoading && !permissions.isError);
@@ -47,14 +56,16 @@ function AdminRefundsPageContent() {
   const needle = useDebouncedValue(query.trim());
 
   const refundsQuery = useQuery({
-    queryKey: ['admin-refunds', { status, query: needle, page }],
+    queryKey: ['admin-refunds', { status, query: needle, from, to, page }],
     queryFn: () =>
       getAdminRefundsPage({
         page,
         status: status === 'ALL' ? undefined : status,
         q: needle || undefined,
+        from,
+        to,
       }),
-    enabled: access.canView,
+    enabled: access.canView && !rangeError,
     placeholderData: keepPreviousData,
   });
   const refunds = refundsQuery.data?.items ?? [];
@@ -125,6 +136,35 @@ function AdminRefundsPageContent() {
                   placeholder="Search by email, name, order id or Paystack reference"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="refund-from">From</Label>
+                <Input
+                  id="refund-from"
+                  type="date"
+                  value={from ?? ''}
+                  max={to}
+                  onChange={(event) => updateFilter('from', event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="refund-to">To</Label>
+                <Input
+                  id="refund-to"
+                  type="date"
+                  value={to ?? ''}
+                  min={from}
+                  onChange={(event) => updateFilter('to', event.target.value)}
+                />
+              </div>
+              {rangeError ? (
+                <p className="text-sm text-red-700 md:col-span-2" role="alert">
+                  {rangeError}
+                </p>
+              ) : (
+                <p className="text-sm text-black/55 md:col-span-2">
+                  Days follow Lagos time. Both days are included.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -248,7 +288,7 @@ function AdminRefundsPageContent() {
               ) : (
                 <EmptyState
                   title="No refunds match these filters"
-                  description="Try another status or clear the search. A refund is started from an order."
+                  description="Try another status or period, or clear the search. A refund is started from an order."
                 />
               )}
             </CardContent>
