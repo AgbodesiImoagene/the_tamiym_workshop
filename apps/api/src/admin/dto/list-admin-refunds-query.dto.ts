@@ -1,7 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { PageQueryDto } from '../../common/pagination';
 import { RefundStatus } from '../../generated/prisma/enums';
+
+const LAGOS_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Every refund still in flight: not settled and not failed. */
 export const ADMIN_REFUND_STATUS_OPEN = 'open';
@@ -25,4 +33,22 @@ export class ListAdminRefundsQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-03-10',
+    description:
+      'First day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), from 00:00 that day',
+  })
+  @IsOptional()
+  @Matches(LAGOS_DAY, { message: 'from must be YYYY-MM-DD (Africa/Lagos day)' })
+  from?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-03-12',
+    description:
+      'Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". Years 2000 to 2100 only.',
+  })
+  @IsOptional()
+  @Matches(LAGOS_DAY, { message: 'to must be YYYY-MM-DD (Africa/Lagos day)' })
+  to?: string;
 }

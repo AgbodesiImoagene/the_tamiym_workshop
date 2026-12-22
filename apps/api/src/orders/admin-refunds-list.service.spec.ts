@@ -1,5 +1,5 @@
 import { AdminRefundsListService } from './admin-refunds-list.service';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { RefundStatus } from '../generated/prisma/enums';
 
 /** TTW-367: how the filters become a database query, and what a row exposes. */
@@ -84,6 +84,83 @@ describe('AdminRefundsListService', () => {
     const where = whereOf();
     expect(where.status).toEqual({ in: expect.any(Array) });
     expect(where.OR).toHaveLength(3);
+  });
+
+  describe('date range (TTW-371)', () => {
+    it('from is the start of that Lagos day, to is the start of the next one', async () => {
+      await service.list({ from: '2026-03-10', to: '2026-03-12' });
+      // Lagos is UTC+1 all year: 00:00 on the 10th is 23:00 UTC on the 9th.
+      expect(whereOf()).toEqual({
+        createdAt: {
+          gte: new Date('2026-03-09T23:00:00.000Z'),
+          lt: new Date('2026-03-12T23:00:00.000Z'),
+        },
+      });
+    });
+
+    it('accepts one bound alone', async () => {
+      await service.list({ from: '2026-03-10' });
+      expect(whereOf()).toEqual({
+        createdAt: { gte: new Date('2026-03-09T23:00:00.000Z') },
+      });
+      refund.findMany.mockClear();
+      await service.list({ to: '2026-03-10' });
+      expect(whereOf()).toEqual({
+        createdAt: { lt: new Date('2026-03-10T23:00:00.000Z') },
+      });
+    });
+
+    it('the same day on both sides is that whole day', async () => {
+      await service.list({ from: '2026-03-10', to: '2026-03-10' });
+      expect(whereOf().createdAt).toEqual({
+        gte: new Date('2026-03-09T23:00:00.000Z'),
+        lt: new Date('2026-03-10T23:00:00.000Z'),
+      });
+    });
+
+    it('combines with a status and a search', async () => {
+      await service.list({ status: 'FAILED', q: 'x', from: '2026-03-10' });
+      expect(whereOf()).toMatchObject({
+        status: 'FAILED',
+        createdAt: { gte: expect.any(Date) },
+        OR: expect.any(Array),
+      });
+    });
+
+    it('refuses from after to, with a clear message, and never queries', async () => {
+      await expect(
+        service.list({ from: '2026-03-11', to: '2026-03-10' }),
+      ).rejects.toThrow(
+        new BadRequestException('"from" must be on or before "to"'),
+      );
+      expect(refund.findMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses years outside 2000 to 2100 with a message that says so', async () => {
+      for (const [from, to] of [
+        ['1999-12-31', undefined],
+        [undefined, '2101-01-01'],
+        ['0050-01-01', undefined],
+        [undefined, '9999-12-31'],
+      ]) {
+        await expect(service.list({ from, to })).rejects.toThrow(
+          /between 2000 and 2100/,
+        );
+      }
+      expect(refund.findMany).not.toHaveBeenCalled();
+      await service.list({ from: '2000-01-01', to: '2100-12-31' });
+      expect(refund.findMany).toHaveBeenCalled();
+    });
+
+    it('refuses a day that does not exist', async () => {
+      await expect(service.list({ from: '2026-02-30' })).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.list({ to: '2026-13-01' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(refund.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('ignores a blank search', async () => {

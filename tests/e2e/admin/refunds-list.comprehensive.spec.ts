@@ -44,6 +44,42 @@ test.describe('Admin refunds list @comprehensive @admin', () => {
     await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
   });
 
+  test('the period filter runs on the server, shows a clear message for a reversed period and ignores a bad day (TTW-371)', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/refunds');
+    const seeded = adminPage.getByRole('row', { name: /refund_e2e_refunded_order/ });
+    await expect(seeded).toBeVisible();
+
+    // A period in the far future holds no refund; the address keeps it and the page resets.
+    await adminPage.getByLabel('From', { exact: true }).fill('2099-01-01');
+    await expect(adminPage).toHaveURL(/from=2099-01-01/);
+    await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
+
+    // A period in the far past, ending before the refund.
+    await adminPage.getByLabel('From', { exact: true }).fill('');
+    await expect(adminPage).not.toHaveURL(/from=/);
+    await adminPage.getByLabel('To', { exact: true }).fill('2000-01-01');
+    await expect(adminPage).toHaveURL(/to=2000-01-01/);
+    await expect(adminPage).not.toHaveURL(/from=/);
+    await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
+
+    // Clearing both gives the seeded refund back.
+    await adminPage.getByLabel('To', { exact: true }).fill('');
+    await expect(seeded).toBeVisible();
+
+    // A reversed period is explained and sends no request that would fail.
+    await adminPage.goto('/admin/refunds?from=2026-03-11&to=2026-03-10');
+    await expect(
+      adminPage.getByRole('alert').filter({ hasText: 'The first day must be on or before' })
+    ).toBeVisible();
+
+    // A day the API would refuse is ignored: the list still loads, with no error.
+    await adminPage.goto('/admin/refunds?from=2026-02-30&to=yesterday');
+    await expect(seeded).toBeVisible();
+    await expect(adminPage.getByLabel('From', { exact: true })).toHaveValue('');
+  });
+
   test('a row opens the refund detail, which keeps the list filters on the way back (TTW-368)', async ({
     adminPage,
   }) => {

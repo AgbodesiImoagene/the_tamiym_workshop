@@ -432,6 +432,10 @@ export interface AdminRefundsPageParams {
   /** A refund status, or "open" for every refund still in flight. */
   status?: string;
   q?: string;
+  /** First day to include, YYYY-MM-DD (Africa/Lagos). */
+  from?: string;
+  /** Last day to include, YYYY-MM-DD (Africa/Lagos). */
+  to?: string;
 }
 
 /** TTW-368: the detail of one refund. */

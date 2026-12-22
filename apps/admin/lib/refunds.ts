@@ -135,3 +135,22 @@ export function refundsListHref(from: string | null | undefined): string {
   const query = new URLSearchParams(from).toString();
   return query ? `/admin/refunds?${query}` : '/admin/refunds';
 }
+
+/** TTW-371: a day of the period filter, kept from the address only when the API would accept it. */
+export function refundDayParam(value: string | null | undefined): string | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  // Same years as the API (2000 to 2100): a day it would refuse is never sent.
+  const year = Number(value.slice(0, 4));
+  return Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value ||
+    year < 2000 ||
+    year > 2100
+    ? undefined
+    : value;
+}
+
+/** TTW-371: why the period cannot be asked for, or null. Days are YYYY-MM-DD, so text order is day order. */
+export function refundRangeError(from?: string, to?: string): string | null {
+  return from && to && from > to ? 'The first day must be on or before the last day.' : null;
+}
