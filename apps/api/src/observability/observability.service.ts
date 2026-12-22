@@ -69,7 +69,7 @@ export class ObservabilityService {
     'refund_settlement_total',
     {
       description:
-        'Paystack refund lifecycle outcomes (initiated, settled, duplicate, failed, stale, unmatched).',
+        'Paystack refund lifecycle outcomes (initiated, settled, duplicate, failed, stale, unmatched, stuck_alerted).',
     },
   );
 
@@ -260,7 +260,8 @@ export class ObservabilityService {
       | 'status_updated'
       | 'provider_transient'
       | 'provider_rejected'
-      | 'rejected',
+      | 'rejected'
+      | 'stuck_alerted',
   ): void {
     this.refundSettlements.add(1, { outcome });
   }

@@ -4789,6 +4789,8 @@ export interface components {
              */
             settledAt: string | null;
             status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+            /** @description True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the "stuck" status filter (TTW-370) */
+            stuck: boolean;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -4856,6 +4858,8 @@ export interface components {
              */
             settledAt: string | null;
             status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+            /** @description True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the "stuck" status filter (TTW-370) */
+            stuck: boolean;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -14307,8 +14311,8 @@ export interface operations {
             query?: {
                 page?: number;
                 limit?: number;
-                /** @description A refund status, or "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION) */
-                status?: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "open" | "PROCESSING" | "SUCCEEDED";
+                /** @description A refund status, "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION), or "stuck" for the refunds flagged stuck (needing attention, or in flight for more than the stuck delay, 24 hours by default) */
+                status?: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "open" | "PROCESSING" | "stuck" | "SUCCEEDED";
                 /** @description Order id, provider reference, or customer email or name substring */
                 q?: string;
                 /** @description First day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), from 00:00 that day */
@@ -14360,6 +14364,8 @@ export interface operations {
                              */
                             settledAt: string | null;
                             status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+                            /** @description True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the "stuck" status filter (TTW-370) */
+                            stuck: boolean;
                             /** Format: date-time */
                             updatedAt: string;
                         }[];
@@ -14473,6 +14479,8 @@ export interface operations {
                          */
                         settledAt: string | null;
                         status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+                        /** @description True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the "stuck" status filter (TTW-370) */
+                        stuck: boolean;
                         /** Format: date-time */
                         updatedAt: string;
                     };

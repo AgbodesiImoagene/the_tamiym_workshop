@@ -12,6 +12,9 @@ import { RefundReasonCode, RefundStatus } from '../../generated/prisma/enums';
 
 const LAGOS_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Every refund the stuck rule flags (TTW-370). */
+export const ADMIN_REFUND_STATUS_STUCK = 'stuck';
+
 /** Every refund still in flight: not settled and not failed. */
 export const ADMIN_REFUND_STATUS_OPEN = 'open';
 
@@ -19,11 +22,19 @@ export const ADMIN_REFUND_STATUS_OPEN = 'open';
 export class ListAdminRefundsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description:
-      'A refund status, or "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION)',
-    enum: [...Object.values(RefundStatus), ADMIN_REFUND_STATUS_OPEN],
+      'A refund status, "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION), or "stuck" for the refunds flagged stuck (needing attention, or in flight for more than the stuck delay, 24 hours by default)',
+    enum: [
+      ...Object.values(RefundStatus),
+      ADMIN_REFUND_STATUS_OPEN,
+      ADMIN_REFUND_STATUS_STUCK,
+    ],
   })
   @IsOptional()
-  @IsIn([...Object.values(RefundStatus), ADMIN_REFUND_STATUS_OPEN])
+  @IsIn([
+    ...Object.values(RefundStatus),
+    ADMIN_REFUND_STATUS_OPEN,
+    ADMIN_REFUND_STATUS_STUCK,
+  ])
   status?: string;
 
   @ApiPropertyOptional({

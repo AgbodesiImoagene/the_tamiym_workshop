@@ -1,3 +1,5 @@
+import { RefundStatus } from '@tamiym/types';
+
 /**
  * TTW-329: the admin refund form. Which reasons an order accepts is decided by the API
  * (`refundOptions`); this file only words them and handles the answer.
@@ -23,6 +25,24 @@ export function refundReasonCodeOptions(): { code: string; label: string }[] {
 /** TTW-369: a reason code from the address, kept only when the API knows it. */
 export function refundReasonCodeParam(value: string | null | undefined): string | undefined {
   return value && Object.hasOwn(REFUND_REASON_LABELS, value) ? value : undefined;
+}
+
+/** TTW-370: the choices of the status filter of the refund list; "open" and "stuck" are groups the API knows. */
+export function refundStatusFilters(): { value: string; label: string }[] {
+  return [
+    { value: 'ALL', label: 'ALL' },
+    { value: 'open', label: 'Still in flight' },
+    { value: 'stuck', label: 'Stuck (needs attention or late)' },
+    ...Object.values(RefundStatus).map((value) => ({
+      value,
+      label: value.replaceAll('_', ' '),
+    })),
+  ];
+}
+
+/** A status from the address, kept only when the list offers it: anything else would only give a 400. */
+export function refundStatusParam(value: string | null | undefined): string {
+  return refundStatusFilters().some((option) => option.value === value) ? value! : 'ALL';
 }
 
 export function refundReasonLabel(code: string): string {

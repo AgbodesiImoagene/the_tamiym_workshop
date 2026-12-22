@@ -2214,6 +2214,17 @@ model ChargeSettlementClaim {
   @@map("charge_settlement_claims")
 }
 
+/// TTW-370: one row per refund an admin was alerted about as stuck. The primary key is the guard: the job
+/// inserts this row first and alerts only if the insert succeeded, so two runs or two processes alert once.
+/// Never written by the refund flows; the refund itself is not touched.
+model RefundStuckAlert {
+  refundId  String   @id
+  refund    Refund   @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@map("refund_stuck_alerts")
+}
+
 /// Refund against an order. Tracks provider lifecycle; money moves only on SUCCEEDED (TTW-013).
 model Refund {
   id      String @id @default(cuid())
@@ -2246,6 +2257,8 @@ model Refund {
 
   /// Exactly-once settlement claim for refund.processed (TTW-013).
   settlementClaim RefundSettlementClaim?
+  /// One row once an admin was told this refund is stuck (TTW-370).
+  stuckAlert RefundStuckAlert?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

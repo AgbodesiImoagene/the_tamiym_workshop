@@ -31,6 +31,7 @@ const toneMap: Record<string, string> = {
   FULFILLED: 'bg-indigo-100 text-indigo-800 border-indigo-200',
   AUTO_APPROVAL_REQUIRED: 'bg-indigo-100 text-indigo-800 border-indigo-200',
   FAILED: 'bg-red-100 text-red-800 border-red-200',
+  STUCK: 'bg-red-100 text-red-800 border-red-200',
   REJECTED: 'bg-red-100 text-red-800 border-red-200',
   PARTIALLY_REFUNDED: 'bg-rose-100 text-rose-800 border-rose-200',
   REFUNDED: 'bg-rose-100 text-rose-800 border-rose-200',

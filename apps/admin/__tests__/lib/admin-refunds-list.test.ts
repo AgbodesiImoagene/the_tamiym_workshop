@@ -10,8 +10,10 @@ import {
   refundReasonCodeOptions,
   refundReasonCodeParam,
   refundReasonLabel,
+  refundStatusFilters,
+  refundStatusParam,
 } from '@/lib/refunds';
-import { RefundReasonCode } from '@tamiym/types';
+import { RefundReasonCode, RefundStatus } from '@tamiym/types';
 
 jest.mock('@/lib/api', () => ({
   apiClient: { get: jest.fn() },
@@ -104,5 +106,36 @@ describe('refund reason filter', () => {
     expect(refundReasonCodeParam('MADE_UP')).toBeUndefined();
     expect(refundReasonCodeParam('')).toBeUndefined();
     expect(refundReasonCodeParam(null)).toBeUndefined();
+  });
+});
+
+/** TTW-370: the "Stuck" choice of the status filter. */
+describe('refund status filter', () => {
+  it('offers every refund status, the in-flight group and the stuck group', () => {
+    const values = refundStatusFilters().map((o) => o.value);
+    expect(values).toEqual(['ALL', 'open', 'stuck', ...Object.values(RefundStatus)]);
+    expect(refundStatusFilters().find((o) => o.value === 'stuck')?.label).toBe(
+      'Stuck (needs attention or late)'
+    );
+    expect(refundStatusFilters().find((o) => o.value === 'open')?.label).toBe('Still in flight');
+    expect(refundStatusFilters().find((o) => o.value === 'NEEDS_ATTENTION')?.label).toBe(
+      'NEEDS ATTENTION'
+    );
+  });
+
+  it('keeps a known status from the address and falls back to every refund otherwise', () => {
+    expect(refundStatusParam('stuck')).toBe('stuck');
+    expect(refundStatusParam('open')).toBe('open');
+    expect(refundStatusParam('FAILED')).toBe('FAILED');
+    expect(refundStatusParam('failed')).toBe('ALL');
+    expect(refundStatusParam('MADE_UP')).toBe('ALL');
+    expect(refundStatusParam(null)).toBe('ALL');
+  });
+
+  it('sends the stuck status to the API', async () => {
+    api.get.mockResolvedValue({ items: [] });
+    await getAdminRefundsPage({ status: 'stuck' });
+    const params = new URLSearchParams((api.get.mock.calls[0][0] as string).split('?')[1]);
+    expect(params.get('status')).toBe('stuck');
   });
 });

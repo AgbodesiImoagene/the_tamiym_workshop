@@ -1519,6 +1519,10 @@
               }
             ]
           },
+          "stuck": {
+            "description": "True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the \"stuck\" status filter (TTW-370)",
+            "type": "boolean"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -1541,6 +1545,7 @@
           "sentToProvider",
           "settledAt",
           "status",
+          "stuck",
           "updatedAt"
         ],
         "type": "object"
@@ -1793,6 +1798,10 @@
               }
             ]
           },
+          "stuck": {
+            "description": "True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the \"stuck\" status filter (TTW-370)",
+            "type": "boolean"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -1811,6 +1820,7 @@
           "reasonCode",
           "settledAt",
           "status",
+          "stuck",
           "updatedAt"
         ],
         "type": "object"
@@ -20958,7 +20968,7 @@
             }
           },
           {
-            "description": "A refund status, or \"open\" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION)",
+            "description": "A refund status, \"open\" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION), or \"stuck\" for the refunds flagged stuck (needing attention, or in flight for more than the stuck delay, 24 hours by default)",
             "in": "query",
             "name": "status",
             "required": false,
@@ -20969,6 +20979,7 @@
                 "NEEDS_ATTENTION",
                 "open",
                 "PROCESSING",
+                "stuck",
                 "SUCCEEDED"
               ],
               "type": "string"
@@ -21113,6 +21124,10 @@
                               }
                             ]
                           },
+                          "stuck": {
+                            "description": "True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the \"stuck\" status filter (TTW-370)",
+                            "type": "boolean"
+                          },
                           "updatedAt": {
                             "format": "date-time",
                             "type": "string"
@@ -21131,6 +21146,7 @@
                           "reasonCode",
                           "settledAt",
                           "status",
+                          "stuck",
                           "updatedAt"
                         ],
                         "type": "object"
@@ -21449,6 +21465,10 @@
                         }
                       ]
                     },
+                    "stuck": {
+                      "description": "True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the \"stuck\" status filter (TTW-370)",
+                      "type": "boolean"
+                    },
                     "updatedAt": {
                       "format": "date-time",
                       "type": "string"
@@ -21471,6 +21491,7 @@
                     "sentToProvider",
                     "settledAt",
                     "status",
+                    "stuck",
                     "updatedAt"
                   ],
                   "type": "object"
