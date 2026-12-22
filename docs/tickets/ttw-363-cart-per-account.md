@@ -50,7 +50,7 @@ cart (a larger change, not needed for this bug).
    assertions did not.
 4. After the review: owner kept in memory instead of `localStorage`; `useRequireUser` clears it on a
    401; the e2e seed uses the account id from the register response.
-5. Play the flow in the browser with two accounts (after the local merge into `main`).
+5. Play the flow in the browser with two accounts (after the local merge into `main`). Done.
 
 ## Test and observability plan
 
@@ -110,8 +110,15 @@ From `apps/app`, 2026-12-22:
   unit tests) 86 suites, 929 tests passed; `prettier --check` clean on the touched files.
 - `pnpm docs:validate` fails on `docs/tickets/README.md:170` (TTW-259 state "Done"), not on this ticket.
 
-Not verified yet: the two-account flow in the browser, the Playwright spec
-`checkout-unpriced-line` (not run), a second review of the fixes.
+- Browser, 2026-12-22, dev servers on the local `main` after the merge (app :3002, API :3001), two
+  throwaway accounts created through `POST /auth/register`: account A signs in, adds 2 Classic
+  Cotton Tee (M, blue) and sees them in the cart (₦13,000), the cart is stored under
+  `ttw.app.customer-cart.v2:<A id>`; A logs out; B signs in and, after a full page load of
+  `/dashboard/cart`, sees "Your cart is empty"; B logs out; A signs in again and finds the same
+  2 items.
+
+Not verified: the Playwright spec `checkout-unpriced-line` (not run), the Google sign-in path in a
+real browser, a second review of the fixes.
 
 ## Completion summary
 
