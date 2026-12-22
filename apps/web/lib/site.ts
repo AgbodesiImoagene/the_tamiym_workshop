@@ -35,3 +35,13 @@ export function webRegisterWithNext(nextPath: string) {
 export function webLoginWithNext(nextPath: string) {
   return `/auth/login?next=${encodeURIComponent(nextPath)}`;
 }
+
+/** Sign-in page of the customer app: the session is created on the app's own host (TTW-381). */
+export function appSignInHref() {
+  return customerAppPath('/auth/login');
+}
+
+/** Sign-up page of the customer app. */
+export function appRegisterHref() {
+  return customerAppPath('/auth/register');
+}

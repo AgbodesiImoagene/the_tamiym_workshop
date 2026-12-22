@@ -1,7 +1,7 @@
 # TTW-381 — Send "Sign in" and "Create An Account" from the public site to the customer app
 
 **Epic:** Public site (`apps/web`)
-**Status:** Not started
+**Status:** In review
 **Risk:** High (authentication, session cookies, redirects)
 **Blocked by:** None (owner chose option 1 on 2026-12-22)
 **Blocks:** None
@@ -63,8 +63,12 @@ To do before implementation (high risk: authentication and redirects).
 
 ## Verification evidence
 
-_To fill in._
+- `__tests__/site-links.test.ts` written first: 6 failing, then passing.
+- `pnpm --filter web typecheck` and `lint`: pass. `pnpm --filter web test`: 24 suites, 215 tests passed.
+- Browser (web on port 3010, app on 3002): header "Sign in" and "Create An Account", the home buttons and the shared call-to-action card point to `http://localhost:3002/auth/login` or `/auth/register`; clicking "Sign in" opens the app login page.
+- NOT verified: a full sign-in ending on `/dashboard`; the run with web and app on different hosts; the Playwright e2e scenario (not written, needs seed and build).
+- Left on the web flow on purpose: the fundraiser pages, their checkout, `/auth/verify`, the order confirmation page.
 
 ## Completion summary
 
-_To fill in._
+Header, mobile menu, home page, shared call-to-action card (default), bulk-orders page and the 404 page now use `appSignInHref()` / `appRegisterHref()` from `lib/site.ts`. Not committed.

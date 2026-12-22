@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { marketingAssets } from '@/lib/assets';
-import { webRegisterWithNext } from '@/lib/site';
+import { appRegisterHref } from '@/lib/site';
 import { FOOTER_LINK_GROUPS, getBreadcrumbs } from '@/lib/public-ia';
 import { MarketingHeader } from '@/components/marketing-header';
 import { MarketingCtaCard } from '@/components/marketing-cta-card';
@@ -32,7 +32,7 @@ export function MarketingShell({
   ctaTitle = 'Ready To Create Some Custom Apparel ?',
   ctaBody = '',
   ctaLabel = 'Get Started',
-  ctaHref = webRegisterWithNext('/'),
+  ctaHref = appRegisterHref(),
 }: MarketingShellProps) {
   const breadcrumbs = pagePath ? getBreadcrumbs(pagePath) : null;
   const breadcrumbJsonLd = breadcrumbs ? buildBreadcrumbListJsonLd(breadcrumbs) : null;
