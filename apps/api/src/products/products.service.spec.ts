@@ -661,6 +661,27 @@ describe('ProductsService', () => {
       expect(result).toEqual(mockProduct);
     });
 
+    it('stores the real-life height and width when sent (TTW-374)', async () => {
+      (prisma.category.findUnique as jest.Mock).mockResolvedValue({
+        id: 'cat-1',
+      });
+      (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.product.create as jest.Mock).mockResolvedValue(mockProduct);
+
+      await service.create({
+        categoryId: 'cat-1',
+        name: 'Classic Tee',
+        heightMm: 700,
+        widthMm: 500,
+      });
+
+      expect(prisma.product.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ heightMm: 700, widthMm: 500 }),
+        }),
+      );
+    });
+
     it('should throw BadRequestException when category not found', async () => {
       (prisma.category.findUnique as jest.Mock).mockResolvedValue(null);
 
@@ -706,6 +727,24 @@ describe('ProductsService', () => {
         }),
       );
       expect(result.name).toBe('Updated');
+    });
+
+    it('sets, clears and leaves alone the real-life size (TTW-374)', async () => {
+      (prisma.product.findUnique as jest.Mock).mockResolvedValue(mockProduct);
+      (prisma.product.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.product.update as jest.Mock).mockResolvedValue(mockProduct);
+
+      await service.update('prod-1', { heightMm: 700, widthMm: null });
+      const data = (prisma.product.update as jest.Mock).mock.calls.at(-1)[0]
+        .data;
+      expect(data).toMatchObject({ heightMm: 700, widthMm: null });
+
+      await service.update('prod-1', { name: 'Only the name' });
+      const untouched = (prisma.product.update as jest.Mock).mock.calls.at(
+        -1,
+      )[0].data;
+      expect(untouched).not.toHaveProperty('heightMm');
+      expect(untouched).not.toHaveProperty('widthMm');
     });
 
     it('should throw NotFoundException when product not found', async () => {

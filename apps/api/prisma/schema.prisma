@@ -1110,6 +1110,11 @@ model Product {
   packageWidthMm  Int?
   packageHeightMm Int?
 
+  /// Real-life size of the item in millimetres (TTW-374). Admin reference only: it changes no
+  /// price, shipping rate or editor behaviour. Not the package size above.
+  heightMm Int?
+  widthMm  Int?
+
   /// Display-only badges set by hand in the admin; they change no price or delivery time.
   isBestSeller      Boolean @default(false)
   expressProduction Boolean @default(false)

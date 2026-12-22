@@ -3949,6 +3949,12 @@
             "example": true,
             "type": "boolean"
           },
+          "heightMm": {
+            "description": "Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.",
+            "example": 700,
+            "nullable": false,
+            "type": "number"
+          },
           "isBestSeller": {
             "default": false,
             "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
@@ -3986,6 +3992,12 @@
           },
           "weightGrams": {
             "example": 300,
+            "type": "number"
+          },
+          "widthMm": {
+            "description": "Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.",
+            "example": 500,
+            "nullable": false,
             "type": "number"
           }
         },
@@ -9554,6 +9566,12 @@
             "example": true,
             "type": "boolean"
           },
+          "heightMm": {
+            "description": "Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.",
+            "example": 700,
+            "nullable": true,
+            "type": "object"
+          },
           "isBestSeller": {
             "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
             "example": true,
@@ -9590,6 +9608,12 @@
           "weightGrams": {
             "example": 300,
             "type": "number"
+          },
+          "widthMm": {
+            "description": "Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.",
+            "example": 500,
+            "nullable": true,
+            "type": "object"
           }
         },
         "type": "object"
@@ -17576,6 +17600,12 @@
                     "example": true,
                     "type": "boolean"
                   },
+                  "heightMm": {
+                    "description": "Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.",
+                    "example": 700,
+                    "nullable": false,
+                    "type": "number"
+                  },
                   "isBestSeller": {
                     "default": false,
                     "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
@@ -17613,6 +17643,12 @@
                   },
                   "weightGrams": {
                     "example": 300,
+                    "type": "number"
+                  },
+                  "widthMm": {
+                    "description": "Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.",
+                    "example": 500,
+                    "nullable": false,
                     "type": "number"
                   }
                 },
@@ -17849,6 +17885,12 @@
                     "example": true,
                     "type": "boolean"
                   },
+                  "heightMm": {
+                    "description": "Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.",
+                    "example": 700,
+                    "nullable": true,
+                    "type": "object"
+                  },
                   "isBestSeller": {
                     "description": "Shows the \"Best Seller\" badge on the product card. Set by an admin, not computed from sales.",
                     "example": true,
@@ -17885,6 +17927,12 @@
                   "weightGrams": {
                     "example": 300,
                     "type": "number"
+                  },
+                  "widthMm": {
+                    "description": "Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.",
+                    "example": 500,
+                    "nullable": true,
+                    "type": "object"
                   }
                 },
                 "type": "object"

@@ -5667,6 +5667,11 @@ export interface components {
              */
             expressProduction: boolean;
             /**
+             * @description Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.
+             * @example 700
+             */
+            heightMm?: number;
+            /**
              * @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales.
              * @default false
              * @example true
@@ -5689,6 +5694,11 @@ export interface components {
             status: "ACTIVE" | "ARCHIVED" | "DRAFT";
             /** @example 300 */
             weightGrams?: number;
+            /**
+             * @description Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.
+             * @example 500
+             */
+            widthMm?: number;
         };
         CreateProductImageDto: {
             /** @example Front view */
@@ -7637,6 +7647,11 @@ export interface components {
              */
             expressProduction?: boolean;
             /**
+             * @description Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.
+             * @example 700
+             */
+            heightMm?: Record<string, never> | null;
+            /**
              * @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales.
              * @example true
              */
@@ -7655,6 +7670,11 @@ export interface components {
             status?: "ACTIVE" | "ARCHIVED" | "DRAFT";
             /** @example 300 */
             weightGrams?: number;
+            /**
+             * @description Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.
+             * @example 500
+             */
+            widthMm?: Record<string, never> | null;
         };
         UpdateProductImageDto: {
             /** @example Front view */
@@ -12177,6 +12197,11 @@ export interface operations {
                      */
                     expressProduction?: boolean;
                     /**
+                     * @description Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.
+                     * @example 700
+                     */
+                    heightMm?: number;
+                    /**
                      * @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales.
                      * @default false
                      * @example true
@@ -12199,6 +12224,11 @@ export interface operations {
                     status?: "ACTIVE" | "ARCHIVED" | "DRAFT";
                     /** @example 300 */
                     weightGrams?: number;
+                    /**
+                     * @description Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.
+                     * @example 500
+                     */
+                    widthMm?: number;
                 };
             };
         };
@@ -12384,6 +12414,11 @@ export interface operations {
                      */
                     expressProduction?: boolean;
                     /**
+                     * @description Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.
+                     * @example 700
+                     */
+                    heightMm?: Record<string, never> | null;
+                    /**
                      * @description Shows the "Best Seller" badge on the product card. Set by an admin, not computed from sales.
                      * @example true
                      */
@@ -12402,6 +12437,11 @@ export interface operations {
                     status?: "ACTIVE" | "ARCHIVED" | "DRAFT";
                     /** @example 300 */
                     weightGrams?: number;
+                    /**
+                     * @description Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.
+                     * @example 500
+                     */
+                    widthMm?: Record<string, never> | null;
                 };
             };
         };

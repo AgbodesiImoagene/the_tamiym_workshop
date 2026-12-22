@@ -64,6 +64,30 @@ export class UpdateProductDto {
   packageHeightMm?: number;
 
   @ApiProperty({
+    example: 700,
+    required: false,
+    nullable: true,
+    description:
+      'Real-life height of the item in millimetres. Admin reference only; does not affect shipping or price.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  heightMm?: number | null;
+
+  @ApiProperty({
+    example: 500,
+    required: false,
+    nullable: true,
+    description:
+      'Real-life width of the item in millimetres. Admin reference only; does not affect shipping or price.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  widthMm?: number | null;
+
+  @ApiProperty({
     ...PRODUCT_FLAG_SCHEMA.isBestSeller,
     example: true,
     required: false,

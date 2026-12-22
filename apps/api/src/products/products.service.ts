@@ -865,6 +865,8 @@ export class ProductsService {
         packageLengthMm: dto.packageLengthMm,
         packageWidthMm: dto.packageWidthMm,
         packageHeightMm: dto.packageHeightMm,
+        heightMm: dto.heightMm,
+        widthMm: dto.widthMm,
         isBestSeller: dto.isBestSeller,
         expressProduction: dto.expressProduction,
       },
@@ -925,6 +927,8 @@ export class ProductsService {
         ...(dto.packageHeightMm !== undefined && {
           packageHeightMm: dto.packageHeightMm,
         }),
+        ...(dto.heightMm !== undefined && { heightMm: dto.heightMm }),
+        ...(dto.widthMm !== undefined && { widthMm: dto.widthMm }),
         ...(dto.isBestSeller !== undefined && {
           isBestSeller: dto.isBestSeller,
         }),
