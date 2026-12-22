@@ -357,6 +357,7 @@ These tickets are scoped so deferred work is owned and discoverable. They do not
 | [TTW-056](ttw-056-reconcile-bank-and-accounting-records.md)       | Critical | Deferred | Reconcile provider, bank and accounting-system records                           | Not in review (10.1 is Paystack screens only) |
 | [TTW-057](ttw-057-support-international-money-and-payouts.md)     | Critical | Deferred | Add international currencies, payouts and withholding controls                   | Not in review                                 |
 | [TTW-215](ttw-215-reduce-the-cost-of-the-api-e2e-suite-in-ci.md)  | Low      | Complete | Reduce the cost of the API e2e suite in CI (only if a CI duration trigger fires) | Not in review                                 |
+| [TTW-366](ttw-366-fundraiser-cart-per-visitor.md)                 | Standard | Deferred | Stop the fundraiser cart from being shared between people on one browser         | Not in review (fundraiser on hold, TTW-360)   |
 
 ## Recommended first sequence
 
