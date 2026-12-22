@@ -146,7 +146,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="w-full max-w-[160px] rounded-[32px] bg-[#1e39d2] px-6 py-5 text-white">
+          <div className="w-full max-w-[200px] rounded-[32px] bg-[#1e39d2] px-6 py-5 text-white">
             <TruckIcon />
             <p className="mt-2 text-[54px] leading-none">
               {String(dashboardData.orderCount).padStart(2, '0')}
