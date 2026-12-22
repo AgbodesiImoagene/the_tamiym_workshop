@@ -14,6 +14,13 @@ describeViewportMatrix('Web marketing navigation @comprehensive @web', () => {
       page.getByRole('heading', { name: /Printing Your Vision, Perfectly!/i })
     ).toBeVisible();
 
+    // TTW-380: a visitor with an account can sign in from the header on desktop too.
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      await expect(
+        page.locator('header').getByRole('link', { name: 'Sign in', exact: true })
+      ).toHaveAttribute('href', /\/auth\/login/);
+    }
+
     await openMobileNavIfPresent(page);
     await assertVisibleControlsEnabled(page.locator('header'));
 

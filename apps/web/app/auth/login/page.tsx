@@ -2,6 +2,7 @@
 
 import { fundraisingEnabled } from '@/lib/features';
 import { authApi, ApiError, GOOGLE_SIGN_IN_ERROR_MESSAGES, getGoogleSignInUrl } from '@/lib/auth';
+import { AuthAlert } from '@/components/auth-alert';
 import { getSafeRedirectPath } from '@/lib/redirect-path';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -86,8 +87,8 @@ function LoginPageContent() {
       title="Sign in to continue"
       description={
         fundraisingEnabled
-          ? 'Use your Tamiym account to continue from the public site into fundraiser checkout and future order tracking.'
-          : 'Use your Tamiym account to continue from the public site and track your orders.'
+          ? 'Sign in with your Tamiym account to order, check out and support fundraisers.'
+          : 'Sign in with your Tamiym account to design, order and track your merchandise.'
       }
       meta={
         <p className="text-sm text-muted-foreground">
@@ -104,17 +105,13 @@ function LoginPageContent() {
     >
       <FormProvider {...form}>
         <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-          {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
-          ) : null}
+          {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
 
           <div className="space-y-3">
             <GoogleOAuthButton
               href={getGoogleSignInUrl(next)}
               title="Sign in with Google"
-              subtitle="Use your Google account and return to the public site."
+              subtitle="Use your Google account."
             />
             <div className="relative py-2 text-center text-xs text-muted-foreground">
               <span className="relative z-10 bg-white px-2">or use email</span>
@@ -168,6 +165,8 @@ function LoginPageContent() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((current: boolean) => !current)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPassword}
                         className="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
                       >
                         {showPassword ? 'Hide' : 'Show'}
@@ -184,10 +183,6 @@ function LoginPageContent() {
             <Button type="submit" disabled={isSubmitting} className="w-full">
               {isSubmitting ? 'Signing in...' : 'Sign in'}
             </Button>
-            <p className="text-center text-xs leading-5 text-muted-foreground">
-              Signing in here also keeps you authenticated if you later move into your customer
-              workspace.
-            </p>
           </div>
         </form>
       </FormProvider>

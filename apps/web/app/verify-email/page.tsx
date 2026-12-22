@@ -4,6 +4,7 @@ import { fundraisingEnabled } from '@/lib/features';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ApiError, authApi } from '@/lib/auth';
+import { AuthAlert } from '@/components/auth-alert';
 import { getSafeRedirectPath } from '@/lib/redirect-path';
 import { AuthPageShell, Button, Input } from '@tamiym/ui';
 
@@ -57,18 +58,14 @@ function VerifyEmailContent() {
       cardWidthClassName="max-w-md"
     >
       <form className="space-y-4" onSubmit={(event) => void handleVerify(event)}>
-        {error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
-        {message ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-            {message}
-          </div>
-        ) : null}
+        {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
+        {message ? <AuthAlert variant="success">{message}</AuthAlert> : null}
         <label className="space-y-2 text-sm font-medium">
           <span>Verification token</span>
+          <span className="block text-xs font-normal text-muted-foreground">
+            Opening the link in your email fills this in for you. Only paste the token if the link
+            does not work.
+          </span>
           <Input
             value={token}
             onChange={(event) => setToken(event.target.value)}
