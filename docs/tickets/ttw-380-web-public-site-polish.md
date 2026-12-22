@@ -58,6 +58,7 @@ When fundraisers come back (switch `NEXT_PUBLIC_FUNDRAISING_ENABLED`, TTW-360):
 - Rewrite the wording of `/orders/[id]/confirm` for customers. Keep the rules it carries: only the server confirms payment (the Paystack return URL proves nothing), the cart is kept when payment fails. Existing tests stay unchanged.
 - Fix the wording of `/auth/verify`.
 - Replace raw `red-*` / `emerald-*` colours in the fundraiser checkout, the confirmation page and `components/public-fundraiser-detail.tsx`.
+- Decide where a fundraiser supporter signs in: on the web site (as today, session cookie created on the web host) or on the customer app (see TTW-381: the header buttons now go to the app, so the web site would no longer create sessions for ordinary visitors). The web site reads the session only in the fundraiser checkout, the order confirmation page and `/auth/verify`.
 - Consider splitting `app/fundraiser/[slug]/checkout/page.tsx` (935 lines, about 25 `useState`, error handling duplicated between quote and place-order).
 
 ## Design review
