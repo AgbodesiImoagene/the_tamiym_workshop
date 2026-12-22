@@ -121,14 +121,7 @@ export function MarketingShell({
                   alt="Visa"
                   width={48}
                   height={48}
-                  className="h-7 w-12 object-contain"
-                />
-                <Image
-                  src={marketingAssets.paymentPaypal}
-                  alt="PayPal"
-                  width={48}
-                  height={36}
-                  className="h-7 w-12 object-contain"
+                  className="h-7 w-12 object-contain brightness-0 invert"
                 />
               </div>
             </div>

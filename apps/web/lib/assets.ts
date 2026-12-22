@@ -8,7 +8,6 @@ export const marketingAssets = {
   socialYoutube: '/assets/marketing/social-youtube.svg',
   paymentMastercard: '/assets/marketing/payment-mastercard.png',
   paymentVisa: '/assets/marketing/payment-visa.png',
-  paymentPaypal: '/assets/marketing/payment-paypal.png',
   footerLine: '/assets/marketing/footer-line.svg',
   homeHero: '/assets/marketing/home-hero.jpg',
   homeCatalog: '/assets/marketing/home-catalog.jpg',
