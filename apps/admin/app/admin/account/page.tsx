@@ -281,7 +281,8 @@ function EmailCard() {
               <Input
                 id="account-email-password"
                 type="password"
-                autoComplete="current-password"
+                // TTW-379: "new-password" stops the browser from filling the saved password here.
+                autoComplete="new-password"
                 aria-invalid={errors.currentPassword ? true : undefined}
                 aria-describedby={
                   errors.currentPassword ? 'account-email-password-error' : undefined
