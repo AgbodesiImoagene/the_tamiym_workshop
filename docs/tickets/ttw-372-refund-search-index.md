@@ -1,7 +1,7 @@
 # TTW-372 — Make the refund search scale with a trigram index
 
 **Epic:** Orders and payments
-**Status:** Scoped
+**Status:** In progress
 **Risk:** Standard
 **Blocked by:** Only when the refund volume makes the search slow; the host must allow the `pg_trgm` extension
 **Blocks:** None
@@ -55,8 +55,15 @@ None yet.
 
 ## Verification evidence
 
-None yet.
+**Measurement (2026-12-22, throwaway Postgres 17 database, removed afterwards).** Real schema, 200 000 customers, 400 000 orders, 100 000 refunds. Query shaped like the search (`ILIKE '%text%'` on the order id, the provider reference, and the customer email, first and last name, joined through the order), page of 20 plus count. `pg_trgm` is available on this server (`pg_available_extensions`); other hosts are not checked.
+
+- Without index: about 0.16 to 0.21 s for the count, 0.19 to 0.32 s for the page.
+- With five trigram GIN indexes (refund order id and provider reference; customer email, first name, last name): count 0.16 s, page 0.35 to 0.53 s, so no gain. The plan still reads every refund ("Seq Scan on refunds") because the refund conditions and the customer condition are joined by `OR`; the indexes serve only the customer sub-query.
+
+**Decision.** No index and no migration: the search is fast enough at this volume, and trigram indexes would not change the plan. Reopen only if a real volume makes the search slow; the fix would then be to rewrite the query (for example search the refund columns and the customer columns separately and merge) before any index.
+
+Not measured: volumes above 100 000 refunds; the real Prisma-generated SQL (the measurement used an equivalent hand-written query); concurrent users.
 
 ## Completion summary
 
-Not started.
+Index part: measured, not needed (see evidence). Remaining: the full-name search ("Ada Obi" finds the customer). It changes `admin-refunds-list.service.ts`, which TTW-370 also changes and has not been committed yet, so it waits for TTW-370 to be committed to start from a clean branch.
