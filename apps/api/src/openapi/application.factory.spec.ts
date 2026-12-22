@@ -1,10 +1,11 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { AppController } from '../app.controller';
 import { AppService } from '../app.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RejectNulBytesPipe } from '../common/http/reject-nul-bytes.pipe';
 import { configureApiApplication } from './application.factory';
 import {
   assertUniqueOperationIds,
@@ -32,6 +33,10 @@ describe('application.factory', () => {
 
     expect(use).toHaveBeenCalledTimes(2);
     expect(useGlobalPipes).toHaveBeenCalledTimes(1);
+    // TTW-373: the NUL-byte pipe comes first, so no validator or service sees a NUL byte.
+    const pipes = useGlobalPipes.mock.calls[0] as unknown[];
+    expect(pipes[0]).toBeInstanceOf(RejectNulBytesPipe);
+    expect(pipes[1]).toBeInstanceOf(ValidationPipe);
     expect(setGlobalPrefix).toHaveBeenCalledWith('v1');
     expect(set).toHaveBeenCalledWith('trust proxy', 1);
   });

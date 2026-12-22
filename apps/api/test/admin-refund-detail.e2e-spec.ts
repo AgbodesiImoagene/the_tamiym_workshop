@@ -367,7 +367,9 @@ describe('Admin refund detail (TTW-368)', () => {
     const res = await get('does-not-exist').expect(404);
     expect(res.body.message).toBe('Refund not found');
     expect(JSON.stringify(res.body)).not.toContain(tag);
-    await get('%00').expect(404);
+    // A NUL byte is refused by the global pipe (TTW-373); other impossible ids stay 404 here.
+    await get('%00').expect(400);
+    await get('a%20b').expect(404);
   });
 
   it('writes nothing', async () => {

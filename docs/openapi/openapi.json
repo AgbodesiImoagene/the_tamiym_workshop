@@ -10179,7 +10179,7 @@
   },
   "info": {
     "contact": {},
-    "description": "API documentation for Tamiym Workshop platform",
+    "description": "API documentation for Tamiym Workshop platform. Any request that carries a NUL character (U+0000) in a path value, a query value or a JSON body (value or key) is refused with 400 before reaching a route.",
     "title": "Tamiym Workshop API",
     "version": "1.0"
   },

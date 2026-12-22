@@ -1,14 +1,12 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test, TestingModule, TestingModuleBuilder } from '@nestjs/testing';
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
-import cookieParser from 'cookie-parser';
-import express from 'express';
-import type { Request } from 'express';
 import { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
+import { configureApiApplication } from '../../src/openapi/application.factory';
 import { AUTH_RATE_LIMIT_KEY_PREFIX } from '../../src/auth/auth-rate-limit';
 import { MAIL_QUEUE_NAME, PAYOUT_QUEUE_NAME } from '../../src/constants';
 import { MEDIA_QUEUE } from '../../src/media/media.constants';
@@ -59,23 +57,8 @@ export async function createE2eApp(options?: {
     bodyParser: false,
   });
 
-  app.use(
-    express.json({
-      verify: (req: Request & { rawBody?: Buffer }, _res, buf: Buffer) => {
-        req.rawBody = buf;
-      },
-    }),
-  );
-  app.use(cookieParser());
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
-  app.setGlobalPrefix('v1');
+  // The same pipeline as main.ts (TTW-373: it used to be copied here and drifted).
+  configureApiApplication(app);
   app.enableShutdownHooks();
   await app.init();
 

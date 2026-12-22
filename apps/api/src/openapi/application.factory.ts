@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { Request } from 'express';
 import { AppModule } from '../app.module';
+import { RejectNulBytesPipe } from '../common/http/reject-nul-bytes.pipe';
 
 export interface CreateApiApplicationOptions {
   /** When true, Nest buffers logs until a custom logger is attached (production bootstrap). */
@@ -28,6 +29,8 @@ export function configureApiApplication(app: INestApplication): void {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   app.useGlobalPipes(
+    // TTW-373: first, so a NUL byte never reaches a validator, a service or Postgres.
+    new RejectNulBytesPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
