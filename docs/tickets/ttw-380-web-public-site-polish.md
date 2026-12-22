@@ -1,7 +1,7 @@
 # TTW-380 — Polish the public site (sign-in link, customer wording, error pages, theme colours)
 
 **Epic:** Public site (`apps/web`)
-**Status:** In review
+**Status:** In review (reopened 2026-12-22 for the footer logos)
 **Risk:** Standard
 **Blocked by:** None
 **Blocks:** None
@@ -43,6 +43,7 @@ Deliberately left alone (fundraisers are on hold, TTW-360): `/orders/[id]/confir
 - [ ] Auth pages use theme tokens for error and success banners.
 - [ ] `app/error.tsx`, `app/global-error.tsx`, `app/loading.tsx` exist and have a retry button.
 - [ ] Default Next.js SVGs removed from `public/`; password toggles have an accessible name and state.
+- [ ] Footer: Instagram and YouTube icons are complete, Visa is readable on the navy background, PayPal is removed (Paystack is the only provider). Social links stay `#` (owner decision: leave as is).
 - [ ] Typecheck, lint and tests pass, evidence below.
 
 ## Out of scope
@@ -70,6 +71,12 @@ Self-review, 2026-12-22: blast radius limited to `apps/web` presentation; no sha
 - `pnpm --filter web test`: 22 suites, 207 tests passed (192 before + `auth-alert.test.tsx` and `theme-colours.test.ts`, written first and failing 13/13 before the change).
 - Browser check (Next dev on port 3010, desktop 1280 and mobile 375): header shows "Sign in" (`/auth/login?next=%2F`) on desktop and the mobile menu is unchanged; home hero title fits at 375 px; login shows the new wording and an error banner with theme colours (API was not running, so the message was "Failed to fetch").
 - NOT run: Playwright e2e (needs migrate, seed and build); the new header assertion in `marketing-navigation.comprehensive.spec.ts` is unexecuted. `error.tsx`, `global-error.tsx` and `loading.tsx` were not exercised in the browser.
+
+### Footer logos (reopened)
+
+- `__tests__/footer-assets.test.ts` written first: 3 failing, then 3 passing.
+- `pnpm --filter web typecheck` and `lint`: pass. `pnpm --filter web test`: 23 suites, 209 tests passed.
+- Browser check (port 3010, `/about`): Instagram lens and dot, YouTube play triangle, Visa in white, no PayPal.
 
 ## Completion summary
 
