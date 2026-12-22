@@ -63,6 +63,10 @@ Since TTW-321 "Admin" below means an admin whose role holds the matching right: 
 | `ADMIN_GOODWILL`                  | Explicit admin goodwill (audited free text)            | `PAID`…`DELIVERED`, `PARTIALLY_REFUNDED`       | Allowed                                               |
 | `LATE_PAYMENT_AFTER_CANCELLATION` | Money captured after the order was cancelled (TTW-088) | `CANCELLED` with a captured payment only       | Not applicable (full refund of the captured amount)   |
 
+### Where the code is stored (TTW-369)
+
+The code is stored in `Refund.reasonCode`, a database enum with exactly the values of the table above (a test fails if the enum and `REFUND_REASON_CODES` differ). It is written once, in the same insert as the rest of the refund row, under the lock on the order, so a replay of the same idempotency key returns the first refund and never changes its code. `Refund.reason` is unchanged and still reads `CODE: note` (or `CODE`): Paystack, the campaign ledger and the notifications keep receiving it. Refunds that predate the column were filled once by the migration, only when `reason` starts with a known code followed by `:` or the end; the others stay `NULL` and the admin screens fall back to reading the text. The refund list filters on `reasonCode`.
+
 ### Late payment on a cancelled order (TTW-088)
 
 Interim rule, pending the client's answer to Q16: the 30 minute payment window is unchanged. Bank transfers and USSD can settle after it.

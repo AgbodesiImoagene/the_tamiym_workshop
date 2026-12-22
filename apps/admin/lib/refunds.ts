@@ -15,6 +15,16 @@ const REFUND_REASON_LABELS: Record<string, string> = {
   LATE_PAYMENT_AFTER_CANCELLATION: 'Money captured after the order was cancelled',
 };
 
+/** TTW-369: the codes offered by the reason filter of the refund list, in the policy order. */
+export function refundReasonCodeOptions(): { code: string; label: string }[] {
+  return Object.entries(REFUND_REASON_LABELS).map(([code, label]) => ({ code, label }));
+}
+
+/** TTW-369: a reason code from the address, kept only when the API knows it. */
+export function refundReasonCodeParam(value: string | null | undefined): string | undefined {
+  return value && Object.hasOwn(REFUND_REASON_LABELS, value) ? value : undefined;
+}
+
 export function refundReasonLabel(code: string): string {
   return REFUND_REASON_LABELS[code] ?? code;
 }

@@ -1,4 +1,6 @@
-import { splitRefundReason } from './refund-reason-text';
+import { RefundReasonCode as DbRefundReasonCode } from '../generated/prisma/enums';
+import { refundReasonParts, splitRefundReason } from './refund-reason-text';
+import { REFUND_REASON_CODES } from './resolution-policy';
 
 /** TTW-368: `Refund.reason` holds `CODE: note`; the admin screens show the two apart. */
 describe('splitRefundReason', () => {
@@ -58,5 +60,63 @@ describe('splitRefundReason', () => {
       note: null,
     });
     expect(splitRefundReason('   ')).toEqual({ reasonCode: null, note: null });
+  });
+});
+
+/** TTW-369: the code has a column of its own; the text is only the fallback. */
+describe('refundReasonParts', () => {
+  it('prefers the column, and cuts the note from the text', () => {
+    expect(
+      refundReasonParts({
+        reasonCode: 'ADMIN_GOODWILL',
+        reason: 'ADMIN_GOODWILL: Kind gesture',
+      }),
+    ).toEqual({ reasonCode: 'ADMIN_GOODWILL', note: 'Kind gesture' });
+  });
+
+  it('trusts the column even when the text carries another code or none', () => {
+    expect(
+      refundReasonParts({
+        reasonCode: 'ADMIN_GOODWILL',
+        reason: 'DEFECT_OR_NOT_AS_DESCRIBED: Torn',
+      }),
+    ).toEqual({ reasonCode: 'ADMIN_GOODWILL', note: 'Torn' });
+    expect(
+      refundReasonParts({
+        reasonCode: 'CHANGE_OF_MIND',
+        reason: 'Customer changed their mind',
+      }),
+    ).toEqual({
+      reasonCode: 'CHANGE_OF_MIND',
+      note: 'Customer changed their mind',
+    });
+  });
+
+  it('gives no note for a code alone', () => {
+    expect(
+      refundReasonParts({
+        reasonCode: 'ADMIN_GOODWILL',
+        reason: 'ADMIN_GOODWILL',
+      }),
+    ).toEqual({ reasonCode: 'ADMIN_GOODWILL', note: null });
+  });
+
+  it('falls back to the text when the column is empty (older rows)', () => {
+    expect(
+      refundReasonParts({ reasonCode: null, reason: 'ADMIN_GOODWILL: Old' }),
+    ).toEqual({ reasonCode: 'ADMIN_GOODWILL', note: 'Old' });
+    expect(refundReasonParts({ reasonCode: null, reason: null })).toEqual({
+      reasonCode: null,
+      note: null,
+    });
+  });
+});
+
+/** TTW-369: a code added to one list and not the other would fail at the database or hide a reason. */
+describe('the database enum and the policy list', () => {
+  it('hold exactly the same codes', () => {
+    expect([...Object.values(DbRefundReasonCode)].sort()).toEqual(
+      [...REFUND_REASON_CODES].sort(),
+    );
   });
 });

@@ -415,6 +415,18 @@ export enum PayoutRunStatus {
   CANCELLED = 'CANCELLED',
 }
 
+// src/orders/resolution-policy.ts; a test fails if they diverge (TTW-369).
+export enum RefundReasonCode {
+  CHANGE_OF_MIND = 'CHANGE_OF_MIND',
+  DEFECT_OR_NOT_AS_DESCRIBED = 'DEFECT_OR_NOT_AS_DESCRIBED',
+  PRODUCTION_FAILURE = 'PRODUCTION_FAILURE',
+  CARRIER_LOSS_OR_DAMAGE = 'CARRIER_LOSS_OR_DAMAGE',
+  ADDRESS_FAILURE_PLATFORM = 'ADDRESS_FAILURE_PLATFORM',
+  DUPLICATE_OR_PRICING_ERROR = 'DUPLICATE_OR_PRICING_ERROR',
+  ADMIN_GOODWILL = 'ADMIN_GOODWILL',
+  LATE_PAYMENT_AFTER_CANCELLATION = 'LATE_PAYMENT_AFTER_CANCELLATION',
+}
+
 // Financial/campaign/ledger effects apply only on SUCCEEDED after provider confirmation.
 export enum RefundStatus {
   INITIATED = 'INITIATED',

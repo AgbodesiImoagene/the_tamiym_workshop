@@ -12,7 +12,6 @@ export interface SplitRefundReason {
  * TTW-368: `Refund.reason` holds `CODE: note` (the code, then the note) when the refund was started
  * from the admin, or only a note for text that has no code (older or seeded rows). A code is taken
  * only at the very start, followed by the end of the text or by `:`; nothing is ever guessed.
- * A column of its own for the code is TTW-369.
  */
 export function splitRefundReason(
   text: string | null | undefined,
@@ -27,4 +26,17 @@ export function splitRefundReason(
     }
   }
   return { reasonCode: null, note: trimmed };
+}
+
+/**
+ * TTW-369: the code of a refund comes from its own column; the text is read only for refunds that have
+ * none. The note is whatever follows a leading `CODE:` in the text, or the whole text when it carries none.
+ */
+export function refundReasonParts(row: {
+  reasonCode: RefundReasonCode | null;
+  reason: string | null | undefined;
+}): SplitRefundReason {
+  const fromText = splitRefundReason(row.reason);
+  if (!row.reasonCode) return fromText;
+  return { reasonCode: row.reasonCode, note: fromText.note };
 }

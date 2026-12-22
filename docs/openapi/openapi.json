@@ -1491,7 +1491,7 @@
             "type": "string"
           },
           "reasonCode": {
-            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+            "description": "The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code",
             "nullable": true,
             "type": "string"
           },
@@ -1769,7 +1769,7 @@
             "type": "string"
           },
           "reasonCode": {
-            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+            "description": "The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code",
             "nullable": true,
             "type": "string"
           },
@@ -21002,6 +21002,25 @@
               "example": "2026-03-12",
               "type": "string"
             }
+          },
+          {
+            "description": "Only the refunds started for this reason code (TTW-369)",
+            "in": "query",
+            "name": "reasonCode",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ADDRESS_FAILURE_PLATFORM",
+                "ADMIN_GOODWILL",
+                "CARRIER_LOSS_OR_DAMAGE",
+                "CHANGE_OF_MIND",
+                "DEFECT_OR_NOT_AS_DESCRIBED",
+                "DUPLICATE_OR_PRICING_ERROR",
+                "LATE_PAYMENT_AFTER_CANCELLATION",
+                "PRODUCTION_FAILURE"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -21070,7 +21089,7 @@
                             "type": "string"
                           },
                           "reasonCode": {
-                            "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+                            "description": "The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code",
                             "nullable": true,
                             "type": "string"
                           },
@@ -21402,7 +21421,7 @@
                       "type": "string"
                     },
                     "reasonCode": {
-                      "description": "The reason code read from the start of `reason`, when it is a known one (TTW-368)",
+                      "description": "The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code",
                       "nullable": true,
                       "type": "string"
                     },

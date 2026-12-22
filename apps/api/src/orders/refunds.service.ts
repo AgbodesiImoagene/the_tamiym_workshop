@@ -532,6 +532,8 @@ export class RefundsService {
             currency: (order.currency as 'NGN') ?? DEFAULT_CURRENCY,
             amount,
             reason: reason ?? null,
+            // TTW-369: written here only, with the row, under the order lock.
+            reasonCode,
             transactionReference: payment.providerRef,
             idempotencyKey: idempotencyKey ?? null,
           },

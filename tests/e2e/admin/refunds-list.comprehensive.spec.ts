@@ -44,6 +44,28 @@ test.describe('Admin refunds list @comprehensive @admin', () => {
     await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
   });
 
+  test('the reason filter keeps the seeded refund only under its own reason (TTW-369)', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/refunds');
+    const seeded = adminPage.getByRole('row', { name: /refund_e2e_refunded_order/ });
+    await expect(seeded).toBeVisible();
+
+    // The seeded refund has no reason code in its column and none in its text: it has no reason.
+    await adminPage.getByLabel('Reason', { exact: true }).selectOption('ADMIN_GOODWILL');
+    await expect(adminPage).toHaveURL(/reasonCode=ADMIN_GOODWILL/);
+    await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
+
+    await adminPage.getByLabel('Reason', { exact: true }).selectOption('ALL');
+    await expect(adminPage).not.toHaveURL(/reasonCode=/);
+    await expect(seeded).toBeVisible();
+
+    // A reason the API does not know is dropped from the address: no error, the list loads.
+    await adminPage.goto('/admin/refunds?reasonCode=MADE_UP');
+    await expect(seeded).toBeVisible();
+    await expect(adminPage.getByLabel('Reason', { exact: true })).toHaveValue('ALL');
+  });
+
   test('the period filter runs on the server, shows a clear message for a reversed period and ignores a bad day (TTW-371)', async ({
     adminPage,
   }) => {

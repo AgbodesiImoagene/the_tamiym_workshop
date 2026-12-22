@@ -32,7 +32,7 @@ export class AdminRefundListItemDto {
     nullable: true,
     type: String,
     description:
-      'The reason code read from the start of `reason`, when it is a known one (TTW-368)',
+      'The reason code of the refund: its own column (TTW-369), or, for older refunds without it, the start of `reason` when that is a known code',
   })
   reasonCode!: string | null;
   @ApiProperty({
