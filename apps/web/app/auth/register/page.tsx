@@ -2,6 +2,7 @@
 
 import { fundraisingEnabled } from '@/lib/features';
 import { authApi, ApiError, GOOGLE_SIGN_IN_ERROR_MESSAGES, getGoogleSignInUrl } from '@/lib/auth';
+import { AuthAlert } from '@/components/auth-alert';
 import { getSafeRedirectPath } from '@/lib/redirect-path';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -133,11 +134,7 @@ function RegisterPageContent() {
     >
       <FormProvider {...form}>
         <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-          {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
-          ) : null}
+          {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
 
           <div className="space-y-3">
             <GoogleOAuthButton
@@ -220,6 +217,8 @@ function RegisterPageContent() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((current: boolean) => !current)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPassword}
                         className="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
                       >
                         {showPassword ? 'Hide' : 'Show'}
@@ -257,6 +256,8 @@ function RegisterPageContent() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((current: boolean) => !current)}
+                        aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showConfirmPassword}
                         className="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
                       >
                         {showConfirmPassword ? 'Hide' : 'Show'}

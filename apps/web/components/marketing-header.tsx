@@ -35,6 +35,12 @@ export function MarketingHeader() {
 
         <div className="flex items-center gap-3">
           <Link
+            href={webLoginWithNext('/')}
+            className="hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
+          >
+            Sign in
+          </Link>
+          <Link
             href={webRegisterWithNext('/')}
             className="inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-bold text-tamiym-blue sm:px-4 sm:text-sm"
           >

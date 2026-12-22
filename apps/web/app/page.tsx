@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { fundraisingEnabled } from '@/lib/features';
 import { MarketingShell } from '@/components/marketing-shell';
 import { MarketingHero } from '@/components/marketing-hero';
@@ -26,7 +27,7 @@ export default function Home() {
       >
         <div className="max-w-[35rem] space-y-8 text-white">
           <div className="space-y-3">
-            <h1 className="max-w-[34rem] text-[3.2rem] font-bold leading-[1.05] tracking-[-0.03em]">
+            <h1 className="max-w-[34rem] text-[2.25rem] font-bold sm:text-[3.2rem] leading-[1.05] tracking-[-0.03em]">
               Printing Your Vision, Perfectly!
             </h1>
             <p className="max-w-[32rem] text-sm leading-[1.5]">
@@ -34,12 +35,12 @@ export default function Home() {
               seamless management - all in one place.
             </p>
           </div>
-          <a
+          <Link
             href={webRegisterWithNext('/')}
             className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
           >
             Get Started
-          </a>
+          </Link>
         </div>
       </MarketingHero>
 

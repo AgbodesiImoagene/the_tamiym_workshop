@@ -1,6 +1,7 @@
 'use client';
 
 import { authApi } from '@/lib/auth';
+import { AuthAlert } from '@/components/auth-alert';
 import {
   RESET_ERROR_MESSAGES,
   classifyResetError,
@@ -77,12 +78,10 @@ function ResetPasswordContent() {
         cardWidthClassName="max-w-md"
       >
         <div className="space-y-4">
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4">
-            <p className="text-sm text-red-700">
-              This reset link is invalid or has expired. If you reloaded this page, open the link
-              from your email again, or request a new one.
-            </p>
-          </div>
+          <AuthAlert variant="error">
+            This reset link is invalid or has expired. If you reloaded this page, open the link from
+            your email again, or request a new one.
+          </AuthAlert>
           <Button asChild className="w-full">
             <Link href="/auth/forgot-password">Request a new link</Link>
           </Button>
@@ -100,11 +99,9 @@ function ResetPasswordContent() {
         cardWidthClassName="max-w-md"
       >
         <div className="space-y-4">
-          <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-            <p className="text-sm text-emerald-800">
-              Your password has been reset. For your security, you were signed out on every device.
-            </p>
-          </div>
+          <AuthAlert variant="success">
+            Your password has been reset. For your security, you were signed out on every device.
+          </AuthAlert>
           <Button asChild className="w-full">
             <Link href="/auth/login">Sign in</Link>
           </Button>
@@ -122,11 +119,7 @@ function ResetPasswordContent() {
     >
       <FormProvider {...form}>
         <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-          {error ? (
-            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4">
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
-          ) : null}
+          {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
 
           <div className="space-y-4">
             <FormField

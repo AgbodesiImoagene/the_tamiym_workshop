@@ -1,6 +1,7 @@
 'use client';
 
 import { authApi } from '@/lib/auth';
+import { AuthAlert } from '@/components/auth-alert';
 import {
   FORGOT_PASSWORD_SUCCESS_MESSAGE,
   RESET_ERROR_MESSAGES,
@@ -64,17 +65,11 @@ export default function ForgotPasswordPage() {
       cardWidthClassName="max-w-md"
     >
       {sent ? (
-        <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-sm text-emerald-800">{FORGOT_PASSWORD_SUCCESS_MESSAGE}</p>
-        </div>
+        <AuthAlert variant="success">{FORGOT_PASSWORD_SUCCESS_MESSAGE}</AuthAlert>
       ) : (
         <FormProvider {...form}>
           <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-            {error ? (
-              <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4">
-                <p className="text-sm text-red-700">{error}</p>
-              </div>
-            ) : null}
+            {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
 
             <FormField
               control={form.control}
