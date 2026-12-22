@@ -2,6 +2,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect -- Product changes intentionally reset the local settings editor. */
 
+import { mmToCm, parseSizeCm } from '@/lib/product-real-size';
 import {
   deleteAdminProduct,
   getAdminCategoryOptions,
@@ -37,6 +38,8 @@ type ProductForm = {
   description: string;
   status: string;
   categoryId: string;
+  heightCm: string;
+  widthCm: string;
   isBestSeller: boolean;
   expressProduction: boolean;
 };
@@ -63,6 +66,8 @@ function formFromProduct(product: AdminProductDetail): ProductForm {
     description: product.description ?? '',
     status: product.status,
     categoryId: product.category?.id ?? '',
+    heightCm: mmToCm(product.heightMm),
+    widthCm: mmToCm(product.widthMm),
     isBestSeller: product.isBestSeller,
     expressProduction: product.expressProduction,
   };
@@ -96,16 +101,24 @@ export function ProductSettingsPanel({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      updateAdminProduct(product.id, {
+    mutationFn: () => {
+      const height = parseSizeCm(form.heightCm);
+      const width = parseSizeCm(form.widthCm);
+      if (!height.ok || !width.ok) {
+        throw new Error('Height and width must be a number of cm of at least 0.1, or left empty.');
+      }
+      return updateAdminProduct(product.id, {
         name: form.name.trim(),
         slug: form.slug.trim() || undefined,
         description: form.description.trim() || undefined,
         status: form.status as AdminProductDetail['status'],
         categoryId: form.categoryId || undefined,
         isBestSeller: form.isBestSeller,
+        heightMm: height.mm ?? null,
+        widthMm: width.mm ?? null,
         expressProduction: form.expressProduction,
-      }),
+      });
+    },
     onSuccess: async () => {
       setMessage('Product saved.');
       setError(null);
@@ -181,6 +194,32 @@ export function ProductSettingsPanel({
                 before editing this product.
               </p>
             ) : null}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="prod-height">Height (cm, optional)</Label>
+                <Input
+                  id="prod-height"
+                  inputMode="decimal"
+                  placeholder="e.g. 70"
+                  value={form.heightCm}
+                  onChange={(e) => setForm((f) => ({ ...f, heightCm: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="prod-width">Width (cm, optional)</Label>
+                <Input
+                  id="prod-width"
+                  inputMode="decimal"
+                  placeholder="e.g. 50"
+                  value={form.widthCm}
+                  onChange={(e) => setForm((f) => ({ ...f, widthCm: e.target.value }))}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground md:col-span-2">
+                Real-life size of the item, for admin reference only. It changes no price or
+                shipping rate.
+              </p>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="prod-status">Status</Label>

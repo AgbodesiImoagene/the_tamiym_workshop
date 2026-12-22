@@ -166,6 +166,9 @@ export interface AdminProductDetail {
   slug: string;
   status: ProductStatus;
   description: string | null;
+  /** Real-life size in millimetres (TTW-374); admin reference only. */
+  heightMm: number | null;
+  widthMm: number | null;
   isBestSeller: boolean;
   expressProduction: boolean;
   updatedAt: string;
@@ -300,6 +303,9 @@ export async function updateAdminProduct(
     packageLengthMm?: number;
     packageWidthMm?: number;
     packageHeightMm?: number;
+    /** `null` clears the value. */
+    heightMm?: number | null;
+    widthMm?: number | null;
     isBestSeller?: boolean;
     expressProduction?: boolean;
   }
@@ -317,6 +323,8 @@ export async function createAdminProduct(dto: {
   packageLengthMm?: number;
   packageWidthMm?: number;
   packageHeightMm?: number;
+  heightMm?: number;
+  widthMm?: number;
 }) {
   return apiClient.post<{ id: string; name: string; slug: string }>('/admin/products', dto);
 }

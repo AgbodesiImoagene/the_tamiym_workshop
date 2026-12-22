@@ -2,6 +2,7 @@
 
 import { AdminShell } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
+import { parseSizeCm } from '@/lib/product-real-size';
 import { createAdminProduct, getAdminCategoryOptions } from '@/lib/products';
 import { useCatalogAccess } from '@/lib/use-catalog-access';
 import {
@@ -43,20 +44,30 @@ export default function AdminNewProductPage() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
+  const [heightCm, setHeightCm] = useState('');
+  const [widthCm, setWidthCm] = useState('');
   const [status, setStatus] = useState<'DRAFT' | 'ARCHIVED'>('DRAFT');
   const [error, setError] = useState<string | null>(null);
 
   const effectiveCategoryId = categoryId || defaultCategoryId;
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createAdminProduct({
+    mutationFn: () => {
+      const height = parseSizeCm(heightCm);
+      const width = parseSizeCm(widthCm);
+      if (!height.ok || !width.ok) {
+        throw new Error('Height and width must be a number of cm of at least 0.1, or left empty.');
+      }
+      return createAdminProduct({
         categoryId: effectiveCategoryId,
         name: name.trim(),
         slug: slug.trim() || undefined,
         description: description.trim() || undefined,
         status,
-      }),
+        heightMm: height.mm,
+        widthMm: width.mm,
+      });
+    },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ['admin-products-full'] });
       router.push(`/admin/catalog/products/${data.id}`);
@@ -163,6 +174,32 @@ export default function AdminNewProductPage() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="np-height">Height (cm, optional)</Label>
+                    <Input
+                      id="np-height"
+                      inputMode="decimal"
+                      value={heightCm}
+                      onChange={(e) => setHeightCm(e.target.value)}
+                      placeholder="e.g. 70"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="np-width">Width (cm, optional)</Label>
+                    <Input
+                      id="np-width"
+                      inputMode="decimal"
+                      value={widthCm}
+                      onChange={(e) => setWidthCm(e.target.value)}
+                      placeholder="e.g. 50"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Real-life size of the item, for admin reference only. It changes no price or
+                    shipping rate.
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="np-status">Status</Label>
