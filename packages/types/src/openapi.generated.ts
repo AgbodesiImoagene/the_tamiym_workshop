@@ -14313,7 +14313,7 @@ export interface operations {
                 limit?: number;
                 /** @description A refund status, "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION), or "stuck" for the refunds flagged stuck (needing attention, or in flight for more than the stuck delay, 24 hours by default) */
                 status?: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "open" | "PROCESSING" | "stuck" | "SUCCEEDED";
-                /** @description Order id, provider reference, or customer email or name substring */
+                /** @description Order id, provider reference, or customer email or name substring. Two words also match a full name, first name then last name or the reverse ("Ada Obi") */
                 q?: string;
                 /** @description First day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), from 00:00 that day */
                 from?: string;

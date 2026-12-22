@@ -345,7 +345,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-369](ttw-369-store-refund-reason-code.md)                                     | P3       | Critical | Complete    | Store the refund reason code in its own column                                                             |
 | [TTW-370](ttw-370-stuck-refund-alert.md)                                           | P2       | High     | Complete    | Warn admins about refunds that are stuck                                                                   |
 | [TTW-371](ttw-371-refund-list-date-filter.md)                                      | P3       | Low      | Complete    | Filter the refund list by date                                                                             |
-| [TTW-372](ttw-372-refund-search-index.md)                                          | P3       | Standard | Scoped      | Make the refund search scale with a trigram index                                                          |
+| [TTW-372](ttw-372-refund-search-index.md)                                          | P3       | Standard | Complete    | Make the refund search scale with a trigram index                                                          |
 | [TTW-373](ttw-373-refuse-nul-bytes-with-400.md)                                    | P3       | Standard | Complete    | Refuse a NUL byte in any request with 400, not 500                                                         |
 
 ## Explicitly deferred post-v1 backlog

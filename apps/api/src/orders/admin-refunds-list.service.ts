@@ -82,6 +82,25 @@ function lagosDayRange(
  * TTW-367: read-only list of the refunds of every order, for the admin "Refunds" page.
  * Kept apart from `RefundsService` (initiation and settlement): nothing here writes.
  */
+/**
+ * TTW-372: "Ada Obi" finds the customer whose first name contains "Ada" and last name contains "Obi",
+ * or the other way round ("Obi Ada"). Each field is still searched alone, so nothing found before is lost.
+ * The first word is one name, everything after it is the other.
+ */
+function fullNameConditions(text: string): Prisma.UserWhereInput[] {
+  const [first, ...rest] = text.split(/\s+/).filter(Boolean);
+  if (!first || rest.length === 0) return [];
+  const other = rest.join(' ');
+  const like = (value: string) => ({
+    contains: value,
+    mode: 'insensitive' as const,
+  });
+  return [
+    { AND: [{ firstName: like(first) }, { lastName: like(other) }] },
+    { AND: [{ lastName: like(first) }, { firstName: like(other) }] },
+  ];
+}
+
 @Injectable()
 export class AdminRefundsListService {
   constructor(
@@ -142,6 +161,7 @@ export class AdminRefundsListService {
                       { email: { contains: text, mode: 'insensitive' } },
                       { firstName: { contains: text, mode: 'insensitive' } },
                       { lastName: { contains: text, mode: 'insensitive' } },
+                      ...fullNameConditions(text),
                     ],
                   },
                 },
