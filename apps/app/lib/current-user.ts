@@ -13,6 +13,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { authApi, type ApiError, type User } from './auth';
+import { clearCartOwner } from './cart-store';
 import { resetSession } from './session-reset';
 
 const AUTH_ME_STALE_MS = 60_000;
@@ -48,6 +49,7 @@ export function useRequireUser() {
   useEffect(() => {
     if (!unauthorized || redirected.current) return;
     redirected.current = true;
+    clearCartOwner();
     resetSession();
     router.push('/auth/login');
   }, [unauthorized, router]);

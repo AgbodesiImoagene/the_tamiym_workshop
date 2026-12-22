@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { authApi } from '@/lib/auth';
 import { useCurrentUser, useRequireUser } from '@/lib/current-user';
+import { addCartItem, getCart, setCartOwner } from '@/lib/cart-store';
 import { onSessionReset, resetSession } from '@/lib/session-reset';
 import { Providers } from '@/app/providers';
 import { EmailVerificationBanner } from '@/components/email-verification-banner';
@@ -79,6 +80,27 @@ describe('useRequireUser', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/auth/login'));
     expect(push).toHaveBeenCalledTimes(1);
     expect(getMe).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops serving the signed-in account's cart when the session ends on a 401 (TTW-363)", async () => {
+    setCartOwner('u1');
+    addCartItem({
+      productId: 'p',
+      productName: 'Tee',
+      variantId: 'v',
+      variantName: 'S',
+      optionSummary: '',
+      quantity: 1,
+      unitPrice: 1,
+      currency: 'NGN',
+    });
+    expect(getCart()).not.toBeNull();
+    getMe.mockRejectedValue({ statusCode: 401, message: 'Unauthorized' });
+
+    renderHook(() => useRequireUser(), { wrapper: wrapper(newClient()) });
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/auth/login'));
+    expect(getCart()).toBeNull();
   });
 
   it('does not redirect on another error or on success', async () => {

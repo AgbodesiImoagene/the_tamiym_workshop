@@ -6,6 +6,14 @@
  * sent as the order create key, so retries of the same cart reuse one order.
  *
  * Stores ids, quantities and display labels only. Never addresses, emails or tokens.
+ *
+ * TTW-363: the cart belongs to the signed-in account. It is kept under the base key plus the
+ * user id. The owner is held in memory only, for this tab and this page load: `lib/auth.ts`
+ * selects it (`setCartOwner`) once the API has said who is signed in, and drops it
+ * (`clearCartOwner`) on sign-out or when the session ends. Until then no account's cart is
+ * served, so a page opened after another account's session (new tab, Google sign-in) or in a
+ * tab of another account never reads a cart it does not own. With no owner the base key itself is
+ * used: unit tests, and the signed-out state, where no cart screen can be reached.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -142,6 +150,14 @@ function safeLocalStorage(): Storage | undefined {
   }
 }
 
+/** The account whose cart this tab shows. Memory only: see the header comment (TTW-363). */
+let cartOwner: string | null = null;
+
+/** Storage key of the cart being shown: the base key, plus the owner when one is selected. */
+function cartStorageKey(): string {
+  return cartOwner ? `${CUSTOMER_CART_STORAGE_KEY}:${cartOwner}` : CUSTOMER_CART_STORAGE_KEY;
+}
+
 function removeKey(storage: Storage, key: string) {
   try {
     storage.removeItem(key);
@@ -168,11 +184,12 @@ function readJson(storage: Storage, key: string): { found: boolean; value: unkno
 function writeCart(cart: CustomerCart | null) {
   const storage = safeLocalStorage();
   if (!storage) return;
+  const key = cartStorageKey();
   if (!cart || cart.lines.length === 0) {
-    removeKey(storage, CUSTOMER_CART_STORAGE_KEY);
+    removeKey(storage, key);
   } else {
     try {
-      storage.setItem(CUSTOMER_CART_STORAGE_KEY, JSON.stringify(cart));
+      storage.setItem(key, JSON.stringify(cart));
     } catch {
       // Quota / privacy mode — checkout will see an empty cart.
     }
@@ -182,6 +199,8 @@ function writeCart(cart: CustomerCart | null) {
 
 /** Read the cart once from its legacy array format, then drop the legacy key. */
 function migrateLegacyCart(storage: Storage): CustomerCart | null {
+  // The legacy cart has no known owner: never hand it to a signed-in account.
+  if (cartOwner) return null;
   const legacy = readJson(storage, LEGACY_CUSTOMER_CART_STORAGE_KEY);
   if (!legacy.found) return null;
   removeKey(storage, LEGACY_CUSTOMER_CART_STORAGE_KEY);
@@ -208,15 +227,39 @@ export function getCart(): CustomerCart | null {
   const storage = safeLocalStorage();
   if (!storage) return null;
 
-  const stored = readJson(storage, CUSTOMER_CART_STORAGE_KEY);
+  const key = cartStorageKey();
+  const stored = readJson(storage, key);
   if (!stored.found) return migrateLegacyCart(storage);
 
   const cart = parseCart(stored.value);
   if (!cart) {
-    removeKey(storage, CUSTOMER_CART_STORAGE_KEY);
+    removeKey(storage, key);
     return null;
   }
   return cart;
+}
+
+/**
+ * Show this account's cart (TTW-363). Called once the app knows who is signed in. The shared
+ * carts written before accounts were told apart have no known owner, so they are deleted.
+ */
+export function setCartOwner(userId: string) {
+  if (!isNonEmptyString(userId)) return;
+  const changed = cartOwner !== userId;
+  cartOwner = userId;
+  const storage = safeLocalStorage();
+  if (storage) {
+    removeKey(storage, CUSTOMER_CART_STORAGE_KEY);
+    removeKey(storage, LEGACY_CUSTOMER_CART_STORAGE_KEY);
+  }
+  if (changed && typeof window !== 'undefined') window.dispatchEvent(new Event(CART_EVENT));
+}
+
+/** Stop showing any account's cart (sign-out, ended session). It stays stored for its owner. */
+export function clearCartOwner() {
+  const changed = cartOwner !== null;
+  cartOwner = null;
+  if (changed && typeof window !== 'undefined') window.dispatchEvent(new Event(CART_EVENT));
 }
 
 /** Any change to the lines is a new cart revision: new key, no pending order. */
