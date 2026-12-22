@@ -11,7 +11,7 @@ import { Button, Skeleton, Tooltip, TooltipContent, TooltipTrigger, cn } from '@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 interface CustomerDashboardShellProps {
   activeNav: NavKey;
@@ -36,6 +36,26 @@ const desktopNavItems: Array<{
   { key: 'fundraiser', label: 'Fundraiser', href: '/dashboard/fundraiser', icon: CreditCardIcon },
 ];
 
+const SIDEBAR_COLLAPSED_KEY = 'tamiym.sidebar.collapsed';
+const collapsedListeners = new Set<() => void>();
+
+function subscribeCollapsed(listener: () => void) {
+  collapsedListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    collapsedListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function CustomerDashboardShell({
   activeNav,
   displayName,
@@ -43,6 +63,17 @@ export function CustomerDashboardShell({
   children,
 }: CustomerDashboardShellProps) {
   const router = useRouter();
+  // Server and first client render are expanded; the saved choice applies right after hydration.
+  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
+
+  function toggleCollapsed() {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '0' : '1');
+    } catch {
+      // Not saved: the sidebar keeps its current state.
+    }
+    collapsedListeners.forEach((listener) => listener());
+  }
 
   async function handleLogout() {
     // TTW-291: the open page may hold work that signing out would lose.
@@ -58,10 +89,37 @@ export function CustomerDashboardShell({
   return (
     <main className="min-h-screen bg-white text-black">
       <div className="lg:flex">
-        <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 flex-col justify-between self-start overflow-y-auto bg-black px-[15px] py-12 text-white lg:flex">
+        <aside
+          className={cn(
+            'sticky top-0 hidden h-screen shrink-0 flex-col justify-between self-start overflow-y-auto bg-black py-12 text-white transition-[width] lg:flex',
+            collapsed ? 'w-[80px] px-[10px]' : 'w-[300px] px-[15px]'
+          )}
+        >
           <div className="space-y-10">
+            <Button
+              variant="ghost"
+              onClick={toggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className={cn(
+                'h-8 w-8 rounded-full border border-white/20 p-0 text-white hover:bg-white/10',
+                collapsed ? 'mx-auto flex' : 'ml-auto flex'
+              )}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className={cn('h-4 w-4', collapsed && 'rotate-180')}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="m15 6-6 6 6 6" />
+              </svg>
+            </Button>
+
             {displayName ? (
-              <div className="flex items-center gap-3 px-1">
+              <div className={cn('flex items-center gap-3 px-1', collapsed && 'justify-center')}>
                 <UserAvatar
                   initials={displayName.slice(0, 2).toUpperCase()}
                   avatarVersion={avatarVersion}
@@ -69,7 +127,7 @@ export function CustomerDashboardShell({
                   className="h-10 w-10"
                   initialsClassName="text-sm text-white"
                 />
-                <p className="text-base font-medium">{displayName}</p>
+                {!collapsed && <p className="text-base font-medium">{displayName}</p>}
               </div>
             ) : (
               <div
@@ -78,7 +136,7 @@ export function CustomerDashboardShell({
                 aria-hidden="true"
               >
                 <Skeleton className="h-10 w-10 shrink-0 rounded-full bg-white/20" />
-                <Skeleton className="h-5 w-28 bg-white/20" />
+                {!collapsed && <Skeleton className="h-5 w-28 bg-white/20" />}
               </div>
             )}
 
@@ -90,43 +148,57 @@ export function CustomerDashboardShell({
                   const content = (
                     <span
                       className={cn(
-                        'flex h-10 w-full items-center gap-2 rounded-b-[10px] border-b px-4 text-left text-base font-medium transition',
+                        'flex h-10 w-full items-center gap-2 rounded-b-[10px] border-b text-left text-base font-medium transition',
+                        collapsed ? 'justify-center px-0' : 'px-4',
                         isActive
                           ? 'border-white bg-white text-[#004385]'
                           : 'border-white text-white hover:bg-white/10'
                       )}
                     >
                       <Icon />
-                      <span>{label}</span>
+                      <span className={cn(collapsed && 'sr-only')}>{label}</span>
                     </span>
                   );
 
-                  return href ? (
-                    <Link key={key} href={href}>
-                      {content}
-                    </Link>
+                  const item = href ? (
+                    <Link href={href}>{content}</Link>
                   ) : (
-                    <button key={key} type="button" className="w-full text-left">
+                    <button type="button" className="w-full text-left">
                       {content}
                     </button>
+                  );
+
+                  return collapsed ? (
+                    <Tooltip key={key}>
+                      <TooltipTrigger asChild>{item}</TooltipTrigger>
+                      <TooltipContent side="right">{label}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <div key={key}>{item}</div>
                   );
                 })}
             </nav>
           </div>
 
           <div className="space-y-6">
-            <div
-              className="mx-auto h-[280px] w-full max-w-[240px] bg-contain bg-center bg-no-repeat"
-              style={{ backgroundImage: `url(${customerAssets.sidebarIllustration})` }}
-            />
-            <div className="flex items-center justify-between">
-              <Image
-                src={customerAssets.desktopFooterLogo}
-                alt="The Tamiym Workshop"
-                width={125}
-                height={32}
-                className="h-8 w-[125px] object-contain"
+            {!collapsed && (
+              <div
+                className="mx-auto h-[280px] w-full max-w-[240px] bg-contain bg-center bg-no-repeat"
+                style={{ backgroundImage: `url(${customerAssets.sidebarIllustration})` }}
               />
+            )}
+            <div
+              className={cn('flex items-center', collapsed ? 'justify-center' : 'justify-between')}
+            >
+              {!collapsed && (
+                <Image
+                  src={customerAssets.desktopFooterLogo}
+                  alt="The Tamiym Workshop"
+                  width={125}
+                  height={32}
+                  className="h-8 w-[125px] object-contain"
+                />
+              )}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

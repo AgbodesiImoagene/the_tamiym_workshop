@@ -1,7 +1,7 @@
 /**
  * The sidebar must never show a made-up user name while the account is loading.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TooltipProvider } from '@tamiym/ui';
 import { CustomerDashboardShell } from '@/components/customer-dashboard-shell';
 
@@ -43,5 +43,49 @@ describe('CustomerDashboardShell user name', () => {
     expect(classes).not.toContain('min-h-screen');
     // On a short window its own content scrolls instead of being cut off.
     expect(classes).toContain('overflow-y-auto');
+  });
+});
+
+describe('CustomerDashboardShell collapsible sidebar (TTW-376)', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('starts expanded, with a button to collapse', () => {
+    renderShell('Ada');
+    const toggle = screen.getByRole('button', { name: 'Collapse sidebar' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.querySelector('aside')?.className).toContain('w-[300px]');
+  });
+
+  it('collapses to icons only, keeping the links reachable by name', () => {
+    renderShell('Ada');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    const aside = document.querySelector('aside');
+    expect(aside?.className).toContain('w-[80px]');
+    expect(aside?.className).not.toContain('w-[300px]');
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute(
+      'href',
+      '/dashboard/orders'
+    );
+    expect(screen.queryByText('Ada')).not.toBeInTheDocument();
+  });
+
+  it('expands again', () => {
+    renderShell('Ada');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(document.querySelector('aside')?.className).toContain('w-[300px]');
+    expect(screen.getByText('Ada')).toBeInTheDocument();
+  });
+
+  it('remembers the choice after a reload', () => {
+    const first = renderShell('Ada');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    first.unmount();
+    renderShell('Ada');
+    expect(document.querySelector('aside')?.className).toContain('w-[80px]');
   });
 });
