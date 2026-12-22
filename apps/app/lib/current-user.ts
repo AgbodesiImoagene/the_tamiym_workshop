@@ -32,10 +32,13 @@ export function displayNameOf(user: User | undefined): string | undefined {
 
 export function useCurrentUser() {
   const query = useQuery(authMeQueryOptions);
+  const error = (query.error as ApiError | null) ?? null;
   return {
-    user: query.data,
+    // TTW-364: a 401 means the session ended (and the cart owner was dropped). The cached user
+    // must not count any more, or a page could still write a cart that has no owner.
+    user: error?.statusCode === 401 ? undefined : query.data,
     isLoading: query.isPending,
-    error: (query.error as ApiError | null) ?? null,
+    error,
     refetch: query.refetch,
   };
 }

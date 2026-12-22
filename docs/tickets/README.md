@@ -338,6 +338,7 @@ One ticket per piece of work from the client review, in the order of `ROADMAP.md
 | [TTW-359](ttw-359-admin-campaign-offers-and-detail.md)                             | P1       | Standard | Complete    | Show the offers, images and key facts on the admin campaign page                                           |
 | [TTW-360](ttw-360-hide-fundraising-behind-a-switch.md)                             | P1       | Standard | In progress | Hide campaigns and fundraiser behind one switch (client: not a priority)                                   |
 | [TTW-363](ttw-363-cart-per-account.md)                                             | P1       | Standard | In progress | Keep the customer cart per account, not per browser                                                        |
+| [TTW-364](ttw-364-add-to-cart-needs-known-user.md)                                 | P2       | Low      | Complete    | Check that "Add to cart" cannot write a cart with no owner                                                 |
 
 ## Explicitly deferred post-v1 backlog
 

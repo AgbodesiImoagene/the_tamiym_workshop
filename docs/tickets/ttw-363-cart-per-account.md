@@ -106,7 +106,9 @@ users). A user id is now in a `localStorage` key name, not in the cart body. Ver
   it was added. No cart reaches another account. Suggested fix: disable "Add to cart" until the
   current user is known (`apps/app/app/dashboard/products/[id]/page.tsx`), or make the cart
   writers do nothing without an owner (this needs the existing cart tests to set an owner first).
-  Left for a follow-up ticket: the product owner decides.
+  Left for a follow-up ticket: the product owner decides. **Follow-up TTW-364: the case does not
+  happen** (the product page renders no button until `/auth/me` has answered, and `getMe` sets the
+  owner before it returns); a regression test now pins it.
 - Minor: an old shared cart is served for a moment on first render before `/auth/me` deletes
   it (data from before this fix only). Minor: the "ended" path of `renewSession` does not clear
   the owner itself; the following `/auth/me` 401 does, through `useRequireUser`.
