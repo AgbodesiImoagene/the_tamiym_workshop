@@ -1,7 +1,7 @@
 # TTW-375 — Widen the "Orders Placed" card on the dashboard home
 
 **Epic:** Customer app — Figma alignment
-**Status:** In progress
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None

@@ -1,7 +1,7 @@
 # TTW-376 — Let the customer collapse the dashboard sidebar
 
 **Epic:** Customer app — Figma alignment
-**Status:** In progress
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None

@@ -1,7 +1,7 @@
 # TTW-374 — Add an optional real-life height and width to a product
 
 **Epic:** Catalogue
-**Status:** In review
+**Status:** Complete
 **Risk:** Standard
 **Blocked by:** None
 **Blocks:** None

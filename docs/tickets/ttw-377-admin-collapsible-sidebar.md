@@ -1,7 +1,7 @@
 # TTW-377 — Let the admin collapse the console sidebar
 
 **Epic:** Admin console
-**Status:** In review
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None

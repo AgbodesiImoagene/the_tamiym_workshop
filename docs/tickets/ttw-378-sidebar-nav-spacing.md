@@ -1,7 +1,7 @@
 # TTW-378 — Tighten the vertical spacing of the customer sidebar menu
 
 **Epic:** Customer app — Figma alignment
-**Status:** In progress
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None
