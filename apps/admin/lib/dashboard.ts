@@ -400,6 +400,43 @@ export async function getAdminOrdersPage(params: AdminOrdersPageParams) {
   return apiClient.get<Page<AdminOrder>>(`/admin/orders?${query}`);
 }
 
+export const ADMIN_REFUNDS_PAGE_SIZE = 10;
+
+/** TTW-367: one row of the refund list. `amount` is a decimal string. */
+export interface AdminRefundRow {
+  id: string;
+  orderId: string;
+  status: string;
+  amount: string;
+  currency: string;
+  /** The free-text note given when the refund was started; the reason code is not stored. */
+  reason: string | null;
+  providerRef: string | null;
+  createdAt: string;
+  updatedAt: string;
+  settledAt: string | null;
+  customer: {
+    id: string;
+    email: string;
+    firstName?: string | null;
+    lastName?: string | null;
+  };
+}
+
+export interface AdminRefundsPageParams {
+  page?: number;
+  limit?: number;
+  /** A refund status, or "open" for every refund still in flight. */
+  status?: string;
+  q?: string;
+}
+
+/** TTW-367: one page of refunds of every order. Filters run on the server, across all pages. */
+export async function getAdminRefundsPage(params: AdminRefundsPageParams) {
+  const query = buildPageQuery({ limit: ADMIN_REFUNDS_PAGE_SIZE, ...params });
+  return apiClient.get<Page<AdminRefundRow>>(`/admin/refunds?${query}`);
+}
+
 export async function getAdminOrder(id: string) {
   return apiClient.get<AdminOrderDetail>(`/admin/orders/${id}`);
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminOrdersController } from './admin-orders.controller';
+import { AdminRefundsController } from './admin-refunds.controller';
 import { AdminCategoriesController } from './admin-categories.controller';
 import { AdminProductsController } from './admin-products.controller';
 import { AdminInventoryController } from './admin-inventory.controller';
@@ -86,6 +87,7 @@ import { AdminNotificationDeadLettersController } from './admin-notification-dea
   ],
   controllers: [
     AdminOrdersController,
+    AdminRefundsController,
     AdminShipmentsController,
     AdminCategoriesController,
     AdminProductsController,

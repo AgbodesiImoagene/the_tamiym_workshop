@@ -25,6 +25,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 export type AdminNavKey =
   | 'overview'
   | 'orders'
+  | 'refunds'
   | 'campaigns'
   | 'payouts'
   | 'catalog'
@@ -63,6 +64,13 @@ const primaryNavItems: AdminNavItem[] = [
     label: 'Orders',
     href: '/admin/orders',
     hint: 'Refunds and status',
+    permission: 'orders.view',
+  },
+  {
+    key: 'refunds',
+    label: 'Refunds',
+    href: '/admin/refunds',
+    hint: 'Follow customer refunds',
     permission: 'orders.view',
   },
   { key: 'campaigns', label: 'Campaigns', href: '/admin/campaigns', hint: 'Review queue' },

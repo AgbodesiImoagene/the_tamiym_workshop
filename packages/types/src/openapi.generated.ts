@@ -2039,6 +2039,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the refunds of all orders (admin)
+         * @description Newest first. Every status is listed, not only the settled ones; status=open returns the refunds still in flight. Read-only: a refund is started from the order (POST /admin/orders/:id/refund).
+         */
+        get: operations["AdminRefundsController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/roles": {
         parameters: {
             query?: never;
@@ -4687,6 +4707,39 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        AdminRefundListCustomerDto: {
+            email: string;
+            firstName?: string | null;
+            id: string;
+            lastName?: string | null;
+        };
+        AdminRefundListItemDto: {
+            /** @description Decimal amount */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            currency: string;
+            customer: {
+                email: string;
+                firstName?: string | null;
+                id: string;
+                lastName?: string | null;
+            };
+            id: string;
+            /** @description Order the refund belongs to */
+            orderId: string;
+            providerRef: string | null;
+            /** @description Free-text note given when the refund was started; the reason code is not stored on the refund */
+            reason: string | null;
+            /**
+             * Format: date-time
+             * @description When the provider confirmation was applied; null until then
+             */
+            settledAt: string | null;
+            status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+            /** Format: date-time */
+            updatedAt: string;
+        };
         AdminRoleViewDto: {
             /** @description Admins holding the role */
             adminCount: number;
@@ -6805,6 +6858,8 @@ export interface components {
             /** @example 0 */
             vatAmount: number;
         };
+        /** @enum {string} */
+        RefundStatus: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
         RegisterDto: {
             /** @example user@example.com */
             email: string;
@@ -14120,6 +14175,86 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Missing the reconciliation.view permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminRefundsController_findAll: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description A refund status, or "open" for every refund still in flight (INITIATED, PROCESSING, NEEDS_ATTENTION) */
+                status?: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "open" | "PROCESSING" | "SUCCEEDED";
+                /** @description Order id, provider reference, or customer email or name substring */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of refunds, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description Decimal amount */
+                            amount: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            currency: string;
+                            customer: {
+                                email: string;
+                                firstName?: string | null;
+                                id: string;
+                                lastName?: string | null;
+                            };
+                            id: string;
+                            /** @description Order the refund belongs to */
+                            orderId: string;
+                            providerRef: string | null;
+                            /** @description Free-text note given when the refund was started; the reason code is not stored on the refund */
+                            reason: string | null;
+                            /**
+                             * Format: date-time
+                             * @description When the provider confirmation was applied; null until then
+                             */
+                            settledAt: string | null;
+                            status: "FAILED" | "INITIATED" | "NEEDS_ATTENTION" | "PROCESSING" | "SUCCEEDED";
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        limit: number;
+                        page: number;
+                        total: number;
+                        totalPages: number;
+                    };
+                };
+            };
+            /** @description Invalid page, limit or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
             403: {
                 headers: {
                     [name: string]: unknown;
