@@ -20986,7 +20986,7 @@
             }
           },
           {
-            "description": "Order id, provider reference, or customer email or name substring",
+            "description": "Order id, provider reference, or customer email or name substring. Two words also match a full name, first name then last name or the reverse (\"Ada Obi\")",
             "in": "query",
             "name": "q",
             "required": false,

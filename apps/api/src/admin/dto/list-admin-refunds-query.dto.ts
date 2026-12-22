@@ -39,7 +39,7 @@ export class ListAdminRefundsQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Order id, provider reference, or customer email or name substring',
+      'Order id, provider reference, or customer email or name substring. Two words also match a full name, first name then last name or the reverse ("Ada Obi")',
   })
   @IsOptional()
   @IsString()

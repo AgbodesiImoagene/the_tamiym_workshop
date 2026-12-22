@@ -84,6 +84,43 @@ describe('AdminRefundsListService', () => {
     expect(or[2].order.user.OR).toHaveLength(3);
   });
 
+  describe('full name search (TTW-372)', () => {
+    const customerOr = () => whereOf().OR[2].order.user.OR;
+    const like = (value: string) => ({ contains: value, mode: 'insensitive' });
+
+    it('a single word searches the email and the two names, as before', async () => {
+      await service.list({ q: 'Ada' });
+      expect(customerOr()).toHaveLength(3);
+    });
+
+    it('two words also match first name then last name, and last name then first name', async () => {
+      await service.list({ q: 'Ada Obi' });
+      expect(customerOr()).toEqual(
+        expect.arrayContaining([
+          { email: like('Ada Obi') },
+          { firstName: like('Ada Obi') },
+          { lastName: like('Ada Obi') },
+          { AND: [{ firstName: like('Ada') }, { lastName: like('Obi') }] },
+          { AND: [{ lastName: like('Ada') }, { firstName: like('Obi') }] },
+        ]),
+      );
+    });
+
+    it('extra spaces are ignored, and more than two words keep the rest together', async () => {
+      await service.list({ q: '  Ada    Van  Obi ' });
+      expect(customerOr()).toEqual(
+        expect.arrayContaining([
+          { AND: [{ firstName: like('Ada') }, { lastName: like('Van Obi') }] },
+        ]),
+      );
+    });
+
+    it('the order id and the provider reference still search the whole text', async () => {
+      await service.list({ q: 'Ada Obi' });
+      expect(whereOf().OR[0]).toEqual({ orderId: like('Ada Obi') });
+    });
+  });
+
   it('combines a status and a search in one query', async () => {
     await service.list({ status: 'open', q: 'abc' });
     const where = whereOf();

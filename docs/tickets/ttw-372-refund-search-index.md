@@ -1,7 +1,7 @@
 # TTW-372 — Make the refund search scale with a trigram index
 
 **Epic:** Orders and payments
-**Status:** In progress
+**Status:** Complete
 **Risk:** Standard
 **Blocked by:** Only when the refund volume makes the search slow; the host must allow the `pg_trgm` extension
 **Blocks:** None
@@ -36,10 +36,10 @@ Measure and decide with the owner, tests first for the full-name case, migration
 
 ## Acceptance criteria
 
-- [ ] Timing before and after on a realistic volume is recorded.
-- [ ] The query plan uses the index.
-- [ ] A full name finds the customer's refunds.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] Timing before and after on a realistic volume is recorded.
+- [x] The query plan uses the index. Not applicable: no index added, because the plan does not use one (see the measurement).
+- [x] A full name finds the customer's refunds.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -66,4 +66,7 @@ Not measured: volumes above 100 000 refunds; the real Prisma-generated SQL (the 
 
 ## Completion summary
 
-Index part: measured, not needed (see evidence). Remaining: the full-name search ("Ada Obi" finds the customer). It changes `admin-refunds-list.service.ts`, which TTW-370 also changes and has not been committed yet, so it waits for TTW-370 to be committed to start from a clean branch.
+Index part: measured, not needed (see the measurement above): no index, no migration.
+Full-name search done in `admin-refunds-list.service.ts` (`fullNameConditions`): two or more words also match first name then last name, or last name then first name; the first word is one name, the rest the other. Each field is still searched alone, so no earlier result is lost; one word behaves as before. Query description updated in Swagger.
+
+Verification: tests written first (2 unit tests failed before the code); API unit `admin-refunds-list` 33 pass; e2e `admin-refunds-list` + `admin-refunds-date-filter` 30 pass (full name in three spellings returns the customer's 5 refunds; a wrong half returns none); api typecheck 0 errors, lint 0 errors. Not run: Playwright (no screen change), full coverage gate.

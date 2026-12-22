@@ -311,6 +311,27 @@ describe('Admin refunds list (TTW-367)', () => {
       .expect(200);
     expect(byEmail.body.total).toBe(5);
 
+    // TTW-372: a full name finds the customer, in either order, and a wrong half finds nothing.
+    for (const name of ['Refund Buyer', 'refund   buyer', 'Buyer Refund']) {
+      const byName = await request(app.getHttpServer())
+        .get(`/v1/admin/refunds`)
+        .query({ q: name, limit: 50 })
+        .set('Authorization', auth)
+        .expect(200);
+      expect(
+        byName.body.items.filter(
+          (r: { customer: { email: string } }) =>
+            r.customer.email === `${tag}-buyer@example.com`,
+        ),
+      ).toHaveLength(5);
+    }
+    const wrongHalf = await request(app.getHttpServer())
+      .get(`/v1/admin/refunds`)
+      .query({ q: `Refund ${tag}-nobody` })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(wrongHalf.body.total).toBe(0);
+
     const none = await request(app.getHttpServer())
       .get(`/v1/admin/refunds?q=${tag}-nobody@`)
       .set('Authorization', auth)
