@@ -31,6 +31,8 @@ const OTHER_REFUNDS_LIMIT = 20;
 const REFUND_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
 
 /**
  * TTW-371: Lagos calendar days (UTC+1, no DST) to a `createdAt` range: `from` is 00:00 of that day,
@@ -43,6 +45,17 @@ function lagosDayRange(
   if (!from && !to) return undefined;
   if (from && to && from > to) {
     throw new BadRequestException('"from" must be on or before "to"');
+  }
+  for (const day of [from, to]) {
+    // Far years are never a real search, and a date near year 10000 cannot be sent to Postgres.
+    if (
+      day &&
+      (Number(day.slice(0, 4)) < MIN_YEAR || Number(day.slice(0, 4)) > MAX_YEAR)
+    ) {
+      throw new BadRequestException(
+        `from and to must be in the years between ${MIN_YEAR} and ${MAX_YEAR}`,
+      );
+    }
   }
   try {
     return {

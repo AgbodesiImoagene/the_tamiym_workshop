@@ -50,6 +50,12 @@ describe('refund date range', () => {
     expect(refundDayParam('2026-3-1')).toBeUndefined();
     expect(refundDayParam('yesterday')).toBeUndefined();
     expect(refundDayParam('2026-03-10T10:00:00Z')).toBeUndefined();
+    // The API refuses years outside 2000 to 2100: the page must not send them.
+    expect(refundDayParam('0000-01-01')).toBeUndefined();
+    expect(refundDayParam('1999-12-31')).toBeUndefined();
+    expect(refundDayParam('2101-01-01')).toBeUndefined();
+    expect(refundDayParam('2000-01-01')).toBe('2000-01-01');
+    expect(refundDayParam('2100-12-31')).toBe('2100-12-31');
     expect(refundDayParam('')).toBeUndefined();
     expect(refundDayParam(null)).toBeUndefined();
   });

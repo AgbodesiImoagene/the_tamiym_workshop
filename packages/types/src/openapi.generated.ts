@@ -14313,7 +14313,7 @@ export interface operations {
                 q?: string;
                 /** @description First day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), from 00:00 that day */
                 from?: string;
-                /** @description Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". */
+                /** @description Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". Years 2000 to 2100 only. */
                 to?: string;
             };
             header?: never;

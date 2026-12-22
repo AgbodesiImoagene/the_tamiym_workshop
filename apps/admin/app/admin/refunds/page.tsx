@@ -162,7 +162,7 @@ function AdminRefundsPageContent() {
                 </p>
               ) : (
                 <p className="text-sm text-black/55 md:col-span-2">
-                  Days follow Lagos time. Both days are included.
+                  Days follow Lagos time. Both days are included (years 2000 to 2100).
                 </p>
               )}
             </CardContent>

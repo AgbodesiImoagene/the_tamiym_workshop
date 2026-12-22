@@ -196,6 +196,21 @@ describe('Admin refunds date filter (TTW-371)', () => {
   });
 
   it.each([
+    ['the year 9999', 'to=9999-12-31'],
+    ['the year 0001', 'from=0001-01-01'],
+    ['the year 0050', 'from=0050-01-01'],
+    ['the year 0000', 'to=0000-01-01'],
+  ])('never answers 500 for %s: a clear 400', async (_n, query) => {
+    const res = await list(query);
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body.message)).toMatch(/between 2000 and 2100/);
+  });
+
+  it('accepts the edges of the allowed years', async () => {
+    await list('from=2000-01-01&to=2100-12-31').expect(200);
+  });
+
+  it.each([
     ['from after to', 'from=2026-03-11&to=2026-03-10', /on or before/],
     ['a day that does not exist', 'from=2026-02-30', /real days/],
     ['text', 'from=yesterday', /YYYY-MM-DD/],

@@ -20994,7 +20994,7 @@
             }
           },
           {
-            "description": "Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before \"from\".",
+            "description": "Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before \"from\". Years 2000 to 2100 only.",
             "in": "query",
             "name": "to",
             "required": false,

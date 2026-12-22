@@ -46,7 +46,7 @@ export class ListAdminRefundsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     example: '2026-03-12',
     description:
-      'Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from".',
+      'Last day to include, as a Lagos calendar day (YYYY-MM-DD, Africa/Lagos), until 23:59:59.999 that day. Must not be before "from". Years 2000 to 2100 only.',
   })
   @IsOptional()
   @Matches(LAGOS_DAY, { message: 'to must be YYYY-MM-DD (Africa/Lagos day)' })

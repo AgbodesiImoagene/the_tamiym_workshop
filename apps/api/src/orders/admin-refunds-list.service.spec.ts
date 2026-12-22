@@ -136,6 +136,22 @@ describe('AdminRefundsListService', () => {
       expect(refund.findMany).not.toHaveBeenCalled();
     });
 
+    it('refuses years outside 2000 to 2100 with a message that says so', async () => {
+      for (const [from, to] of [
+        ['1999-12-31', undefined],
+        [undefined, '2101-01-01'],
+        ['0050-01-01', undefined],
+        [undefined, '9999-12-31'],
+      ]) {
+        await expect(service.list({ from, to })).rejects.toThrow(
+          /between 2000 and 2100/,
+        );
+      }
+      expect(refund.findMany).not.toHaveBeenCalled();
+      await service.list({ from: '2000-01-01', to: '2100-12-31' });
+      expect(refund.findMany).toHaveBeenCalled();
+    });
+
     it('refuses a day that does not exist', async () => {
       await expect(service.list({ from: '2026-02-30' })).rejects.toThrow(
         BadRequestException,
