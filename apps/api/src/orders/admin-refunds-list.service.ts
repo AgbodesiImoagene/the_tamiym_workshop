@@ -7,7 +7,13 @@ import {
   AnalyticsQueryError,
   lagosDayStartUtc,
 } from '../analytics/analytics-contract';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  isRefundStuck,
+  refundStuckAfterMs,
+  stuckRefundWhere,
+} from './refund-stuck';
 import { refundReasonParts } from './refund-reason-text';
 import {
   IN_FLIGHT_PROVIDER_REF_PREFIX,
@@ -78,7 +84,15 @@ function lagosDayRange(
  */
 @Injectable()
 export class AdminRefundsListService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** TTW-370: the delay after which a refund in flight is stuck (setting, 24 hours by default). */
+  private stuckAfterMs(): number {
+    return refundStuckAfterMs(this.config.get('REFUND_STUCK_AFTER_HOURS'));
+  }
 
   async list(query: {
     page?: number;
@@ -89,6 +103,8 @@ export class AdminRefundsListService {
     to?: string;
     reasonCode?: RefundReasonCode;
   }) {
+    const now = new Date();
+    const afterMs = this.stuckAfterMs();
     const text = query.q?.trim();
     const createdAt = lagosDayRange(query.from, query.to);
     const where: Prisma.RefundWhereInput = {
@@ -96,9 +112,12 @@ export class AdminRefundsListService {
       ...(query.reasonCode ? { reasonCode: query.reasonCode } : {}),
       ...(query.status === 'open'
         ? { status: { in: OPEN_REFUND_STATUSES } }
-        : query.status
-          ? { status: query.status as RefundStatus }
-          : {}),
+        : query.status === 'stuck'
+          ? // TTW-370: the same rule as the "stuck" flag, kept apart from the search's own OR.
+            { AND: [stuckRefundWhere(now, afterMs)] }
+          : query.status
+            ? { status: query.status as RefundStatus }
+            : {}),
       ...(text
         ? {
             OR: [
@@ -175,6 +194,7 @@ export class AdminRefundsListService {
           reason: r.reason,
           ...refundReasonParts(r),
           providerRef: publicProviderRef(r.providerRef),
+          stuck: isRefundStuck(r, now, afterMs),
           createdAt: r.createdAt.toISOString(),
           updatedAt: r.updatedAt.toISOString(),
           settledAt: r.settlementClaim?.createdAt.toISOString() ?? null,
@@ -259,6 +279,7 @@ export class AdminRefundsListService {
       ...refundReasonParts(r),
       providerRef,
       sentToProvider: providerRef !== null,
+      stuck: isRefundStuck(r, new Date(), this.stuckAfterMs()),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       settledAt: r.settlementClaim?.createdAt.toISOString() ?? null,

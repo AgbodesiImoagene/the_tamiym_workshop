@@ -415,6 +415,8 @@ export interface AdminRefundRow {
   reasonCode: string | null;
   note: string | null;
   providerRef: string | null;
+  /** TTW-370: needs attention, or in flight past the stuck delay. Decided by the API. */
+  stuck: boolean;
   createdAt: string;
   updatedAt: string;
   settledAt: string | null;

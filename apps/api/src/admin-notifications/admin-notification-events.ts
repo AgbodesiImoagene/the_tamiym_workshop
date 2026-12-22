@@ -4,6 +4,8 @@ export const ADMIN_NOTIF_ORDER_PLACED = 'admin.order.placed';
 export const ADMIN_NOTIF_ORDER_STATUS_CHANGED = 'admin.order.status_changed';
 export const ADMIN_NOTIF_PAYMENT_CONFIRMED = 'admin.payment.confirmed';
 export const ADMIN_NOTIF_REFUND_COMPLETED = 'admin.refund.completed';
+/** TTW-370: a refund is still unsettled after the stuck delay, or Paystack needs something. Sent once per refund. */
+export const ADMIN_NOTIF_REFUND_STUCK = 'admin.refund.stuck';
 /**
  * A Paystack payment needs a manual check. Mostly: money was captured for an
  * order that is cancelled, expired or already paid (manual refund required).
@@ -70,6 +72,11 @@ export const ADMIN_NOTIFICATION_EVENT_CATALOG: {
   {
     key: ADMIN_NOTIF_REFUND_COMPLETED,
     description: 'Admin refund completed via Paystack.',
+  },
+  {
+    key: ADMIN_NOTIF_REFUND_STUCK,
+    description:
+      'A refund is stuck: still not settled after the delay (24 hours by default), or Paystack needs something from us. Sent once per refund. Check it in the Refunds page.',
   },
   {
     key: ADMIN_NOTIF_DESIGN_SUBMITTED,

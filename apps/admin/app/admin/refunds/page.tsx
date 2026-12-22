@@ -13,9 +13,10 @@ import {
   refundReasonCodeOptions,
   refundReasonCodeParam,
   refundReasonLabel,
+  refundStatusFilters,
+  refundStatusParam,
 } from '@/lib/refunds';
 import { useClampPage, useUrlPage } from '@/lib/use-page';
-import { RefundStatus } from '@tamiym/types';
 import {
   Button,
   Card,
@@ -32,8 +33,6 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-const statusOptions = ['ALL', 'open', ...Object.values(RefundStatus)];
-
 const PAGE_DESCRIPTION =
   'Follow the refunds of every order. Open a refund to see its order, where a refund is started.';
 
@@ -42,8 +41,7 @@ function AdminRefundsPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // An unknown status in the address would only give a 400: fall back to every refund.
-  const requestedStatus = searchParams.get('status') ?? 'ALL';
-  const status = statusOptions.includes(requestedStatus) ? requestedStatus : 'ALL';
+  const status = refundStatusParam(searchParams.get('status'));
   const query = searchParams.get('q') ?? '';
   // An unknown reason in the address would only give a 400: it is dropped.
   const reasonCode = refundReasonCodeParam(searchParams.get('reasonCode'));
@@ -124,9 +122,9 @@ function AdminRefundsPageContent() {
                   onChange={(event) => updateFilter('status', event.target.value)}
                   className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm"
                 >
-                  {statusOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option === 'open' ? 'Still in flight' : option.replaceAll('_', ' ')}
+                  {refundStatusFilters().map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
@@ -265,7 +263,10 @@ function AdminRefundsPageContent() {
                                 ) : null}
                               </td>
                               <td className="border-y border-black/8 px-4 py-4">
-                                <AdminStatusBadge value={refund.status} />
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <AdminStatusBadge value={refund.status} />
+                                  {refund.stuck ? <AdminStatusBadge value="STUCK" /> : null}
+                                </div>
                               </td>
                               <td className="border-y border-black/8 px-4 py-4 text-sm font-semibold text-black">
                                 {formatAdminCurrency(Number(refund.amount), refund.currency)}

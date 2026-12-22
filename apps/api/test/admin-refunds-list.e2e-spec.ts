@@ -373,6 +373,31 @@ describe('Admin refunds list (TTW-367)', () => {
     expect(both.body.total).toBe(0);
   });
 
+  it('flags the refunds that are stuck, and filters on them (TTW-370)', async () => {
+    // The seeded refunds are from January: a refund in flight is old enough, one needing attention is stuck anyway.
+    const all = await list('').expect(200);
+    const stuckByStatus = new Map(
+      (all.body.items as { status: string; stuck: boolean }[]).map((r) => [
+        r.status,
+        r.stuck,
+      ]),
+    );
+    expect(stuckByStatus.get('INITIATED')).toBe(true);
+    expect(stuckByStatus.get('PROCESSING')).toBe(true);
+    expect(stuckByStatus.get('NEEDS_ATTENTION')).toBe(true);
+    expect(stuckByStatus.get('SUCCEEDED')).toBe(false);
+    expect(stuckByStatus.get('FAILED')).toBe(false);
+
+    const stuck = await list('status=stuck').expect(200);
+    expect(stuck.body.total).toBe(3);
+    expect(
+      (stuck.body.items as { stuck: boolean }[]).every((r) => r.stuck),
+    ).toBe(true);
+    expect(
+      stuck.body.items.map((r: { status: string }) => r.status).sort(),
+    ).toEqual(['INITIATED', 'NEEDS_ATTENTION', 'PROCESSING']);
+  });
+
   it('refuses an unknown reason code with 400', async () => {
     await list('reasonCode=MADE_UP').expect(400);
   });

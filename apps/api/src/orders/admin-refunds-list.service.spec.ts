@@ -25,12 +25,17 @@ describe('AdminRefundsListService', () => {
     findMany: jest.fn(),
     findUnique: jest.fn(),
   };
-  const service = new AdminRefundsListService({ refund } as never);
+  const config = { get: jest.fn() };
+  const service = new AdminRefundsListService(
+    { refund } as never,
+    config as never,
+  );
 
   beforeEach(() => {
     jest.resetAllMocks();
     refund.count.mockResolvedValue(1);
     refund.findMany.mockResolvedValue([row]);
+    config.get.mockReturnValue(undefined);
   });
 
   const whereOf = () => refund.findMany.mock.calls[0][0].where;
@@ -181,6 +186,8 @@ describe('AdminRefundsListService', () => {
       reasonCode: null,
       note: null,
       providerRef: '123',
+      // In flight since January: past the stuck delay (TTW-370).
+      stuck: true,
       createdAt: createdAt.toISOString(),
       updatedAt: createdAt.toISOString(),
       settledAt: null,
@@ -211,6 +218,77 @@ describe('AdminRefundsListService', () => {
     expect(whereOf()).toMatchObject({
       reasonCode: 'ADMIN_GOODWILL',
       status: { in: expect.any(Array) },
+    });
+  });
+
+  describe('stuck refunds (TTW-370)', () => {
+    const HOUR = 60 * 60 * 1000;
+    const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
+
+    it('flags a row with the one rule: a refund in flight for more than 24 hours, or needing attention', async () => {
+      refund.findMany.mockResolvedValue([
+        {
+          ...row,
+          id: 'a',
+          status: RefundStatus.PROCESSING,
+          createdAt: ago(30),
+        },
+        { ...row, id: 'b', status: RefundStatus.PROCESSING, createdAt: ago(2) },
+        {
+          ...row,
+          id: 'c',
+          status: RefundStatus.NEEDS_ATTENTION,
+          createdAt: ago(0),
+        },
+        {
+          ...row,
+          id: 'd',
+          status: RefundStatus.SUCCEEDED,
+          createdAt: ago(500),
+        },
+      ]);
+      const page = await service.list({});
+      expect(page.items.map((i) => [i.id, i.stuck])).toEqual([
+        ['a', true],
+        ['b', false],
+        ['c', true],
+        ['d', false],
+      ]);
+    });
+
+    it('follows the delay of the setting', async () => {
+      config.get.mockReturnValue('1');
+      refund.findMany.mockResolvedValue([
+        { ...row, status: RefundStatus.PROCESSING, createdAt: ago(2) },
+      ]);
+      const page = await service.list({});
+      expect(page.items[0].stuck).toBe(true);
+      expect(config.get).toHaveBeenCalledWith('REFUND_STUCK_AFTER_HOURS');
+    });
+
+    it('"stuck" in the status filter is the same rule as a database filter', async () => {
+      await service.list({ status: 'stuck' });
+      const where = whereOf();
+      expect(where.AND[0].OR).toEqual([
+        { status: RefundStatus.NEEDS_ATTENTION },
+        {
+          status: { in: [RefundStatus.INITIATED, RefundStatus.PROCESSING] },
+          createdAt: { lt: expect.any(Date) },
+        },
+      ]);
+      expect(where.status).toBeUndefined();
+    });
+
+    it('"stuck" combines with a search without losing either', async () => {
+      await service.list({ status: 'stuck', q: 'abc' });
+      const where = whereOf();
+      expect(where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ OR: expect.any(Array) }),
+        ]),
+      );
+      expect(JSON.stringify(where)).toContain('abc');
+      expect(JSON.stringify(where)).toContain('NEEDS_ATTENTION');
     });
   });
 
@@ -263,6 +341,21 @@ describe('AdminRefundsListService', () => {
         createdAt,
       },
     };
+
+    it('says whether the refund is stuck (TTW-370)', async () => {
+      refund.findMany.mockResolvedValue([]);
+      refund.findUnique.mockResolvedValue({
+        ...detailRow,
+        status: RefundStatus.NEEDS_ATTENTION,
+      });
+      expect(await service.findOne('r1')).toMatchObject({ stuck: true });
+      refund.findUnique.mockResolvedValue({
+        ...detailRow,
+        status: RefundStatus.SUCCEEDED,
+        createdAt: new Date('2020-01-01T00:00:00.000Z'),
+      });
+      expect(await service.findOne('r1')).toMatchObject({ stuck: false });
+    });
 
     it('reads the code from the column first (TTW-369)', async () => {
       refund.findUnique.mockResolvedValue({

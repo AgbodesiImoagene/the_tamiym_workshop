@@ -17,6 +17,7 @@ import {
   ADMIN_NOTIF_PAYOUT_FAILED,
   ADMIN_NOTIF_PAYOUT_SUCCEEDED,
   ADMIN_NOTIF_REFUND_COMPLETED,
+  ADMIN_NOTIF_REFUND_STUCK,
   ADMIN_NOTIF_RECONCILIATION_RUN,
 } from './admin-notification-events';
 
@@ -74,6 +75,17 @@ export const ADMIN_NOTIFICATION_DEFAULTS: Record<
 {{#if reason}}<p>Reason: {{reason}}</p>{{/if}}
 <p>Refund id: <code>{{refundId}}</code></p>`,
     smsBody: 'Refund {{orderId}} {{formatAmount amount currency}}',
+  },
+  // TTW-370: ids, status and age only; nothing about the customer.
+  [ADMIN_NOTIF_REFUND_STUCK]: {
+    subject: 'Refund stuck: order {{orderId}}',
+    emailBody: `<p><strong>A refund is stuck.</strong></p>
+<p>Order: <code>{{orderId}}</code></p>
+<p>Refund: <code>{{refundId}}</code></p>
+<p>Status: {{status}}, open for {{hoursOpen}} hours.</p>
+<p>Check it in the Refunds page of the admin, and in the Paystack dashboard.</p>`,
+    smsBody:
+      'Refund stuck: order {{orderId}} refund {{refundId}} {{status}} {{hoursOpen}}h',
   },
   [ADMIN_NOTIF_DESIGN_SUBMITTED]: {
     subject: 'Design submitted {{designId}}',

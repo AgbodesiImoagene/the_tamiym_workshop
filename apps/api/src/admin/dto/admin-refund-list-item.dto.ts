@@ -57,6 +57,12 @@ export class AdminRefundListItemDto {
     description: 'When the provider confirmation was applied; null until then',
   })
   settledAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the refund needs attention, or is still in flight after the stuck delay (24 hours by default). Same rule as the stuck alert and the "stuck" status filter (TTW-370)',
+  })
+  stuck!: boolean;
   @ApiProperty({ type: AdminRefundListCustomerDto })
   customer!: AdminRefundListCustomerDto;
 }

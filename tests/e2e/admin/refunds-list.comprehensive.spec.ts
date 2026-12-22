@@ -44,6 +44,30 @@ test.describe('Admin refunds list @comprehensive @admin', () => {
     await expect(adminPage.getByText('No refunds match these filters')).toBeVisible();
   });
 
+  test('the status filter has a Stuck choice, kept in the address, and a settled refund is not stuck (TTW-370)', async ({
+    adminPage,
+  }) => {
+    await adminPage.goto('/admin/refunds');
+    const seeded = adminPage.getByRole('row', { name: /refund_e2e_refunded_order/ });
+    await expect(seeded).toBeVisible();
+    // The seeded refund is settled: it carries no Stuck badge.
+    await expect(seeded.getByText('STUCK', { exact: true })).toHaveCount(0);
+
+    await adminPage.getByLabel('Refund status').selectOption('stuck');
+    await expect(adminPage).toHaveURL(/status=stuck/);
+    // Nothing settled is ever stuck, however old.
+    await expect(seeded).toHaveCount(0);
+
+    await adminPage.getByLabel('Refund status').selectOption('ALL');
+    await expect(adminPage).not.toHaveURL(/status=/);
+    await expect(seeded).toBeVisible();
+
+    // A status the list does not offer is dropped from the address: the list loads, no error.
+    await adminPage.goto('/admin/refunds?status=MADE_UP');
+    await expect(seeded).toBeVisible();
+    await expect(adminPage.getByLabel('Refund status')).toHaveValue('ALL');
+  });
+
   test('the reason filter keeps the seeded refund only under its own reason (TTW-369)', async ({
     adminPage,
   }) => {

@@ -251,6 +251,8 @@ describe('Admin refund detail (TTW-368)', () => {
       note: 'Torn seam: left sleeve',
       providerRef: `${tag}-ref-ok`,
       sentToProvider: true,
+      // Settled: never stuck, however old (TTW-370).
+      stuck: false,
       customer: {
         email: `${tag}-buyer@example.com`,
         firstName: 'Detail',

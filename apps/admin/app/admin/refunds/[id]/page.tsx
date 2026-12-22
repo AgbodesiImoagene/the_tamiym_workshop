@@ -109,6 +109,14 @@ function AdminRefundDetailContent() {
               <Fact label="Refund ID">{refund.id}</Fact>
               <Fact label="Status">
                 <AdminStatusBadge value={refund.status} />
+                {refund.stuck ? (
+                  <span className="ml-2 inline-flex items-center gap-2">
+                    <AdminStatusBadge value="STUCK" />
+                    <span className="text-sm text-black/65">
+                      Still not settled: check it in the Paystack dashboard.
+                    </span>
+                  </span>
+                ) : null}
               </Fact>
               <Fact label="Amount">
                 {formatAdminCurrency(Number(refund.amount), refund.currency)}

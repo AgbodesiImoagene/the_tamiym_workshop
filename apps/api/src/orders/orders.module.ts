@@ -4,6 +4,7 @@ import { OrdersController } from './orders.controller';
 import { WebhooksController } from './webhooks.controller';
 import { OrdersService } from './orders.service';
 import { OrderExpiryService } from './order-expiry.service';
+import { RefundStuckAlertService } from './refund-stuck-alert.service';
 import { PaymentsService } from './payments.service';
 import { PaystackWebhookService } from './paystack-webhook.service';
 import { RefundsService } from './refunds.service';
@@ -35,6 +36,7 @@ import { ShipmentsModule } from '../shipments/shipments.module';
   providers: [
     OrdersService,
     OrderExpiryService,
+    RefundStuckAlertService,
     PaymentsService,
     PaystackTransactionClient,
     PaystackRefundClient,
