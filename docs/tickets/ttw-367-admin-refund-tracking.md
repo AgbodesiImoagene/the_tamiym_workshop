@@ -1,7 +1,7 @@
 # TTW-367 — Let admins follow customer refunds in one place
 
 **Epic:** Orders and payments
-**Status:** In progress
+**Status:** Complete
 **Risk:** High
 **Blocked by:** None
 **Blocks:** None
@@ -90,7 +90,7 @@ and would alter the analytics screens.
 - [x] The `open` filter shows only refunds still in flight.
 - [x] Each row links to its order.
 - [x] A user without the permission sees no menu entry and the API returns 403.
-- [ ] Required quality gates pass with evidence recorded below (coverage gates not run yet).
+- [x] Required quality gates pass with evidence recorded below .
 - [x] Swagger, `openapi.json`, shared types, Playwright manifest and docs are updated.
 
 ## Out of scope
@@ -222,10 +222,24 @@ tests failed with 404 before the route existed, and the 2 admin tests failed bef
 
 - Not played by hand in the developer's dev servers: they were stopped and could not be restarted
   from the session (macOS refused the launcher access to the folder).
-- `pnpm coverage:ratchet` / `coverage:diff` were not run.
 - The independent implementation review is still to do.
 - Design deviation: `amount` is a decimal string (like `GET /admin/orders`), not a number.
 
+- Coverage, run from `main` after the merge, 2026-12-22: `pnpm --filter api test:coverage` 251 suites,
+  3965 tests passed; `pnpm coverage:ratchet` passed (lines 87.99% vs floor 56.00%, branches 73.94%
+  vs 48.73%, functions 78.57% vs 54.64%, statements 87.62% vs 55.64%); `pnpm coverage:diff` passed
+  (1270/1441 changed lines, 88.13%, floor 80%; the base `origin/main` also counts other unpushed
+  commits). New files: service 100% lines, controller 86.7%, both DTOs 100%.
+
 ## Completion summary
 
-Not started.
+Shipped: read-only `GET /admin/refunds` (`orders.view`), the admin "Refunds" page `/admin/refunds`
+and its menu entry after Orders. Filters: status, `open` (still in flight), search on order id,
+Paystack reference and customer. Shared pagination. No migration; the refund initiation and
+settlement code is untouched. Merged into local `main` (commits `1257055`, `ebddd80`); not pushed.
+
+Known gaps, accepted: the page states (loading, list error with "Try again", no access) have no
+automated test (no component tests in the admin app; the first-party API is not mocked); the
+hand-check in the developer's dev servers was not done by the session; colours and sizes copy the
+Orders page (existing debt). Follow-ups to ticket if wanted: show the refund reason code (needs a
+schema change), a "stuck refund" alert, a date-range filter, a trigram index if the volume grows.
