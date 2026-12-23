@@ -860,7 +860,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get appeal detail including internal decision evidence */
+        /** Get appeal detail: owner, moderated item, decision history and internal evidence */
         get: operations["AdminModerationAppealsController_get"];
         put?: never;
         post?: never;
@@ -6547,6 +6547,8 @@ export interface components {
             status: "APPROVED" | "FLAGGED" | "REJECTED";
         };
         /** @enum {string} */
+        ModerationAppealStatus: "ESCALATED" | "OVERTURNED" | "PENDING" | "UPHELD" | "WITHDRAWN";
+        /** @enum {string} */
         ModerationStatus: "APPROVED" | "FLAGGED" | "PENDING" | "REJECTED";
         NotificationPreferenceItemDto: {
             /** @enum {string} */
@@ -7221,8 +7223,8 @@ export interface components {
         ResolveAppealDto: {
             /** @description Optional customer-safe explanation override */
             customerExplanation?: string;
-            /** @description Internal reviewer notes (not returned to owners) */
-            notes?: string;
+            /** @description Reviewer reason, required (TTW-392). Internal: not returned to owners */
+            notes: string;
             /** @enum {string} */
             resolution: "OVERTURNED" | "UPHELD";
             /**
@@ -10726,6 +10728,8 @@ export interface operations {
     AdminModerationAppealsController_list: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 status?: "ESCALATED" | "OVERTURNED" | "PENDING" | "UPHELD" | "WITHDRAWN";
             };
             header?: never;
@@ -10734,7 +10738,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Appeal queue */
+            /** @description One page of appeals, oldest first, with owner and moderated item ({ items, total, page, limit, totalPages }) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10800,8 +10804,8 @@ export interface operations {
                 "application/json": {
                     /** @description Optional customer-safe explanation override */
                     customerExplanation?: string;
-                    /** @description Internal reviewer notes (not returned to owners) */
-                    notes?: string;
+                    /** @description Reviewer reason, required (TTW-392). Internal: not returned to owners */
+                    notes: string;
                     /** @enum {string} */
                     resolution: "OVERTURNED" | "UPHELD";
                     /**

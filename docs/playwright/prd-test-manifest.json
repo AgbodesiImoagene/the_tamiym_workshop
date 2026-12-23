@@ -481,6 +481,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-MODERATION-APPEALS",
+      "surface": "admin",
+      "feature": "An admin rejects a customer's design, the customer appeals through the real API, and a different admin opens the Appeals queue, reads the item, the decision, the owner's message and the history, must give a reason, confirms, and resolves the appeal; the same admin who made the decision is told another reviewer must resolve it; an admin without the moderation right sees no Appeals tab and is told there is no access by URL",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/moderation-appeals.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-PLATFORM-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin without the analytics, notifications, settings or users rights sees no Users, Notifications or Settings entry, no figures or CSV buttons on the overview, and is told there is no access by URL, while still reading the Admin team; a Super admin keeps every entry and figure and can edit the payout settings",

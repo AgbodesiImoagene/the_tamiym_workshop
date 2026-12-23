@@ -14,7 +14,6 @@ import {
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
-  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -24,7 +23,9 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
-import { ModerationAppealStatus, UserRole } from '../generated/prisma/enums';
+import { UserRole } from '../generated/prisma/enums';
+import { ListAppealsQueryDto } from '../moderation/dto/list-appeals-query.dto';
+import { ModerationAppealsAdminService } from '../moderation/moderation-appeals-admin.service';
 import { ResolveAppealDto } from '../moderation/dto/resolve-appeal.dto';
 import { ModerationDecisionService } from '../moderation/moderation-decision.service';
 
@@ -38,25 +39,28 @@ import { ModerationDecisionService } from '../moderation/moderation-decision.ser
   description: 'Forbidden: the admin role does not hold moderation.manage',
 })
 export class AdminModerationAppealsController {
-  constructor(private readonly decisions: ModerationDecisionService) {}
+  constructor(
+    private readonly decisions: ModerationDecisionService,
+    private readonly reads: ModerationAppealsAdminService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List moderation appeals (admin)' })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: ModerationAppealStatus,
+  @ApiResponse({
+    status: 200,
+    description:
+      'One page of appeals, oldest first, with owner and moderated item ({ items, total, page, limit, totalPages })',
   })
-  @ApiResponse({ status: 200, description: 'Appeal queue' })
-  list(@Query('status') status?: ModerationAppealStatus) {
-    return this.decisions.listAppealsForAdmin(status);
+  list(@Query() query: ListAppealsQueryDto) {
+    return this.reads.list(query);
   }
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Get appeal detail including internal decision evidence',
+    summary:
+      'Get appeal detail: owner, moderated item, decision history and internal evidence',
   })
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
@@ -64,7 +68,7 @@ export class AdminModerationAppealsController {
   @ApiResponse({ status: 200, description: 'Appeal detail' })
   @ApiResponse({ status: 404, description: 'Not found' })
   get(@Param('id') id: string) {
-    return this.decisions.getAppealForAdmin(id);
+    return this.reads.get(id);
   }
 
   @Post(':id/resolve')

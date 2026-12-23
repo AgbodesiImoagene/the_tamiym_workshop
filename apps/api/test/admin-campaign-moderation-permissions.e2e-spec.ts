@@ -641,7 +641,7 @@ describe('Admin campaign and moderation permissions (TTW-325)', () => {
       await request(app.getHttpServer())
         .post(`/v1/admin/moderation/appeals/${appeal.id}/resolve`)
         .set('Authorization', moderator.auth)
-        .send({ resolution: 'UPHELD' })
+        .send({ resolution: 'UPHELD', notes: 'The policy applies.' })
         .expect(200);
       const resolved = await prisma.moderationAppeal.findUniqueOrThrow({
         where: { id: appeal.id },

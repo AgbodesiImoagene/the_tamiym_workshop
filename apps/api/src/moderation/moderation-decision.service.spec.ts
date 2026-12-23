@@ -711,30 +711,6 @@ describe('ModerationDecisionService', () => {
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 
-  it('listAppealsForAdmin and getAppealForAdmin include decision evidence', async () => {
-    (
-      prisma.moderationAppeal as { findMany: jest.Mock }
-    ).findMany.mockResolvedValue([{ id: 'a1' }]);
-    (
-      prisma.moderationAppeal as { findUnique: jest.Mock }
-    ).findUnique.mockResolvedValue({
-      id: 'a1',
-      decision: { internalEvidence: { notes: 'x' } },
-    });
-
-    await expect(
-      service.listAppealsForAdmin(ModerationAppealStatus.PENDING),
-    ).resolves.toEqual([{ id: 'a1' }]);
-    await expect(service.getAppealForAdmin('a1')).resolves.toEqual(
-      expect.objectContaining({
-        id: 'a1',
-        decision: expect.objectContaining({
-          internalEvidence: { notes: 'x' },
-        }),
-      }),
-    );
-  });
-
   it('getAppealForOwner never selects internalEvidence', async () => {
     (
       prisma.moderationAppeal as { findUnique: jest.Mock }
