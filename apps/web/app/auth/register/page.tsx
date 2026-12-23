@@ -124,7 +124,7 @@ function RegisterPageContent() {
           Already registered?{' '}
           <Link
             href={loginHref}
-            className="font-medium text-primary transition-colors hover:text-primary-700"
+            className="hover:underline underline-offset-4 font-medium text-primary transition-colors hover:text-primary-700"
           >
             Sign in instead
           </Link>
