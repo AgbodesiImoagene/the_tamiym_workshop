@@ -203,6 +203,39 @@ export class S3Service {
     }
   }
 
+  /** Objects of the PRIVATE bucket under a prefix, with their last write time (TTW-388). */
+  async listPrivateObjects(
+    prefix: string,
+  ): Promise<Array<{ key: string; lastModified: Date }>> {
+    const bucket = this.requirePrivateBucket();
+    const objects: Array<{ key: string; lastModified: Date }> = [];
+    let token: string | undefined;
+    try {
+      do {
+        const page = await this.client.send(
+          new ListObjectsV2Command({
+            Bucket: bucket,
+            Prefix: prefix,
+            ContinuationToken: token,
+          }),
+        );
+        for (const object of page.Contents ?? []) {
+          // An object without a date is never reported: it could not be told from a new one.
+          if (object.Key && object.LastModified) {
+            objects.push({
+              key: object.Key,
+              lastModified: object.LastModified,
+            });
+          }
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+    } catch {
+      throw new InternalServerErrorException('Failed to list objects');
+    }
+    return objects;
+  }
+
   /** Delete a private object (an infected upload). */
   async deletePrivateObject(key: string): Promise<void> {
     const bucket = this.requirePrivateBucket();

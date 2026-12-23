@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { DesignsController } from './designs.controller';
 import { DesignsService } from './designs.service';
 import { ModerationStatus } from '../generated/prisma/enums';
@@ -32,7 +33,11 @@ describe('DesignsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DesignsController],
       providers: [{ provide: DesignsService, useValue: mockDesignsService }],
-    }).compile();
+    })
+      // The upload route is rate limited (TTW-388); the limit itself is not under test here.
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<DesignsController>(DesignsController);
     designsService = module.get(DesignsService);

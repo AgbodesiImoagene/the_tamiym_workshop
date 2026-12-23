@@ -20212,6 +20212,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many uploads, try again shortly */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     DesignsController_share: {

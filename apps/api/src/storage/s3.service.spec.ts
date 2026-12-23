@@ -70,6 +70,46 @@ describe('S3Service private objects (TTW-099)', () => {
     expect(sendSpy).not.toHaveBeenCalled();
   });
 
+  it('lists private objects page by page from the private bucket, with their dates (TTW-388)', async () => {
+    const day1 = new Date('2026-12-01T00:00:00Z');
+    sendSpy
+      .mockResolvedValueOnce({
+        Contents: [
+          { Key: 'print-files/a.png', LastModified: day1 },
+          // No date: never reported.
+          { Key: 'print-files/nodate.png' },
+        ],
+        IsTruncated: true,
+        NextContinuationToken: 'next',
+      } as never)
+      .mockResolvedValueOnce({
+        Contents: [{ Key: 'print-files/b.png', LastModified: day1 }],
+        IsTruncated: false,
+      } as never);
+    const service = makeService();
+
+    const objects = await service.listPrivateObjects('print-files/');
+
+    expect(objects).toEqual([
+      { key: 'print-files/a.png', lastModified: day1 },
+      { key: 'print-files/b.png', lastModified: day1 },
+    ]);
+    const first = sendSpy.mock.calls[0][0] as ListObjectsV2Command;
+    const second = sendSpy.mock.calls[1][0] as ListObjectsV2Command;
+    expect(first.input.Bucket).toBe('private-bucket');
+    expect(first.input.Prefix).toBe('print-files/');
+    expect(second.input.ContinuationToken).toBe('next');
+  });
+
+  it('fails closed when listing private objects without a private bucket', async () => {
+    const service = makeService({ S3_PRIVATE_BUCKET: undefined });
+
+    await expect(
+      service.listPrivateObjects('print-files/'),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
   it('refuses a private bucket that is the same as the public one', () => {
     expect(() => makeService({ S3_PRIVATE_BUCKET: 'public-bucket' })).toThrow(
       /S3_PRIVATE_BUCKET/,
