@@ -118,7 +118,7 @@ export function ProductLikeButton({
             type="button"
             aria-disabled={reloading || undefined}
             onClick={retry}
-            className="font-semibold underline aria-disabled:opacity-60"
+            className="enabled:hover:opacity-80 transition font-semibold underline aria-disabled:opacity-60"
           >
             Try again
           </button>

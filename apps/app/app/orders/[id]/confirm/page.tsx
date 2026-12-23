@@ -150,14 +150,14 @@ export default function OrderConfirmPage() {
               <div className="flex flex-wrap gap-3">
                 <Link
                   href={`/dashboard/orders/${orderQuery.data.id}`}
-                  className="inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
+                  className="hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
                 >
                   View order detail
                 </Link>
                 <button
                   type="button"
                   onClick={() => void orderQuery.refetch()}
-                  className="inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold text-black"
+                  className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold text-black"
                 >
                   Refresh status
                 </button>
@@ -166,7 +166,7 @@ export default function OrderConfirmPage() {
                     type="button"
                     onClick={() => void handleRetryPayment()}
                     disabled={isRetrying}
-                    className="inline-flex rounded-lg border border-[#004385] px-5 py-3 text-sm font-semibold text-[#004385] disabled:opacity-60"
+                    className="enabled:hover:bg-tamiym-blue/5 transition inline-flex rounded-lg border border-[#004385] px-5 py-3 text-sm font-semibold text-[#004385] disabled:opacity-60"
                   >
                     {isRetrying ? 'Redirecting...' : 'Retry payment'}
                   </button>

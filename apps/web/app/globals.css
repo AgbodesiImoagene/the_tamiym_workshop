@@ -17,12 +17,13 @@ html {
   scroll-behavior: smooth;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
 @layer base {
+  /* In the base layer so Tailwind utilities (text colour, underline, hover) win on links (TTW-382). */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

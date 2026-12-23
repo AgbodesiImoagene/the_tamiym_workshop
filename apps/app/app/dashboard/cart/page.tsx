@@ -34,7 +34,7 @@ export default function DashboardCartPage() {
           </div>
           <Link
             href="/dashboard/products"
-            className="rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black"
+            className="hover:bg-black/5 transition rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black"
           >
             Continue shopping
           </Link>
@@ -59,7 +59,7 @@ export default function DashboardCartPage() {
               </p>
               <Link
                 href="/dashboard/products"
-                className="inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
+                className="hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
               >
                 Browse products
               </Link>
@@ -78,7 +78,7 @@ export default function DashboardCartPage() {
                     href={productHref(item)}
                     aria-hidden="true"
                     tabIndex={-1}
-                    className="relative block h-[140px] overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#f8fbff_0%,#eef3fb_100%)]"
+                    className="relative block h-[140px] transition hover:opacity-90 overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#f8fbff_0%,#eef3fb_100%)]"
                   >
                     {item.imageUrl ? (
                       <Image
@@ -113,7 +113,7 @@ export default function DashboardCartPage() {
                       <button
                         type="button"
                         onClick={() => removeCartItem(cartLineKey(item))}
-                        className="text-sm font-semibold text-[#b10813]"
+                        className="enabled:hover:opacity-80 transition text-sm font-semibold text-[#b10813]"
                       >
                         Remove
                       </button>
@@ -129,7 +129,7 @@ export default function DashboardCartPage() {
                               Math.max(1, item.quantity - 1)
                             )
                           }
-                          className="h-10 w-10 rounded-full border border-black/15 text-lg"
+                          className="enabled:hover:bg-black/5 transition h-10 w-10 rounded-full border border-black/15 text-lg"
                         >
                           -
                         </button>
@@ -141,7 +141,7 @@ export default function DashboardCartPage() {
                           onClick={() =>
                             updateCartItemQuantity(cartLineKey(item), item.quantity + 1)
                           }
-                          className="h-10 w-10 rounded-full border border-black/15 text-lg"
+                          className="enabled:hover:bg-black/5 transition h-10 w-10 rounded-full border border-black/15 text-lg"
                         >
                           +
                         </button>
@@ -180,7 +180,7 @@ export default function DashboardCartPage() {
 
                 <Link
                   href="/dashboard/checkout"
-                  className="flex h-12 items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white"
+                  className="hover:bg-tamiym-blue/90 transition flex h-12 items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white"
                 >
                   Proceed to checkout
                 </Link>

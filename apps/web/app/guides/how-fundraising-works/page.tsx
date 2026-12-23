@@ -34,13 +34,16 @@ export default function HowFundraisingWorksPage() {
         </p>
         <p className="mt-4 text-sm leading-relaxed text-black">
           Ready to start?{' '}
-          <Link href="/fundraiser" className="font-semibold text-tamiym-blue underline">
+          <Link
+            href="/fundraiser"
+            className="hover:opacity-80 transition font-semibold text-tamiym-blue underline"
+          >
             Visit the fundraising landing page
           </Link>{' '}
           or{' '}
           <a
             href={webRegisterWithNext('/guides/how-fundraising-works')}
-            className="font-semibold text-tamiym-blue underline"
+            className="hover:opacity-80 transition font-semibold text-tamiym-blue underline"
           >
             create an organiser account
           </a>

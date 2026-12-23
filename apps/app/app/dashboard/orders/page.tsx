@@ -35,7 +35,7 @@ export default function DashboardOrdersPage() {
             <div className="grid grid-cols-2 text-center text-base font-medium">
               <Link
                 href="/dashboard/design"
-                className="border-b-[4px] border-transparent pb-3 pt-1 text-black"
+                className="border-b-[4px] border-transparent pb-3 pt-1 text-black transition hover:border-black/30"
               >
                 My Designs
               </Link>
@@ -60,13 +60,13 @@ export default function DashboardOrdersPage() {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/dashboard/products"
-                className="inline-flex rounded-full bg-[#004385] px-5 py-2.5 text-sm font-semibold text-white"
+                className="hover:bg-tamiym-blue/90 transition inline-flex rounded-full bg-[#004385] px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Browse products
               </Link>
               <Link
                 href="/dashboard/cart"
-                className="inline-flex rounded-full border border-black/15 px-5 py-2.5 text-sm font-semibold text-black"
+                className="hover:bg-black/5 transition inline-flex rounded-full border border-black/15 px-5 py-2.5 text-sm font-semibold text-black"
               >
                 Open cart
               </Link>
@@ -101,7 +101,7 @@ export default function DashboardOrdersPage() {
                     </div>
                     <Link
                       href={`/dashboard/orders/${order.id}`}
-                      className="inline-flex rounded-full bg-[#cfddf8] px-4 py-1.5 text-xs font-medium text-[#0f62fe]"
+                      className="hover:brightness-95 transition inline-flex rounded-full bg-[#cfddf8] px-4 py-1.5 text-xs font-medium text-[#0f62fe]"
                     >
                       Order Details
                     </Link>

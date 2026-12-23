@@ -178,7 +178,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3">
           <Link
             href={customerAppPath('/dashboard/fundraiser')}
-            className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
+            className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
           >
             Create your own fundraiser
           </Link>
@@ -360,7 +360,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                                   type="button"
                                   disabled={!selectable}
                                   onClick={() => selectOptionValue(option.id, value.id)}
-                                  className={`h-8 w-8 rounded-md border border-black/15 disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  className={`enabled:hover:bg-black/5 transition h-8 w-8 rounded-md border border-black/15 disabled:cursor-not-allowed disabled:opacity-40 ${
                                     selectedValue ? 'ring-2 ring-tamiym-blue ring-offset-2' : ''
                                   }`}
                                   style={{ backgroundColor: hex }}
@@ -377,7 +377,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                                 type="button"
                                 disabled={!selectable}
                                 onClick={() => selectOptionValue(option.id, value.id)}
-                                className={`rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                                className={`enabled:hover:bg-tamiym-blue/5 transition rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                                   selectedValue
                                     ? 'border-tamiym-blue bg-primary-50 text-tamiym-blue'
                                     : 'border-black/20 bg-white text-black'
@@ -405,7 +405,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                       <button
                         type="button"
                         onClick={() => setQuantity((value: number) => Math.max(1, value - 1))}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg bg-black/5 text-lg font-medium"
+                        className="enabled:hover:bg-black/10 transition flex h-10 w-10 items-center justify-center rounded-lg bg-black/5 text-lg font-medium"
                         aria-label="Decrease quantity"
                       >
                         −
@@ -419,7 +419,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                       <button
                         type="button"
                         onClick={() => setQuantity((value: number) => Math.min(99, value + 1))}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg bg-black/5 text-lg font-medium"
+                        className="enabled:hover:bg-black/10 transition flex h-10 w-10 items-center justify-center rounded-lg bg-black/5 text-lg font-medium"
                         aria-label="Increase quantity"
                       >
                         +
@@ -438,7 +438,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                       type="button"
                       disabled={!selection}
                       onClick={handleAddToCart}
-                      className={`flex h-11 w-full items-center justify-center rounded-lg border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                      className={`enabled:hover:bg-black/5 transition flex h-11 w-full items-center justify-center rounded-lg border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                         selection
                           ? 'border-black/20 text-tamiym-blue'
                           : 'border-black/10 text-black/40'
@@ -450,7 +450,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                       type="button"
                       disabled={!selection}
                       onClick={handleCheckout}
-                      className={`flex h-12 w-full items-center justify-center rounded-lg text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
+                      className={`enabled:hover:bg-accent-500 transition flex h-12 w-full items-center justify-center rounded-lg text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
                         selection ? 'bg-accent text-tamiym-blue' : 'bg-black/10 text-black/40'
                       }`}
                     >
@@ -459,7 +459,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                     <Link
                       href={registerHref}
                       aria-disabled={!selection}
-                      className={`flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${
+                      className={`hover:bg-black/5 transition flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${
                         selection
                           ? 'border-black/20 text-tamiym-blue'
                           : 'pointer-events-none border-black/10 text-black/40'
@@ -470,7 +470,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                     <Link
                       href={loginHref}
                       aria-disabled={!selection}
-                      className={`flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${
+                      className={`hover:bg-black/5 transition flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${
                         selection
                           ? 'border-black/20 text-tamiym-blue'
                           : 'pointer-events-none border-black/10 text-black/40'
@@ -481,7 +481,7 @@ export function PublicFundraiserDetail({ fundraiser }: PublicFundraiserDetailPro
                     <button
                       type="button"
                       onClick={() => void copyShareLink()}
-                      className="flex h-11 w-full items-center justify-center rounded-lg bg-tamiym-evening-blue text-sm font-bold text-tamiym-blue"
+                      className="enabled:hover:brightness-95 transition flex h-11 w-full items-center justify-center rounded-lg bg-tamiym-evening-blue text-sm font-bold text-tamiym-blue"
                     >
                       {shareDone ? 'Link copied' : 'Share this campaign'}
                     </button>

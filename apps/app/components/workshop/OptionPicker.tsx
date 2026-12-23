@@ -63,7 +63,7 @@ export default function OptionPicker({
                       title={value.displayName}
                       onClick={() => handleSelect(option.id, value.id)}
                       className={cn(
-                        'h-8 w-8 rounded-full border-2 transition-all',
+                        'enabled:hover:bg-black/5 h-8 w-8 rounded-full border-2 transition-all',
                         isSelected
                           ? 'border-zinc-900 ring-2 ring-zinc-900 ring-offset-1'
                           : 'border-white shadow'

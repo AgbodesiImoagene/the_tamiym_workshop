@@ -245,10 +245,16 @@ export function CustomerDashboardShell({
                 className="h-[18px] w-[70px] object-contain"
               />
               <div className="flex items-center gap-3">
-                <button type="button" className="rounded-full p-1.5">
+                <button
+                  type="button"
+                  className="enabled:hover:bg-black/5 transition rounded-full p-1.5"
+                >
                   <BellIcon />
                 </button>
-                <button type="button" className="rounded-full p-1.5">
+                <button
+                  type="button"
+                  className="enabled:hover:bg-black/5 transition rounded-full p-1.5"
+                >
                   <MenuIcon />
                 </button>
               </div>

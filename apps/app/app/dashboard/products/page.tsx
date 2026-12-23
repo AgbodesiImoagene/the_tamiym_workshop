@@ -85,7 +85,7 @@ export default function DashboardProductsPage() {
             </h1>
             <Link
               href="/dashboard/cart"
-              className="rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black"
+              className="hover:bg-black/5 transition rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black"
             >
               View cart
             </Link>

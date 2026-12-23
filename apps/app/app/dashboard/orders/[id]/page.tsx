@@ -308,7 +308,7 @@ export default function DashboardOrderDetailPage() {
                       {order.shipment.trackingUrl ? (
                         <a
                           href={order.shipment.trackingUrl}
-                          className="font-semibold text-[#004385] underline"
+                          className="hover:opacity-80 transition font-semibold text-[#004385] underline"
                           target="_blank"
                           rel="noreferrer"
                         >
@@ -357,7 +357,7 @@ export default function DashboardOrderDetailPage() {
                 <button
                   type="button"
                   onClick={() => void orderQuery.refetch()}
-                  className="inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold text-black"
+                  className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold text-black"
                 >
                   Refresh
                 </button>
@@ -367,7 +367,7 @@ export default function DashboardOrderDetailPage() {
                     type="button"
                     onClick={() => void handleDownloadInvoice()}
                     disabled={isDownloadingInvoice}
-                    className="inline-flex rounded-lg border border-border px-5 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
+                    className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-border px-5 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
                   >
                     {isDownloadingInvoice ? 'Preparing invoice...' : 'Download invoice'}
                   </button>
@@ -377,7 +377,7 @@ export default function DashboardOrderDetailPage() {
                     type="button"
                     onClick={() => void handleRetryPayment()}
                     disabled={isRetrying}
-                    className="inline-flex rounded-lg border border-[#004385] px-5 py-3 text-sm font-semibold text-[#004385] disabled:opacity-60"
+                    className="enabled:hover:bg-tamiym-blue/5 transition inline-flex rounded-lg border border-[#004385] px-5 py-3 text-sm font-semibold text-[#004385] disabled:opacity-60"
                   >
                     {isRetrying ? 'Redirecting...' : 'Retry payment'}
                   </button>
@@ -396,7 +396,7 @@ export default function DashboardOrderDetailPage() {
                 ) : null}
                 <Link
                   href={`/orders/${order.id}/confirm`}
-                  className="inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
+                  className="hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
                 >
                   Payment confirmation
                 </Link>
@@ -420,7 +420,7 @@ export default function DashboardOrderDetailPage() {
                       type="button"
                       onClick={() => void handleCancelOrder()}
                       disabled={isCancelling}
-                      className="inline-flex rounded-lg bg-destructive px-5 py-3 text-sm font-semibold text-destructive-foreground disabled:opacity-60"
+                      className="enabled:hover:opacity-90 transition inline-flex rounded-lg bg-destructive px-5 py-3 text-sm font-semibold text-destructive-foreground disabled:opacity-60"
                     >
                       {isCancelling ? 'Cancelling...' : 'Yes, cancel order'}
                     </button>
@@ -428,7 +428,7 @@ export default function DashboardOrderDetailPage() {
                       type="button"
                       onClick={() => setIsConfirmingCancel(false)}
                       disabled={isCancelling}
-                      className="inline-flex rounded-lg border border-border px-5 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
+                      className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-border px-5 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
                     >
                       Keep order
                     </button>

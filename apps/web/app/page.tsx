@@ -37,7 +37,7 @@ export default function Home() {
           </div>
           <Link
             href={appRegisterHref()}
-            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
+            className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
           >
             Get Started
           </Link>

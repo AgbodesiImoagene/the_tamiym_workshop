@@ -48,7 +48,7 @@ export function MarketingCtaCard({ title, body, ctaLabel, ctaHref }: MarketingCt
         {body ? <p className="text-sm leading-relaxed text-white/90 sm:text-base">{body}</p> : null}
         <Link
           href={ctaHref}
-          className="inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-bold text-tamiym-blue shadow-sm"
+          className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-bold text-tamiym-blue shadow-sm"
         >
           {ctaLabel}
         </Link>

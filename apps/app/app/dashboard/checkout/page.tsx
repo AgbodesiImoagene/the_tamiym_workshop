@@ -539,7 +539,7 @@ export default function DashboardCheckoutPage() {
             </p>
             <Link
               href="/dashboard/products"
-              className="mt-4 inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
+              className="hover:bg-tamiym-blue/90 transition mt-4 inline-flex rounded-lg bg-[#004385] px-5 py-3 text-sm font-semibold text-white"
             >
               Browse products
             </Link>
@@ -603,7 +603,7 @@ export default function DashboardCheckoutPage() {
                       <button
                         type="button"
                         onClick={() => void statesQuery.refetch()}
-                        className="font-semibold underline"
+                        className="enabled:hover:opacity-80 transition font-semibold underline"
                       >
                         Try again
                       </button>
@@ -653,7 +653,7 @@ export default function DashboardCheckoutPage() {
                       <button
                         type="button"
                         onClick={() => void lgasQuery.refetch()}
-                        className="font-semibold underline"
+                        className="enabled:hover:opacity-80 transition font-semibold underline"
                       >
                         Try again
                       </button>
@@ -745,7 +745,7 @@ export default function DashboardCheckoutPage() {
                   type="button"
                   onClick={() => void handleReviewQuote()}
                   disabled={isQuoting || isSubmitting || !selectedState || notDeliveredArea}
-                  className="inline-flex h-12 items-center justify-center rounded-lg border border-[#004385] px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
+                  className="enabled:hover:bg-tamiym-blue/5 transition inline-flex h-12 items-center justify-center rounded-lg border border-[#004385] px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
                 >
                   {isQuoting ? 'Reviewing...' : 'Review quote'}
                 </button>
@@ -796,7 +796,7 @@ export default function DashboardCheckoutPage() {
                           aria-label={`Remove ${item.productName} (${item.variantName})${
                             item.designId ? `, ${item.designName || 'Saved design'}` : ''
                           }`}
-                          className="text-sm font-semibold text-destructive underline disabled:opacity-50"
+                          className="enabled:hover:opacity-80 transition text-sm font-semibold text-destructive underline disabled:opacity-50"
                         >
                           Remove
                         </button>
@@ -851,7 +851,7 @@ export default function DashboardCheckoutPage() {
                     type="button"
                     disabled={isQuoting || !discountCodeInput.trim()}
                     onClick={() => void handleReviewQuote(serviceLevel, discountCodeInput.trim())}
-                    className="rounded-lg border border-black/15 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+                    className="enabled:hover:bg-black/5 transition rounded-lg border border-black/15 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
                   >
                     Apply
                   </button>
@@ -1000,13 +1000,13 @@ export default function DashboardCheckoutPage() {
                         <button
                           type="button"
                           onClick={() => removeLine(goneLine)}
-                          className="rounded-full border border-red-700 px-3 py-1 font-semibold"
+                          className="enabled:hover:bg-red-50 transition rounded-full border border-red-700 px-3 py-1 font-semibold"
                         >
                           Remove from cart
                         </button>
                         <Link
                           href={`/dashboard/products/${goneLine.productId}`}
-                          className="font-semibold underline"
+                          className="hover:opacity-80 transition font-semibold underline"
                         >
                           View product
                         </Link>
@@ -1036,7 +1036,7 @@ export default function DashboardCheckoutPage() {
                 type="button"
                 onClick={() => void handlePlaceOrder()}
                 disabled={!quote || isSubmitting || isQuoting}
-                className="flex h-12 w-full items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white disabled:opacity-60"
+                className="enabled:hover:bg-tamiym-blue/90 transition flex h-12 w-full items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white disabled:opacity-60"
               >
                 {isSubmitting ? 'Redirecting...' : 'Place order and pay'}
               </button>
@@ -1044,7 +1044,7 @@ export default function DashboardCheckoutPage() {
               {pendingOrderId ? (
                 <Link
                   href={`/orders/${pendingOrderId}/confirm`}
-                  className="block text-center text-sm font-semibold text-primary"
+                  className="hover:text-primary-700 transition block text-center text-sm font-semibold text-primary"
                 >
                   View pending order
                 </Link>

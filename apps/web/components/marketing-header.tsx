@@ -11,7 +11,7 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-black/10 bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4 lg:gap-6 lg:py-5 lg:px-8">
-        <Link href="/" className="shrink-0">
+        <Link href="/" className="hover:opacity-80 transition shrink-0">
           <Image
             src={marketingAssets.headerLogo}
             alt="The Tamiym Workshop"
@@ -26,7 +26,7 @@ export function MarketingHeader() {
             <Link
               key={item.label}
               href={item.href}
-              className="text-sm font-bold uppercase text-tamiym-blue"
+              className="hover:text-primary-600 transition text-sm font-bold uppercase text-tamiym-blue"
             >
               {item.label}
             </Link>
@@ -36,13 +36,13 @@ export function MarketingHeader() {
         <div className="flex items-center gap-3">
           <Link
             href={appSignInHref()}
-            className="hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
+            className="hover:text-primary-600 transition hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
           >
             Sign in
           </Link>
           <Link
             href={appRegisterHref()}
-            className="inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-bold text-tamiym-blue sm:px-4 sm:text-sm"
+            className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-bold text-tamiym-blue sm:px-4 sm:text-sm"
           >
             Create An Account
           </Link>

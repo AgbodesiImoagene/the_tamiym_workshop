@@ -278,7 +278,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
             <button
               type="button"
               onClick={() => void productQuery.refetch()}
-              className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground"
+              className="enabled:hover:bg-black/5 transition rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground"
             >
               Try again
             </button>
@@ -543,7 +543,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                           type="button"
                           onClick={() => void getPrice()}
                           disabled={totalQuantity === 0 || quoteStatus === 'loading'}
-                          className="rounded-full border border-border px-6 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
+                          className="enabled:hover:bg-black/5 transition rounded-full border border-border px-6 py-3 text-sm font-semibold text-foreground disabled:opacity-60"
                         >
                           Get price
                         </button>
