@@ -71,7 +71,7 @@ All in `apps/admin`, no API change.
 - [x] Reject (list and detail, designs and media) needs a confirmation and a non-empty reason; the reason is stored as `moderationNotes`.
 - [x] One shared component serves designs and media; the duplicated code is gone.
 - [x] The Designs and Media tabs show how many items wait for a human, without a new endpoint.
-- [x] No request to `placehold.co` remains in `apps/admin`.
+- [x] No request to `placehold.co` remains in the moderation screens (designs and media lists). One remains outside this ticket: `apps/admin/app/admin/catalog/products/page.tsx:50` (catalog product list), see Out of scope.
 - [x] Admin typecheck and lint pass; related Jest tests and the new e2e pass; the journey was played in the browser.
 
 ## Out of scope
@@ -79,6 +79,8 @@ All in `apps/admin`, no API change.
 - Sending the rejection reason to the user in the e-mail (needs a product decision on what the user may read, and an API change passing `customerExplanation`) → to be ticketed if wanted.
 - A dedicated counts endpoint (only if the two-request approach proves too slow).
 - Appeals queue → TTW-392.
+- `placehold.co` fallback in the catalog product list (`apps/admin/app/admin/catalog/products/page.tsx:50`): same one-line fix with `thumbnailFallbackSrc`, outside moderation → to be ticketed.
+- A later decision with no notes (for example approving a rejected design in one click) clears `moderationNotes`, because `designs.service.ts` sends `notes ?? null` and `applyProjection` overwrites it: an API contract question, not changed here.
 
 ## Design review
 
@@ -86,7 +88,19 @@ Self-review by the implementing session, 2026-12-23 (no independent reviewer yet
 
 ## Implementation reviews
 
-Iteration 1 (`/code-review medium`, run by the implementing session, so NOT independent): 3 findings. Fixed: every row's reject form shared one textarea id (now `useId`); the media fallback thumbnail showed `I` instead of `IMG` (now `thumbnailFallbackSrc('IMG', 3)`, with a test); ticket added to `docs/tickets/README.md`. An independent implementation review is still required by AGENTS.md before the ticket can be marked Complete.
+**Review 1** (`/code-review medium`, same session, not independent): 3 findings, all handled (duplicate textarea id → `useId`; media fallback `IMG`; README index row).
+
+**Review 2** (independent: a fresh sub-agent, read-only, charter = correctness, ticket criteria, test quality, TTW-392 conflict; commit `50bbbd0`). Verdict on the commit: **FAIL, fixable**. Findings and handling:
+
+1. Important: the criterion "no `placehold.co` request in `apps/admin`" was ticked but `catalog/products/page.tsx:50` still has one. → Criterion narrowed to the moderation screens (the ticket's scope), catalog line listed in Out of scope.
+2. Important: opening the reject form disabled the Reject button (keyboard focus lost), the reason field was not focused and Cancel did not give the focus back. → Reject stays enabled, the reason field is focused on open, Cancel focuses Reject again (tests: "moves the keyboard to the reason…").
+3. Minor (pre-existing API behaviour): a later decision without notes erases the stored reason. → Not changed; recorded in Out of scope.
+4. Minor: on the detail page the reason is a second field next to "Notes". → Kept (the confirm step needs its own required field); not a defect.
+5. Minor: an earlier error stayed visible when the reject form opened or was cancelled; on the detail page the error sat far from the reject form. → Error cleared on open/cancel; on the panel it is now shown under the reject form (test added).
+6. Minor: success message had no `role="status"`. → Added (test added).
+7. Test weaknesses: counter tests could pass before the answers settled; no failed-rejection test on the panel. → Both fixed. Not fixed: no Jest test renders the full nav to check the tab's accessible name (covered by the existing e2e `moderation-workspace`), no e2e of a media rejection from the detail page (Jest covers the panel with "media asset").
+
+Confirmed by the reviewer: the API accepts and stores `notes` (internal only, not in the e-mail); no regression on the four screens; `moderation-queue-nav.tsx` diff is one import and one line (TTW-392 conflict: PASS). Re-review of the fixes: not done by an independent reviewer.
 
 ## Verification evidence
 

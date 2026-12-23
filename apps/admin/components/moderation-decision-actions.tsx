@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@tamiym/ui';
 import type { ModerationStatus } from '@/lib/designs';
 
@@ -44,7 +44,7 @@ function useDecision(noun: string, onModerate: OnModerate, onDone?: () => void) 
       setLoading(null);
     }
   };
-  return { loading, error, decide };
+  return { loading, error, decide, clearError: () => setError(null) };
 }
 
 function ErrorMessage({ error }: { error: string | null }) {
@@ -69,6 +69,9 @@ function RejectForm({
   const [reason, setReason] = useState('');
   // One id per form: a list shows many rows, and two open forms must not share a label target.
   const id = `${useId()}-reject-reason`;
+  const field = useRef<HTMLTextAreaElement>(null);
+  // The form opens under the Reject button: move the keyboard there so it is not lost.
+  useEffect(() => field.current?.focus(), []);
   return (
     <div className="w-full space-y-2 rounded-xl border border-red-200 bg-red-50/50 p-3">
       <label htmlFor={id} className="text-xs font-medium text-foreground">
@@ -76,6 +79,7 @@ function RejectForm({
       </label>
       <textarea
         id={id}
+        ref={field}
         rows={2}
         value={reason}
         maxLength={MODERATION_NOTES_MAX}
@@ -113,8 +117,9 @@ export function ModerationRowActions({
   onModerate: OnModerate;
   onDone?: () => void;
 }) {
-  const { loading, error, decide } = useDecision(noun, onModerate, onDone);
+  const { loading, error, decide, clearError } = useDecision(noun, onModerate, onDone);
   const [rejecting, setRejecting] = useState(false);
+  const rejectButton = useRef<HTMLButtonElement>(null);
   const busy = loading !== null;
 
   return (
@@ -134,8 +139,12 @@ export function ModerationRowActions({
           <Button
             size="sm"
             variant="destructive"
-            disabled={busy || rejecting}
-            onClick={() => setRejecting(true)}
+            ref={rejectButton}
+            disabled={busy}
+            onClick={() => {
+              clearError();
+              setRejecting(true);
+            }}
           >
             Reject
           </Button>
@@ -144,7 +153,11 @@ export function ModerationRowActions({
       {rejecting && (
         <RejectForm
           busy={loading === 'REJECTED'}
-          onCancel={() => setRejecting(false)}
+          onCancel={() => {
+            clearError();
+            setRejecting(false);
+            rejectButton.current?.focus();
+          }}
           onConfirm={async (reason) => {
             if (await decide('REJECTED', reason)) setRejecting(false);
           }}
@@ -177,7 +190,8 @@ export function ModerationDecisionPanel({
   const [notes, setNotes] = useState(initialNotes);
   const [rejecting, setRejecting] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-  const { loading, error, decide } = useDecision(noun, onModerate, onDone);
+  const { loading, error, decide, clearError } = useDecision(noun, onModerate, onDone);
+  const rejectButton = useRef<HTMLButtonElement>(null);
   const busy = loading !== null;
   const label = noun.charAt(0).toUpperCase() + noun.slice(1);
 
@@ -209,8 +223,11 @@ export function ModerationDecisionPanel({
         />
       </div>
 
-      {success && <p className="text-sm font-medium text-green-600">{success}</p>}
-      <ErrorMessage error={error} />
+      {success && (
+        <p role="status" className="text-sm font-medium text-green-600">
+          {success}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2 pt-1">
         {status !== 'APPROVED' && (
@@ -233,8 +250,13 @@ export function ModerationDecisionPanel({
         )}
         {status !== 'REJECTED' && (
           <Button
-            onClick={() => setRejecting(true)}
-            disabled={busy || rejecting}
+            ref={rejectButton}
+            onClick={() => {
+              clearError();
+              setSuccess(null);
+              setRejecting(true);
+            }}
+            disabled={busy}
             variant="destructive"
           >
             Reject
@@ -245,7 +267,11 @@ export function ModerationDecisionPanel({
       {rejecting && (
         <RejectForm
           busy={loading === 'REJECTED'}
-          onCancel={() => setRejecting(false)}
+          onCancel={() => {
+            clearError();
+            setRejecting(false);
+            rejectButton.current?.focus();
+          }}
           onConfirm={async (reason) => {
             if (await run('REJECTED', reason)) {
               setNotes(reason);
@@ -254,6 +280,8 @@ export function ModerationDecisionPanel({
           }}
         />
       )}
+
+      <ErrorMessage error={error} />
     </div>
   );
 }

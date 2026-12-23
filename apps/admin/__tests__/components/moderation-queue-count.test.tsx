@@ -1,5 +1,5 @@
 /** TTW-391: the number of items waiting, next to the Designs and Media tabs. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ModerationQueueCount } from '@/components/moderation-queue-count';
 import { apiClient } from '@/lib/api';
@@ -43,6 +43,7 @@ describe('ModerationQueueCount', () => {
     totals(0, 0);
     const { container } = show('/admin/moderation/designs');
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await act(async () => {}); // let both answers settle before looking
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -50,7 +51,9 @@ describe('ModerationQueueCount', () => {
     get.mockRejectedValue(new Error('boom'));
     const { container } = show('/admin/moderation/media');
     await waitFor(() => expect(get).toHaveBeenCalled());
+    await act(async () => {}); // let the failure settle before looking
     expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('does not ask for a count on the tabs that have none', () => {
