@@ -1010,12 +1010,8 @@ describe('Order print files (e2e)', () => {
         .get(path)
         .set('Authorization', `Bearer ${login.access_token}`)
         .expect(200);
-      expect(before.body.faces).toEqual(
-        expect.arrayContaining([
-          { viewKey: 'front', current: false },
-          { viewKey: 'back', current: false },
-        ]),
-      );
+      // The back has artwork but no print area: no file can be made for it, so it is not listed.
+      expect(before.body.faces).toEqual([{ viewKey: 'front', current: false }]);
 
       await prisma.designPrintFile.create({
         data: {
@@ -1032,12 +1028,7 @@ describe('Order print files (e2e)', () => {
         .get(path)
         .set('Authorization', `Bearer ${login.access_token}`)
         .expect(200);
-      expect(after.body.faces).toEqual(
-        expect.arrayContaining([
-          { viewKey: 'front', current: true },
-          { viewKey: 'back', current: false },
-        ]),
-      );
+      expect(after.body.faces).toEqual([{ viewKey: 'front', current: true }]);
 
       await request(app.getHttpServer())
         .get(path)

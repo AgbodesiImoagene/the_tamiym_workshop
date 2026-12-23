@@ -716,7 +716,12 @@ export class DesignsService {
     const stored = new Map(files.map((file) => [file.viewKey, file]));
     return {
       faces: views
-        .filter((view) => hasFaceArtwork(design.designData, view.key))
+        // A face with no print area has no print file: the app cannot crop one.
+        .filter(
+          (view) =>
+            view.printAreas.length > 0 &&
+            hasFaceArtwork(design.designData, view.key),
+        )
         .map((view) => ({
           viewKey: view.key,
           current:

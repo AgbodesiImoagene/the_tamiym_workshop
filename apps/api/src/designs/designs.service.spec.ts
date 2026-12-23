@@ -820,6 +820,16 @@ describe('DesignsService', () => {
       expect(status).toEqual({ faces: [{ viewKey: 'front', current: false }] });
     });
 
+    it('leaves out a face with artwork but no print area: no file can be drawn for it', async () => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(
+        designWith({ front: text('Hi'), sleeve: text('Side') }),
+      );
+
+      const status = await service.printFileStatus('user-1', 'design-1');
+
+      expect(status.faces).toEqual([{ viewKey: 'front', current: false }]);
+    });
+
     it('says a face is current only while its file was drawn from this face and print area', async () => {
       const data = designWith({ front: text('Hi'), back: text('Yo') });
       (prisma.design.findUnique as jest.Mock).mockResolvedValue(data);

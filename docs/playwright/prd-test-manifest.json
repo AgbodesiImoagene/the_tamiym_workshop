@@ -203,6 +203,16 @@
       "tags": ["@app"]
     },
     {
+      "id": "APP-WORKSHOP-PRINT-FILES",
+      "surface": "app",
+      "feature": "The checkout makes the print file a design lacks, the order freezes it, and the admin downloads and prints it",
+      "prd_ref": "Design Workshop",
+      "automation": "automated",
+      "tests": ["tests/e2e/app/design-print-files.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@app", "@admin"]
+    },
+    {
       "id": "APP-WORKSHOP-SHARED",
       "surface": "app",
       "feature": "Public shared design page shows the design on a canvas for a visitor with no session",
