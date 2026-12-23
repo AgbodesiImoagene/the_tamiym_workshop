@@ -10,6 +10,7 @@ const tabs = [
   { label: 'Campaigns', href: '/admin/moderation/campaigns', needsModeration: false },
   { label: 'Designs', href: '/admin/moderation/designs', needsModeration: true },
   { label: 'Media', href: '/admin/moderation/media', needsModeration: true },
+  { label: 'Appeals', href: '/admin/moderation/appeals', needsModeration: true },
 ];
 
 export function ModerationQueueNav() {

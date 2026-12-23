@@ -6285,6 +6285,16 @@
         ],
         "type": "object"
       },
+      "ModerationAppealStatus": {
+        "enum": [
+          "ESCALATED",
+          "OVERTURNED",
+          "PENDING",
+          "UPHELD",
+          "WITHDRAWN"
+        ],
+        "type": "string"
+      },
       "ModerationStatus": {
         "enum": [
           "APPROVED",
@@ -8201,7 +8211,8 @@
             "type": "string"
           },
           "notes": {
-            "description": "Internal reviewer notes (not returned to owners)",
+            "description": "Reviewer reason, required (TTW-392). Internal: not returned to owners",
+            "maxLength": 4000,
             "type": "string"
           },
           "resolution": {
@@ -8222,6 +8233,7 @@
           }
         },
         "required": [
+          "notes",
           "resolution"
         ],
         "type": "object"
@@ -15238,6 +15250,28 @@
         "parameters": [
           {
             "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
             "name": "status",
             "required": false,
             "schema": {
@@ -15254,7 +15288,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Appeal queue"
+            "description": "One page of appeals, oldest first, with owner and moderated item ({ items, total, page, limit, totalPages })"
           },
           "403": {
             "description": "Forbidden: the admin role does not hold moderation.manage"
@@ -15307,7 +15341,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "Get appeal detail including internal decision evidence",
+        "summary": "Get appeal detail: owner, moderated item, decision history and internal evidence",
         "tags": [
           "Admin"
         ]
@@ -15337,7 +15371,8 @@
                     "type": "string"
                   },
                   "notes": {
-                    "description": "Internal reviewer notes (not returned to owners)",
+                    "description": "Reviewer reason, required (TTW-392). Internal: not returned to owners",
+                    "maxLength": 4000,
                     "type": "string"
                   },
                   "resolution": {
@@ -15358,6 +15393,7 @@
                   }
                 },
                 "required": [
+                  "notes",
                   "resolution"
                 ],
                 "type": "object"

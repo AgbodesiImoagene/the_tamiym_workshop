@@ -4,6 +4,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ModerationService } from './moderation.service';
 import { ModerationDecisionService } from './moderation-decision.service';
+import { ModerationAppealsAdminService } from './moderation-appeals-admin.service';
 import { ModerationAppealsController } from './moderation-appeals.controller';
 
 /**
@@ -13,7 +14,15 @@ import { ModerationAppealsController } from './moderation-appeals.controller';
 @Module({
   imports: [ConfigModule, PrismaModule, NotificationsModule],
   controllers: [ModerationAppealsController],
-  providers: [ModerationService, ModerationDecisionService],
-  exports: [ModerationService, ModerationDecisionService],
+  providers: [
+    ModerationService,
+    ModerationDecisionService,
+    ModerationAppealsAdminService,
+  ],
+  exports: [
+    ModerationService,
+    ModerationDecisionService,
+    ModerationAppealsAdminService,
+  ],
 })
 export class ModerationModule {}

@@ -442,28 +442,6 @@ export class ModerationDecisionService {
     return this.toOwnerAppealView(appeal);
   }
 
-  async listAppealsForAdmin(status?: ModerationAppealStatus) {
-    const where = status ? { status } : {};
-    return this.prisma.moderationAppeal.findMany({
-      where,
-      orderBy: { createdAt: 'asc' },
-      include: {
-        decision: true,
-      },
-    });
-  }
-
-  async getAppealForAdmin(appealId: string) {
-    const appeal = await this.prisma.moderationAppeal.findUnique({
-      where: { id: appealId },
-      include: { decision: true },
-    });
-    if (!appeal) {
-      throw new NotFoundException('Appeal not found');
-    }
-    return appeal;
-  }
-
   async resolveAppeal(
     adminUserId: string,
     appealId: string,

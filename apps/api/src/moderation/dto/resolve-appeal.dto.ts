@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { ModerationStatus } from '../../generated/prisma/enums';
 
 export class ResolveAppealDto {
@@ -19,13 +27,18 @@ export class ResolveAppealDto {
   @IsEnum(ModerationStatus)
   status?: ModerationStatus;
 
-  @ApiPropertyOptional({
-    description: 'Internal reviewer notes (not returned to owners)',
+  @ApiProperty({
+    description:
+      'Reviewer reason, required (TTW-392). Internal: not returned to owners',
+    maxLength: 4000,
   })
-  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @IsNotEmpty()
   @MaxLength(4000)
-  notes?: string;
+  notes!: string;
 
   @ApiPropertyOptional({
     description: 'Optional customer-safe explanation override',

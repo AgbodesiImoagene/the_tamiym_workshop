@@ -170,10 +170,70 @@ describe('Moderation appeals (e2e)', () => {
       .expect(201);
 
     const admin = await createAdminBearer();
+    const adminAuth = `Bearer ${admin.accessToken}`;
+
+    // TTW-392: paginated queue with owner and moderated item, no internal evidence in rows.
+    type Row = {
+      id: string;
+      owner: { email: string };
+      subject: unknown;
+      decision: object;
+    };
+    let row: Row | undefined;
+    for (let page = 1; !row; page += 1) {
+      const listRes = await request(app.getHttpServer())
+        .get(
+          `/v1/admin/moderation/appeals?status=PENDING&limit=50&page=${page}`,
+        )
+        .set('Authorization', adminAuth)
+        .expect(200);
+      expect(listRes.body).toMatchObject({ page, limit: 50 });
+      row = (listRes.body.items as Row[]).find((a) => a.id === appeal2.body.id);
+      if (page >= listRes.body.totalPages) break;
+    }
+    if (!row) throw new Error('the pending appeal is not in the queue');
+    expect(row.owner.email).toBe(owner.email);
+    expect(row.subject).toMatchObject({
+      type: 'DESIGN',
+      id: design.id,
+      label: 'Appeal Design',
+    });
+    expect(row.decision).not.toHaveProperty('internalEvidence');
+
+    // TTW-392: the detail carries the history of the moderated item, oldest first.
+    const detailRes = await request(app.getHttpServer())
+      .get(`/v1/admin/moderation/appeals/${appeal2.body.id}`)
+      .set('Authorization', adminAuth)
+      .expect(200);
+    expect(detailRes.body.statement).toBe(
+      'Please approve this flagged design.',
+    );
+    expect(detailRes.body.history.map((d: { id: string }) => d.id)).toEqual([
+      rejected.id,
+      flagged.id,
+    ]);
+
+    await request(app.getHttpServer())
+      .get('/v1/admin/moderation/appeals?status=BOGUS')
+      .set('Authorization', adminAuth)
+      .expect(400);
+
+    // TTW-392: a reason is required to resolve.
+    await request(app.getHttpServer())
+      .post(`/v1/admin/moderation/appeals/${appeal2.body.id}/resolve`)
+      .set('Authorization', adminAuth)
+      .send({ resolution: 'OVERTURNED' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(`/v1/admin/moderation/appeals/${appeal2.body.id}/resolve`)
+      .set('Authorization', adminAuth)
+      .send({ resolution: 'OVERTURNED', notes: '   ' })
+      .expect(400);
+
     const resolveRes = await request(app.getHttpServer())
       .post(`/v1/admin/moderation/appeals/${appeal2.body.id}/resolve`)
-      .set('Authorization', `Bearer ${admin.accessToken}`)
-      .send({ resolution: 'OVERTURNED' })
+      .set('Authorization', adminAuth)
+      .send({ resolution: 'OVERTURNED', notes: 'Artwork is school-safe.' })
       .expect(200);
 
     expect(resolveRes.body.appeal.status).toBe('OVERTURNED');
