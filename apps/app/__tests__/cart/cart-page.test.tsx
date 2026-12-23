@@ -1,9 +1,10 @@
 /**
  * TTW-293: a cart line opens its product page. The line controls keep working.
+ * TTW-389: a cart with an unpaid order says so, and warns before it is edited.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import DashboardCartPage from '@/app/dashboard/cart/page';
-import { addCartItem, getCart, type CartItem } from '@/lib/cart-store';
+import { addCartItem, getCart, setCartPendingOrder, type CartItem } from '@/lib/cart-store';
 
 jest.mock('@/components/customer-dashboard-shell', () => ({
   formatCurrency: (amount: number, currency: string) => `${currency} ${amount}`,
@@ -104,6 +105,87 @@ describe('Cart page', () => {
         'href',
         '/dashboard/checkout'
       );
+    });
+  });
+
+  describe('unpaid order banner (TTW-389)', () => {
+    const banner = () => screen.queryByText('You have an unpaid order for these items');
+
+    it('is absent when the cart has no pending order', () => {
+      addCartItem(cartLine());
+      render(<DashboardCartPage />);
+
+      expect(banner()).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Pay now' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Edit cart' })).not.toBeInTheDocument();
+    });
+
+    it('is absent on an empty cart', () => {
+      render(<DashboardCartPage />);
+      expect(banner()).not.toBeInTheDocument();
+    });
+
+    describe('with a pending order', () => {
+      beforeEach(() => {
+        addCartItem(cartLine());
+        setCartPendingOrder('order-1');
+      });
+
+      it('shows the message and "Pay now" leads to the order confirmation', () => {
+        render(<DashboardCartPage />);
+
+        expect(banner()).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+          'href',
+          '/orders/order-1/confirm'
+        );
+      });
+
+      it('locks the line controls until the customer chooses to edit', () => {
+        render(<DashboardCartPage />);
+
+        expect(screen.getByRole('button', { name: '+' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: '-' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: '+' }));
+        expect(getCart()?.lines[0].quantity).toBe(2);
+        expect(getCart()?.pendingOrderId).toBe('order-1');
+      });
+
+      it('"Edit cart" warns that the unpaid order will be abandoned, and changes nothing yet', () => {
+        render(<DashboardCartPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit cart' }));
+
+        const dialog = screen.getByRole('alertdialog');
+        expect(dialog).toHaveTextContent(/abandon/i);
+        expect(getCart()?.pendingOrderId).toBe('order-1');
+        // The dialog hides the page from the accessibility tree while it is open.
+        expect(screen.getByRole('button', { name: '+', hidden: true })).toBeDisabled();
+      });
+
+      it('"Cancel" keeps the banner and the lock', () => {
+        render(<DashboardCartPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit cart' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        expect(banner()).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '+' })).toBeDisabled();
+        expect(getCart()?.pendingOrderId).toBe('order-1');
+      });
+
+      it('"Edit anyway" unlocks the controls; the first edit abandons the order', () => {
+        render(<DashboardCartPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit cart' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
+
+        expect(getCart()?.pendingOrderId).toBe('order-1');
+        expect(screen.getByRole('button', { name: '+' })).toBeEnabled();
+
+        fireEvent.click(screen.getByRole('button', { name: '+' }));
+        expect(getCart()?.lines[0].quantity).toBe(3);
+        expect(getCart()?.pendingOrderId).toBeNull();
+        expect(banner()).not.toBeInTheDocument();
+      });
     });
   });
 });
