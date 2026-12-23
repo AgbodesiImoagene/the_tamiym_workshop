@@ -100,7 +100,8 @@ Self-review by the implementing session, 2026-12-23 (no independent reviewer yet
 6. Minor: success message had no `role="status"`. → Added (test added).
 7. Test weaknesses: counter tests could pass before the answers settled; no failed-rejection test on the panel. → Both fixed. Not fixed: no Jest test renders the full nav to check the tab's accessible name (covered by the existing e2e `moderation-workspace`), no e2e of a media rejection from the detail page (Jest covers the panel with "media asset").
 
-Confirmed by the reviewer: the API accepts and stores `notes` (internal only, not in the e-mail); no regression on the four screens; `moderation-queue-nav.tsx` diff is one import and one line (TTW-392 conflict: PASS). Re-review of the fixes: not done by an independent reviewer.
+Confirmed by the reviewer: the API accepts and stores `notes` (internal only, not in the e-mail); no regression on the four screens; `moderation-queue-nav.tsx` diff is one import and one line (TTW-392 conflict: PASS).
+**Review 3** (independent: a second fresh sub-agent, read-only, on the fix commit `fde7edf`). Verdict: **PASS**, no blocking or important finding. It confirmed by reading the code that the focus handling, the enabled Reject button, the cleared errors, the error placement and `role="status"` are correct (the `Button` forwards `ref` as a prop under React 19). Minor findings: (a) no test covered "error cleared on Cancel" → tests added for the row and the panel; (b) the error placement had no test → a test now checks the error follows the reject form; (c) after a confirmed rejection on the detail page the focus falls back to `body` → left as is (not in the findings being fixed; the row disappears on the lists). The "Completion summary" was out of date → rewritten below. The tests added after this review were not reviewed by a third party.
 
 ## Verification evidence
 
@@ -119,7 +120,7 @@ Bugs found by the runs and fixed: the counter query key was shared by the Campai
 
 ## Completion summary
 
-Shipped (not committed): shared `moderation-decision-actions.tsx` (row + panel) used by the four screens; visible `role="alert"` errors; required rejection reason (confirm step, stored as `moderationNotes`, max 1000); waiting counters (PENDING + FLAGGED) on the Designs and Media tabs from the existing lists (`limit=1`, no new endpoint); inline SVG thumbnail fallback.
+Shipped (commits `50bbbd0`, `fde7edf` and the test follow-up, branch `claude/ttw-391-moderation-queues-ux-145f59`; not pushed, not merged into local `main`): shared `moderation-decision-actions.tsx` (row + panel) used by the four screens; visible `role="alert"` errors; required rejection reason (confirm step, stored as `moderationNotes`, max 1000); waiting counters (PENDING + FLAGGED) on the Designs and Media tabs from the existing lists (`limit=1`, no new endpoint); inline SVG thumbnail fallback.
 
 Deviations from the plan:
 
@@ -129,6 +130,6 @@ Deviations from the plan:
 
 Still to do / follow-ups:
 
-- Independent implementation review.
+- Merge into `main` once TTW-392's change to `moderation-queue-nav.tsx` is resolved.
 - Not played by hand in the in-app browser: the Playwright run in Chromium is the end-to-end proof.
 - The reason is internal only. Sending it in the user's e-mail needs a product decision and an API change (`customerExplanation`): not ticketed.

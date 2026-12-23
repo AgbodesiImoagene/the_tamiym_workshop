@@ -154,6 +154,22 @@ describe('ModerationRowActions', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('drops the error of a failed rejection when the admin cancels', async () => {
+    render(
+      <ModerationRowActions
+        status="PENDING"
+        noun="design"
+        onModerate={jest.fn().mockRejectedValue(new Error('Server error'))}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(screen.getByLabelText(/rejection reason/i), { target: { value: 'Nudity' } });
+    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('offers the buttons that make sense for the current status', () => {
     const { rerender } = render(
       <ModerationRowActions status="APPROVED" noun="design" onModerate={ok()} />
@@ -228,8 +244,31 @@ describe('ModerationDecisionPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     fireEvent.change(screen.getByLabelText(/rejection reason/i), { target: { value: 'Nudity' } });
     fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Server error');
     expect(screen.getByLabelText(/rejection reason/i)).toHaveValue('Nudity');
+    // The error sits under the reject form, next to the action that failed.
+    expect(
+      screen.getByLabelText(/rejection reason/i).compareDocumentPosition(alert) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('drops the error of a failed rejection when the admin cancels in the panel', async () => {
+    render(
+      <ModerationDecisionPanel
+        status="PENDING"
+        noun="design"
+        initialNotes=""
+        onModerate={jest.fn().mockRejectedValue(new Error('Server error'))}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(screen.getByLabelText(/rejection reason/i), { target: { value: 'Nudity' } });
+    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('announces a success politely', async () => {
