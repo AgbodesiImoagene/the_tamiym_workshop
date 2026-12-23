@@ -822,6 +822,65 @@ describe('AuthService', () => {
       );
     });
 
+    describe('never reads the password hash of the user it signs in (TTW-379)', () => {
+      /** The `select` of a Prisma call: it must exist and must not ask for the hash. */
+      function expectNoHash(select: unknown) {
+        expect(select).toBeDefined();
+        expect(select).not.toHaveProperty('passwordHash');
+        expect(select).toMatchObject({ id: true, role: true, status: true });
+      }
+
+      it('already-linked account, with a name filled in from Google', async () => {
+        prisma.userOAuthAccount.findUnique.mockResolvedValue({
+          user: { ...existingPasswordUser, firstName: 'Customer' },
+        });
+
+        await service.loginWithGoogleProfile({
+          providerAccountId: 'g-linked',
+          email: 'victim@example.com',
+          emailVerified: true,
+          firstName: 'Real',
+        });
+
+        const lookup = prisma.userOAuthAccount.findUnique.mock.calls[0][0];
+        expectNoHash(lookup.include.user.select);
+        expectNoHash(prisma.user.update.mock.calls[0][0].select);
+      });
+
+      it('existing confirmed account that Google links', async () => {
+        prisma.userOAuthAccount.findUnique.mockResolvedValue(null);
+        prisma.user.findUnique.mockResolvedValue(existingPasswordUser);
+        prisma.user.findUniqueOrThrow.mockResolvedValue(existingPasswordUser);
+        prisma.userOAuthAccount.create.mockResolvedValue({});
+
+        await service.loginWithGoogleProfile({
+          providerAccountId: 'g-sub-1',
+          email: 'victim@example.com',
+          emailVerified: true,
+        });
+
+        expectNoHash(prisma.user.findUniqueOrThrow.mock.calls[0][0].select);
+      });
+
+      it('new account created from Google', async () => {
+        prisma.userOAuthAccount.findUnique.mockResolvedValue(null);
+        prisma.user.findUnique.mockResolvedValue(null);
+        prisma.user.create.mockImplementation(
+          ({ data }: { data: Record<string, unknown> }) =>
+            Promise.resolve({ ...data, id: 'user-new' }),
+        );
+        prisma.userOAuthAccount.create.mockResolvedValue({});
+
+        await service.loginWithGoogleProfile({
+          providerAccountId: 'g-sub-2',
+          email: 'new@example.com',
+          emailVerified: true,
+        });
+
+        expectNoHash(prisma.user.create.mock.calls[0][0].select);
+      });
+    });
+
     it('links an existing account when Google confirms the email', async () => {
       prisma.userOAuthAccount.findUnique.mockResolvedValue(null);
       prisma.user.findUnique.mockResolvedValue(existingPasswordUser);
@@ -865,6 +924,7 @@ describe('AuthService', () => {
           email: 'new@example.com',
           emailVerifiedAt: expect.any(Date),
         }),
+        select: expect.any(Object),
       });
       expect(prisma.userOAuthAccount.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
@@ -1050,6 +1110,7 @@ describe('AuthService', () => {
           passwordHash: null,
           emailVerifiedAt: expect.any(Date),
         }),
+        select: expect.any(Object),
       });
       // Revoked inside the transaction (a tx client is passed), before the
       // new Google session is created.
@@ -1097,6 +1158,7 @@ describe('AuthService', () => {
       expect(tx.user.update).toHaveBeenCalledWith({
         where: { id: 'user-9' },
         data: expect.objectContaining({ passwordHash: null }),
+        select: expect.any(Object),
       });
       expect(tx.authToken.deleteMany).toHaveBeenCalled();
       expect(authSession.revokeAllForUser).toHaveBeenCalledWith('user-9', tx);
@@ -1123,6 +1185,7 @@ describe('AuthService', () => {
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-9' },
         data: expect.objectContaining({ passwordHash: null }),
+        select: expect.any(Object),
       });
       expect(authSession.revokeAllForUser).toHaveBeenCalled();
       expect(mailQueue.add).toHaveBeenCalledTimes(1);
@@ -1307,6 +1370,7 @@ describe('AuthService', () => {
         expect(prisma.user.update).toHaveBeenCalledWith({
           where: { id: 'user-9' },
           data: expect.objectContaining({ passwordHash: null }),
+          select: expect.any(Object),
         });
         expect(authSession.revokeAllForUser).toHaveBeenCalledWith(
           'user-9',

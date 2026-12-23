@@ -98,6 +98,21 @@ function invalidResetTokenError(): BadRequestException {
   });
 }
 
+/**
+ * TTW-379: the only user columns Google sign-in carries around. The password hash is never
+ * read into the user it signs in, so it cannot reach a response or a log by mistake.
+ */
+const GOOGLE_SIGN_IN_USER_SELECT = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  role: true,
+  status: true,
+  emailVerifiedAt: true,
+} satisfies Prisma.UserSelect;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -644,7 +659,7 @@ export class AuthService {
           providerAccountId: profile.providerAccountId,
         },
       },
-      include: { user: true },
+      include: { user: { select: GOOGLE_SIGN_IN_USER_SELECT } },
     });
 
     let user = linked?.user;
@@ -699,6 +714,7 @@ export class AuthService {
           });
           user = await this.prisma.user.findUniqueOrThrow({
             where: { id: existingByEmail.id },
+            select: GOOGLE_SIGN_IN_USER_SELECT,
           });
         }
       } else {
@@ -717,6 +733,7 @@ export class AuthService {
               status: UserStatus.ACTIVE,
               emailVerifiedAt: new Date(),
             },
+            select: GOOGLE_SIGN_IN_USER_SELECT,
           });
           await tx.userOAuthAccount.create({
             data: {
@@ -756,6 +773,7 @@ export class AuthService {
       user = await this.prisma.user.update({
         where: { id: user.id },
         data: updates,
+        select: GOOGLE_SIGN_IN_USER_SELECT,
       });
     }
 
@@ -834,6 +852,7 @@ export class AuthService {
       const updated = await tx.user.update({
         where: { id: existing.id },
         data: { passwordHash: null, emailVerifiedAt: now },
+        select: GOOGLE_SIGN_IN_USER_SELECT,
       });
       const revokedSessions = await this.authSession.revokeAllForUser(
         existing.id,
