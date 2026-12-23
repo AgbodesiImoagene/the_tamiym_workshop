@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
@@ -8,6 +9,8 @@ import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { faceFingerprintOf } from '../src/orders/order-item-design-snapshot';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { PrintFileCleanupService } from '../src/designs/print-file-cleanup.service';
+import { S3Service } from '../src/storage/s3.service';
 import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { ensureLga } from './utils/geo-fixtures';
 import {
@@ -855,6 +858,65 @@ describe('Order print files (e2e)', () => {
       );
       expect(back.printFile).toBeUndefined();
       expect(back.printFilePath).toBeNull();
+    });
+
+    it('clean-up keeps what a face or an order uses and deletes only the rest (TTW-388)', async () => {
+      const hash = (label: string) =>
+        createHash('sha256').update(`${label}-${suffix}`).digest('hex');
+      const frozen = hash('frozen');
+      const linked = hash('linked');
+      const unused = hash('unused');
+      const recent = hash('recent');
+      const s = await orderTwoSidedDesign('pf-clean', async (designId) => {
+        await prisma.designPrintFile.create({
+          data: {
+            designId,
+            viewKey: 'front',
+            sha256: frozen,
+            width: 10,
+            height: 10,
+            bytes: 10,
+            fingerprint: await fingerprintOf(designId, 'front'),
+          },
+        });
+      });
+      // The face now points at another picture: only the order still uses `frozen`.
+      await prisma.designPrintFile.update({
+        where: {
+          designId_viewKey: { designId: s.design.id, viewKey: 'front' },
+        },
+        data: { sha256: linked },
+      });
+
+      const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      // The instance the service really uses (each module provides its own S3Service).
+      const cleanup = app.get(PrintFileCleanupService);
+      const s3 = (cleanup as unknown as { s3: S3Service }).s3;
+      const objectOf = (sha: string, lastModified: Date) => ({
+        key: `print-files/${sha}.png`,
+        lastModified,
+      });
+      jest
+        .spyOn(s3, 'listPrivateObjects')
+        .mockResolvedValue([
+          objectOf(frozen, longAgo),
+          objectOf(linked, longAgo),
+          objectOf(unused, longAgo),
+          objectOf(recent, new Date()),
+        ]);
+      const deleted: string[] = [];
+      jest.spyOn(s3, 'deletePrivateObject').mockImplementation((key) => {
+        deleted.push(key);
+        return Promise.resolve();
+      });
+
+      await cleanup.runOnce();
+
+      expect(deleted).toContain(`print-files/${unused}.png`);
+      expect(deleted).not.toContain(`print-files/${frozen}.png`);
+      expect(deleted).not.toContain(`print-files/${linked}.png`);
+      expect(deleted).not.toContain(`print-files/${recent}.png`);
+      jest.restoreAllMocks();
     });
 
     it('does not freeze a print file that was drawn from an older version of the face', async () => {

@@ -18,6 +18,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -259,6 +260,9 @@ export class DesignsController {
    * on a transparent PNG (≤ 25 MB). Stored privately; a new upload replaces the face's file.
    * Orders freeze the file by its hash, so replacing it never changes an order already placed.
    */
+  // TTW-388: a face is sent once per save; this stops a loop of heavy uploads.
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Put(':id/print-files/:viewKey')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
@@ -308,6 +312,10 @@ export class DesignsController {
   @ApiResponse({
     status: 409,
     description: 'The design was saved again since the file was drawn',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Too many uploads, try again shortly',
   })
   async uploadPrintFile(
     @CurrentUser() user: RequestUser,

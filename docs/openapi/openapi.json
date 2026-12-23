@@ -30644,6 +30644,9 @@
           },
           "409": {
             "description": "The design was saved again since the file was drawn"
+          },
+          "429": {
+            "description": "Too many uploads, try again shortly"
           }
         },
         "security": [

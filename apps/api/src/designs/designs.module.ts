@@ -6,6 +6,7 @@ import { DesignAssetsModule } from '../design-assets/design-assets.module';
 import { S3Service } from '../storage/s3.service';
 import { DesignsController } from './designs.controller';
 import { PublicDesignsController } from './public-designs.controller';
+import { PrintFileCleanupService } from './print-file-cleanup.service';
 import { DesignsService } from './designs.service';
 
 @Module({
@@ -16,7 +17,7 @@ import { DesignsService } from './designs.service';
     DesignAssetsModule,
   ],
   controllers: [DesignsController, PublicDesignsController],
-  providers: [DesignsService, S3Service],
+  providers: [DesignsService, PrintFileCleanupService, S3Service],
   exports: [DesignsService],
 })
 export class DesignsModule {}
