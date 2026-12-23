@@ -1,6 +1,10 @@
+import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { Prisma } from '../generated/prisma/client';
 import type { InvoiceLine, Money } from './invoice-snapshot';
+
+/** Brand logo, copied next to the compiled file by the `assets` rule in nest-cli.json (TTW-386). */
+const LOGO_PATH = join(__dirname, 'assets', 'logo.png');
 
 /** The stored invoice, as the PDF reads it. Nothing else is looked up. */
 export interface InvoicePdfInput {
@@ -62,6 +66,8 @@ export function renderInvoicePdf(invoice: InvoicePdfInput): Promise<Buffer> {
     const left = 50;
     const right = 545;
 
+    // Top right, level with the title. 150 pt wide keeps the 4:1 lockup readable.
+    doc.image(LOGO_PATH, right - 150, 44, { width: 150 });
     doc.font('Helvetica-Bold').fontSize(22).text('Tax invoice', left, 50);
     doc
       .font('Helvetica')

@@ -14,6 +14,10 @@
       {
         "include": "mail/assets/**/*",
         "watchAssets": false
+      },
+      {
+        "include": "invoices/assets/**/*",
+        "watchAssets": false
       }
     ]
   }

@@ -93,4 +93,10 @@ describe('renderInvoicePdf', () => {
 
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
+
+  it('draws the Tamiym logo on the invoice (TTW-386)', async () => {
+    const pdf = await renderInvoicePdf(invoice());
+
+    expect(pdf.toString('latin1')).toMatch(/\/Subtype \/Image/);
+  });
 });
