@@ -1,7 +1,8 @@
 /** TTW-379: the "Sign-in email" password field is never pre-filled, by the browser or by data. */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminAccountPage from '@/app/admin/account/page';
+import { requestEmailChange } from '@/lib/account-email';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
@@ -26,6 +27,7 @@ jest.mock('@/lib/account', () => ({
 jest.mock('@/lib/account-email', () => ({
   ...jest.requireActual('@/lib/account-email'),
   getPendingEmailChange: jest.fn().mockResolvedValue(null),
+  requestEmailChange: jest.fn().mockResolvedValue(undefined),
 }));
 
 function renderPage() {
@@ -54,5 +56,33 @@ describe('Admin account page, Sign-in email card', () => {
     await screen.findByDisplayValue('Ada');
     const values = Array.from(document.querySelectorAll('input')).map((i) => i.value);
     expect(values.join('|')).not.toMatch(/leaked/);
+    // The only fields that hold a secret are empty, whatever the profile carries.
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+      expect(input.value).toBe('');
+    }
+  });
+
+  it('still sends what the admin types, and is empty again after sending', async () => {
+    renderPage();
+    await screen.findByDisplayValue('Ada');
+    const change = (id: string, value: string) =>
+      fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
+    change('account-new-email', 'new.address@example.com');
+    change('account-email-password', 'Typed!Passw0rd');
+    change('account-email-totp', '123456');
+
+    fireEvent.submit(
+      (document.getElementById('account-email-password') as HTMLInputElement).closest('form')!
+    );
+
+    await waitFor(() => expect(requestEmailChange).toHaveBeenCalled());
+    expect(jest.mocked(requestEmailChange).mock.calls[0][0]).toMatchObject({
+      newEmail: 'new.address@example.com',
+      currentPassword: 'Typed!Passw0rd',
+      totp: '123456',
+    });
+    await waitFor(() =>
+      expect((document.getElementById('account-email-password') as HTMLInputElement).value).toBe('')
+    );
   });
 });

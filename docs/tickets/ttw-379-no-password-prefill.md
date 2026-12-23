@@ -1,7 +1,7 @@
 # TTW-379 — Never pre-fill the admin "Sign-in email" password, never return a password or hash
 
 **Epic:** Admin account  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** High (authentication)  
 **Blocked by:** None  
 **Blocks:** None
@@ -14,7 +14,7 @@
 ## Proposal
 
 - Field: `autoComplete="new-password"`, value always empty.
-- API: no behaviour change in responses; harden whole-row user reads that leave the service with an explicit `select`. Lock the guarantee with an e2e test that walks the routes returning a user.
+- API: no behaviour change in responses. Google sign-in (`loginWithGoogleProfile`) now reads the user with an explicit `select` (`GOOGLE_SIGN_IN_USER_SELECT`, no `passwordHash`); the existing-account read that needs the hash for the pre-hijacking clean-up stays internal. Lock the guarantee with an e2e test that walks the routes returning a user or a session.
 - Rejected: changing the "Password" card fields (`current-password` is correct there). Out of scope.
 
 ## Invariants
@@ -40,6 +40,7 @@
 - [x] Field empty with `autocomplete="new-password"`.
 - [x] e2e proves no password/hash in the audited routes.
 - [x] typecheck, lint, tests pass.
+- [x] Google sign-in no longer reads the password hash into the signed-in user.
 
 ## Out of scope
 
@@ -51,7 +52,13 @@ Self-review: change is a single attribute plus read hardening; no schema, DTO or
 
 ## Implementation reviews
 
-No independent review yet (to run before closing).
+Independent review of `9db1abd` (high effort), 6 findings, none blocking. Follow-up commit on `claude/ttw-379-review-fixes`:
+
+- Google read narrowed with `select` (unit tests first, red then green). Five existing exact-argument assertions on `prisma.user.create/update` gained `select: expect.any(Object)`; nothing else about them changed.
+- e2e extended: change-password, verify-email, reset-password, admin MFA enrol/confirm/challenge, `/auth/sessions` as admin. Checker now allows only `hasPassword`, matches bcrypt, argon2 and scrypt shapes, and fails if any test user's stored hash appears; its self-check covers each case.
+- Component test: the "no leak" test now also checks every password input and that the form still sends what the admin types and empties after sending.
+- Ticket text corrected (this section, status, summary).
+- Skipped: the `new-password` autofill/suggestion concern. It needs a real browser with a saved credential; see "Not verified".
 
 ## Verification evidence
 
@@ -60,8 +67,9 @@ No independent review yet (to run before closing).
 - `NODE_ENV=test pnpm --filter api test:e2e -- test/no-password-in-responses.e2e-spec.ts`: 6/6 pass (customer routes, register/forgot-password, privacy export + download, admin user lists/details/change-email, admin login challenge, self-check that proves the checker catches a leak). It asserts the real 2xx status so a refused call cannot pass.
 - `pnpm --filter api typecheck`, eslint and prettier on the new test: ok.
 - Browser (admin :3003 + API :3001, logged-in admin): `#account-email-password` has value `""` and `autocomplete="new-password"`; `/auth/me`, `/users/profile`, `/admin/users/page`, `/admin/users/admins`, `/auth/admin/change-email` return 200 with no `password` and no bcrypt hash.
+- Review follow-up: `pnpm --filter api test -- src/auth` 30 suites / all pass (72 tests in `auth.service.spec.ts`); `no-password-in-responses.e2e-spec.ts` 8/8; admin `account-page.test.tsx` 3/3.
 - Not verified: real browser autofill with a saved password (the browser may still offer a suggestion; the field itself is empty and not marked `current-password`).
 
 ## Completion summary
 
-Admin field fixed. The API audit found no leak, so the e2e test is a regression guard. Deviation from plan: the whole-row user reads (Google sign-in) were NOT narrowed, because `needsPreHijackCleanup` needs `passwordHash` internally and the response is already built field by field. No DTO or contract change, so no `openapi:generate`. Not committed.
+Admin field fixed. The API audit found no leak, so the e2e test is a regression guard. The Google sign-in reads were narrowed in the review follow-up; only the lookup of an existing account by email still reads the hash, because the pre-hijacking clean-up needs it, and that row is never used as the signed-in user. No DTO or contract change, so no `openapi:generate`. Committed in `9db1abd`; review fixes in the follow-up commit.
