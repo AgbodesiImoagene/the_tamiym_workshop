@@ -29,14 +29,14 @@ export default function NotFound() {
             {fundraisingEnabled && (
               <Link
                 href="/fundraiser"
-                className="inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-bold text-tamiym-blue"
+                className="hover:bg-tamiym-blue/5 transition inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-bold text-tamiym-blue"
               >
                 Back to Fundraiser
               </Link>
             )}
             <Link
               href={appRegisterHref()}
-              className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
+              className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
             >
               Create An Account
             </Link>

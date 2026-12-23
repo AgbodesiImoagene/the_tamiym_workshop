@@ -116,7 +116,10 @@ function VerifyGateContent() {
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           Open the link from your email (or{' '}
-          <Link href={`/verify-email?next=${encodeURIComponent(next)}`} className="underline">
+          <Link
+            href={`/verify-email?next=${encodeURIComponent(next)}`}
+            className="hover:opacity-80 transition underline"
+          >
             paste the token page
           </Link>
           ), then return here.

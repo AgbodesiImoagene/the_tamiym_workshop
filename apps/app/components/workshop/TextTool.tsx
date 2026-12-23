@@ -109,7 +109,7 @@ export default function TextTool({ onAddText, disabled = false }: TextToolProps)
             <button
               type="button"
               onClick={() => setBold((v) => !v)}
-              className={`rounded px-2 py-1 text-sm font-bold ${bold ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
+              className={`rounded px-2 py-1 transition hover:opacity-80 text-sm font-bold ${bold ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
               aria-pressed={bold}
             >
               B
@@ -123,7 +123,7 @@ export default function TextTool({ onAddText, disabled = false }: TextToolProps)
             <button
               type="button"
               onClick={() => setItalic((v) => !v)}
-              className={`rounded px-2 py-1 text-sm italic ${italic ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
+              className={`rounded px-2 py-1 transition hover:opacity-80 text-sm italic ${italic ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
               aria-pressed={italic}
             >
               I
@@ -138,7 +138,7 @@ export default function TextTool({ onAddText, disabled = false }: TextToolProps)
               <button
                 type="button"
                 onClick={() => setTextAlign(align)}
-                className={`rounded px-2 py-1 text-xs ${textAlign === align ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
+                className={`rounded px-2 py-1 transition hover:opacity-80 text-xs ${textAlign === align ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}
                 aria-pressed={textAlign === align}
               >
                 {ALIGN_ICONS[align]}

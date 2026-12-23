@@ -132,7 +132,7 @@ function SaveButton({ label, loading }: { label: string; loading: boolean }) {
     <button
       type="submit"
       disabled={loading}
-      className="h-8 min-w-[178px] rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385] disabled:opacity-60"
+      className="enabled:hover:bg-accent-500 transition h-8 min-w-[178px] rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385] disabled:opacity-60"
     >
       {loading ? 'Saving...' : label}
     </button>
@@ -326,7 +326,7 @@ export function CustomerSettingsForm({
           type="button"
           aria-label="Go back"
           onClick={goBack}
-          className="rounded-full p-1 text-black"
+          className="enabled:hover:bg-black/5 transition rounded-full p-1 text-black"
         >
           <svg
             viewBox="0 0 24 24"
@@ -613,7 +613,7 @@ export function CustomerSettingsForm({
                         <button
                           type="button"
                           onClick={() => void statesQuery.refetch()}
-                          className="font-semibold underline"
+                          className="enabled:hover:opacity-80 transition font-semibold underline"
                         >
                           Try again
                         </button>
@@ -660,7 +660,7 @@ export function CustomerSettingsForm({
                       <button
                         type="button"
                         onClick={() => void lgasQuery.refetch()}
-                        className="font-semibold underline"
+                        className="enabled:hover:opacity-80 transition font-semibold underline"
                       >
                         Try again
                       </button>

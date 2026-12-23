@@ -160,7 +160,10 @@ export default function DashboardPage() {
             <CardContent className="space-y-8 px-6 py-8 lg:py-10">
               <div className="flex items-center justify-between">
                 <OrdersGlyph />
-                <Link href="/dashboard/orders" className="text-sm font-medium">
+                <Link
+                  href="/dashboard/orders"
+                  className="hover:underline transition text-sm font-medium"
+                >
                   View all
                 </Link>
               </div>
@@ -259,7 +262,10 @@ export default function DashboardPage() {
                   height={40}
                   className="h-10 w-10 rounded-full"
                 />
-                <Link href="/dashboard/profile" className="text-sm font-medium">
+                <Link
+                  href="/dashboard/profile"
+                  className="hover:underline transition text-sm font-medium"
+                >
                   edit
                 </Link>
               </div>
@@ -275,7 +281,10 @@ export default function DashboardPage() {
             <CardContent className="space-y-8 px-6 py-8 lg:py-10">
               <div className="flex items-center justify-between">
                 <SettingsIcon />
-                <Link href="/dashboard/settings" className="text-sm font-medium">
+                <Link
+                  href="/dashboard/settings"
+                  className="hover:underline transition text-sm font-medium"
+                >
                   manage
                 </Link>
               </div>

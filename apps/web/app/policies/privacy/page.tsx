@@ -26,7 +26,10 @@ export default function PrivacyPolicyPage() {
         </p>
         <p className="mt-4 text-sm leading-relaxed text-black">
           For interim data requests, contact{' '}
-          <a href="mailto:info@tamiym.org" className="font-semibold text-tamiym-blue underline">
+          <a
+            href="mailto:info@tamiym.org"
+            className="hover:opacity-80 transition font-semibold text-tamiym-blue underline"
+          >
             info@tamiym.org
           </a>
           .

@@ -31,7 +31,7 @@ export default function FundraiserPage() {
           </div>
           <a
             href={webRegisterWithNext('/fundraiser')}
-            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
+            className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
           >
             Start A Fundraiser
           </a>
@@ -72,7 +72,7 @@ export default function FundraiserPage() {
             </p>
             <a
               href={webRegisterWithNext('/fundraiser')}
-              className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
+              className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue"
             >
               Get Started
             </a>

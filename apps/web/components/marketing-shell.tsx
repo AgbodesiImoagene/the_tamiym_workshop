@@ -76,7 +76,7 @@ export function MarketingShell({
                     key={item.label}
                     href={item.href}
                     aria-label={item.label}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+                    className="hover:bg-white/10 transition inline-flex h-10 w-10 items-center justify-center rounded-full"
                   >
                     <Image src={item.icon} alt="" width={24} height={24} className="h-6 w-6" />
                   </Link>
@@ -88,7 +88,11 @@ export function MarketingShell({
               <h3 className="text-lg font-bold">Company</h3>
               <div className="space-y-3 text-sm">
                 {FOOTER_LINK_GROUPS.company.map((item) => (
-                  <Link key={item.label} href={item.href} className="block">
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className="block transition hover:underline"
+                  >
                     {item.label}
                   </Link>
                 ))}
@@ -99,7 +103,11 @@ export function MarketingShell({
               <h3 className="text-lg font-bold">Information</h3>
               <div className="space-y-3 text-sm">
                 {FOOTER_LINK_GROUPS.information.map((item) => (
-                  <Link key={item.label} href={item.href} className="block">
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className="block transition hover:underline"
+                  >
                     {item.label}
                   </Link>
                 ))}

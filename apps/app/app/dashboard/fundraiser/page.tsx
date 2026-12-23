@@ -211,7 +211,7 @@ export default function DashboardFundraiserPage() {
                 <button
                   type="submit"
                   disabled={draftMutation.isPending}
-                  className="h-12 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
+                  className="enabled:hover:bg-accent-500 transition h-12 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
                 >
                   {draftMutation.isPending ? 'Creating...' : 'Create draft fundraiser'}
                 </button>
@@ -313,7 +313,7 @@ export default function DashboardFundraiserPage() {
                   <button
                     type="submit"
                     disabled={applyMutation.isPending}
-                    className="h-10 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
+                    className="enabled:hover:bg-accent-500 transition h-10 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
                   >
                     {applyMutation.isPending ? 'Submitting...' : 'Submit application'}
                   </button>
@@ -379,7 +379,7 @@ export default function DashboardFundraiserPage() {
                             </span>
                             <Link
                               href={`/dashboard/fundraiser/${campaign.id}`}
-                              className="rounded-lg border border-black/40 px-3 py-1 text-xs font-semibold text-[#004385]"
+                              className="hover:bg-black/5 transition rounded-lg border border-black/40 px-3 py-1 text-xs font-semibold text-[#004385]"
                               data-testid="campaign-open-editor"
                             >
                               {campaign.status === 'DRAFT' ? 'Edit draft' : 'Open'}
@@ -523,7 +523,7 @@ export default function DashboardFundraiserPage() {
                       <button
                         type="submit"
                         disabled={payoutMutation.isPending}
-                        className="h-10 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
+                        className="enabled:hover:bg-accent-500 transition h-10 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385] disabled:opacity-60"
                       >
                         {payoutMutation.isPending ? 'Saving...' : 'Save payout profile'}
                       </button>

@@ -70,7 +70,7 @@ export default function LayerList({
                   aria-describedby={layer.lowResolution ? `${layer.id}-low-resolution` : undefined}
                   disabled={disabled}
                   onClick={() => onSelect(layer.id)}
-                  className="flex min-w-0 flex-1 flex-col items-start rounded px-1 py-0.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-w-0 flex-1 flex-col items-start rounded px-1 py-0.5 text-left text-sm outline-none transition hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="w-full truncate">{layer.label}</span>
                   <span className="text-xs text-muted-foreground">{KIND_LABEL[layer.kind]}</span>

@@ -317,7 +317,10 @@ export default function CampaignAuthoringPage() {
       <div className="mt-10 space-y-8 lg:mt-0" data-testid="campaign-authoring-editor">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
-            <Link href="/dashboard/fundraiser" className="text-sm text-[#004385] underline">
+            <Link
+              href="/dashboard/fundraiser"
+              className="hover:opacity-80 transition text-sm text-[#004385] underline"
+            >
               ← Back to fundraisers
             </Link>
             <h1 className="text-[32px] font-bold tracking-[-0.02em] text-black/90">
@@ -326,7 +329,7 @@ export default function CampaignAuthoringPage() {
             <p className="max-w-2xl text-sm text-black/65">
               Explicit-save DRAFT workspace. Saves require the current revision ({revision}).
               Artwork changes happen in the{' '}
-              <Link href="/dashboard/design" className="underline">
+              <Link href="/dashboard/design" className="hover:opacity-80 transition underline">
                 workshop
               </Link>
               .
@@ -336,7 +339,7 @@ export default function CampaignAuthoringPage() {
             {detail && detail.status !== 'DRAFT' && detail.status !== 'REVIEW' ? (
               <Link
                 href={`/dashboard/fundraiser/${campaignId}/orders`}
-                className="rounded-lg border border-[#004385] px-3 py-1 text-xs font-semibold text-[#004385]"
+                className="hover:bg-tamiym-blue/5 transition rounded-lg border border-[#004385] px-3 py-1 text-xs font-semibold text-[#004385]"
               >
                 View orders
               </Link>
@@ -442,7 +445,7 @@ export default function CampaignAuthoringPage() {
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
-                              className="h-9 rounded-lg border border-black/30 px-3 text-xs font-semibold"
+                              className="enabled:hover:bg-black/5 transition h-9 rounded-lg border border-black/30 px-3 text-xs font-semibold"
                               onClick={() => {
                                 const next = window.prompt(
                                   'New selling price (NGN)',
@@ -462,7 +465,7 @@ export default function CampaignAuthoringPage() {
                             </button>
                             <button
                               type="button"
-                              className="h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-800"
+                              className="enabled:hover:bg-red-50 transition h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-800"
                               onClick={() => setConfirmRemoveId(offer.id)}
                             >
                               Remove
@@ -552,7 +555,7 @@ export default function CampaignAuthoringPage() {
             <section className="flex flex-wrap gap-3">
               <button
                 type="button"
-                className="h-11 rounded-lg border border-black/40 px-5 text-sm font-semibold"
+                className="enabled:hover:bg-black/5 transition h-11 rounded-lg border border-black/40 px-5 text-sm font-semibold"
                 onClick={() => setPreviewOpen(true)}
                 data-testid="campaign-preview-open"
               >
@@ -561,7 +564,7 @@ export default function CampaignAuthoringPage() {
               {isDraft ? (
                 <button
                   type="button"
-                  className="h-11 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385]"
+                  className="enabled:hover:bg-accent-500 transition h-11 rounded-lg border border-black/50 bg-accent px-5 text-sm font-bold text-[#004385]"
                   onClick={() => setConfirmSubmit(true)}
                   data-testid="campaign-submit-open"
                 >
@@ -583,14 +586,14 @@ export default function CampaignAuthoringPage() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  className="h-10 rounded-lg border px-4 text-sm"
+                  className="enabled:hover:bg-black/5 transition h-10 rounded-lg border px-4 text-sm"
                   onClick={() => setConfirmRemoveId(null)}
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  className="h-10 rounded-lg border border-red-400 bg-red-50 px-4 text-sm font-semibold text-red-800"
+                  className="enabled:hover:bg-red-100 transition h-10 rounded-lg border border-red-400 bg-red-50 px-4 text-sm font-semibold text-red-800"
                   disabled={removeOffer.isPending}
                   onClick={() => void removeOffer.mutateAsync(confirmRemoveId)}
                 >
@@ -612,14 +615,14 @@ export default function CampaignAuthoringPage() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  className="h-10 rounded-lg border px-4 text-sm"
+                  className="enabled:hover:bg-black/5 transition h-10 rounded-lg border px-4 text-sm"
                   onClick={() => setConfirmSubmit(false)}
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  className="h-10 rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385]"
+                  className="enabled:hover:bg-accent-500 transition h-10 rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385]"
                   disabled={submitReview.isPending}
                   onClick={() => void submitReview.mutateAsync()}
                   data-testid="campaign-submit-confirm"
@@ -638,7 +641,7 @@ export default function CampaignAuthoringPage() {
                 <h3 className="text-lg font-bold">Draft preview</h3>
                 <button
                   type="button"
-                  className="text-sm underline"
+                  className="enabled:hover:opacity-80 transition text-sm underline"
                   onClick={() => setPreviewOpen(false)}
                 >
                   Close

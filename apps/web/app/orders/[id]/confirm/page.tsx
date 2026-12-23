@@ -247,7 +247,7 @@ function OrderConfirmContent() {
             <button
               type="button"
               onClick={() => void refreshOrder()}
-              className="inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
+              className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
             >
               Refresh status
             </button>
@@ -256,14 +256,14 @@ function OrderConfirmContent() {
                 type="button"
                 onClick={() => void handleRetryPayment()}
                 disabled={isRetrying}
-                className="inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-semibold text-tamiym-blue disabled:opacity-60"
+                className="enabled:hover:bg-tamiym-blue/5 transition inline-flex rounded-lg border border-tamiym-blue px-5 py-3 text-sm font-semibold text-tamiym-blue disabled:opacity-60"
               >
                 {isRetrying ? 'Redirecting…' : 'Retry payment'}
               </button>
             ) : null}
             <Link
               href={customerAppPath(`/dashboard/orders/${order.id}`)}
-              className="inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white"
+              className="hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white"
             >
               Open order detail
             </Link>

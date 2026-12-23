@@ -39,7 +39,7 @@ export function MarketingSplitSection({
         {ctaLabel && ctaHref ? (
           <Link
             href={ctaHref}
-            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
+            className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
           >
             {ctaLabel}
           </Link>
@@ -170,7 +170,7 @@ export function CalloutCard({ title, body, ctaLabel, ctaHref }: CalloutCardProps
           {ctaLabel && ctaHref ? (
             <Link
               href={ctaHref}
-              className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
+              className="hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-bold text-tamiym-blue"
             >
               {ctaLabel}
             </Link>

@@ -89,7 +89,7 @@ export function ProfilePictureField({ buttonLabel }: ProfilePictureFieldProps) {
             type="button"
             disabled={busy !== null || !user}
             onClick={() => fileInput.current?.click()}
-            className="h-8 min-w-[178px] rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385] disabled:opacity-60"
+            className="enabled:hover:bg-accent-500 transition h-8 min-w-[178px] rounded-lg border border-black/50 bg-accent px-4 text-sm font-bold text-[#004385] disabled:opacity-60"
           >
             {busy === 'upload' ? 'Uploading...' : buttonLabel}
           </button>
@@ -98,7 +98,7 @@ export function ProfilePictureField({ buttonLabel }: ProfilePictureFieldProps) {
               type="button"
               disabled={busy !== null}
               onClick={() => void onRemove()}
-              className="h-8 rounded-lg border border-black/30 px-4 text-sm font-medium text-black disabled:opacity-60"
+              className="enabled:hover:bg-black/5 transition h-8 rounded-lg border border-black/30 px-4 text-sm font-medium text-black disabled:opacity-60"
             >
               {busy === 'remove' ? 'Removing...' : 'Remove picture'}
             </button>

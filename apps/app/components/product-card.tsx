@@ -101,7 +101,7 @@ export function ProductCard({
               href={`/dashboard/products/${product.id}`}
               aria-label={`View product: ${product.name}`}
               aria-describedby={badgeIds || undefined}
-              className="text-base font-bold text-foreground outline-none after:absolute after:inset-0"
+              className="text-base font-bold text-foreground outline-none transition hover:underline after:absolute after:inset-0"
             >
               {product.name}
             </Link>

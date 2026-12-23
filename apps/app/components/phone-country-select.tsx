@@ -79,7 +79,7 @@ export function PhoneCountrySelect({ value, onChange, className }: PhoneCountryS
           aria-controls={listId}
           aria-expanded={open}
           className={cn(
-            'flex h-8 items-center justify-between gap-1 rounded-lg border border-input bg-transparent px-2.5 text-left text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
+            'enabled:hover:bg-black/5 transition flex h-8 items-center justify-between gap-1 rounded-lg border border-input bg-transparent px-2.5 text-left text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
             className
           )}
         >

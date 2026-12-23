@@ -533,12 +533,15 @@ export default function FundraiserCheckoutPage() {
               <button
                 type="button"
                 onClick={handleRemoveGoneLine}
-                className="inline-flex rounded-lg border border-red-700 px-4 py-2 font-semibold"
+                className="enabled:hover:bg-red-50 transition inline-flex rounded-lg border border-red-700 px-4 py-2 font-semibold"
               >
                 Remove from cart
               </button>
             ) : null}
-            <Link href={`/fundraiser/${slug}`} className="font-semibold underline">
+            <Link
+              href={`/fundraiser/${slug}`}
+              className="hover:opacity-80 transition font-semibold underline"
+            >
               Back to the fundraiser
             </Link>
           </div>
@@ -564,7 +567,7 @@ export default function FundraiserCheckoutPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href={`/fundraiser/${slug}`}
-              className="inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white"
+              className="hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white"
             >
               Back to fundraiser
             </Link>
@@ -572,14 +575,14 @@ export default function FundraiserCheckoutPage() {
               <button
                 type="button"
                 onClick={handleDiscardCart}
-                className="inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
+                className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
               >
                 Discard cart
               </button>
             ) : null}
             <Link
               href={webRegisterWithNext(checkoutPath)}
-              className="inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
+              className="hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold"
             >
               Create account
             </Link>
@@ -604,7 +607,7 @@ export default function FundraiserCheckoutPage() {
                 Pending order retained:{' '}
                 <Link
                   href={`/orders/${cart.pendingOrderId}/confirm`}
-                  className="font-semibold text-tamiym-blue underline"
+                  className="hover:opacity-80 transition font-semibold text-tamiym-blue underline"
                 >
                   resume confirmation
                 </Link>
@@ -613,7 +616,7 @@ export default function FundraiserCheckoutPage() {
             <button
               type="button"
               onClick={handleDiscardCart}
-              className="text-sm font-semibold text-red-700 underline"
+              className="enabled:hover:opacity-80 transition text-sm font-semibold text-red-700 underline"
             >
               Discard cart
             </button>
@@ -730,7 +733,7 @@ export default function FundraiserCheckoutPage() {
                     <button
                       type="button"
                       onClick={() => setLgasAttempt((n) => n + 1)}
-                      className="font-semibold underline"
+                      className="enabled:hover:opacity-80 transition font-semibold underline"
                     >
                       Try again
                     </button>
@@ -829,7 +832,7 @@ export default function FundraiserCheckoutPage() {
               disabled={
                 isQuoting || !form.addressLine1 || !form.city || !selectedState || notDeliveredArea
               }
-              className="inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              className="enabled:hover:bg-tamiym-blue/90 transition inline-flex rounded-lg bg-tamiym-blue px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
             >
               {isQuoting ? 'Calculating…' : 'Review authoritative quote'}
             </button>
@@ -922,7 +925,7 @@ export default function FundraiserCheckoutPage() {
                 type="button"
                 onClick={() => void handlePlaceOrder()}
                 disabled={!quoteAccepted || isSubmitting}
-                className="inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue disabled:opacity-50"
+                className="enabled:hover:bg-accent-500 transition inline-flex rounded-lg bg-accent px-5 py-3 text-sm font-bold text-tamiym-blue disabled:opacity-50"
               >
                 {isSubmitting ? 'Starting payment…' : 'Accept quote & pay with Paystack'}
               </button>

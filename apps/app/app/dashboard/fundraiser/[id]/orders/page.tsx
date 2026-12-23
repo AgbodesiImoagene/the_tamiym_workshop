@@ -30,7 +30,7 @@ export default function CampaignOrdersPage() {
       <div className="space-y-2">
         <Link
           href={`/dashboard/fundraiser/${campaignId}`}
-          className="text-sm text-[#004385] underline"
+          className="hover:opacity-80 transition text-sm text-[#004385] underline"
         >
           ← Back to the campaign
         </Link>
@@ -59,7 +59,7 @@ export default function CampaignOrdersPage() {
           </p>
           <button
             type="button"
-            className="rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
+            className="enabled:hover:bg-red-50 transition rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
             onClick={() => void ordersQuery.refetch()}
           >
             Try again
@@ -67,7 +67,7 @@ export default function CampaignOrdersPage() {
           {page > 1 ? (
             <button
               type="button"
-              className="ml-2 rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
+              className="enabled:hover:bg-red-50 transition ml-2 rounded-lg border border-[#8a1c1c] px-3 py-1 font-semibold"
               onClick={() => setPage(1)}
             >
               Back to the first page
