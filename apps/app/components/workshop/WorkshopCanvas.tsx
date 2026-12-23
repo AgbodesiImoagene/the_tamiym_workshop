@@ -76,7 +76,7 @@ interface WorkshopCanvasProps {
 }
 
 /** Longest side asked of a print file, in pixels: sharp for print, small enough to upload. */
-const PRINT_FILE_TARGET_SIDE = 3000;
+const PRINT_FILE_TARGET_SIDE = 4000;
 
 const DEFAULT_SIZE = DEFAULT_CANVAS_SIZE;
 const LOAD_FAILED_MESSAGE = 'Some artwork could not be loaded. Reload the page to try again.';

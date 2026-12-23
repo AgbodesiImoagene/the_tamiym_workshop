@@ -27,7 +27,7 @@ export interface DesignFace {
 }
 
 /** Longest side tried first, then smaller ones when the file is too heavy to be sent. */
-const PRINT_FILE_SIDES = [3000, 2000, 1200];
+const PRINT_FILE_SIDES = [4000, 3000, 2000, 1200];
 /** What the API accepts is 25 MB: a little less, to stay clear of the limit. */
 const PRINT_FILE_MAX_BYTES = 24 * 1024 * 1024;
 

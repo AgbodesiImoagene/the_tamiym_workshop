@@ -38,7 +38,7 @@ Decisions from the product owner: all faces; admin order page only; frozen at or
 The review (high effort, on commit `5bae71b`) found four defects that are fixed in `df1e3c2`:
 
 1. **A print file could show an older design than the frozen layers.** The row now stores a `fingerprint` (SHA-256 of the face's layers as the order copy keeps them, plus the print area). `buildDesignSnapshot` freezes a file only when its fingerprint matches the face being ordered; otherwise the face has no file and the admin sees "missing". The upload also carries `designUpdatedAt` (the save the picture was drawn from) and the API answers 409 when a newer save exists.
-2. **The 8 MB limit rejected the 3000 px PNGs the app exports.** The API limit is now 25 MB (`PRINT_FILE_MAX_BYTES`); the app tries 3000, 2000, then 1200 px and sends nothing rather than a file that would be refused.
+2. **The 8 MB limit rejected the 3000 px PNGs the app exports.** The API limit is now 25 MB (`PRINT_FILE_MAX_BYTES`); the app tries 4000 (about 300 dpi up to 34 cm), then 3000, 2000 and 1200 px and sends nothing rather than a file that would be refused.
 3. **Any PNG could become the print file, unscreened.** The upload is now moderated from its bytes like a thumbnail (a flat 1024 px WebP stands in, no link leaves the system). It can only tighten the design's moderation status, never lift it, and a REJECTED picture is not stored. The shared code was moved to `recordPictureModeration` and is also used by `uploadThumbnail`.
 4. **Orders could be placed before the files were sent.** On the product page, "Add to cart" and "Proceed To Checkout" stay disabled (with "Preparing your print files…") while the sides are drawn and their files sent, for at most 20 s, and never when a send fails.
 

@@ -70,7 +70,7 @@ jest.mock('next/dynamic', () => () => {
           toPrintFileDataURL: (side?: number) => {
             mockPrintSides.push(side);
             if (mockNoPrintFile.has(viewKey)) return null;
-            if ((side ?? 3000) > mockHeavyAbove) {
+            if ((side ?? 4000) > mockHeavyAbove) {
               // About 27 MB of PNG: more than a print file may weigh.
               return `data:image/png;base64,${'A'.repeat(36_000_000)}`;
             }
@@ -485,7 +485,7 @@ describe('the print file of each side (TTW-384)', () => {
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
     // The biggest size first, then the next one down, for each side.
-    expect(mockPrintSides.slice(0, 2)).toEqual([3000, 2000]);
+    expect(mockPrintSides.slice(0, 3)).toEqual([4000, 3000, 2000]);
     const [, , blob] = uploadMock.mock.calls[0];
     expect((blob as Blob).size).toBeLessThan(1000);
   });
