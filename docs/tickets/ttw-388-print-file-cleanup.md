@@ -53,7 +53,9 @@ An object older than 7 days whose face is replaced in the very instant an order 
 - e2e (real Postgres) `test/order-print-files.e2e-spec.ts`: 19 passed, run three times.
 - `pnpm --filter api typecheck`, `lint` (0 errors), `pnpm openapi:generate` + `openapi:check`, `playwright:validate`: pass.
 
-**Not verified:** a run against a real bucket (no MinIO on this machine; the listing and delete are covered with the AWS client mocked); the rate limit itself (the guard is overridden in unit tests and Redis-backed in the app); the 429 under load.
+- Real MinIO (dev, 2026-12-23): two test objects were written to `tamiym-private`, one linked to a `DesignPrintFile` row; a run with the clock moved 30 days ahead deleted the unused one and kept the linked one (listing, paging-free, delete and the database lookups all real). The same run also deleted 3 other old orphans of the dev bucket, left by earlier tests.
+
+**Not verified:** the rate limit itself (the guard is overridden in unit tests and Redis-backed in the app); the 429 under load.
 
 ## Completion summary
 
