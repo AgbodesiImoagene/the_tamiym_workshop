@@ -181,7 +181,7 @@ export class MediaService {
   async adminUpdateModeration(
     id: string,
     status: ModerationStatus,
-    notes?: string,
+    notes?: string | null,
     actorUserId?: string,
   ) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });

@@ -636,7 +636,7 @@ export class DesignsService {
   async updateModeration(
     id: string,
     status: ModerationStatus,
-    notes?: string,
+    notes?: string | null,
     actorUserId?: string,
   ) {
     const design = await this.prisma.design.findUnique({ where: { id } });
