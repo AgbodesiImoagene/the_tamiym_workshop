@@ -233,7 +233,6 @@ function ViewWorkshopPanel({
               <LayerCompositePreview
                 layers={view.templateLayers}
                 printArea={printArea}
-                height={360}
               />
             </CardContent>
           </Card>

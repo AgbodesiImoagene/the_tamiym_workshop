@@ -6,27 +6,23 @@ import { BLEND_MODE_CSS } from '@/lib/products';
 interface LayerCompositePreviewProps {
   layers: TemplateLayer[];
   printArea?: PrintArea | null;
-  /** Natural size of the preview container in px (height). Default 400. */
-  height?: number;
 }
 
 /**
  * Renders a live CSS composite of all template layers stacked in z-index order
- * using CSS mix-blend-mode. An optional print area rectangle is shown as a
+ * using CSS mix-blend-mode, in a square frame like the customer workshop canvas. An optional print area rectangle is shown as a
  * dashed overlay so admins can see where user artwork will be placed.
  */
 export function LayerCompositePreview({
   layers,
   printArea,
-  height = 400,
 }: LayerCompositePreviewProps) {
   const sorted = [...layers].sort((a, b) => a.zIndex - b.zIndex);
 
   if (sorted.length === 0) {
     return (
       <div
-        className="flex items-center justify-center rounded-xl border-2 border-dashed border-border bg-gray-50"
-        style={{ height }}
+        className="flex aspect-square w-full items-center justify-center rounded-xl border-2 border-dashed border-border bg-gray-50"
       >
         <p className="text-sm text-muted-foreground">No layers uploaded yet</p>
       </div>
@@ -35,8 +31,7 @@ export function LayerCompositePreview({
 
   return (
     <div
-      className="relative overflow-hidden rounded-xl border border-border bg-gray-100 shadow-inner"
-      style={{ height, width: '100%' }}
+      className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-gray-100 shadow-inner"
     >
       {sorted.map((layer, i) => {
         const url =
@@ -53,7 +48,7 @@ export function LayerCompositePreview({
             key={layer.id}
             src={url}
             alt={layer.displayName ?? layer.key}
-            className="absolute inset-0 h-full w-full object-contain"
+            className="absolute inset-0 h-full w-full object-fill"
             style={{
               zIndex: i + 1,
               opacity: layer.opacity,
