@@ -10,8 +10,10 @@ import {
   useCart,
   type CartItem,
 } from '@/lib/cart-store';
+import { ConfirmDialog } from '@tamiym/ui';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 
 /** The product page of a line; with `designId` it opens on that design (TTW-293). */
 function productHref({ productId, designId }: CartItem) {
@@ -20,7 +22,12 @@ function productHref({ productId, designId }: CartItem) {
 }
 
 export default function DashboardCartPage() {
-  const { items, subtotal, currency, itemCount } = useCart();
+  const { items, subtotal, currency, itemCount, pendingOrderId } = useCart();
+  // TTW-389: with an unpaid order, edits stay locked until the customer accepts to abandon it.
+  const [confirmingEdit, setConfirmingEdit] = useState(false);
+  const [editUnlocked, setEditUnlocked] = useState(false);
+  const hasUnpaidOrder = items.length > 0 && Boolean(pendingOrderId);
+  const locked = hasUnpaidOrder && !editUnlocked;
 
   return (
     <>
@@ -39,6 +46,48 @@ export default function DashboardCartPage() {
             Continue shopping
           </Link>
         </div>
+
+        {hasUnpaidOrder ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-black/10 bg-white p-5 shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
+          >
+            <div className="space-y-1">
+              <p className="text-base font-bold text-black/90">
+                You have an unpaid order for these items
+              </p>
+              <p className="text-sm text-black/70">
+                Pay it now, or edit your cart to start a new order.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={`/orders/${pendingOrderId}/confirm`}
+                className="hover:bg-tamiym-blue/90 transition rounded-lg bg-[#004385] px-5 py-2.5 text-sm font-bold text-white"
+              >
+                Pay now
+              </Link>
+              {editUnlocked ? null : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingEdit(true)}
+                  className="hover:bg-black/5 transition rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black"
+                >
+                  Edit cart
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        <ConfirmDialog
+          open={confirmingEdit}
+          onOpenChange={setConfirmingEdit}
+          title="Edit your cart?"
+          description="Your unpaid order will be abandoned and will not be paid. Any change you make starts a new order."
+          confirmLabel="Edit anyway"
+          onConfirm={() => setEditUnlocked(true)}
+        />
 
         {items.length === 0 ? (
           <div className="grid gap-8 rounded-[32px] border border-black/10 bg-white p-8 shadow-[0_4px_20px_rgba(0,0,0,0.08)] lg:grid-cols-[260px_minmax(0,1fr)] lg:items-center">
@@ -112,8 +161,9 @@ export default function DashboardCartPage() {
                       </div>
                       <button
                         type="button"
+                        disabled={locked}
                         onClick={() => removeCartItem(cartLineKey(item))}
-                        className="enabled:hover:opacity-80 transition text-sm font-semibold text-[#b10813]"
+                        className="enabled:hover:opacity-80 disabled:opacity-40 transition text-sm font-semibold text-[#b10813]"
                       >
                         Remove
                       </button>
@@ -123,13 +173,14 @@ export default function DashboardCartPage() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          disabled={locked}
                           onClick={() =>
                             updateCartItemQuantity(
                               cartLineKey(item),
                               Math.max(1, item.quantity - 1)
                             )
                           }
-                          className="enabled:hover:bg-black/5 transition h-10 w-10 rounded-full border border-black/15 text-lg"
+                          className="enabled:hover:bg-black/5 disabled:opacity-40 transition h-10 w-10 rounded-full border border-black/15 text-lg"
                         >
                           -
                         </button>
@@ -138,10 +189,11 @@ export default function DashboardCartPage() {
                         </div>
                         <button
                           type="button"
+                          disabled={locked}
                           onClick={() =>
                             updateCartItemQuantity(cartLineKey(item), item.quantity + 1)
                           }
-                          className="enabled:hover:bg-black/5 transition h-10 w-10 rounded-full border border-black/15 text-lg"
+                          className="enabled:hover:bg-black/5 disabled:opacity-40 transition h-10 w-10 rounded-full border border-black/15 text-lg"
                         >
                           +
                         </button>
