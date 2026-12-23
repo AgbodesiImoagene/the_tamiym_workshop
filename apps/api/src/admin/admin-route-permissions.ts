@@ -94,6 +94,7 @@ export const ADMIN_ROUTE_PERMISSIONS: Record<string, AdminRouteDecision> = {
   'GET /admin/notification-routes/events': 'notifications.manage',
   'POST /admin/notifications/email/broadcast': 'notifications.broadcast',
   'GET /admin/orders': 'orders.view',
+  'GET /admin/orders/items/:itemId/print-files/:viewKey': 'orders.view',
   'GET /admin/orders/:id': 'orders.view',
   'PATCH /admin/orders/:id': 'orders.manage',
   'GET /admin/orders/:id/invoice': 'orders.view',

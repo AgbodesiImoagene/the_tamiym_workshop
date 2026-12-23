@@ -227,6 +227,28 @@ export async function uploadThumbnail(
   return response.json();
 }
 
+/**
+ * Upload the print file of one face (TTW-384): the design only, cropped to the print area, as a
+ * transparent PNG. A new upload replaces the face's file; orders keep the one they froze.
+ */
+export async function uploadPrintFile(
+  designId: string,
+  viewKey: string,
+  blob: Blob
+): Promise<{ viewKey: string; width: number; height: number }> {
+  const formData = new FormData();
+  formData.append('file', blob, `${viewKey}.png`);
+  const response = await apiFetch(
+    `/designs/${encodeURIComponent(designId)}/print-files/${encodeURIComponent(viewKey)}`,
+    { method: 'PUT', body: formData }
+  );
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw { message: data.message || response.statusText, statusCode: response.status };
+  }
+  return response.json();
+}
+
 const API_BASE_URL = () => process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1';
 
 /**

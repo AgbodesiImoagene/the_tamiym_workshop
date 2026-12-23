@@ -519,3 +519,51 @@ describe('toAdminPrintFiles (TTW-101)', () => {
     expect(toAdminPrintFiles('nope', new Map())).toBeNull();
   });
 });
+
+describe('print file of a face (TTW-384)', () => {
+  const file = { sha256: 'a'.repeat(64), width: 1200, height: 1000 };
+  const data = design({
+    front: {
+      productViewId: 'pv-front',
+      fabricJson: { objects: [imageLayer('da-1')] },
+    },
+  });
+
+  it('freezes the print file of a face by its hash, and only for faces that have one', () => {
+    const snapshot = buildDesignSnapshot(
+      data,
+      productViews,
+      NOW,
+      new Map([
+        ['front', file],
+        ['back', { ...file, sha256: 'b'.repeat(64) }],
+      ]),
+    );
+    expect(snapshot.views).toHaveLength(1);
+    expect(snapshot.views[0].printFile).toEqual(file);
+  });
+
+  it('leaves the face without a print file when none was uploaded', () => {
+    const snapshot = buildDesignSnapshot(data, productViews, NOW);
+    expect(snapshot.views[0]).not.toHaveProperty('printFile');
+  });
+
+  it('gives the admin a path per face, and null when the face has none', () => {
+    const withFile = buildDesignSnapshot(
+      data,
+      productViews,
+      NOW,
+      new Map([['front', file]]),
+    );
+    expect(
+      toAdminPrintFiles(withFile, new Map(), 'item-1')!.views[0],
+    ).toMatchObject({
+      printFilePath: '/admin/orders/items/item-1/print-files/front',
+      printFile: file,
+    });
+    const without = buildDesignSnapshot(data, productViews, NOW);
+    expect(
+      toAdminPrintFiles(without, new Map(), 'item-1')!.views[0].printFilePath,
+    ).toBeNull();
+  });
+});

@@ -8,6 +8,8 @@ import { RefundStuckAlertService } from './refund-stuck-alert.service';
 import { PaymentsService } from './payments.service';
 import { PaystackWebhookService } from './paystack-webhook.service';
 import { RefundsService } from './refunds.service';
+import { OrderPrintFilesService } from './order-print-files.service';
+import { S3Service } from '../storage/s3.service';
 import { AdminRefundsListService } from './admin-refunds-list.service';
 import { PaystackTransactionClient } from './paystack-transaction.client';
 import { PaystackRefundClient } from './paystack-refund.client';
@@ -43,12 +45,15 @@ import { ShipmentsModule } from '../shipments/shipments.module';
     PaystackWebhookService,
     RefundsService,
     AdminRefundsListService,
+    OrderPrintFilesService,
+    S3Service,
   ],
   exports: [
     OrdersService,
     PaymentsService,
     RefundsService,
     AdminRefundsListService,
+    OrderPrintFilesService,
   ],
 })
 export class OrdersModule {}

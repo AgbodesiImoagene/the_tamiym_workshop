@@ -708,6 +708,10 @@ export class OrdersService {
         name: true,
         productId: true,
         designData: true,
+        // TTW-384: the print file of each face, frozen by its hash in the same read.
+        printFiles: {
+          select: { viewKey: true, sha256: true, width: true, height: true },
+        },
         product: {
           select: {
             views: {
@@ -739,6 +743,12 @@ export class OrdersService {
             printArea: view.printAreas[0] ?? null,
           })),
           now,
+          new Map(
+            (design.printFiles ?? []).map((file) => [
+              file.viewKey,
+              { sha256: file.sha256, width: file.width, height: file.height },
+            ]),
+          ),
         ),
       );
     }
@@ -1582,7 +1592,7 @@ export class OrdersService {
       ...order,
       items: order.items.map(({ designSnapshot, ...item }) => ({
         ...item,
-        printFiles: toAdminPrintFiles(designSnapshot, facts),
+        printFiles: toAdminPrintFiles(designSnapshot, facts, item.id),
         productPreview: previews.get(item.id) ?? null,
       })),
     };

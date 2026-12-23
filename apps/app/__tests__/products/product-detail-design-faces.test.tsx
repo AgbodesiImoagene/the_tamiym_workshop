@@ -2,7 +2,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProductDetailPage from '@/app/dashboard/products/[id]/page';
-import { getDesign, getProductWorkshop, type Design, type WorkshopContext } from '@/lib/designs';
+import {
+  getDesign,
+  getProductWorkshop,
+  uploadPrintFile,
+  type Design,
+  type WorkshopContext,
+} from '@/lib/designs';
 import { getDashboardProductDetail, getDashboardProducts } from '@/lib/products';
 import type { DashboardProductDetail } from '@/lib/products';
 
@@ -28,6 +34,8 @@ let mockFonts: Promise<void> = Promise.resolve();
 const mockDrawn: string[] = [];
 /** Sides whose product picture does not load: the canvas is ready all the same. */
 const mockNoProduct = new Set<string>();
+/** Sides whose canvas cannot give a print file. */
+const mockNoPrintFile = new Set<string>();
 const mockLoadFonts = jest.fn<Promise<boolean>, [unknown[]]>();
 
 jest.mock('@/lib/workshop-fonts', () => ({
@@ -56,6 +64,10 @@ jest.mock('next/dynamic', () => () => {
             mockDrawn.push(viewKey);
             return `data:image/webp;base64,${viewKey}-${text}`;
           },
+          toPrintFileDataURL: () =>
+            mockNoPrintFile.has(viewKey)
+              ? null
+              : `data:image/png;base64,${btoa(`print-${viewKey}`)}`,
         };
         if (mockNoProduct.has(viewKey)) onTemplateFailed?.();
         onReadyChange(true);
@@ -80,7 +92,11 @@ jest.mock('@/lib/products', () => ({
   getDashboardProductDetail: jest.fn(),
   getDashboardProducts: jest.fn(),
 }));
-jest.mock('@/lib/designs', () => ({ getDesign: jest.fn(), getProductWorkshop: jest.fn() }));
+jest.mock('@/lib/designs', () => ({
+  getDesign: jest.fn(),
+  getProductWorkshop: jest.fn(),
+  uploadPrintFile: jest.fn(),
+}));
 jest.mock('@/lib/checkout', () => ({ quoteOrder: jest.fn() }));
 jest.mock('@/lib/profile', () => ({ getUserAddresses: jest.fn() }));
 
@@ -197,6 +213,8 @@ beforeEach(() => {
   mockDrawn.length = 0;
   mockFonts = Promise.resolve();
   mockNoProduct.clear();
+  mockNoPrintFile.clear();
+  jest.mocked(uploadPrintFile).mockResolvedValue({ viewKey: 'front', width: 1, height: 1 });
   mockLoadFonts.mockResolvedValue(true);
   jest.mocked(getDashboardProductDetail).mockResolvedValue(detail);
   jest.mocked(getDashboardProducts).mockResolvedValue([]);
@@ -384,5 +402,56 @@ describe('the sides of a design in the product gallery (TTW-292)', () => {
     await renderPage();
 
     await waitFor(() => expect(face('Front')).toBeInTheDocument());
+  });
+});
+
+describe('the print file of each side (TTW-384)', () => {
+  const uploadMock = jest.mocked(uploadPrintFile);
+
+  it('sends one PNG per side that holds artwork, after the sides are drawn', async () => {
+    await renderPage();
+
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
+    const sent = Object.fromEntries(
+      uploadMock.mock.calls.map(([id, key, blob]) => [key, [id, blob]])
+    );
+    expect(Object.keys(sent).sort()).toEqual(['back', 'front']);
+    const [id, blob] = sent.front as [string, Blob];
+    expect(id).toBe('d1');
+    expect(blob.type).toBe('image/png');
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(text).toBe('print-front');
+  });
+
+  it('sends nothing for a side whose canvas gave no print file, and keeps the gallery', async () => {
+    mockNoPrintFile.add('back');
+    await renderPage();
+
+    await waitFor(() => expect(face('Front')).toBeInTheDocument());
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
+    expect(uploadMock).toHaveBeenCalledWith('d1', 'front', expect.any(Blob));
+    expect(faceButtons()).toEqual(['Show your design: Front', 'Show your design: Back']);
+  });
+
+  it('does not stop the page when a send fails', async () => {
+    uploadMock.mockRejectedValue({ message: 'down', statusCode: 500 });
+    await renderPage();
+
+    await waitFor(() => expect(face('Front')).toBeInTheDocument());
+    await waitFor(() => expect(uploadMock).toHaveBeenCalled());
+    expect(screen.getByRole('heading', { name: 'Classic Tee', level: 1 })).toBeInTheDocument();
+  });
+
+  it('does not send a side twice for the same saved version', async () => {
+    await renderPage();
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show your design: Back' }));
+    await act(async () => {});
+    expect(uploadMock).toHaveBeenCalledTimes(2);
   });
 });

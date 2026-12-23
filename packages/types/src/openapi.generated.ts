@@ -1063,6 +1063,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/items/{itemId}/print-files/{viewKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Print file of one face of an order item (PNG): the design only, cropped to the print area, as frozen when the order was placed (TTW-384) */
+        get: operations["AdminOrdersController_printFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{id}": {
         parameters: {
             query?: never;
@@ -3476,6 +3493,23 @@ export interface paths {
         put?: never;
         /** Duplicate a design */
         post: operations["DesignsController_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/designs/{id}/print-files/{viewKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload the print file of one face of a design */
+        put: operations["DesignsController_uploadPrintFile"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11240,6 +11274,52 @@ export interface operations {
             };
         };
     };
+    AdminOrdersController_printFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Order item ID */
+                itemId: string;
+                /** @description Key of the product face */
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The print file (PNG, transparent). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such item, face or file (an order placed before TTW-384 has none) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminOrdersController_findOne: {
         parameters: {
             query?: never;
@@ -11252,7 +11332,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Order. The shipping snapshot saved when the order was placed is in shipRecipientName, shipPhone, shipLine1, shipLine2, shipCity, shipState, shipPostalCode, shipCountry, shipLandmark and shipInstructions (plain text, may be null). Prefer it over shippingAddress, which is the live address row and can change later. Each item carries `printFiles` (TTW-101): the design as it was when the order was placed (designName, capturedAt, and per side the print area and the layers with position, size and turn), or null when none was recorded. It never follows later edits of the design. Each image layer has `previewPath` (on-screen rendition, admin session) and `originalLinkPath` (GET it to receive a fresh short-lived signed link to the original), plus `file` (mime type, bytes, pixel size, status; null if the file is gone). Admin only: customer order responses never include it. Each item also carries `productPreview` (TTW-305): `photoUrl` (photo of the ordered variant, else a photo shared by all variants, else null) and `views`, one per side of the product, each with `productViewId` and `templateLayers` (from the back: id, blendMode, opacity, imageUrl and tintHex of the ordered colour or null). Match a side of `printFiles` by `productViewId`. Read live from the product, not frozen; empty when the product has no photo or template. `refundOptions` (TTW-329): `allowedReasonCodes` the refund policy accepts for this order, `blockedMessage` saying why there is none (else null), and `requiredAmount`, the full amount of a payment captured after cancellation (else null). The refund route checks every request again. */
+            /** @description Order. The shipping snapshot saved when the order was placed is in shipRecipientName, shipPhone, shipLine1, shipLine2, shipCity, shipState, shipPostalCode, shipCountry, shipLandmark and shipInstructions (plain text, may be null). Prefer it over shippingAddress, which is the live address row and can change later. Each item carries `printFiles` (TTW-101): the design as it was when the order was placed (designName, capturedAt, and per side the print area and the layers with position, size and turn), or null when none was recorded. It never follows later edits of the design. Each image layer has `previewPath` (on-screen rendition, admin session) and `originalLinkPath` (GET it to receive a fresh short-lived signed link to the original), plus `file` (mime type, bytes, pixel size, status; null if the file is gone). Each side also has `printFile` (hash and pixel size) and `printFilePath` (TTW-384): the stable path of its print file, a transparent PNG with the design only, cropped to the print area, frozen with the order; null when no file was sent for that side (GET it with the admin session). Admin only: customer order responses never include it. Each item also carries `productPreview` (TTW-305): `photoUrl` (photo of the ordered variant, else a photo shared by all variants, else null) and `views`, one per side of the product, each with `productViewId` and `templateLayers` (from the back: id, blendMode, opacity, imageUrl and tintHex of the ordered colour or null). Match a side of `printFiles` by `productViewId`. Read live from the product, not frozen; empty when the product has no photo or template. `refundOptions` (TTW-329): `allowedReasonCodes` the refund policy accepts for this order, `blockedMessage` saying why there is none (else null), and `requiredAmount`, the full amount of a payment captured after cancellation (else null). The refund route checks every request again. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19970,6 +20050,73 @@ export interface operations {
                 content?: never;
             };
             /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Design not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DesignsController_uploadPrintFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Design ID */
+                id: string;
+                /** @description Key of the product face */
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Print file stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example 1000 */
+                        height?: number;
+                        /** @example front */
+                        viewKey?: string;
+                        /** @example 1200 */
+                        width?: number;
+                    };
+                };
+            };
+            /** @description Not a PNG, too large, or unknown face */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the owner of the design */
             403: {
                 headers: {
                     [name: string]: unknown;

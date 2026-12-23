@@ -3,7 +3,7 @@
  * apps/api/src/orders/order-item-design-snapshot.ts: the API builds it from the copy of
  * the design frozen when the order was placed, never from the live design.
  */
-import { apiClient } from '@/lib/api';
+import { apiClient, apiFetch } from '@/lib/api';
 
 /** The Design Workshop canvas is a 600 px square: layer positions are in those pixels. */
 export const PRINT_CANVAS_SIZE = 600;
@@ -79,6 +79,10 @@ export interface PrintView {
   productViewId: string;
   printArea: PrintArea | null;
   layers: PrintLayer[];
+  /** TTW-384: the print file frozen with the order for this side (design only, cropped). */
+  printFile?: { sha256: string; width: number; height: number };
+  /** Stable admin API path of that file, or null when the side has none. */
+  printFilePath?: string | null;
 }
 
 export interface PrintFiles {
@@ -202,4 +206,62 @@ export async function getOriginalFileLink(originalLinkPath: string): Promise<Pri
     throw new Error('Unexpected file address.');
   }
   return apiClient.get<PrintLink>(originalLinkPath);
+}
+
+/** Only our own admin print file paths are ever fetched (TTW-384). */
+const PRINT_FILE_PATH = /^\/admin\/orders\/items\/[^/?#]+\/print-files\/[^/?#]+$/;
+
+/** The PNG of a print file, read with the admin session. */
+export async function fetchPrintFile(path: string): Promise<Blob> {
+  if (!PRINT_FILE_PATH.test(path)) throw new Error('Unexpected file address.');
+  const response = await apiFetch(path);
+  if (!response.ok) throw new Error('We could not get the print file.');
+  const blob = await response.blob();
+  if (blob.type !== 'image/png') throw new Error('We could not get the print file.');
+  return blob;
+}
+
+/** Save a print file with the browser's download, named after its side. */
+export function savePrintFile(blob: Blob, viewKey: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `print-file-${viewKey.replace(/[^a-z0-9_-]/gi, '_')}.png`;
+  anchor.rel = 'noopener';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * Open the print dialog on a print file, from this page: the picture goes in a hidden frame
+ * that fills the page with no margin, so the print area keeps its proportions.
+ */
+export function printPrintFile(blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const frame = document.createElement('iframe');
+  frame.setAttribute('data-print-frame', '');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0;';
+  let done = false;
+  const cleanup = () => {
+    frame.remove();
+    URL.revokeObjectURL(url);
+  };
+  frame.addEventListener('load', () => {
+    if (done) return;
+    done = true;
+    const win = frame.contentWindow;
+    if (!win) return cleanup();
+    win.addEventListener?.('afterprint', cleanup, { once: true });
+    win.focus();
+    win.print();
+    // A browser that never reports the end of printing: do not keep the frame forever.
+    setTimeout(cleanup, 5 * 60_000);
+  });
+  frame.srcdoc =
+    '<!doctype html><html><head><style>@page{margin:0}html,body{margin:0;height:100%}' +
+    'img{display:block;width:100%;height:100%;object-fit:contain}</style></head>' +
+    `<body><img src="${url}" alt=""></body></html>`;
+  document.body.appendChild(frame);
 }

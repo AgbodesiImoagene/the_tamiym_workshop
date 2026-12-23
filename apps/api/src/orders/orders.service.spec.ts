@@ -442,6 +442,40 @@ describe('OrdersService', () => {
         });
       });
 
+      it('freezes the print file of each face by its hash (TTW-384)', async () => {
+        txDesignFindMany.mockResolvedValue([
+          {
+            ...designRow,
+            printFiles: [
+              {
+                viewKey: 'front',
+                sha256: 'e'.repeat(64),
+                width: 90,
+                height: 70,
+              },
+              { viewKey: 'back', sha256: 'f'.repeat(64), width: 1, height: 1 },
+            ],
+          },
+        ]);
+        (pricingService.quoteStandard as jest.Mock).mockResolvedValue(
+          quoteWithDesign('design-1'),
+        );
+
+        await service.create('user-1', {
+          shippingAddressId: 'addr-1',
+          items: [{ variantId: 'var-1', designId: 'design-1', quantity: 1 }],
+        });
+
+        const line = orderCreateMock.mock.calls[0][0].data.items.create[0];
+        // `back` holds no artwork, so it has no side in the copy and no file either.
+        expect(line.designSnapshot.views).toHaveLength(1);
+        expect(line.designSnapshot.views[0].printFile).toEqual({
+          sha256: 'e'.repeat(64),
+          width: 90,
+          height: 70,
+        });
+      });
+
       it('reads each design once, however many items share it', async () => {
         (pricingService.quoteStandard as jest.Mock).mockResolvedValue(
           quoteWithDesign('design-1', 3),

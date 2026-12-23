@@ -4,7 +4,10 @@ import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { ProductCard } from '@/components/product-card';
 import { ProductImagePlaceholder } from '@/components/product-image-placeholder';
 import { ProductLikeButton } from '@/components/product-like-button';
-import { useDesignFacePictures } from '@/components/workshop/design-face-pictures';
+import {
+  useDesignFacePictures,
+  useUploadPrintFiles,
+} from '@/components/workshop/design-face-pictures';
 import { ApiError } from '@/lib/auth';
 import { addCartItem } from '@/lib/cart-store';
 import { quoteOrder, type OrderQuote } from '@/lib/checkout';
@@ -146,7 +149,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
   // TTW-289: the pictures of a design that can be ordered lead the gallery.
   const orderable = product && design && !designError ? design : undefined;
   // TTW-292: one picture per side with artwork, drawn from the saved design.
-  const { faces, drawing } = useDesignFacePictures(orderable);
+  const { faces, printFiles, drawing } = useDesignFacePictures(orderable);
+  useUploadPrintFiles(orderable, printFiles);
   const designImage = designThumbnailSrc(design?.thumbnailUrl);
   // The address never changes: a design saved again is another picture, worth another try.
   const designImageVersion = `${designImage} ${design?.updatedAt}`;

@@ -3,6 +3,7 @@ import {
   Get,
   Header,
   Post,
+  Put,
   StreamableFile,
   Body,
   Patch,
@@ -206,6 +207,60 @@ export class DesignsController {
   ) {
     if (!file) throw new BadRequestException('thumbnail file is required');
     return this.designsService.uploadThumbnail(user.id, id, {
+      buffer: file.buffer,
+      mimetype: file.mimetype,
+    });
+  }
+
+  /**
+   * Upload the print file of one face (TTW-384): the design only, cropped to the print area,
+   * on a transparent PNG (≤ 8 MB). Stored privately; a new upload replaces the face's file.
+   * Orders freeze the file by its hash, so replacing it never changes an order already placed.
+   */
+  @Put(':id/print-files/:viewKey')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 8 * 1024 * 1024 } }),
+  )
+  @ApiOperation({ summary: 'Upload the print file of one face of a design' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'id', description: 'Design ID' })
+  @ApiParam({ name: 'viewKey', description: 'Key of the product face' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Print file stored',
+    schema: {
+      type: 'object',
+      properties: {
+        viewKey: { type: 'string', example: 'front' },
+        width: { type: 'integer', example: 1200 },
+        height: { type: 'integer', example: 1000 },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Not a PNG, too large, or unknown face',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Not the owner of the design' })
+  @ApiResponse({ status: 404, description: 'Design not found' })
+  async uploadPrintFile(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Param('viewKey') viewKey: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    if (!file) throw new BadRequestException('file is required');
+    return this.designsService.uploadPrintFile(user.id, id, viewKey, {
       buffer: file.buffer,
       mimetype: file.mimetype,
     });
