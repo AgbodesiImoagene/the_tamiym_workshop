@@ -15,6 +15,7 @@
  */
 
 import { layerKindOf } from '../designs/design-content.validator';
+import { isSha256Hex } from '../designs/design-print-file';
 
 export const DESIGN_SNAPSHOT_VERSION = 1;
 
@@ -88,6 +89,16 @@ export type SnapshotTextLayer = Geometry & {
 
 export type SnapshotLayer = SnapshotImageLayer | SnapshotTextLayer;
 
+/**
+ * TTW-384: the print file of a face (design only, cropped to the print area), frozen with the
+ * order. The bytes are content-addressed by `sha256`, so the object never changes.
+ */
+export interface SnapshotPrintFile {
+  sha256: string;
+  width: number;
+  height: number;
+}
+
 export interface SnapshotView {
   key: string;
   displayName: string;
@@ -95,6 +106,8 @@ export interface SnapshotView {
   productViewId: string;
   printArea: SnapshotPrintArea | null;
   layers: SnapshotLayer[];
+  /** Absent when the customer's browser did not upload one for this face. */
+  printFile?: SnapshotPrintFile;
 }
 
 export interface DesignSnapshot {
@@ -346,6 +359,7 @@ export function buildDesignSnapshot(
   design: SnapshotDesignInput,
   productViews: SnapshotProductView[],
   now: Date,
+  printFiles?: ReadonlyMap<string, SnapshotPrintFile>,
 ): DesignSnapshot {
   const data = isRecord(design.designData) ? design.designData : {};
   const rawViews = isRecord(data['views']) ? data['views'] : {};
@@ -372,6 +386,7 @@ export function buildDesignSnapshot(
     if (!isRecord(raw)) continue;
     const layers = layersOfView(raw);
     if (layers.length === 0) continue;
+    const printFile = printFiles?.get(productView.key);
     views.push({
       key: productView.key,
       displayName: productView.displayName,
@@ -379,6 +394,15 @@ export function buildDesignSnapshot(
       productViewId: productView.id,
       printArea: productView.printArea ? { ...productView.printArea } : null,
       layers,
+      ...(printFile
+        ? {
+            printFile: {
+              sha256: printFile.sha256,
+              width: printFile.width,
+              height: printFile.height,
+            },
+          }
+        : {}),
     });
   }
 
@@ -415,7 +439,13 @@ export type AdminPrintLayer = AdminPrintImageLayer | SnapshotTextLayer;
 export interface AdminPrintFiles {
   designName: string;
   capturedAt: string;
-  views: Array<Omit<SnapshotView, 'layers'> & { layers: AdminPrintLayer[] }>;
+  views: Array<
+    Omit<SnapshotView, 'layers'> & {
+      layers: AdminPrintLayer[];
+      /** TTW-384: stable admin API path of the print file of this face, or null. */
+      printFilePath: string | null;
+    }
+  >;
 }
 
 /** Ids of the uploads a stored snapshot uses, so the caller can read them in one query. */
@@ -452,6 +482,7 @@ function isStoredSnapshot(value: unknown): value is DesignSnapshot {
 export function toAdminPrintFiles(
   snapshot: unknown,
   assets: ReadonlyMap<string, PrintFileFacts>,
+  itemId?: string,
 ): AdminPrintFiles | null {
   if (!isStoredSnapshot(snapshot)) return null;
   return {
@@ -459,6 +490,10 @@ export function toAdminPrintFiles(
     capturedAt: snapshot.capturedAt,
     views: snapshot.views.map((view) => ({
       ...view,
+      printFilePath:
+        view.printFile && itemId
+          ? `/admin/orders/items/${encodeURIComponent(itemId)}/print-files/${encodeURIComponent(view.key)}`
+          : null,
       layers: view.layers.map((layer): AdminPrintLayer => {
         if (layer.kind !== 'image') return layer;
         const id = encodeURIComponent(layer.designAssetId);
@@ -471,4 +506,19 @@ export function toAdminPrintFiles(
       }),
     })),
   };
+}
+
+/**
+ * The frozen print file of one face of a stored snapshot, or null: no snapshot, an unknown
+ * version, no such face, no file for it, or a hash that is not a SHA-256 (never trusted as a
+ * storage key without that check).
+ */
+export function printFileOfSnapshot(
+  snapshot: unknown,
+  viewKey: string,
+): SnapshotPrintFile | null {
+  if (!isStoredSnapshot(snapshot)) return null;
+  const file = snapshot.views.find((view) => view.key === viewKey)?.printFile;
+  if (!file || !isSha256Hex(file.sha256)) return null;
+  return file;
 }

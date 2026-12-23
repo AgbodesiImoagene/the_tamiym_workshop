@@ -6,7 +6,10 @@ import {
   PRINT_CANVAS_SIZE,
   apiPathHref,
   flipTransform,
+  fetchPrintFile,
   getOriginalFileLink,
+  printPrintFile,
+  savePrintFile,
   cssBlendMode,
   layerBox,
   printAreaInCanvas,
@@ -327,6 +330,71 @@ export function ItemPhoto({ url, alt }: { url: string | null | undefined; alt: s
 }
 
 /** The print shop section of an admin order item (TTW-101). */
+/**
+ * TTW-384: the print file of one side (design only, cropped to the print area) as frozen with
+ * the order: download it, or print it from here.
+ */
+function PrintFileActions({ view }: { view: PrintView }) {
+  const [busy, setBusy] = useState<'download' | 'print' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!view.printFilePath) {
+    return <p className="text-xs text-black/55">No print file was recorded for this side.</p>;
+  }
+  const path = view.printFilePath;
+
+  async function run(action: 'download' | 'print') {
+    setBusy(action);
+    setError(null);
+    try {
+      const blob = await fetchPrintFile(path);
+      if (action === 'download') savePrintFile(blob, view.key);
+      else printPrintFile(blob);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message ? cause.message : 'We could not get the print file.'
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-black/60">
+        Print file: design only, cropped to the print area
+        {view.printFile ? ` (${view.printFile.width} × ${view.printFile.height} px)` : ''}.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy !== null}
+          aria-label={`Download print file (${view.displayName})`}
+          onClick={() => void run('download')}
+        >
+          {busy === 'download' ? 'Preparing…' : 'Download print file'}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy !== null}
+          aria-label={`Print (${view.displayName})`}
+          onClick={() => void run('print')}
+        >
+          {busy === 'print' ? 'Preparing…' : 'Print'}
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function OrderPrintFiles({
   printFiles,
   productPreview,
@@ -373,6 +441,7 @@ export function OrderPrintFiles({
               {view.printArea ? null : (
                 <p className="text-xs text-black/55">No print area is set for this side.</p>
               )}
+              <PrintFileActions view={view} />
             </div>
             <ul className="space-y-3">
               {view.layers.map((layer, index) => (

@@ -53,6 +53,12 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { identifyImageBuffer } from '../media/image-identify';
+import {
+  PRINT_FILE_CONTENT_TYPE,
+  PRINT_FILE_MAX_SIDE,
+  PRINT_FILE_VIEW_KEY,
+  printFileKey,
+} from './design-print-file';
 import { MEDIA_SHARP_LIMIT_INPUT_PIXELS } from '../media/media.constants';
 import {
   DESIGN_THUMBNAIL_CONTENT_TYPE,
@@ -673,6 +679,74 @@ export class DesignsService {
     });
 
     return updated;
+  }
+
+  /**
+   * Store the print file of one face of a design (TTW-384): only the design, cropped to the
+   * print area, on a transparent PNG. The bytes decide what it is (the client's content type
+   * is a hint), it is re-encoded (which drops any metadata) and written to the PRIVATE bucket
+   * under its own hash, then the row of the face points to it. The object is written first,
+   * so no row ever points to a missing file. The moderation status is not touched: the
+   * artwork is the same text and uploads the design already holds.
+   */
+  async uploadPrintFile(
+    userId: string,
+    id: string,
+    viewKey: string,
+    file: { buffer: Buffer; mimetype: string },
+  ): Promise<{ viewKey: string; width: number; height: number }> {
+    const design = await this.findOne(userId, id);
+
+    if (!PRINT_FILE_VIEW_KEY.test(viewKey)) {
+      throw new BadRequestException('Unknown face');
+    }
+    const faces = await this.prisma.productView.findMany({
+      where: { productId: design.productId, key: viewKey },
+      select: { id: true },
+      take: 1,
+    });
+    if (faces.length === 0) {
+      throw new BadRequestException('Unknown face');
+    }
+
+    let png: Buffer;
+    let width: number;
+    let height: number;
+    try {
+      const identified = await identifyImageBuffer(file.buffer);
+      if (identified.mimeType !== PRINT_FILE_CONTENT_TYPE) {
+        throw new Error('not a png');
+      }
+      const out = await sharp(file.buffer, {
+        failOn: 'error',
+        limitInputPixels: MEDIA_SHARP_LIMIT_INPUT_PIXELS,
+      })
+        .rotate()
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      png = out.data;
+      width = out.info.width;
+      height = out.info.height;
+      if (Math.max(width, height) > PRINT_FILE_MAX_SIDE) {
+        throw new Error('too large');
+      }
+    } catch {
+      throw new BadRequestException('Print file must be a PNG image');
+    }
+
+    const sha256 = createHash('sha256').update(png).digest('hex');
+    await this.s3.uploadPrivateObject({
+      key: printFileKey(sha256),
+      buffer: png,
+      contentType: PRINT_FILE_CONTENT_TYPE,
+    });
+    const data = { sha256, width, height, bytes: png.length };
+    await this.prisma.designPrintFile.upsert({
+      where: { designId_viewKey: { designId: id, viewKey } },
+      create: { designId: id, viewKey, ...data },
+      update: data,
+    });
+    return { viewKey, width, height };
   }
 
   /**

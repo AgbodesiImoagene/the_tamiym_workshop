@@ -100,6 +100,9 @@ describe('DesignsService', () => {
     mockPrisma.designAsset = {
       findMany: jest.fn().mockResolvedValue([]),
     };
+    mockPrisma.designPrintFile = {
+      upsert: jest.fn().mockResolvedValue({}),
+    };
 
     const mockModeration = {
       moderate: jest.fn().mockResolvedValue(APPROVED_RESULT),
@@ -581,6 +584,137 @@ describe('DesignsService', () => {
       await expect(
         service.upsertDesignViews('design-1', { version: 1 }),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // uploadPrintFile (TTW-384)
+  // -------------------------------------------------------------------------
+
+  describe('uploadPrintFile (TTW-384)', () => {
+    let png: Buffer;
+    beforeAll(async () => {
+      png = await sharp({
+        create: {
+          width: 8,
+          height: 6,
+          channels: 4,
+          background: { r: 255, g: 0, b: 0, alpha: 0.5 },
+        },
+      })
+        .png()
+        .toBuffer();
+    });
+
+    beforeEach(() => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(mockDesign);
+      (prisma.productView.findMany as jest.Mock).mockResolvedValue([
+        { id: 'pv-1' },
+      ]);
+    });
+
+    it('stores a PNG under a content-addressed key in the PRIVATE bucket and records one row per face', async () => {
+      const result = await service.uploadPrintFile(
+        'user-1',
+        'design-1',
+        'front',
+        {
+          buffer: png,
+          mimetype: 'image/png',
+        },
+      );
+
+      const call = (s3.uploadPrivateObject as jest.Mock).mock.calls[0][0];
+      const stored = call.buffer as Buffer;
+      expect(s3.uploadObject).not.toHaveBeenCalled();
+      expect(call.contentType).toBe('image/png');
+      expect((await sharp(stored).metadata()).format).toBe('png');
+      expect(call.key).toMatch(/^print-files\/[0-9a-f]{64}\.png$/);
+      expect(result).toMatchObject({ viewKey: 'front', width: 8, height: 6 });
+      expect(prisma.designPrintFile.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            designId_viewKey: { designId: 'design-1', viewKey: 'front' },
+          },
+          create: expect.objectContaining({
+            designId: 'design-1',
+            viewKey: 'front',
+            width: 8,
+            height: 6,
+            sha256: call.key.slice('print-files/'.length, -'.png'.length),
+          }),
+        }),
+      );
+    });
+
+    it('writes the object before the row, so no row points to a missing file', async () => {
+      (s3.uploadPrivateObject as jest.Mock).mockRejectedValueOnce(
+        new Error('storage down'),
+      );
+      await expect(
+        service.uploadPrintFile('user-1', 'design-1', 'front', {
+          buffer: png,
+          mimetype: 'image/png',
+        }),
+      ).rejects.toThrow();
+      expect(prisma.designPrintFile.upsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses another customer's design", async () => {
+      await expect(
+        service.uploadPrintFile('user-2', 'design-1', 'front', {
+          buffer: png,
+          mimetype: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(s3.uploadPrivateObject).not.toHaveBeenCalled();
+    });
+
+    it('refuses bytes that are not a PNG, whatever the content type says', async () => {
+      await expect(
+        service.uploadPrintFile('user-1', 'design-1', 'front', {
+          buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+          mimetype: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      const jpeg = await sharp({
+        create: { width: 4, height: 4, channels: 3, background: '#00f' },
+      })
+        .jpeg()
+        .toBuffer();
+      await expect(
+        service.uploadPrintFile('user-1', 'design-1', 'front', {
+          buffer: jpeg,
+          mimetype: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(s3.uploadPrivateObject).not.toHaveBeenCalled();
+    });
+
+    it('refuses a face the product does not have, and a malformed face key', async () => {
+      (prisma.productView.findMany as jest.Mock).mockResolvedValue([]);
+      await expect(
+        service.uploadPrintFile('user-1', 'design-1', 'sleeve', {
+          buffer: png,
+          mimetype: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.uploadPrintFile('user-1', 'design-1', '../x', {
+          buffer: png,
+          mimetype: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(s3.uploadPrivateObject).not.toHaveBeenCalled();
+    });
+
+    it('does not touch the moderation status of the design', async () => {
+      await service.uploadPrintFile('user-1', 'design-1', 'front', {
+        buffer: png,
+        mimetype: 'image/png',
+      });
+      expect(prisma.design.update).not.toHaveBeenCalled();
+      expect(moderationDecisions.recordAiDecisionInTx).not.toHaveBeenCalled();
     });
   });
 

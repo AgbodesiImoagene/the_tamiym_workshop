@@ -1640,6 +1640,7 @@ model Design {
 
   views DesignView[]
   shareLinks DesignShareLink[]
+  printFiles DesignPrintFile[]
 
   orderItems       OrderItem[]
   campaignProducts CampaignProduct[]
@@ -1650,6 +1651,28 @@ model Design {
   @@index([moderationStatus])
   @@index([createdAt])
   @@map("designs")
+}
+
+/// TTW-384: print file of one face of a design: only the design, cropped to the print area, on a
+/// transparent PNG. The bytes live in the PRIVATE bucket under `print-files/<sha256>.png`
+/// (content-addressed, so an object never changes and an order can freeze it by its hash alone).
+model DesignPrintFile {
+  id       String @id @default(cuid())
+  designId String
+  design   Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  /// Key of the product view (face), for example `front`.
+  viewKey String
+  sha256  String
+  width   Int
+  height  Int
+  bytes   Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([designId, viewKey])
+  @@map("design_print_files")
 }
 
 /**

@@ -36,6 +36,12 @@ export interface WorkshopCanvasControls {
   fontsReady: () => Promise<void>;
   /** The canvas picture, for the thumbnail. */
   toDataURL: (options?: Record<string, unknown>) => string | null;
+  /**
+   * TTW-384: the print file of this face, a transparent PNG data URL of the design only (the
+   * product layers are hidden for the picture), cropped to the print area. Null when the face
+   * has no print area or the canvas cannot export.
+   */
+  toPrintFileDataURL: () => string | null;
 }
 
 export interface WorkshopHistoryState {
@@ -68,6 +74,9 @@ interface WorkshopCanvasProps {
   controlRef?: { current: WorkshopCanvasControls | null };
   readOnly?: boolean;
 }
+
+/** Longest side asked of a print file, in pixels: sharp for print, small enough to upload. */
+const PRINT_FILE_TARGET_SIDE = 3000;
 
 const DEFAULT_SIZE = DEFAULT_CANVAS_SIZE;
 const LOAD_FAILED_MESSAGE = 'Some artwork could not be loaded. Reload the page to try again.';
@@ -178,6 +187,12 @@ export default function WorkshopCanvas({
         : null,
     [printArea, width, height]
   );
+
+  // The controls are built once: they read the print area of the moment through this ref.
+  const printBoxRef = useRef(printBox);
+  useEffect(() => {
+    printBoxRef.current = printBox;
+  }, [printBox]);
 
   const clearTemplateLayers = useCallback((canvas: FabricCanvas) => {
     const toRemove = canvas.getObjects().filter((o: FabricCanvas) => o.data?.isTemplateLayer);
@@ -569,6 +584,32 @@ export default function WorkshopCanvas({
             return canvas.toDataURL(options);
           } catch {
             return null;
+          }
+        },
+
+        toPrintFileDataURL() {
+          const box = printBoxRef.current;
+          if (!box || box.width <= 0 || box.height <= 0) return null;
+          const product = canvas.getObjects().filter((o: FabricCanvas) => o.data?.isTemplateLayer);
+          const wasVisible = product.map((o: FabricCanvas) => o.visible);
+          try {
+            product.forEach((o: FabricCanvas) => o.set({ visible: false }));
+            return canvas.toDataURL({
+              format: 'png',
+              left: box.left,
+              top: box.top,
+              width: box.width,
+              height: box.height,
+              multiplier: Math.max(1, PRINT_FILE_TARGET_SIDE / Math.max(box.width, box.height)),
+              enableRetinaScaling: false,
+            });
+          } catch {
+            return null;
+          } finally {
+            product.forEach((o: FabricCanvas, i: number) =>
+              o.set({ visible: wasVisible[i] !== false })
+            );
+            canvas.requestRenderAll?.();
           }
         },
       };

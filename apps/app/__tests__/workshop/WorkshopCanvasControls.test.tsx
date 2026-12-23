@@ -5,7 +5,7 @@
  */
 import { act, render, waitFor } from '@testing-library/react';
 import type { MutableRefObject } from 'react';
-import { designAssetFileUrl, type FabricJson } from '@/lib/designs';
+import { designAssetFileUrl, type FabricJson, type PrintArea } from '@/lib/designs';
 
 jest.mock('fabric', () => {
   type Handler = (event?: unknown) => void;
@@ -134,7 +134,10 @@ const getCanvas = (): Fake => (globalThis as { __fakeCanvas?: Fake }).__fakeCanv
 const FakeObject = (fabricModule as unknown as { __FakeObject: new (p: object) => Fake })
   .__FakeObject;
 
-async function setup(fabricJson: FabricJson | null = { objects: [] }) {
+async function setup(
+  fabricJson: FabricJson | null = { objects: [] },
+  printArea: PrintArea | null = null
+) {
   const controlRef: MutableRefObject<WorkshopCanvasControls | null> = { current: null };
   const onLayersChange = jest.fn();
   const onSelectionChange = jest.fn();
@@ -144,7 +147,7 @@ async function setup(fabricJson: FabricJson | null = { objects: [] }) {
   const { unmount } = render(
     <WorkshopCanvas
       viewKey="front"
-      printArea={null}
+      printArea={printArea}
       templateLayers={[]}
       activeEffects={[]}
       fabricJson={fabricJson}
@@ -439,5 +442,55 @@ describe('WorkshopCanvas controls', () => {
   it('exposes the canvas picture for the thumbnail', async () => {
     const { controls } = await setup();
     expect(controls.toDataURL({ format: 'webp', quality: 0.8 })).toBe('data:image/webp;base64,AAA');
+  });
+
+  describe('print file of the face (TTW-384)', () => {
+    const area: PrintArea = {
+      id: 'pa-1',
+      x: 0.25,
+      y: 0.2,
+      width: 0.5,
+      height: 0.4,
+      rotationAllowed: true,
+      maxLayers: null,
+      maxColors: null,
+    };
+
+    it('takes a transparent PNG of the print area only, without the product layers', async () => {
+      const { controls } = await setup({ objects: [] }, area);
+      const template = new FakeObject({ type: 'image', data: { isTemplateLayer: true } });
+      const art = new FakeObject({ type: 'i-text', data: { layerId: 'l1' } });
+      getCanvas().objects.push(template, art);
+      let seen: { template: unknown; art: unknown } | null = null;
+      getCanvas().toDataURL.mockImplementationOnce(() => {
+        seen = { template: template.visible, art: art.visible };
+        return 'data:image/png;base64,BBB';
+      });
+
+      expect(controls.toPrintFileDataURL()).toBe('data:image/png;base64,BBB');
+
+      // The default canvas is 600 x 600: the box is the fractions of it.
+      expect(getCanvas().toDataURL).toHaveBeenLastCalledWith(
+        expect.objectContaining({ format: 'png', left: 150, top: 120, width: 300, height: 240 })
+      );
+      const options = getCanvas().toDataURL.mock.calls.at(-1)[0];
+      expect(options.multiplier).toBeGreaterThan(1);
+      expect(Math.max(300, 240) * options.multiplier).toBeLessThanOrEqual(6000);
+      // The product was hidden for the picture and is back afterwards.
+      expect(seen).toEqual({ template: false, art: undefined });
+      expect(template.visible).not.toBe(false);
+    });
+
+    it('takes nothing when the face has no print area, and when the canvas cannot export', async () => {
+      const without = await setup({ objects: [] }, null);
+      expect(without.controls.toPrintFileDataURL()).toBeNull();
+      without.unmount();
+
+      const { controls } = await setup({ objects: [] }, area);
+      getCanvas().toDataURL.mockImplementationOnce(() => {
+        throw new Error('tainted canvas');
+      });
+      expect(controls.toPrintFileDataURL()).toBeNull();
+    });
   });
 });

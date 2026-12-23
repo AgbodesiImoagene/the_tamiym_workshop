@@ -16260,6 +16260,65 @@
         ]
       }
     },
+    "/v1/admin/orders/items/{itemId}/print-files/{viewKey}": {
+      "get": {
+        "operationId": "AdminOrdersController_printFile",
+        "parameters": [
+          {
+            "description": "Order item ID",
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Key of the product face",
+            "in": "path",
+            "name": "viewKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The print file (PNG, transparent)."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No such item, face or file (an order placed before TTW-384 has none)"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Print file of one face of an order item (PNG): the design only, cropped to the print area, as frozen when the order was placed (TTW-384)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/orders/{id}": {
       "get": {
         "operationId": "AdminOrdersController_findOne",
@@ -16276,7 +16335,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Order. The shipping snapshot saved when the order was placed is in shipRecipientName, shipPhone, shipLine1, shipLine2, shipCity, shipState, shipPostalCode, shipCountry, shipLandmark and shipInstructions (plain text, may be null). Prefer it over shippingAddress, which is the live address row and can change later. Each item carries `printFiles` (TTW-101): the design as it was when the order was placed (designName, capturedAt, and per side the print area and the layers with position, size and turn), or null when none was recorded. It never follows later edits of the design. Each image layer has `previewPath` (on-screen rendition, admin session) and `originalLinkPath` (GET it to receive a fresh short-lived signed link to the original), plus `file` (mime type, bytes, pixel size, status; null if the file is gone). Admin only: customer order responses never include it. Each item also carries `productPreview` (TTW-305): `photoUrl` (photo of the ordered variant, else a photo shared by all variants, else null) and `views`, one per side of the product, each with `productViewId` and `templateLayers` (from the back: id, blendMode, opacity, imageUrl and tintHex of the ordered colour or null). Match a side of `printFiles` by `productViewId`. Read live from the product, not frozen; empty when the product has no photo or template. `refundOptions` (TTW-329): `allowedReasonCodes` the refund policy accepts for this order, `blockedMessage` saying why there is none (else null), and `requiredAmount`, the full amount of a payment captured after cancellation (else null). The refund route checks every request again."
+            "description": "Order. The shipping snapshot saved when the order was placed is in shipRecipientName, shipPhone, shipLine1, shipLine2, shipCity, shipState, shipPostalCode, shipCountry, shipLandmark and shipInstructions (plain text, may be null). Prefer it over shippingAddress, which is the live address row and can change later. Each item carries `printFiles` (TTW-101): the design as it was when the order was placed (designName, capturedAt, and per side the print area and the layers with position, size and turn), or null when none was recorded. It never follows later edits of the design. Each image layer has `previewPath` (on-screen rendition, admin session) and `originalLinkPath` (GET it to receive a fresh short-lived signed link to the original), plus `file` (mime type, bytes, pixel size, status; null if the file is gone). Each side also has `printFile` (hash and pixel size) and `printFilePath` (TTW-384): the stable path of its print file, a transparent PNG with the design only, cropped to the print area, frozen with the order; null when no file was sent for that side (GET it with the admin session). Admin only: customer order responses never include it. Each item also carries `productPreview` (TTW-305): `photoUrl` (photo of the ordered variant, else a photo shared by all variants, else null) and `views`, one per side of the product, each with `productViewId` and `templateLayers` (from the back: id, blendMode, opacity, imageUrl and tintHex of the ordered colour or null). Match a side of `printFiles` by `productViewId`. Read live from the product, not frozen; empty when the product has no photo or template. `refundOptions` (TTW-329): `allowedReasonCodes` the refund policy accepts for this order, `blockedMessage` saying why there is none (else null), and `requiredAmount`, the full amount of a payment captured after cancellation (else null). The refund route checks every request again."
           },
           "401": {
             "description": "Unauthorized"
@@ -30426,6 +30485,97 @@
           }
         ],
         "summary": "Duplicate a design",
+        "tags": [
+          "Designs"
+        ]
+      }
+    },
+    "/v1/designs/{id}/print-files/{viewKey}": {
+      "put": {
+        "operationId": "DesignsController_uploadPrintFile",
+        "parameters": [
+          {
+            "description": "Design ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Key of the product face",
+            "in": "path",
+            "name": "viewKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "height": {
+                      "example": 1000,
+                      "type": "integer"
+                    },
+                    "viewKey": {
+                      "example": "front",
+                      "type": "string"
+                    },
+                    "width": {
+                      "example": 1200,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Print file stored"
+          },
+          "400": {
+            "description": "Not a PNG, too large, or unknown face"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not the owner of the design"
+          },
+          "404": {
+            "description": "Design not found"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Upload the print file of one face of a design",
         "tags": [
           "Designs"
         ]

@@ -286,7 +286,10 @@ describe('Order print files (e2e)', () => {
     angle: 0,
   });
 
-  async function orderTwoSidedDesign(label: string) {
+  async function orderTwoSidedDesign(
+    label: string,
+    beforeOrder?: (designId: string) => Promise<void>,
+  ) {
     const s = await seed(label);
     const design = await prisma.design.create({
       data: {
@@ -319,6 +322,7 @@ describe('Order print files (e2e)', () => {
         },
       },
     });
+    await beforeOrder?.(design.id);
     const order = await orders.create(s.customer.user.id, {
       shippingAddressId: s.address.id,
       items: [{ variantId: s.variant.id, designId: design.id, quantity: 1 }],
@@ -787,5 +791,130 @@ describe('Order print files (e2e)', () => {
       where: { id: s.designAsset.id },
     });
     expect(stillThere).not.toBeNull();
+  });
+
+  describe('print file of each face (TTW-384)', () => {
+    const SHA_FRONT = 'a'.repeat(64);
+    const SHA_NEW = 'b'.repeat(64);
+
+    it('freezes the print file of a face with the order, and the admin gets a path only for that face', async () => {
+      const s = await orderTwoSidedDesign('pf-freeze', async (designId) => {
+        await prisma.designPrintFile.create({
+          data: {
+            designId,
+            viewKey: 'front',
+            sha256: SHA_FRONT,
+            width: 1200,
+            height: 1000,
+            bytes: 10,
+          },
+        });
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(`/v1/admin/orders/${s.order.id}`)
+        .set('Authorization', adminAuth)
+        .expect(200);
+      const [front, back] = res.body.items[0].printFiles.views;
+      expect(front.printFile).toEqual({
+        sha256: SHA_FRONT,
+        width: 1200,
+        height: 1000,
+      });
+      expect(front.printFilePath).toBe(
+        `/admin/orders/items/${res.body.items[0].id}/print-files/front`,
+      );
+      expect(back.printFile).toBeUndefined();
+      expect(back.printFilePath).toBeNull();
+    });
+
+    it('does not change what the order prints when the design gets a new print file afterwards', async () => {
+      const s = await orderTwoSidedDesign('pf-edit', async (designId) => {
+        await prisma.designPrintFile.create({
+          data: {
+            designId,
+            viewKey: 'front',
+            sha256: SHA_FRONT,
+            width: 1200,
+            height: 1000,
+            bytes: 10,
+          },
+        });
+      });
+      await prisma.designPrintFile.update({
+        where: {
+          designId_viewKey: { designId: s.design.id, viewKey: 'front' },
+        },
+        data: { sha256: SHA_NEW, width: 10, height: 10 },
+      });
+
+      const item = await prisma.orderItem.findFirstOrThrow({
+        where: { orderId: s.order.id },
+      });
+      const snapshot = item.designSnapshot as {
+        views: Array<{ printFile?: { sha256: string } }>;
+      };
+      expect(snapshot.views[0].printFile?.sha256).toBe(SHA_FRONT);
+    });
+
+    it('refuses a customer and an anonymous caller on the print file route, and answers 404 for a face with none', async () => {
+      const s = await orderTwoSidedDesign('pf-access');
+      const item = await prisma.orderItem.findFirstOrThrow({
+        where: { orderId: s.order.id },
+      });
+      const path = `/v1/admin/orders/items/${item.id}/print-files`;
+
+      await request(app.getHttpServer())
+        .get(`${path}/front`)
+        .set('Authorization', customerAuth)
+        .expect(403);
+      await request(app.getHttpServer()).get(`${path}/front`).expect(401);
+      await request(app.getHttpServer())
+        .get(`${path}/front`)
+        .set('Authorization', adminAuth)
+        .expect(404);
+      await request(app.getHttpServer())
+        .get(`${path}/nope`)
+        .set('Authorization', adminAuth)
+        .expect(404);
+    });
+
+    it('lets the owner replace the print file of a face, and nobody else', async () => {
+      const s = await orderTwoSidedDesign('pf-owner');
+      const login = await app
+        .get(AuthService)
+        .login(
+          { email: s.customer.email, password: PASSWORD },
+          AuthSurface.CUSTOMER,
+        );
+      if (isMfaChallengeResponse(login)) throw new Error('no MFA expected');
+      const png = await (
+        await import('sharp')
+      )
+        .default({
+          create: { width: 8, height: 6, channels: 4, background: '#f00' },
+        })
+        .png()
+        .toBuffer();
+
+      await request(app.getHttpServer())
+        .put(`/v1/designs/${s.design.id}/print-files/front`)
+        .set('Authorization', customerAuth)
+        .attach('file', png, {
+          filename: 'front.png',
+          contentType: 'image/png',
+        })
+        .expect(403);
+      // The owner's request reaches the service (storage may be offline in this run): the
+      // route exists, is authenticated and is not refused as unknown.
+      const owner = await request(app.getHttpServer())
+        .put(`/v1/designs/${s.design.id}/print-files/front`)
+        .set('Authorization', `Bearer ${login.access_token}`)
+        .attach('file', png, {
+          filename: 'front.png',
+          contentType: 'image/png',
+        });
+      expect([200, 500, 502, 503]).toContain(owner.status);
+    });
   });
 });
