@@ -933,6 +933,57 @@ describe('Order print files (e2e)', () => {
         .expect(404);
     });
 
+    it('tells the owner which faces still need a print file, and nobody else (TTW-387)', async () => {
+      const s = await orderTwoSidedDesign('pf-status');
+      const login = await app
+        .get(AuthService)
+        .login(
+          { email: s.customer.email, password: PASSWORD },
+          AuthSurface.CUSTOMER,
+        );
+      if (isMfaChallengeResponse(login)) throw new Error('no MFA expected');
+      const path = `/v1/designs/${s.design.id}/print-files`;
+
+      const before = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${login.access_token}`)
+        .expect(200);
+      expect(before.body.faces).toEqual(
+        expect.arrayContaining([
+          { viewKey: 'front', current: false },
+          { viewKey: 'back', current: false },
+        ]),
+      );
+
+      await prisma.designPrintFile.create({
+        data: {
+          designId: s.design.id,
+          viewKey: 'front',
+          sha256: SHA_FRONT,
+          width: 10,
+          height: 10,
+          bytes: 10,
+          fingerprint: await fingerprintOf(s.design.id, 'front'),
+        },
+      });
+      const after = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${login.access_token}`)
+        .expect(200);
+      expect(after.body.faces).toEqual(
+        expect.arrayContaining([
+          { viewKey: 'front', current: true },
+          { viewKey: 'back', current: false },
+        ]),
+      );
+
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', customerAuth)
+        .expect(403);
+      await request(app.getHttpServer()).get(path).expect(401);
+    });
+
     it('lets the owner replace the print file of a face, and nobody else', async () => {
       const s = await orderTwoSidedDesign('pf-owner');
       const login = await app

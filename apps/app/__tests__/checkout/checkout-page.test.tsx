@@ -34,6 +34,25 @@ jest.mock('@/lib/checkout', () => ({
   quoteOrder: jest.fn(),
 }));
 
+// TTW-387: the files of the designs are made by this component; a test says when it is busy.
+const mockPreparing = new Set<string>();
+jest.mock('@/components/workshop/print-files-preparer', () => ({
+  PrintFilesPreparer: ({
+    designId,
+    onBusyChange,
+  }: {
+    designId: string;
+    onBusyChange: (designId: string, busy: boolean) => void;
+  }) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    const busy = mockPreparing.has(designId);
+    useEffect(() => {
+      onBusyChange(designId, busy);
+    }, [designId, busy, onBusyChange]);
+    return <div data-testid={`preparer-${designId}`} />;
+  },
+}));
+
 jest.mock('@/lib/geo', () => ({
   ...jest.requireActual('@/lib/geo'),
   getGeoStates: jest.fn(),
@@ -130,6 +149,7 @@ beforeEach(() => {
   (getGeoStates as jest.Mock).mockReset();
   (getGeoLgas as jest.Mock).mockReset();
   window.localStorage.clear();
+  mockPreparing.clear();
   (getGeoStates as jest.Mock).mockResolvedValue(geoStates);
   (getGeoLgas as jest.Mock).mockImplementation(async (code: string) => lgasByState[code] ?? []);
   (getUserAddresses as jest.Mock).mockResolvedValue([savedAddress]);
@@ -1423,5 +1443,46 @@ describe('delivery options (TTW-153)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
     await waitFor(() => expect(quoteOrder).toHaveBeenCalledTimes(3));
     expect((quoteOrder as jest.Mock).mock.calls[2][0].serviceLevel).toBeUndefined();
+  });
+});
+
+describe('print files of the designs in the cart (TTW-387)', () => {
+  it('makes the files of each distinct design once, and none for a cart without a design', async () => {
+    addCartItem(cartLine({ designId: 'des-1' }));
+    addCartItem(cartLine({ designId: 'des-1', variantId: 'var-2' }));
+    addCartItem(cartLine({ designId: 'des-2', variantId: 'var-3' }));
+    renderCheckout();
+
+    expect(await screen.findAllByTestId(/^preparer-/)).toHaveLength(2);
+  });
+
+  it('shows no preparer for a cart without a design', async () => {
+    addCartItem(cartLine());
+    renderCheckout();
+
+    await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+    expect(screen.queryByTestId(/^preparer-/)).not.toBeInTheDocument();
+  });
+
+  it('keeps "Place order and pay" disabled while a file is being made, and says so', async () => {
+    mockPreparing.add('des-1');
+    addCartItem(cartLine({ designId: 'des-1' }));
+    renderCheckout();
+
+    await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Ikeja'));
+    fireEvent.click(screen.getByRole('button', { name: 'Review quote' }));
+    await waitFor(() => expect(quoteOrder).toHaveBeenCalled());
+
+    expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeDisabled();
+    expect(screen.getByText(/preparing your print files/i)).toBeInTheDocument();
+  });
+
+  it('lets the customer pay once the files are ready', async () => {
+    addCartItem(cartLine({ designId: 'des-1' }));
+    renderCheckout();
+
+    await reviewQuote();
+
+    expect(screen.queryByText(/preparing your print files/i)).not.toBeInTheDocument();
   });
 });

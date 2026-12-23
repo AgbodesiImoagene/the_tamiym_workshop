@@ -15,6 +15,8 @@ import {
 import { EmailVerificationNotice } from '@/components/email-verification-banner';
 import { EMAIL_NOT_VERIFIED_CHECKOUT_MESSAGE, isEmailNotVerified } from '@/lib/email-verification';
 import { createOrder, initiateOrderPayment, quoteOrder, type OrderQuote } from '@/lib/checkout';
+import { PrintFilesPreparer } from '@/components/workshop/print-files-preparer';
+import { useWaitForPrintFiles } from '@/components/workshop/design-face-pictures';
 import { deliveryDaysText, selectedServiceLevel, serviceLevelLabel } from '@/lib/delivery-options';
 import { ORDER_NOTE_MAX_LENGTH } from '@/lib/order-note';
 import {
@@ -36,7 +38,7 @@ import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useCurrentUser } from '@/lib/current-user';
 
 interface CheckoutFormState {
@@ -156,6 +158,21 @@ export default function DashboardCheckoutPage() {
   const { items, itemCount, subtotal, currency, idempotencyKey, pendingOrderId } = useCart();
   const { user } = useCurrentUser();
   const [error, setError] = useState<string | null>(null);
+  // TTW-387: the designs of the cart whose print files are still being made, by design id.
+  const [preparing, setPreparing] = useState<Record<string, boolean>>({});
+  const reportPreparing = useCallback(
+    (designId: string, busy: boolean) =>
+      setPreparing((previous) =>
+        previous[designId] === busy ? previous : { ...previous, [designId]: busy }
+      ),
+    []
+  );
+  const designIds = useMemo(
+    () => [...new Set(items.flatMap((item) => (item.designId ? [item.designId] : [])))],
+    [items]
+  );
+  // Never held for long: a canvas that hangs must not keep anyone from paying.
+  const preparingFiles = useWaitForPrintFiles(designIds.some((id) => preparing[id]));
   const [quote, setQuote] = useState<OrderQuote | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1035,11 +1052,23 @@ export default function DashboardCheckoutPage() {
               <button
                 type="button"
                 onClick={() => void handlePlaceOrder()}
-                disabled={!quote || isSubmitting || isQuoting}
+                disabled={!quote || isSubmitting || isQuoting || preparingFiles}
                 className="enabled:hover:bg-tamiym-blue/90 transition flex h-12 w-full items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white disabled:opacity-60"
               >
                 {isSubmitting ? 'Redirecting...' : 'Place order and pay'}
               </button>
+              {preparingFiles ? (
+                <p role="status" className="text-center text-sm text-muted-foreground">
+                  Preparing your print files…
+                </p>
+              ) : null}
+              {designIds.map((designId) => (
+                <PrintFilesPreparer
+                  key={designId}
+                  designId={designId}
+                  onBusyChange={reportPreparing}
+                />
+              ))}
 
               {pendingOrderId ? (
                 <Link

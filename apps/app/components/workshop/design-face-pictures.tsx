@@ -134,7 +134,11 @@ function FaceDrawing({
  * `faces` stays empty until every side is drawn, and when one cannot be: an incomplete design is
  * never shown as the whole one. `drawing` must be rendered, out of sight, for them to be taken.
  */
-export function useDesignFacePictures(design: Design | undefined): {
+export function useDesignFacePictures(
+  design: Design | undefined,
+  /** TTW-387: draw only these sides (none: nothing is drawn). Every side with artwork if absent. */
+  only?: readonly string[]
+): {
   faces: DesignFace[];
   /** TTW-384: the print file (PNG data URL) of each side drawn so far, by side key. */
   printFiles: Record<string, string>;
@@ -147,7 +151,9 @@ export function useDesignFacePictures(design: Design | undefined): {
     // A saved side may list no object at all.
     return fabricJson?.objects?.length ? fabricJson : null;
   };
-  const artworkKeys = Object.keys(design?.designData?.views ?? {}).filter((key) => artworkOf(key));
+  const artworkKeys = Object.keys(design?.designData?.views ?? {}).filter(
+    (key) => artworkOf(key) && (!only || only.includes(key))
+  );
   const hasArtwork = artworkKeys.length > 0;
 
   const workshopQuery = useQuery({
@@ -174,7 +180,9 @@ export function useDesignFacePictures(design: Design | undefined): {
   const printFiles = drawn.version === version ? drawn.printFiles : {};
 
   const sides = (workshopQuery.data?.views ?? [])
-    .filter((view) => view.isDesignable && artworkOf(view.key))
+    .filter(
+      (view) => view.isDesignable && artworkOf(view.key) && (!only || only.includes(view.key))
+    )
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const pending = sides.filter((view) => urls[view.key] === undefined);
   // Every side with artwork, the ones the product no longer offers included.

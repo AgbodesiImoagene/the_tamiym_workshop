@@ -214,6 +214,47 @@ export class DesignsController {
   }
 
   /**
+   * Faces of a design that hold artwork and whether each print file is up to date (TTW-387).
+   */
+  @Get(':id/print-files')
+  @ApiOperation({
+    summary: 'Which faces of a design need a print file',
+    description:
+      'One entry per face that holds artwork. `current` is true when the stored print file was drawn from exactly the saved face and print area.',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @ApiCookieAuth('access_token')
+  @ApiParam({ name: 'id', description: 'Design ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Faces with artwork and the state of their print file',
+    schema: {
+      type: 'object',
+      properties: {
+        faces: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              viewKey: { type: 'string', example: 'front' },
+              current: { type: 'boolean' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Not the owner of the design' })
+  @ApiResponse({ status: 404, description: 'Design not found' })
+  async printFileStatus(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+  ) {
+    return this.designsService.printFileStatus(user.id, id);
+  }
+
+  /**
    * Upload the print file of one face (TTW-384): the design only, cropped to the print area,
    * on a transparent PNG (≤ 25 MB). Stored privately; a new upload replaces the face's file.
    * Orders freeze the file by its hash, so replacing it never changes an order already placed.

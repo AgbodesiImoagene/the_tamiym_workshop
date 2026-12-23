@@ -54,7 +54,10 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { identifyImageBuffer } from '../media/image-identify';
-import { faceFingerprintOf } from '../orders/order-item-design-snapshot';
+import {
+  faceFingerprintOf,
+  hasFaceArtwork,
+} from '../orders/order-item-design-snapshot';
 import {
   PRINT_FILE_CONTENT_TYPE,
   PRINT_FILE_MAX_SIDE,
@@ -681,6 +684,51 @@ export class DesignsService {
     });
 
     return updated;
+  }
+
+  /**
+   * Which faces of a design hold artwork, and whether each already has a print file drawn from
+   * exactly what is saved (TTW-387). The customer app reads it before an order, to draw and
+   * send only the files that are missing or out of date.
+   */
+  async printFileStatus(
+    userId: string,
+    id: string,
+  ): Promise<{ faces: Array<{ viewKey: string; current: boolean }> }> {
+    const design = await this.findOne(userId, id);
+    const [views, files] = await Promise.all([
+      this.prisma.productView.findMany({
+        where: { productId: design.productId },
+        orderBy: { sortOrder: 'asc' },
+        select: {
+          key: true,
+          printAreas: {
+            select: { x: true, y: true, width: true, height: true },
+            take: 1,
+          },
+        },
+      }),
+      this.prisma.designPrintFile.findMany({
+        where: { designId: id },
+        select: { viewKey: true, fingerprint: true },
+      }),
+    ]);
+    const stored = new Map(files.map((file) => [file.viewKey, file]));
+    return {
+      faces: views
+        .filter((view) => hasFaceArtwork(design.designData, view.key))
+        .map((view) => ({
+          viewKey: view.key,
+          current:
+            !!stored.get(view.key)?.fingerprint &&
+            stored.get(view.key)?.fingerprint ===
+              faceFingerprintOf(
+                design.designData,
+                view.key,
+                view.printAreas[0] ?? null,
+              ),
+        })),
+    };
   }
 
   /**
