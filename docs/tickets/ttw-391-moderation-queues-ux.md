@@ -71,7 +71,7 @@ Mostly in `apps/admin`. Added after the reviews, at the product owner's request:
 - [x] Reject (list and detail, designs and media) needs a confirmation and a non-empty reason; the reason is stored as `moderationNotes`.
 - [x] One shared component serves designs and media; the duplicated code is gone.
 - [x] The Designs and Media tabs show how many items wait for a human, without a new endpoint.
-- [x] No request to `placehold.co` remains in the moderation screens (designs and media lists). One remains outside this ticket: `apps/admin/app/admin/catalog/products/page.tsx:50` (catalog product list) was fixed too (follow-up below), and `__tests__/lib/no-external-placeholder.test.ts` now fails if any admin source mentions `placehold.co`.
+- [x] No request to `placehold.co` remains in `apps/admin`: the moderation lists and, as a follow-up, the catalog product list use `thumbnailFallbackSrc`; `__tests__/lib/no-external-placeholder.test.ts` fails if any admin source mentions `placehold.co`.
 - [x] Admin typecheck and lint pass; related Jest tests and the new e2e pass; the journey was played in the browser.
 
 ## Out of scope
@@ -82,7 +82,7 @@ Mostly in `apps/admin`. Added after the reviews, at the product owner's request:
 
 ## Design review
 
-Self-review by the implementing session, 2026-12-23 (no independent reviewer yet; see Implementation reviews). Blast radius: `apps/admin` moderation screens for designs and media only; no API, schema or contract change. Duplication check: the four copies are replaced by one module; the campaign screens keep their own reason form (different API: `rejectAdminCampaign`). Interfaces: `ModerationRowActions` / `ModerationDecisionPanel` take `onModerate(status, notes?)`, so each screen keeps its own API function. Edge cases covered: whitespace-only reason, 1000-character limit (API maximum), API error then retry, failed rejection keeps the typed reason, double click while loading, counter failure shows nothing. Risk found in review: the new counter must not change the accessible name of the tabs, because the existing e2e finds them by exact name (`Designs`, `Media`): the number is `aria-hidden`. Verdict: PASS.
+Self-review by the implementing session, 2026-12-23 (no independent reviewer yet; see Implementation reviews). Blast radius (as first written): `apps/admin` moderation screens for designs and media only; no API, schema or contract change. This was later widened at the user's request, see the follow-up section and Review 4. Duplication check: the four copies are replaced by one module; the campaign screens keep their own reason form (different API: `rejectAdminCampaign`). Interfaces: `ModerationRowActions` / `ModerationDecisionPanel` take `onModerate(status, notes?)`, so each screen keeps its own API function. Edge cases covered: whitespace-only reason, 1000-character limit (API maximum), API error then retry, failed rejection keeps the typed reason, double click while loading, counter failure shows nothing. Risk found in review: the new counter must not change the accessible name of the tabs, because the existing e2e finds them by exact name (`Designs`, `Media`): the number is `aria-hidden`. Verdict: PASS.
 
 ## Implementation reviews
 
@@ -100,6 +100,15 @@ Self-review by the implementing session, 2026-12-23 (no independent reviewer yet
 
 Confirmed by the reviewer: the API accepts and stores `notes` (internal only, not in the e-mail); no regression on the four screens; `moderation-queue-nav.tsx` diff is one import and one line (TTW-392 conflict: PASS).
 **Review 3** (independent: a second fresh sub-agent, read-only, on the fix commit `fde7edf`). Verdict: **PASS**, no blocking or important finding. It confirmed by reading the code that the focus handling, the enabled Reject button, the cleared errors, the error placement and `role="status"` are correct (the `Button` forwards `ref` as a prop under React 19). Minor findings: (a) no test covered "error cleared on Cancel" → tests added for the row and the panel; (b) the error placement had no test → a test now checks the error follows the reject form; (c) after a confirmed rejection on the detail page the focus falls back to `body` → fixed afterwards: the keyboard moves to the success message of the panel (test added). The "Completion summary" was out of date → rewritten below. The tests added after this review were not reviewed by a third party.
+
+**Review 4** (independent: a third fresh sub-agent, read-only, on commit `3850aa5`). Verdict: **PASS**, no blocking finding; API, admin panel, tests and the placeholder guard confirmed by reading the code (no reader of `internalEvidence.notes` exists; `{}` is valid; campaigns unchanged). Findings and handling:
+
+1. Important: the panel could no longer clear stored notes (an emptied box was sent as "no notes"). → Fixed: the panel sends `null` when the admin empties notes that existed, `undefined` when there were none (`notes?: string | null` in `lib/designs.ts` and `lib/media.ts`); tests added (failed first).
+2. Minor: ticket text out of date (blast radius, placehold.co line). → Fixed.
+3. Minor: the reject confirmation stayed open after Approve/Flag. → Fixed (closed after any decision; test added).
+4. Minor: with notes already filled, Reject puts the focus on "Confirm rejection", so Enter twice rejects. → Kept: the confirmation step is explicit and the notes are visible just above.
+5. Minor: pre-filled notes over 1000 characters make the API answer 400 (shown as an error). → Kept; was already true for Approve before this ticket.
+6. Minor: a campaign rejection without notes still clears the notes (`campaigns.service.ts` keeps `notes ?? null`). → Kept, out of scope. The fixes for 1 and 3 were not reviewed independently.
 
 ## Follow-up after the reviews (requested by the user)
 

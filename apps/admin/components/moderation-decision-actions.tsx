@@ -14,7 +14,8 @@ export type ModerationDecision = 'APPROVED' | 'REJECTED' | 'FLAGGED';
 /** The API accepts at most this many characters in `notes`. */
 export const MODERATION_NOTES_MAX = 1000;
 
-type OnModerate = (status: ModerationDecision, notes?: string) => Promise<unknown>;
+/** `notes`: text to store, `null` to clear the stored notes, `undefined` to leave them as they are. */
+type OnModerate = (status: ModerationDecision, notes?: string | null) => Promise<unknown>;
 
 function messageOf(err: unknown, noun: string) {
   const message = (err as { message?: unknown } | null)?.message;
@@ -29,7 +30,7 @@ function useDecision(noun: string, onModerate: OnModerate, onDone?: () => void) 
   const [error, setError] = useState<string | null>(null);
 
   /** Returns true when the API accepted the decision. */
-  const decide = async (status: ModerationDecision, notes?: string) => {
+  const decide = async (status: ModerationDecision, notes?: string | null) => {
     if (loading) return false;
     setLoading(status);
     setError(null);
@@ -197,6 +198,9 @@ export function ModerationDecisionPanel({
   // Focus the confirmation button when it opens ready to use (the notes already hold a reason).
   const focusWhenMounted = useCallback((el: HTMLButtonElement | null) => el?.focus(), []);
   const reason = notes.trim();
+  // Approve and Flag: the text of the box, or null when the admin emptied notes that existed
+  // (clears them), or nothing when there were none and none were typed (leaves them alone).
+  const notesToSend = reason || (initialNotes.trim() ? null : undefined);
   const busy = loading !== null;
   const label = noun.charAt(0).toUpperCase() + noun.slice(1);
 
@@ -206,10 +210,11 @@ export function ModerationDecisionPanel({
     if (success) statusLine.current?.focus();
   }, [success]);
 
-  const run = async (decision: ModerationDecision, text: string | undefined) => {
+  const run = async (decision: ModerationDecision, text: string | null | undefined) => {
     setSuccess(null);
     const done = await decide(decision, text);
     if (done) {
+      setRejecting(false);
       const past =
         decision === 'APPROVED' ? 'approved' : decision === 'REJECTED' ? 'rejected' : 'flagged';
       setSuccess(`${label} ${past} successfully.`);
@@ -248,20 +253,12 @@ export function ModerationDecisionPanel({
 
       <div className="flex flex-wrap gap-2 pt-1">
         {status !== 'APPROVED' && (
-          <Button
-            onClick={() => run('APPROVED', notes.trim() || undefined)}
-            disabled={busy}
-            variant="default"
-          >
+          <Button onClick={() => run('APPROVED', notesToSend)} disabled={busy} variant="default">
             {loading === 'APPROVED' ? 'Approving…' : 'Approve'}
           </Button>
         )}
         {status !== 'FLAGGED' && (
-          <Button
-            onClick={() => run('FLAGGED', notes.trim() || undefined)}
-            disabled={busy}
-            variant="secondary"
-          >
+          <Button onClick={() => run('FLAGGED', notesToSend)} disabled={busy} variant="secondary">
             {loading === 'FLAGGED' ? 'Flagging…' : 'Flag for review'}
           </Button>
         )}

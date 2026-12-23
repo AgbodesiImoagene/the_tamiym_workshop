@@ -211,6 +211,30 @@ describe('ModerationDecisionPanel', () => {
     );
   const notesBox = () => screen.getByLabelText(/^notes/i);
 
+  it('clears the stored notes when the admin empties the box before approving', async () => {
+    const onModerate = ok();
+    panel(onModerate, 'AI: contains a logo');
+    fireEvent.change(notesBox(), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(onModerate).toHaveBeenCalledWith('APPROVED', null));
+  });
+
+  it('sends no notes at all when there were none and none were typed', async () => {
+    const onModerate = ok();
+    panel(onModerate);
+    fireEvent.click(screen.getByRole('button', { name: 'Flag for review' }));
+    await waitFor(() => expect(onModerate).toHaveBeenCalledWith('FLAGGED', undefined));
+  });
+
+  it('closes the reject confirmation when another decision is taken', async () => {
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByRole('group', { name: /confirm rejection/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await screen.findByRole('status');
+    expect(screen.queryByRole('group', { name: /confirm rejection/i })).not.toBeInTheDocument();
+  });
+
   it('asks to confirm a rejection, and needs the notes box filled in', () => {
     const onModerate = ok();
     panel(onModerate);

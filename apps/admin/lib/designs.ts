@@ -77,7 +77,7 @@ export async function getAdminDesign(id: string) {
 export async function moderateDesign(
   id: string,
   status: 'APPROVED' | 'REJECTED' | 'FLAGGED',
-  notes?: string
+  notes?: string | null
 ) {
   return apiClient.patch<AdminDesignDetail>(`/admin/designs/${id}/moderation`, {
     status,
