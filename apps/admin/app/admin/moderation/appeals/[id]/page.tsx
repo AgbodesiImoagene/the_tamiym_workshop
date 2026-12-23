@@ -17,6 +17,7 @@ import {
   appealErrorMessage,
   buildResolveInput,
   getAdminAppeal,
+  isStaleAppealError,
   ownerName,
   reasonCodeLabel,
   resolveAdminAppeal,
@@ -91,9 +92,12 @@ const OVERTURN_OUTCOMES: { value: AppealOutcome; label: string }[] = [
 function ResolvePanel({
   appeal,
   onResolved,
+  onStale,
 }: {
   appeal: AdminAppealDetail;
   onResolved: () => void;
+  /** The appeal was resolved or withdrawn meanwhile: reload it and keep the explanation on screen. */
+  onStale: (message: string) => void;
 }) {
   const [resolution, setResolution] = useState<AppealResolution>('UPHELD');
   const [newStatus, setNewStatus] = useState<AppealOutcome>('APPROVED');
@@ -111,9 +115,9 @@ function ResolvePanel({
     },
     onSuccess: onResolved,
     onError: (err) => {
-      setError(appealErrorMessage(err as ApiError));
-      // The appeal may have been resolved meanwhile: show its real state.
-      if ((err as ApiError).statusCode === 409) onResolved();
+      const message = appealErrorMessage(err as ApiError);
+      if (isStaleAppealError(err as ApiError)) onStale(message);
+      else setError(message);
     },
   });
 
@@ -253,6 +257,7 @@ function AppealDetail({
   const subject = appeal.subject;
   const notes = internalNotes(appeal.decision);
   const [justResolved, setJustResolved] = useState(false);
+  const [staleMessage, setStaleMessage] = useState<string | null>(null);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -280,6 +285,11 @@ function AppealDetail({
             {appeal.withdrawnAt && (
               <p className="text-xs text-muted-foreground">
                 Withdrawn {formatDate(appeal.withdrawnAt)}
+              </p>
+            )}
+            {staleMessage && (
+              <p role="alert" className="text-sm text-destructive">
+                {staleMessage}
               </p>
             )}
             {justResolved && (
@@ -370,7 +380,13 @@ function AppealDetail({
           <ResolvePanel
             appeal={appeal}
             onResolved={() => {
+              setStaleMessage(null);
               setJustResolved(true);
+              onResolved();
+            }}
+            onStale={(message) => {
+              setJustResolved(false);
+              setStaleMessage(message);
               onResolved();
             }}
           />

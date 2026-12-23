@@ -187,6 +187,8 @@ test.describe('Admin moderation appeals @comprehensive @admin', () => {
     // The real data changed: the appeal left the pending queue and the design is approved.
     await adminPage.goto('/admin/moderation/appeals');
     await adminPage.getByRole('tab', { name: /^Overturned\b/i }).click();
+    // The previous tab's rows stay on screen while the new ones load: wait for them.
+    await adminPage.waitForLoadState('networkidle');
     await openAppealFromQueue(adminPage, name);
     await expect(adminPage.getByRole('heading', { name: /Appeal review/i })).toBeVisible();
     await expect(adminPage.getByText('Overturned').first()).toBeVisible();

@@ -206,12 +206,17 @@ export function buildResolveInput(form: ResolveForm): ResolveBuild {
   return { ok: true, body };
 }
 
+/** The appeal is no longer pending (resolved or withdrawn meanwhile): the screen must reload it. */
+export function isStaleAppealError(error: Pick<ApiError, 'statusCode' | 'message'> | undefined) {
+  return error?.statusCode === 409 || /only pending appeals/i.test(error?.message ?? '');
+}
+
 /** A plain message for what the API can answer when resolving. */
 export function appealErrorMessage(error: Pick<ApiError, 'statusCode' | 'message'> | undefined) {
   if (error?.statusCode === 403) {
     return 'You made the decision under appeal, so another reviewer must resolve this appeal.';
   }
-  if (error?.statusCode === 409 || /only pending appeals/i.test(error?.message ?? '')) {
+  if (isStaleAppealError(error)) {
     return 'This appeal has already been resolved or withdrawn. Reload to see its current state.';
   }
   return error?.message || 'We could not resolve this appeal. Try again.';

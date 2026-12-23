@@ -50,7 +50,7 @@ Gaps found while reading, to settle in the design review:
 2. Tests first, shown failing: API unit (`moderation-appeals-admin.service.spec.ts`, `resolve-appeal.dto.spec.ts`, controller spec), Jest admin (`moderation-appeals.test.ts`), Playwright `moderation-appeals.comprehensive.spec.ts`. Done.
 3. API: `ListAppealsQueryDto`, `ModerationAppealsAdminService`, required `notes`, controller and module wiring; `pnpm openapi:generate`. Done.
 4. Admin: typed client `apps/admin/lib/moderation-appeals.ts`, queue page, detail page, "Appeals" tab. Done.
-5. Gates, manifest entry, play the journey. Done (see evidence). Independent reviews: pending.
+5. Gates, manifest entry, play the journey. Done (see evidence). Independent security and implementation reviews done (see below); a separate independent design review was not run.
 
 ## Test and observability plan
 
@@ -73,7 +73,7 @@ Gaps found while reading, to settle in the design review:
 - [x] Loading, empty and error states are explicit; pagination works.
 - [x] An admin without `moderation.manage` sees no Appeals tab and gets the no-access screen, with no request sent.
 - [x] Playwright: reject a design, appeal it, resolve it in admin, with real API calls.
-- [x] Required quality gates pass with evidence recorded below (independent reviews still pending, see below).
+- [x] Required quality gates pass with evidence recorded below (two independent reviews recorded below).
 - [x] Contracts and docs are updated where the API changes.
 
 ## Out of scope
@@ -84,7 +84,7 @@ Gaps found while reading, to settle in the design review:
 
 ## Design review
 
-Self-recorded by the implementing session on 2026-12-23, before coding; **an independent design review is still to be obtained** (high risk, `AGENTS.md`).
+Self-recorded by the implementing session on 2026-12-23, before coding; the independent reviews below cover security and implementation; no separate design-only review was run.
 
 - **Blast radius:** read side of the admin appeals only. `listAppealsForAdmin` and `getAppealForAdmin` (used by nothing but the admin controller) move to the new `ModerationAppealsAdminService`; `resolveAppeal` and every writer are untouched. The only behaviour change is that `POST .../resolve` now answers 400 without a non-blank `notes` (was optional): callers are the new screen and two e2e tests, both updated.
 - **Duplication check:** pagination reuses `PageQueryDto` and `paginate`; the screens reuse `useLocalPage`, `Pagination`, `ModerationAccessGate`, `ConfirmDialog`.
@@ -92,11 +92,21 @@ Self-recorded by the implementing session on 2026-12-23, before coding; **an ind
 - **Edge cases:** subject deleted (label and status null, screen says so); `CAMPAIGN` subjects link to the campaign review; `ESCALATED` exists in the enum but nothing sets it, so it has a badge but no filter tab; appeal already resolved or withdrawn (400/409) gives a plain message and reloads; reviewer independence (403) gives a plain message; owner message over 500 characters would be silently replaced by the API template, so the form refuses it.
 - **Security:** route and screens need `moderation.manage`; the gate renders nothing, and so sends no request, until the right is known. Notes and evidence stay admin-only. No secrets in logs.
 - **Risks:** the queue is oldest first (as the API always was), so on a database with many pending appeals the newest is on the last page. The resolve button is disabled while sending and the API claims the appeal atomically, so a double click has one effect.
-- **Verdict:** proceed (self), independent review pending.
+- **Verdict:** proceed.
 
 ## Implementation reviews
 
-Pending: independent design, security and implementation reviews are still to be run (not done by the implementing session).
+Two independent read-only reviews on commit `0e22f9b` (fresh sub-agents, 2026-12-23, not the implementing context).
+
+**Review 1, security and authorisation: PASS, no blocking finding.** Guards and `moderation.manage` on the three routes (`admin-moderation-appeals.controller.ts:34-36`, `admin-route-permissions.ts:80-82`); list rows carry no `internalEvidence`, detail does, admin only; owner routes untouched; `notes` validated by the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`); no `dangerouslySetInnerHTML`; screens send no request before the right is known. Nits: (1) `ResolveAppealInput.notes` is optional in the service type; (2) the DTO accepts `PENDING` as a new outcome, the service refuses it; (3) a message to the owner with decimals or category words is silently replaced by the template (existing behaviour); (4) the Playwright helper does not check the database name; (5) this section was pending.
+
+**Review 2, design, implementation and tests: PASS with corrections.**
+
+- **A (fixed):** after a 409 the screen showed "Appeal resolved" and lost the error, because `onResolved` was reused on error. Now `isStaleAppealError` (409 or "only pending appeals") reloads the appeal and keeps the explanation on screen; the 403 and validation errors keep the form usable. Unit test added (`isStaleAppealError`).
+- **B (fixed):** `text-white` and `border-black/8` in `appeals/page.tsx` replaced by `text-primary-foreground` and `border-border`. `moderation-access-gate.tsx` (not part of this ticket) still has `border-black/8`.
+- **Nits kept, to decide later:** D (see security nit 3; the DTO allows 2000 characters, the effective limit is 500, the form enforces 500); E (a media item is labelled by its mime type); F (the "All" tab has no test); H (the list response has no Swagger schema, so the admin types are hand-written); the security nit 1 was not applied because it would change five existing service tests, outside this ticket (the DTO enforces the reason).
+- **Coverage gaps noted, not closed:** no test of a campaign or media subject (only designs), no component test of the 409 path (the admin has no component tests for these pages, only `lib` tests), no API e2e for the 403 independence rule (covered by the service unit tests and Playwright), "no request sent without the right" is not asserted in Playwright, no test of the 4000 limit in the DTO.
+- Existing tests: none weakened or skipped; the changes to them are listed in the completion summary.
 
 ## Verification evidence
 
@@ -111,6 +121,8 @@ Tests shown failing first: `pnpm exec jest` on the new API specs (module missing
 - Playwright, real API and database, no first-party mock: `playwright test tests/e2e/admin/moderation-appeals.comprehensive.spec.ts --project=setup --project=chromium-admin` — 3 of 3 passed: "reject a design, then resolve the appeal in admin", "an admin cannot resolve the appeal of their own decision", "an Admin manager sees no Appeals tab and no access by URL".
 - How it was run: production builds of api, web, app, admin; the developer's dev API already held port 3001 (dev database), so the run used the API on port 3101 with the admin rebuilt against it (`PORT=3101 PLAYWRIGHT_API_URL=http://localhost:3101`), on the shared `tamiym_workshop_test` database. Three appeals left pending by failed runs of this spec were set to `WITHDRAWN`.
 
+After the review fixes: `pnpm --filter admin typecheck` and lint clean, `pnpm --filter admin test` 289 passed; Playwright 14 passed on the rebuilt admin (the same file run again immediately failed on a login rate limit, 429, and a server restart, not on the code).
+
 Not verified: no visual review of the new screens at mobile widths and no axe accessibility run on them; no run of the whole Playwright suite.
 
 ## Completion summary
@@ -122,7 +134,6 @@ Deviations from the plan: API extended (option B) instead of front-only; the Pla
 Follow-ups:
 
 - Customer side (appeal, follow, withdraw in `apps/app`) stays in TTW-150: reduce that ticket to the customer part. It will also need an owner route that exposes the appealable decision id.
-- Independent design, security and implementation reviews (high risk).
 - Merge note: `apps/admin/components/moderation-queue-nav.tsx` is also edited by TTW-391; this branch adds one line to the `tabs` array.
 - The queue shows oldest first; a "newest first" toggle or a search by item or owner could help once there are many appeals.
 - `ESCALATED` has no workflow yet (TTW-027 deferred).

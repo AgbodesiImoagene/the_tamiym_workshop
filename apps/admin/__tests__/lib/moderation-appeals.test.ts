@@ -10,6 +10,7 @@ import {
   buildResolveInput,
   getAdminAppeal,
   getAdminAppeals,
+  isStaleAppealError,
   resolveAdminAppeal,
   subjectReviewHref,
 } from '@/lib/moderation-appeals';
@@ -156,5 +157,22 @@ describe('APPEAL_STATUS_FILTERS', () => {
       'WITHDRAWN',
       undefined,
     ]);
+  });
+});
+
+describe('isStaleAppealError', () => {
+  it('is true when the appeal was resolved or withdrawn by someone else', () => {
+    expect(isStaleAppealError({ statusCode: 409, message: 'Appeal already resolved' })).toBe(true);
+    expect(
+      isStaleAppealError({ statusCode: 400, message: 'Only PENDING appeals can be resolved' })
+    ).toBe(true);
+  });
+
+  it('is false for the other refusals, which leave the form usable', () => {
+    expect(isStaleAppealError({ statusCode: 403, message: 'Reviewer independence' })).toBe(false);
+    expect(isStaleAppealError({ statusCode: 400, message: 'notes should not be empty' })).toBe(
+      false
+    );
+    expect(isStaleAppealError(undefined)).toBe(false);
   });
 });
