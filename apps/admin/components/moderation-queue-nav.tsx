@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useMyAdminPermissions } from '@/lib/admin-permissions';
 import { campaignAccess } from '@/lib/campaign-access';
 import { fundraisingEnabled } from '@/lib/features';
+import { ModerationQueueCount } from '@/components/moderation-queue-count';
 
 const tabs = [
   { label: 'Campaigns', href: '/admin/moderation/campaigns', needsModeration: false },
@@ -38,6 +39,7 @@ export function ModerationQueueNav() {
           ].join(' ')}
         >
           {tab.label}
+          <ModerationQueueCount href={tab.href} />
         </Link>
       ))}
     </div>

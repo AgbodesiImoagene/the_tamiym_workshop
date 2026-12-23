@@ -6,6 +6,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useClampPage, useLocalPage } from '@/lib/use-page';
 import { AdminShell } from '@/components/admin-shell';
 import { ModerationAccessGate } from '@/components/moderation-access-gate';
+import { ModerationRowActions } from '@/components/moderation-decision-actions';
+import { thumbnailFallbackSrc } from '@/lib/thumbnail-fallback';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import {
   getAdminMediaAssets,
@@ -55,84 +57,11 @@ function assetContext(asset: AdminMediaAsset): string {
   return 'No linked context';
 }
 
-// ─── Quick actions ────────────────────────────────────────────────────────────
-
-function QuickActions({ asset, onDone }: { asset: AdminMediaAsset; onDone: () => void }) {
-  const [loading, setLoading] = useState<string | null>(null);
-
-  const act = async (status: 'APPROVED' | 'REJECTED' | 'FLAGGED') => {
-    setLoading(status);
-    try {
-      await moderateMediaAsset(asset.id, status);
-      onDone();
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  if (asset.moderationStatus === 'APPROVED') {
-    return (
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={loading !== null}
-          onClick={() => act('FLAGGED')}
-        >
-          {loading === 'FLAGGED' ? '…' : 'Flag'}
-        </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={loading !== null}
-          onClick={() => act('REJECTED')}
-        >
-          {loading === 'REJECTED' ? '…' : 'Reject'}
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex gap-2">
-      {asset.moderationStatus !== 'FLAGGED' && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={loading !== null}
-          onClick={() => act('FLAGGED')}
-        >
-          {loading === 'FLAGGED' ? '…' : 'Flag'}
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="default"
-        disabled={loading !== null}
-        onClick={() => act('APPROVED')}
-      >
-        {loading === 'APPROVED' ? '…' : 'Approve'}
-      </Button>
-      {asset.moderationStatus !== 'REJECTED' && (
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={loading !== null}
-          onClick={() => act('REJECTED')}
-        >
-          {loading === 'REJECTED' ? '…' : 'Reject'}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 // ─── Asset row ────────────────────────────────────────────────────────────────
 
 function AssetRow({ asset, onRefresh }: { asset: AdminMediaAsset; onRefresh: () => void }) {
   const badge = MEDIA_STATUS_BADGE[asset.moderationStatus];
-  const thumbUrl =
-    bestDerivativeUrl(asset.derivatives) ?? `https://placehold.co/56x56/f3f4f6/9ca3af?text=IMG`;
+  const thumbUrl = bestDerivativeUrl(asset.derivatives) ?? thumbnailFallbackSrc('IMG', 3);
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white px-5 py-4 shadow-xs">
@@ -170,7 +99,12 @@ function AssetRow({ asset, onRefresh }: { asset: AdminMediaAsset; onRefresh: () 
 
       {/* Actions */}
       <div className="flex items-center gap-3">
-        <QuickActions asset={asset} onDone={onRefresh} />
+        <ModerationRowActions
+          status={asset.moderationStatus}
+          noun="media asset"
+          onModerate={(status, notes) => moderateMediaAsset(asset.id, status, notes)}
+          onDone={onRefresh}
+        />
         <Link href={`/admin/moderation/media/${asset.id}`}>
           <Button variant="secondary" size="sm">
             Review

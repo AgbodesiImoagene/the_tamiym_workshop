@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminShell } from '@/components/admin-shell';
 import { ModerationAccessGate } from '@/components/moderation-access-gate';
+import { ModerationDecisionPanel } from '@/components/moderation-decision-actions';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
 import {
@@ -33,29 +34,6 @@ function formatDate(iso: string) {
 // ─── Moderation action panel ──────────────────────────────────────────────────
 
 function ModerationPanel({ design, onDone }: { design: AdminDesignDetail; onDone: () => void }) {
-  const [notes, setNotes] = useState(design.moderationNotes ?? '');
-  const [loading, setLoading] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const act = async (status: 'APPROVED' | 'REJECTED' | 'FLAGGED') => {
-    setLoading(status);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await moderateDesign(design.id, status, notes.trim() || undefined);
-      setSuccessMsg(
-        `Design ${status === 'APPROVED' ? 'approved' : status === 'REJECTED' ? 'rejected' : 'flagged'} successfully.`
-      );
-      onDone();
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Action failed');
-    } finally {
-      setLoading(null);
-    }
-  };
-
   const badge = MODERATION_STATUS_BADGE[design.moderationStatus];
 
   return (
@@ -77,46 +55,14 @@ function ModerationPanel({ design, onDone }: { design: AdminDesignDetail; onDone
           )}
         </div>
 
-        {/* Notes textarea */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">
-            Notes (visible to ops, not the user)
-          </label>
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Reason for decision, AI flags, context…"
-            className="w-full resize-none rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-        </div>
-
-        {/* Feedback */}
-        {successMsg && <p className="text-sm font-medium text-green-600">{successMsg}</p>}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        {/* Action buttons */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {design.moderationStatus !== 'APPROVED' && (
-            <Button onClick={() => act('APPROVED')} disabled={loading !== null} variant="default">
-              {loading === 'APPROVED' ? 'Approving…' : 'Approve'}
-            </Button>
-          )}
-          {design.moderationStatus !== 'FLAGGED' && (
-            <Button onClick={() => act('FLAGGED')} disabled={loading !== null} variant="secondary">
-              {loading === 'FLAGGED' ? 'Flagging…' : 'Flag for review'}
-            </Button>
-          )}
-          {design.moderationStatus !== 'REJECTED' && (
-            <Button
-              onClick={() => act('REJECTED')}
-              disabled={loading !== null}
-              variant="destructive"
-            >
-              {loading === 'REJECTED' ? 'Rejecting…' : 'Reject'}
-            </Button>
-          )}
-        </div>
+        <ModerationDecisionPanel
+          status={design.moderationStatus}
+          noun="design"
+          initialNotes={design.moderationNotes ?? ''}
+          notesPlaceholder="Reason for decision, AI flags, context…"
+          onModerate={(status, notes) => moderateDesign(design.id, status, notes)}
+          onDone={onDone}
+        />
 
         {design.moderationStatus === 'APPROVED' && (
           <p className="text-xs text-muted-foreground">
