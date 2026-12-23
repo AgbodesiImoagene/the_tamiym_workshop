@@ -6,7 +6,12 @@ import { ApiError } from '@/lib/auth';
 import { displayNameOf, useRequireUser } from '@/lib/current-user';
 import { clearCartIfPendingOrder } from '@/lib/cart-store';
 import { getCustomerOrderDetail, initiateOrderPayment } from '@/lib/checkout';
-import { canDownloadInvoice, saveOrderInvoice } from '@/lib/invoice-download';
+import {
+  canDownloadInvoice,
+  hasBlockingRefund,
+  REFUNDED_ORDER_NO_RECEIPT,
+  saveOrderInvoice,
+} from '@/lib/invoice-download';
 import { formatOrderStatusLabel, getOrderStatusExplanation } from '@/lib/order-status';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -171,6 +176,10 @@ export default function OrderConfirmPage() {
               </div>
 
               {retryMessage ? <p className="text-sm text-red-700">{retryMessage}</p> : null}
+              {orderQuery.data.paymentStatus === 'SUCCEEDED' &&
+              hasBlockingRefund(orderQuery.data.refunds) ? (
+                <p className="text-sm text-black/60">{REFUNDED_ORDER_NO_RECEIPT}</p>
+              ) : null}
               {receiptError ? (
                 <p role="alert" className="text-sm text-red-700">
                   {receiptError}
@@ -191,7 +200,11 @@ export default function OrderConfirmPage() {
                 >
                   Refresh status
                 </button>
-                {canDownloadInvoice(orderQuery.data.paymentStatus, orderQuery.data.status) ? (
+                {canDownloadInvoice(
+                  orderQuery.data.paymentStatus,
+                  orderQuery.data.status,
+                  orderQuery.data.refunds
+                ) ? (
                   <button
                     type="button"
                     onClick={() => void handleDownloadReceipt()}

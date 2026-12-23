@@ -11,7 +11,12 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useCurrentUser } from '@/lib/current-user';
-import { canDownloadInvoice, saveOrderInvoice } from '@/lib/invoice-download';
+import {
+  canDownloadInvoice,
+  hasBlockingRefund,
+  REFUNDED_ORDER_NO_RECEIPT,
+  saveOrderInvoice,
+} from '@/lib/invoice-download';
 
 export default function DashboardOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -341,7 +346,7 @@ export default function DashboardOrderDetailPage() {
                 >
                   Refresh
                 </button>
-                {canDownloadInvoice(order.paymentStatus, order.status) ? (
+                {canDownloadInvoice(order.paymentStatus, order.status, order.refunds) ? (
                   <button
                     type="button"
                     onClick={() => void handleDownloadInvoice()}
@@ -413,6 +418,10 @@ export default function DashboardOrderDetailPage() {
                     </button>
                   </div>
                 </div>
+              ) : null}
+              {order.paymentStatus === PaymentStatus.SUCCEEDED &&
+              hasBlockingRefund(order.refunds) ? (
+                <p className="text-sm text-black/60">{REFUNDED_ORDER_NO_RECEIPT}</p>
               ) : null}
               {invoiceError ? (
                 <p role="alert" className="text-sm text-destructive">

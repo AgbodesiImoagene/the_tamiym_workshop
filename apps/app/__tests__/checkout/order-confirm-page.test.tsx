@@ -37,8 +37,9 @@ jest.mock('@/lib/checkout', () => ({
   downloadOrderInvoice: jest.fn(),
 }));
 
-function orderDetail(paymentStatus: string, status: string) {
+function orderDetail(paymentStatus: string, status: string, refunds: { status: string }[] = []) {
   return {
+    refunds,
     id: 'order-1',
     status,
     paymentStatus,
@@ -158,5 +159,30 @@ describe('OrderConfirmPage status text and receipt (TTW-385)', () => {
     await user.click(await screen.findByRole('button', { name: /download receipt/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invoice unavailable');
+  });
+
+  it.each(['PENDING', 'PROCESSING', 'SUCCEEDED'])(
+    'hides the receipt button when a %s refund exists and says why',
+    async (refundStatus) => {
+      (getCustomerOrderDetail as jest.Mock).mockResolvedValue(
+        orderDetail('SUCCEEDED', 'PAID', [{ status: refundStatus }])
+      );
+
+      renderConfirm();
+
+      await screen.findByRole('heading', { name: 'SUCCEEDED' });
+      expect(screen.queryByRole('button', { name: /download receipt/i })).not.toBeInTheDocument();
+      expect(screen.getByText(/receipt is not available for refunded orders/i)).toBeInTheDocument();
+    }
+  );
+
+  it('still offers the receipt when the only refund failed', async () => {
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(
+      orderDetail('SUCCEEDED', 'PAID', [{ status: 'FAILED' }])
+    );
+
+    renderConfirm();
+
+    expect(await screen.findByRole('button', { name: /download receipt/i })).toBeInTheDocument();
   });
 });

@@ -51,6 +51,7 @@ Rejected: a separate "receipt" document in the API (larger ticket, new contract)
 
 - Tests written first and seen failing (14 failed), then passing: `pnpm --filter app test -- order-confirm-page order-status-explanation order-invoice` → 3 suites, 27 tests passed (includes the unchanged TTW-108 `order-invoice` suite and the order-detail suite).
 - `pnpm --filter app typecheck` → clean. `pnpm --filter app lint` → 0 errors (1 existing warning in `dashboard/fundraiser/page.tsx`, untouched).
+- Follow-up in the same ticket: the receipt button is hidden (with the sentence "A receipt is not available for refunded orders.") when the order has a refund that did not fail, mirroring the API rule `assertOrderInvoiceable`; also applied to the order detail page. Tests: 3 failing then passing; `order-confirm-page order-invoice order-detail-page order-status-explanation` → 4 suites, 39 tests passed; typecheck clean; lint 0 errors.
 - Not verified: the browser journey. The dev servers run from the main checkout (another branch), so this change is not visible there until it is merged.
 
 ## Completion summary
