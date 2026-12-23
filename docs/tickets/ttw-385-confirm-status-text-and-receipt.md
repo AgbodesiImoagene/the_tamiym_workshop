@@ -1,7 +1,7 @@
 # TTW-385 — Explain the order status and offer a payment receipt on the order confirmation page
 
 **Epic:** Customer app — orders
-**Status:** In progress
+**Status:** Complete
 **Risk:** Low
 **Blocked by:** None
 **Blocks:** None

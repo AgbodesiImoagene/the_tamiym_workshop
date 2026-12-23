@@ -1,7 +1,7 @@
 # TTW-386 — Show the Tamiym logo on the invoice / receipt PDF
 
 **Epic:** Orders and invoicing
-**Status:** In progress
+**Status:** Complete
 **Risk:** Standard
 **Blocked by:** None
 **Blocks:** None
