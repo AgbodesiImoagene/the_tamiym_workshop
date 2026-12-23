@@ -1,7 +1,7 @@
 # TTW-391 — Make the design and media moderation queues report errors and require a rejection reason
 
 **Epic:** Admin moderation  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Standard  
 **Blocked by:** None  
 **Blocks:** None
@@ -143,16 +143,28 @@ Bugs found by the runs and fixed: the counter query key was shared by the Campai
 
 ## Completion summary
 
-Shipped (commits `50bbbd0`, `fde7edf` and the test follow-up, branch `claude/ttw-391-moderation-queues-ux-145f59`; not pushed, not merged into local `main`): shared `moderation-decision-actions.tsx` (row + panel) used by the four screens; visible `role="alert"` errors; required rejection reason (confirm step, stored as `moderationNotes`, max 1000); waiting counters (PENDING + FLAGGED) on the Designs and Media tabs from the existing lists (`limit=1`, no new endpoint); inline SVG thumbnail fallback.
+Shipped on branch `claude/ttw-391-moderation-queues-ux-145f59` (last code commit `ac20ab4`) and merged into the local `main`; nothing pushed.
+
+- One shared `components/moderation-decision-actions.tsx` (list-row and detail-panel variants) replaces the four duplicated copies on the design and media screens.
+- Visible, announced (`role="alert"`) errors when a decision fails; success announced (`role="status"`); keyboard focus kept on the reject confirmation and the result.
+- Rejecting asks for confirmation and a required reason (stored as `moderationNotes`, max 1000, internal only). Rows have their own reason field; on the detail pages the Notes box is the reason.
+- Waiting counters (PENDING + FLAGGED) on the Designs and Media tabs, from the existing lists with `limit=1` (no new endpoint); the number is `aria-hidden` so the tab names stay stable.
+- `placehold.co` removed from `apps/admin` (inline SVG fallback), guarded by `no-external-placeholder.test.ts`.
+- API (small, at the product owner's request): a decision without notes keeps the stored notes, `null` clears them; `ModerationActionDto.notes` is `string | null` in the code, Swagger, `docs/openapi/openapi.json` and `packages/types`. No migration.
 
 Deviations from the plan:
 
-- The e2e spec plays the design/media lists and decisions with `page.route` (an in-memory queue), because the e2e database holds no design or media awaiting review. The screens, permissions, session and Next.js app are real; the moderation endpoints are not. The reject/approve calls against the real API are covered by the existing API tests, not by this spec.
-- The counter number is hidden from screen readers (`aria-hidden`) to keep the tab names stable; the queue page states its total.
-- `moderation-queue-nav.tsx` (shared with TTW-392): only one import and one line (`<ModerationQueueCount href={tab.href} />`) were added; the `tabs` array is untouched.
+- The e2e spec plays the design/media lists and decisions with `page.route` (an in-memory queue), because the e2e database holds no design or media awaiting review. The screens, permissions, session and Next.js app are real; the moderation endpoints are not.
+- `moderation-queue-nav.tsx` (shared with TTW-392): one import and one line added; the `tabs` array is untouched. TTW-392 was merged first; the merge needed no manual resolution.
+- The scope grew after the reviews (catalog fallback, API notes behaviour, single reason field), each time at the product owner's request.
 
-Still to do / follow-ups:
+Final state on the merged local `main` (temporary worktree of `main`, own API on port 3101): `pnpm openapi:check` passed; admin and api typecheck and lint with 0 errors; admin Jest 34 suites / 328 tests; Playwright `moderation-queues`, `moderation-workspace`, `campaign-moderation-permissions`, `moderation-appeals`: 34 passed. Seven reviews are recorded above (three independent after the first self-review, plus the Swagger fixes); every finding was fixed or consciously left, with the reason.
 
-- Merge into `main` once TTW-392's change to `moderation-queue-nav.tsx` is resolved.
-- Not played by hand in the in-app browser: the Playwright run in Chromium is the end-to-end proof.
-- The reason is internal only. Sending it in the user's e-mail needs a product decision and an API change (`customerExplanation`): not ticketed.
+Known, not caused by this ticket and not fixed:
+
+- `design-moderation-printed-text.e2e-spec.ts`: 2 tests fail with an admin 403 inside the test, also on the base commit `62128a0`; cause not investigated (shared e2e database).
+- `catalog-products-list › pagination moves through pages`: times out because the shared e2e database holds 1229 products; not compared against `main`.
+- `moderation-workspace › moderation sub-nav reaches all queues` was intermittent in dev mode (images of seeded media assets have no stored file); it passed on the merged `main` in production mode.
+- A campaign rejection without notes still clears the notes (`campaigns.service.ts`).
+- The rejection reason is not in the user's e-mail: needs a product decision and an API change (`customerExplanation`); not ticketed.
+- Not played by hand in the in-app browser: the Playwright runs in Chromium are the end-to-end proof.
