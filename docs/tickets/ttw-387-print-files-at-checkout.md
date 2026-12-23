@@ -1,7 +1,7 @@
 # TTW-387 — Make the missing print files at checkout, whatever way the customer came
 
 **Epic:** Orders and print operations
-**Status:** In progress
+**Status:** Complete
 **Risk:** High
 **Blocked by:** None
 **Blocks:** None
@@ -41,10 +41,10 @@ Rejected: drawing every face at every checkout (a heavy canvas and an up-to-25 M
 
 ## Acceptance criteria
 
-- [ ] An order placed from the checkout freezes a print file for every face with artwork, even for a design never opened on its product page.
-- [ ] A design whose files are current is not drawn or sent again.
-- [ ] The pay button waits for the files, never longer than 20 s.
-- [ ] Required quality gates pass with evidence recorded below.
+- [x] An order placed from the checkout freezes a print file for every face with artwork, even for a design never opened on its product page.
+- [x] A design whose files are current is not drawn or sent again.
+- [x] The pay button waits for the files, never longer than 20 s.
+- [x] Required quality gates pass with evidence recorded below.
 
 ## Out of scope
 
@@ -57,8 +57,12 @@ Self-review (high risk, small surface): the new route is read-only and owner-onl
 
 ## Verification evidence
 
-_To fill._
+- API unit: `pnpm --filter api test` 258 suites / 4082 tests pass (4 new `printFileStatus` tests, proven failing first).
+- API e2e (real Postgres): `test/order-print-files.e2e-spec.ts` 18 passed, including "tells the owner which faces still need a print file, and nobody else" (200 for the owner, 403 for another customer, 401 without a session).
+- App: `pnpm --filter app test` 91 suites / 981 tests pass (5 new preparer tests, 4 new checkout tests); typecheck clean; lint 0 errors.
+- `pnpm --filter api typecheck`, `lint` (0 errors), `pnpm openapi:generate` + `openapi:check`, `playwright:validate`: pass.
+- Real browser (dev servers, local `main`): a design created through the API and never opened on its product page was put in the cart; opening `/dashboard/checkout` made `GET /designs/:id`, `GET /designs/:id/print-files`, then `PUT /designs/:id/print-files/front` (2 s). The DB row has a 64-character fingerprint and a 4000 x 3428 px file (141 KB). Reloading the page made only the two reads and no upload. The throwaway design was deleted afterwards.
 
-## Completion summary
+**Not verified:** no Playwright scenario (ports 3000-3003 belong to the dev servers, and a run would hit the dev database); the pay button's disabled state while preparing is covered by a component test with a mocked preparer, not by a timed browser run; real AI moderation (screening is off in dev).
 
-_To fill._
+Orders placed from the checkout now freeze a print file for each face with artwork, whichever route the design took to the cart. A design that is already prepared costs two small reads and no drawing. Cleaning up unused objects is TTW-388.
