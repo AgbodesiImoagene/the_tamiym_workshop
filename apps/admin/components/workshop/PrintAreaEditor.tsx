@@ -165,14 +165,14 @@ export function PrintAreaEditor({
       <div
         ref={containerRef}
         className="relative overflow-hidden rounded-xl border border-border bg-gray-100"
-        style={{ paddingTop: '75%' }}
+        style={{ paddingTop: '100%' }}
       >
         <div className="absolute inset-0">
           {baseImageUrl ? (
             <img
               src={baseImageUrl}
               alt="Product base"
-              className="h-full w-full object-contain"
+              className="h-full w-full object-fill"
               draggable={false}
             />
           ) : (
