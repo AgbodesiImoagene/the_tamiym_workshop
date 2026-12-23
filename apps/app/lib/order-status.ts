@@ -83,3 +83,32 @@ export function getOrderStatusPresentation(
 export function formatOrderStatusLabel(status: string): string {
   return status.replaceAll('_', ' ');
 }
+
+/**
+ * One plain sentence for the customer under the "Order status" value (TTW-385).
+ * An unknown or missing status gets a neutral "we are checking" sentence.
+ */
+export function getOrderStatusExplanation(orderStatus?: OrderStatus): string {
+  switch (orderStatus) {
+    case OrderStatus.DRAFT:
+      return 'Your order has been created but not placed yet.';
+    case OrderStatus.PENDING_PAYMENT:
+      return 'We are waiting for your payment to be confirmed. This usually takes a few moments.';
+    case OrderStatus.PAID:
+      return 'We have your payment. Your order will move to production shortly.';
+    case OrderStatus.PROCESSING:
+      return 'Your order is being produced and prepared for shipping.';
+    case OrderStatus.FULFILLED:
+      return 'Your order is ready and on its way to you.';
+    case OrderStatus.DELIVERED:
+      return 'Your order has been delivered. Thank you for shopping with us.';
+    case OrderStatus.CANCELLED:
+      return 'This order was cancelled and will not be produced.';
+    case OrderStatus.PARTIALLY_REFUNDED:
+      return 'Part of your payment has been refunded. The rest of your order continues as planned.';
+    case OrderStatus.REFUNDED:
+      return 'Your payment has been fully refunded.';
+    default:
+      return 'We are checking the latest status of your order.';
+  }
+}

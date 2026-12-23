@@ -4,26 +4,14 @@ import { formatCurrency } from '@/components/customer-dashboard-shell';
 import { OrderItemPhoto } from '@/components/order-item-photo';
 import { OrderStatusBanner } from '@/components/order-status-banner';
 import { ApiError } from '@/lib/auth';
-import {
-  cancelCustomerOrder,
-  downloadOrderInvoice,
-  getCustomerOrderDetail,
-  initiateOrderPayment,
-} from '@/lib/checkout';
+import { cancelCustomerOrder, getCustomerOrderDetail, initiateOrderPayment } from '@/lib/checkout';
 import { OrderStatus, PaymentStatus } from '@tamiym/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useCurrentUser } from '@/lib/current-user';
-
-/** Statuses of a paid order that can be invoiced (TTW-108). Mirrors the API's rule. */
-const INVOICEABLE_STATUSES: string[] = [
-  OrderStatus.PAID,
-  OrderStatus.PROCESSING,
-  OrderStatus.FULFILLED,
-  OrderStatus.DELIVERED,
-];
+import { canDownloadInvoice, saveOrderInvoice } from '@/lib/invoice-download';
 
 export default function DashboardOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -98,15 +86,7 @@ export default function DashboardOrderDetailPage() {
     setInvoiceError(null);
     setIsDownloadingInvoice(true);
     try {
-      const file = await downloadOrderInvoice(params.id);
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `invoice-${params.id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await saveOrderInvoice(params.id);
     } catch (err) {
       const apiError = err as ApiError;
       setInvoiceError(apiError.message || 'We could not prepare this invoice.');
@@ -361,8 +341,7 @@ export default function DashboardOrderDetailPage() {
                 >
                   Refresh
                 </button>
-                {order.paymentStatus === PaymentStatus.SUCCEEDED &&
-                INVOICEABLE_STATUSES.includes(order.status) ? (
+                {canDownloadInvoice(order.paymentStatus, order.status) ? (
                   <button
                     type="button"
                     onClick={() => void handleDownloadInvoice()}

@@ -6,6 +6,8 @@ import { ApiError } from '@/lib/auth';
 import { displayNameOf, useRequireUser } from '@/lib/current-user';
 import { clearCartIfPendingOrder } from '@/lib/cart-store';
 import { getCustomerOrderDetail, initiateOrderPayment } from '@/lib/checkout';
+import { canDownloadInvoice, saveOrderInvoice } from '@/lib/invoice-download';
+import { formatOrderStatusLabel, getOrderStatusExplanation } from '@/lib/order-status';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -17,6 +19,8 @@ export default function OrderConfirmPage() {
   const { user, error } = useRequireUser();
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
 
   const orderQuery = useQuery({
     queryKey: ['customer-order-confirm', params.id],
@@ -52,6 +56,22 @@ export default function OrderConfirmPage() {
       setRetryMessage(apiError.message || 'We could not restart payment for this order.');
     } finally {
       setIsRetrying(false);
+    }
+  }
+
+  async function handleDownloadReceipt() {
+    if (isDownloadingReceipt || !orderQuery.data) {
+      return;
+    }
+    setReceiptError(null);
+    setIsDownloadingReceipt(true);
+    try {
+      await saveOrderInvoice(orderQuery.data.id, 'receipt');
+    } catch (err) {
+      const apiError = err as ApiError;
+      setReceiptError(apiError.message || 'We could not prepare this receipt. Please try again.');
+    } finally {
+      setIsDownloadingReceipt(false);
     }
   }
 
@@ -115,7 +135,12 @@ export default function OrderConfirmPage() {
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/50">
                     Order status
                   </p>
-                  <p className="mt-2 text-sm font-semibold text-black">{orderQuery.data.status}</p>
+                  <p className="mt-2 text-sm font-semibold text-black">
+                    {formatOrderStatusLabel(orderQuery.data.status)}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-black/60">
+                    {getOrderStatusExplanation(orderQuery.data.status)}
+                  </p>
                 </div>
                 <div className="rounded-2xl bg-[#f8fbff] p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-black/50">
@@ -146,6 +171,11 @@ export default function OrderConfirmPage() {
               </div>
 
               {retryMessage ? <p className="text-sm text-red-700">{retryMessage}</p> : null}
+              {receiptError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {receiptError}
+                </p>
+              ) : null}
 
               <div className="flex flex-wrap gap-3">
                 <Link
@@ -161,6 +191,16 @@ export default function OrderConfirmPage() {
                 >
                   Refresh status
                 </button>
+                {canDownloadInvoice(orderQuery.data.paymentStatus, orderQuery.data.status) ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadReceipt()}
+                    disabled={isDownloadingReceipt}
+                    className="enabled:hover:bg-black/5 transition inline-flex rounded-lg border border-black/15 px-5 py-3 text-sm font-semibold text-black disabled:opacity-60"
+                  >
+                    {isDownloadingReceipt ? 'Preparing receipt...' : 'Download receipt'}
+                  </button>
+                ) : null}
                 {orderQuery.data.paymentRetryEligible ? (
                   <button
                     type="button"

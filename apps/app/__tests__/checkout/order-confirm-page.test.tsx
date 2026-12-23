@@ -3,11 +3,12 @@
  * order as paid.
  */
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import OrderConfirmPage from '@/app/orders/[id]/confirm/page';
 import { addCartItem, getCart, setCartPendingOrder } from '@/lib/cart-store';
-import { getCustomerOrderDetail } from '@/lib/checkout';
+import { downloadOrderInvoice, getCustomerOrderDetail } from '@/lib/checkout';
 
 jest.mock('next/navigation', () => ({
   useParams: () => ({ id: 'order-1' }),
@@ -33,6 +34,7 @@ jest.mock('@/lib/auth', () => ({
 jest.mock('@/lib/checkout', () => ({
   getCustomerOrderDetail: jest.fn(),
   initiateOrderPayment: jest.fn(),
+  downloadOrderInvoice: jest.fn(),
 }));
 
 function orderDetail(paymentStatus: string, status: string) {
@@ -107,5 +109,54 @@ describe('OrderConfirmPage cart clearing', () => {
     await screen.findByRole('heading', { name: 'FAILED' });
     expect(getCart()?.lines).toHaveLength(1);
     expect(getCart()?.pendingOrderId).toBe('order-1');
+  });
+});
+
+describe('OrderConfirmPage status text and receipt (TTW-385)', () => {
+  it('explains the order status in plain language', async () => {
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(orderDetail('SUCCEEDED', 'PAID'));
+
+    renderConfirm();
+
+    await screen.findByRole('heading', { name: 'SUCCEEDED' });
+    expect(screen.getByText(/we have your payment/i)).toBeInTheDocument();
+  });
+
+  it('does not offer a receipt before the payment is confirmed', async () => {
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(
+      orderDetail('PENDING', 'PENDING_PAYMENT')
+    );
+
+    renderConfirm();
+
+    await screen.findByRole('heading', { name: 'PENDING' });
+    expect(screen.queryByRole('button', { name: /download receipt/i })).not.toBeInTheDocument();
+  });
+
+  it('downloads the receipt of a paid order', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(orderDetail('SUCCEEDED', 'PAID'));
+    (downloadOrderInvoice as jest.Mock).mockResolvedValue(new Blob(['pdf']));
+    URL.createObjectURL = jest.fn(() => 'blob:receipt');
+    URL.revokeObjectURL = jest.fn();
+
+    renderConfirm();
+
+    await user.click(await screen.findByRole('button', { name: /download receipt/i }));
+
+    await waitFor(() => expect(downloadOrderInvoice).toHaveBeenCalledWith('order-1'));
+    expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  it('shows the reason when the receipt cannot be prepared', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    (getCustomerOrderDetail as jest.Mock).mockResolvedValue(orderDetail('SUCCEEDED', 'PAID'));
+    (downloadOrderInvoice as jest.Mock).mockRejectedValue(new Error('Invoice unavailable'));
+
+    renderConfirm();
+
+    await user.click(await screen.findByRole('button', { name: /download receipt/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invoice unavailable');
   });
 });
