@@ -20,6 +20,7 @@ export class ModerationActionDto {
     description:
       'Optional admin notes stored alongside the moderation decision (internal only). ' +
       'Omit to keep the notes already stored; send null to clear them.',
+    type: String,
     required: false,
     nullable: true,
     example: 'Contains prohibited text in front-view layer',

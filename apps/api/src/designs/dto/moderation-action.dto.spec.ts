@@ -31,4 +31,19 @@ describe('ModerationActionDto (TTW-391)', () => {
   ])('rejects %s', async (_label, body) => {
     expect((await errorsFor(body)).length).toBeGreaterThan(0);
   });
+
+  it('documents notes as an optional, nullable string in Swagger', () => {
+    const meta = Reflect.getMetadata(
+      'swagger/apiModelProperties',
+      ModerationActionDto.prototype,
+      'notes',
+    ) as { type: unknown; nullable: boolean; required: boolean };
+    expect(meta).toEqual(
+      expect.objectContaining({
+        type: String,
+        nullable: true,
+        required: false,
+      }),
+    );
+  });
 });
