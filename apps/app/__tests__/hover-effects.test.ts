@@ -41,4 +41,28 @@ describe('hover effects on links and buttons', () => {
   it('leaves no hand-styled link or button without a hover style', () => {
     expect(withoutHover()).toEqual([]);
   });
+
+  // Text links (no background, no border) also show a line under them on hover.
+  it('underlines plain text links on hover', () => {
+    const missing: string[] = [];
+    const tag = /<(Link|a)\b([^<>]*?(?:\{[^{}]*\}[^<>]*?)*)>/gs;
+    for (const file of sourceFiles(ROOT)) {
+      const source = readFileSync(file, 'utf8');
+      for (const match of source.matchAll(tag)) {
+        const attrs = match[2];
+        const cls = attrs.match(/className="([^"]*)"/)?.[1];
+        if (!cls) continue;
+        if (
+          /\bunderline\b|hover:underline|\bbg-|\bborder\b|border-\[|\bshrink-0\b|\bblock\b|after:absolute/.test(
+            cls
+          )
+        )
+          continue;
+        if (!/\btext-/.test(cls)) continue;
+        const line = source.slice(0, match.index).split('\n').length;
+        missing.push(`${path.relative(ROOT, file)}:${line} ${cls}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
 });

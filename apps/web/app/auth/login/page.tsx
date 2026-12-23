@@ -95,7 +95,7 @@ function LoginPageContent() {
           New here?{' '}
           <Link
             href={registerHref}
-            className="font-medium text-primary transition-colors hover:text-primary-700"
+            className="hover:underline underline-offset-4 font-medium text-primary transition-colors hover:text-primary-700"
           >
             Create your account
           </Link>
@@ -148,7 +148,7 @@ function LoginPageContent() {
                     <FormLabel>Password</FormLabel>
                     <Link
                       href="/auth/forgot-password"
-                      className="text-xs font-medium text-primary transition-colors hover:text-primary-700"
+                      className="hover:underline underline-offset-4 text-xs font-medium text-primary transition-colors hover:text-primary-700"
                     >
                       Forgot password?
                     </Link>

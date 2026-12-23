@@ -122,7 +122,10 @@ export default function RegisterPage() {
           <CardTitle>{pending ? 'Confirm your email' : 'Create your account'}</CardTitle>
           <p className="text-sm text-muted-foreground">
             Or{' '}
-            <Link href="/auth/login" className="font-medium text-primary hover:text-primary-700">
+            <Link
+              href="/auth/login"
+              className="hover:underline underline-offset-4 font-medium text-primary hover:text-primary-700"
+            >
               sign in to your existing account
             </Link>
           </p>

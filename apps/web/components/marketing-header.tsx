@@ -26,7 +26,7 @@ export function MarketingHeader() {
             <Link
               key={item.label}
               href={item.href}
-              className="hover:text-primary-600 transition text-sm font-bold uppercase text-tamiym-blue"
+              className="hover:underline underline-offset-4 hover:text-primary-600 transition text-sm font-bold uppercase text-tamiym-blue"
             >
               {item.label}
             </Link>
@@ -36,7 +36,7 @@ export function MarketingHeader() {
         <div className="flex items-center gap-3">
           <Link
             href={appSignInHref()}
-            className="hover:text-primary-600 transition hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
+            className="hover:underline underline-offset-4 hover:text-primary-600 transition hidden text-sm font-bold text-tamiym-blue lg:inline-flex"
           >
             Sign in
           </Link>

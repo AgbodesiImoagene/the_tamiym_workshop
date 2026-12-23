@@ -56,6 +56,10 @@ Self-review: style-only, no shared package change, no contract change. Verdict: 
 - Browser (web on port 3010, from this branch), real pointer hover: header "Create An Account" goes from `rgb(69,255,112)` to `rgb(46,230,92)`; nav link goes from dark blue `rgb(0,67,133)` to `rgb(24,122,204)`; footer link gets an underline; social icon gets a light background.
 - App (port 3012): the generated CSS contains the new `hover:` and `enabled:hover:` rules. NOT played by hand: app screens behind sign-in (cart, checkout, orders, fundraiser, workshop tools).
 
+## Follow-up: underline on hover (2026-12-23)
+
+The product owner saw no line under links on hover: the first pass mostly changed colour or background. Plain text links (header navigation and "Sign in", auth page links, checkout link) now get `hover:underline underline-offset-4`; the scan test in both apps fails when a plain text link has none. Browser (web, port 3010): hovering "Bulk orders" in the header underlines it and lightens it; the other links stay unchanged. Web: 25 suites, 217 tests pass; app: hover scan passes; typecheck exit 0 in both; lint 0 errors.
+
 ## Finding fixed on the way
 
 `apps/web/app/globals.css` had an unlayered `a { color: inherit; text-decoration: none }`. It beat every Tailwind utility on links, so `text-tamiym-blue` and `underline` on web links were ignored, and a text-colour hover could not work. Moved into `@layer base` (the app already did this, TTW-293). Visible side effect on the web site: links whose classes asked for a colour or underline now show it (for example the header navigation is now Tamiym blue instead of black).

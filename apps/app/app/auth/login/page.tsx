@@ -73,7 +73,10 @@ export default function LoginPage() {
           <CardTitle>Sign in to your account</CardTitle>
           <p className="text-sm text-muted-foreground">
             Or{' '}
-            <Link href="/auth/register" className="font-medium text-primary hover:text-primary-700">
+            <Link
+              href="/auth/register"
+              className="hover:underline underline-offset-4 font-medium text-primary hover:text-primary-700"
+            >
               create a new account
             </Link>
           </p>
@@ -121,7 +124,7 @@ export default function LoginPage() {
                   {/* The reset pages live on the public site, where the emailed link points. */}
                   <a
                     href={`${WEB_URL}/auth/forgot-password`}
-                    className="text-xs font-medium text-primary hover:text-primary-700"
+                    className="hover:underline underline-offset-4 text-xs font-medium text-primary hover:text-primary-700"
                   >
                     Forgot password?
                   </a>
