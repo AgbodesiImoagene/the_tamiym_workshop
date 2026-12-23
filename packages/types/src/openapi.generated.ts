@@ -3499,6 +3499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/designs/{id}/print-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which faces of a design need a print file
+         * @description One entry per face that holds artwork. `current` is true when the stored print file was drawn from exactly the saved face and print area.
+         */
+        get: operations["DesignsController_printFileStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/designs/{id}/print-files/{viewKey}": {
         parameters: {
             query?: never;
@@ -20050,6 +20070,56 @@ export interface operations {
                 content?: never;
             };
             /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Design not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DesignsController_printFileStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Design ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Faces with artwork and the state of their print file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        faces?: {
+                            current?: boolean;
+                            /** @example front */
+                            viewKey?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the owner of the design */
             403: {
                 headers: {
                     [name: string]: unknown;

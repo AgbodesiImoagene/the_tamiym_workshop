@@ -495,6 +495,14 @@ export function faceFingerprintOf(
   return faceFingerprint(isRecord(raw) ? layersOfView(raw) : [], printArea);
 }
 
+/** Whether the stored design holds at least one printable layer on this face. */
+export function hasFaceArtwork(designData: unknown, viewKey: string): boolean {
+  const data = isRecord(designData) ? designData : {};
+  const views = isRecord(data['views']) ? data['views'] : {};
+  const raw = views[viewKey];
+  return isRecord(raw) && layersOfView(raw).length > 0;
+}
+
 /** Ids of the uploads a stored snapshot uses, so the caller can read them in one query. */
 export function designAssetIdsOf(snapshot: unknown): string[] {
   if (!isStoredSnapshot(snapshot)) return [];

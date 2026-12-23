@@ -252,6 +252,15 @@ export async function uploadPrintFile(
   return response.json();
 }
 
+/**
+ * The faces of a design that hold artwork, and whether each print file is up to date (TTW-387).
+ */
+export async function getPrintFileStatus(
+  designId: string
+): Promise<{ faces: Array<{ viewKey: string; current: boolean }> }> {
+  return apiClient.get(`/designs/${encodeURIComponent(designId)}/print-files`);
+}
+
 const API_BASE_URL = () => process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1';
 
 /**

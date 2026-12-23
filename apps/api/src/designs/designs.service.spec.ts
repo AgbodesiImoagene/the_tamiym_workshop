@@ -18,7 +18,10 @@ import { UpdateDesignDto } from './dto/update-design.dto';
 import { ModerationStatus, UserRole } from '../generated/prisma/enums';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
 import { hashDesignShareToken } from './design-share.crypto';
-import { buildDesignSnapshot } from '../orders/order-item-design-snapshot';
+import {
+  buildDesignSnapshot,
+  faceFingerprintOf,
+} from '../orders/order-item-design-snapshot';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -779,6 +782,92 @@ describe('DesignsService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('printFileStatus (TTW-387)', () => {
+    const area = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 };
+    const text = (content: string) => ({
+      fabricJson: {
+        objects: [{ type: 'Textbox', text: content, left: 5, top: 6 }],
+      },
+    });
+    const designWith = (views: Record<string, unknown>) => ({
+      ...mockDesign,
+      designData: { views },
+    });
+
+    beforeEach(() => {
+      (prisma.productView.findMany as jest.Mock).mockResolvedValue([
+        { key: 'front', printAreas: [area] },
+        { key: 'back', printAreas: [area] },
+        { key: 'sleeve', printAreas: [] },
+      ]);
+      (prisma.designPrintFile as unknown as { findMany: jest.Mock }).findMany =
+        jest.fn().mockResolvedValue([]);
+    });
+
+    it('lists the faces that hold artwork, and none that do not', async () => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(
+        designWith({
+          front: text('Hi'),
+          back: { fabricJson: { objects: [] } },
+        }),
+      );
+
+      const status = await service.printFileStatus('user-1', 'design-1');
+
+      expect(status).toEqual({ faces: [{ viewKey: 'front', current: false }] });
+    });
+
+    it('says a face is current only while its file was drawn from this face and print area', async () => {
+      const data = designWith({ front: text('Hi'), back: text('Yo') });
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(data);
+      (
+        prisma.designPrintFile as unknown as { findMany: jest.Mock }
+      ).findMany.mockResolvedValue([
+        {
+          viewKey: 'front',
+          fingerprint: faceFingerprintOf(data.designData, 'front', area),
+        },
+        // Drawn from an older version of the back.
+        {
+          viewKey: 'back',
+          fingerprint: faceFingerprintOf(
+            designWith({ back: text('Old') }).designData,
+            'back',
+            area,
+          ),
+        },
+      ]);
+
+      const status = await service.printFileStatus('user-1', 'design-1');
+
+      expect(status.faces).toEqual([
+        { viewKey: 'front', current: true },
+        { viewKey: 'back', current: false },
+      ]);
+    });
+
+    it('never counts a file without a fingerprint as current', async () => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(
+        designWith({ front: text('Hi') }),
+      );
+      (
+        prisma.designPrintFile as unknown as { findMany: jest.Mock }
+      ).findMany.mockResolvedValue([{ viewKey: 'front', fingerprint: null }]);
+
+      const status = await service.printFileStatus('user-1', 'design-1');
+
+      expect(status.faces).toEqual([{ viewKey: 'front', current: false }]);
+    });
+
+    it("refuses another customer's design", async () => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(mockDesign);
+
+      await expect(
+        service.printFileStatus('user-2', 'design-1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

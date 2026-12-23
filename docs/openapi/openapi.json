@@ -30490,6 +30490,73 @@
         ]
       }
     },
+    "/v1/designs/{id}/print-files": {
+      "get": {
+        "description": "One entry per face that holds artwork. `current` is true when the stored print file was drawn from exactly the saved face and print area.",
+        "operationId": "DesignsController_printFileStatus",
+        "parameters": [
+          {
+            "description": "Design ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "faces": {
+                      "items": {
+                        "properties": {
+                          "current": {
+                            "type": "boolean"
+                          },
+                          "viewKey": {
+                            "example": "front",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Faces with artwork and the state of their print file"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not the owner of the design"
+          },
+          "404": {
+            "description": "Design not found"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Which faces of a design need a print file",
+        "tags": [
+          "Designs"
+        ]
+      }
+    },
     "/v1/designs/{id}/print-files/{viewKey}": {
       "put": {
         "operationId": "DesignsController_uploadPrintFile",
