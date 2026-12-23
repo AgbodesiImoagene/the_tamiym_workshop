@@ -123,7 +123,7 @@ export async function getAdminMediaAsset(id: string) {
 export async function moderateMediaAsset(
   id: string,
   status: 'APPROVED' | 'REJECTED' | 'FLAGGED',
-  notes?: string
+  notes?: string | null
 ) {
   return apiClient.patch<AdminMediaAssetDetail>(`/admin/media/${id}/moderation`, {
     status,

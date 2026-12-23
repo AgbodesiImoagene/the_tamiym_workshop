@@ -690,6 +690,46 @@ describe('ModerationDecisionService', () => {
     ).toHaveBeenCalled();
   });
 
+  describe('admin decision without notes (TTW-391)', () => {
+    const decide = (notes?: string | null) =>
+      service.recordAdminDecision({
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: 'design-1',
+        outcome: ModerationStatus.APPROVED,
+        actorUserId: 'admin-1',
+        ...(notes === undefined ? {} : { notes }),
+        withdrawPendingAppeals: false,
+      });
+    const projection = () =>
+      (prisma.design as { update: jest.Mock }).update.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      (
+        prisma.moderationDecision as { create: jest.Mock }
+      ).create.mockResolvedValue({
+        id: 'dec-admin',
+        outcome: ModerationStatus.APPROVED,
+      });
+      (prisma.design as { update: jest.Mock }).update.mockResolvedValue({});
+    });
+
+    it('keeps the stored notes when the admin gives none', async () => {
+      await decide();
+      expect(projection()).not.toHaveProperty('moderationNotes');
+      expect(projection().moderationStatus).toBe(ModerationStatus.APPROVED);
+    });
+
+    it('replaces the stored notes when the admin gives some', async () => {
+      await decide('Contains a protected logo');
+      expect(projection().moderationNotes).toBe('Contains a protected logo');
+    });
+
+    it('still clears the notes when the caller asks for it explicitly (null)', async () => {
+      await decide(null);
+      expect(projection()).toHaveProperty('moderationNotes', null);
+    });
+  });
+
   it('recordAdminDecision wraps InTx in a transaction', async () => {
     (
       prisma.moderationDecision as { create: jest.Mock }

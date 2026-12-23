@@ -8,6 +8,8 @@ import { AdminShell } from '@/components/admin-shell';
 import { ModerationAccessGate } from '@/components/moderation-access-gate';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
+import { thumbnailFallbackSrc } from '@/lib/thumbnail-fallback';
+import { ModerationRowActions } from '@/components/moderation-decision-actions';
 import {
   getAdminDesigns,
   moderateDesign,
@@ -49,85 +51,11 @@ function formatDate(iso: string) {
   }).format(new Date(iso));
 }
 
-// ─── Quick-action buttons ─────────────────────────────────────────────────────
-
-function QuickActions({ design, onDone }: { design: AdminDesign; onDone: () => void }) {
-  const [loading, setLoading] = useState<string | null>(null);
-
-  const act = async (status: 'APPROVED' | 'REJECTED' | 'FLAGGED') => {
-    setLoading(status);
-    try {
-      await moderateDesign(design.id, status);
-      onDone();
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  if (design.moderationStatus === 'APPROVED') {
-    return (
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={loading !== null}
-          onClick={() => act('FLAGGED')}
-        >
-          {loading === 'FLAGGED' ? '…' : 'Flag'}
-        </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={loading !== null}
-          onClick={() => act('REJECTED')}
-        >
-          {loading === 'REJECTED' ? '…' : 'Reject'}
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex gap-2">
-      {design.moderationStatus !== 'FLAGGED' && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={loading !== null}
-          onClick={() => act('FLAGGED')}
-        >
-          {loading === 'FLAGGED' ? '…' : 'Flag'}
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="default"
-        disabled={loading !== null}
-        onClick={() => act('APPROVED')}
-      >
-        {loading === 'APPROVED' ? '…' : 'Approve'}
-      </Button>
-      {design.moderationStatus !== 'REJECTED' && (
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={loading !== null}
-          onClick={() => act('REJECTED')}
-        >
-          {loading === 'REJECTED' ? '…' : 'Reject'}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 // ─── Design row ───────────────────────────────────────────────────────────────
 
 function DesignRow({ design, onRefresh }: { design: AdminDesign; onRefresh: () => void }) {
   const badge = MODERATION_STATUS_BADGE[design.moderationStatus];
-  const thumbUrl =
-    designThumbnailSrc(design.thumbnailUrl) ??
-    `https://placehold.co/56x56/f3f4f6/9ca3af?text=${encodeURIComponent(design.name[0] ?? '?')}`;
+  const thumbUrl = designThumbnailSrc(design.thumbnailUrl) ?? thumbnailFallbackSrc(design.name);
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white px-5 py-4 shadow-xs">
@@ -160,7 +88,12 @@ function DesignRow({ design, onRefresh }: { design: AdminDesign; onRefresh: () =
 
       {/* Actions */}
       <div className="flex items-center gap-3">
-        <QuickActions design={design} onDone={onRefresh} />
+        <ModerationRowActions
+          status={design.moderationStatus}
+          noun="design"
+          onModerate={(status, notes) => moderateDesign(design.id, status, notes)}
+          onDone={onRefresh}
+        />
         <Link href={`/admin/moderation/designs/${design.id}`}>
           <Button variant="secondary" size="sm">
             Review

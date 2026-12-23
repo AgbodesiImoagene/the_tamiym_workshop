@@ -1,10 +1,11 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminShell } from '@/components/admin-shell';
 import { ModerationAccessGate } from '@/components/moderation-access-gate';
+import { ModerationDecisionPanel } from '@/components/moderation-decision-actions';
 import { ModerationQueueNav } from '@/components/moderation-queue-nav';
 import {
   getAdminMediaAsset,
@@ -38,29 +39,6 @@ function formatDate(iso: string) {
 // ─── Moderation action panel ──────────────────────────────────────────────────
 
 function ModerationPanel({ asset, onDone }: { asset: AdminMediaAssetDetail; onDone: () => void }) {
-  const [notes, setNotes] = useState(asset.moderationNotes ?? '');
-  const [loading, setLoading] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const act = async (status: 'APPROVED' | 'REJECTED' | 'FLAGGED') => {
-    setLoading(status);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await moderateMediaAsset(asset.id, status, notes.trim() || undefined);
-      setSuccessMsg(
-        `Asset ${status === 'APPROVED' ? 'approved' : status === 'REJECTED' ? 'rejected' : 'flagged'} successfully.`
-      );
-      onDone();
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e?.message ?? 'Action failed');
-    } finally {
-      setLoading(null);
-    }
-  };
-
   const badge = MEDIA_STATUS_BADGE[asset.moderationStatus];
 
   return (
@@ -80,46 +58,15 @@ function ModerationPanel({ asset, onDone }: { asset: AdminMediaAssetDetail; onDo
           </div>
         )}
 
-        {/* Notes textarea */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">
-            Admin notes (internal only)
-          </label>
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Reason for decision, context…"
-            className="w-full resize-none rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-        </div>
-
-        {/* Feedback */}
-        {successMsg && <p className="text-sm font-medium text-green-600">{successMsg}</p>}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        {/* Action buttons */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {asset.moderationStatus !== 'APPROVED' && (
-            <Button onClick={() => act('APPROVED')} disabled={loading !== null} variant="default">
-              {loading === 'APPROVED' ? 'Approving…' : 'Approve'}
-            </Button>
-          )}
-          {asset.moderationStatus !== 'FLAGGED' && (
-            <Button onClick={() => act('FLAGGED')} disabled={loading !== null} variant="secondary">
-              {loading === 'FLAGGED' ? 'Flagging…' : 'Flag for review'}
-            </Button>
-          )}
-          {asset.moderationStatus !== 'REJECTED' && (
-            <Button
-              onClick={() => act('REJECTED')}
-              disabled={loading !== null}
-              variant="destructive"
-            >
-              {loading === 'REJECTED' ? 'Rejecting…' : 'Reject'}
-            </Button>
-          )}
-        </div>
+        <ModerationDecisionPanel
+          status={asset.moderationStatus}
+          noun="media asset"
+          initialNotes={asset.moderationNotes ?? ''}
+          notesLabel="Admin notes and rejection reason (internal only)"
+          notesPlaceholder="Reason for decision, context…"
+          onModerate={(status, notes) => moderateMediaAsset(asset.id, status, notes)}
+          onDone={onDone}
+        />
 
         {asset.moderationStatus === 'APPROVED' && (
           <p className="text-xs text-muted-foreground">

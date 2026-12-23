@@ -6266,8 +6266,9 @@
       "ModerationActionDto": {
         "properties": {
           "notes": {
-            "description": "Optional admin notes stored alongside the moderation decision (internal only)",
+            "description": "Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.",
             "example": "Contains prohibited text in front-view layer",
+            "nullable": true,
             "type": "string"
           },
           "status": {
@@ -14406,8 +14407,9 @@
               "schema": {
                 "properties": {
                   "notes": {
-                    "description": "Optional admin notes stored alongside the moderation decision (internal only)",
+                    "description": "Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.",
                     "example": "Contains prohibited text in front-view layer",
+                    "nullable": true,
                     "type": "string"
                   },
                   "status": {
@@ -15196,8 +15198,9 @@
               "schema": {
                 "properties": {
                   "notes": {
-                    "description": "Optional admin notes stored alongside the moderation decision (internal only)",
+                    "description": "Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.",
                     "example": "Contains prohibited text in front-view layer",
+                    "nullable": true,
                     "type": "string"
                   },
                   "status": {

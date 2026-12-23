@@ -6536,10 +6536,10 @@ export interface components {
         };
         ModerationActionDto: {
             /**
-             * @description Optional admin notes stored alongside the moderation decision (internal only)
+             * @description Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.
              * @example Contains prohibited text in front-view layer
              */
-            notes?: string;
+            notes?: string | null;
             /**
              * @description Moderation outcome (APPROVED, REJECTED, or FLAGGED)
              * @enum {string}
@@ -10147,10 +10147,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description Optional admin notes stored alongside the moderation decision (internal only)
+                     * @description Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.
                      * @example Contains prohibited text in front-view layer
                      */
-                    notes?: string;
+                    notes?: string | null;
                     /**
                      * @description Moderation outcome (APPROVED, REJECTED, or FLAGGED)
                      * @enum {string}
@@ -10689,10 +10689,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description Optional admin notes stored alongside the moderation decision (internal only)
+                     * @description Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.
                      * @example Contains prohibited text in front-view layer
                      */
-                    notes?: string;
+                    notes?: string | null;
                     /**
                      * @description Moderation outcome (APPROVED, REJECTED, or FLAGGED)
                      * @enum {string}

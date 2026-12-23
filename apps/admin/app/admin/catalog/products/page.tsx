@@ -1,5 +1,6 @@
 'use client';
 
+import { thumbnailFallbackSrc } from '@/lib/thumbnail-fallback';
 import { AdminShell } from '@/components/admin-shell';
 import { CatalogAccessNotice } from '@/components/catalog-access-notice';
 import { CatalogTabs } from '@/components/catalog-tabs';
@@ -45,9 +46,7 @@ function ProductRow({ product }: { product: AdminProductSummary }) {
     variant: 'neutral' as const,
     label: product.status,
   };
-  const thumbUrl =
-    product.thumbnailUrl ??
-    `https://placehold.co/56x56/f3f4f6/9ca3af?text=${encodeURIComponent(product.name[0] ?? '?')}`;
+  const thumbUrl = product.thumbnailUrl ?? thumbnailFallbackSrc(product.name);
 
   return (
     <div
