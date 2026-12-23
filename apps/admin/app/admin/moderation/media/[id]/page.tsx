@@ -62,7 +62,7 @@ function ModerationPanel({ asset, onDone }: { asset: AdminMediaAssetDetail; onDo
           status={asset.moderationStatus}
           noun="media asset"
           initialNotes={asset.moderationNotes ?? ''}
-          notesLabel="Admin notes (internal only)"
+          notesLabel="Admin notes and rejection reason (internal only)"
           notesPlaceholder="Reason for decision, context…"
           onModerate={(status, notes) => moderateMediaAsset(asset.id, status, notes)}
           onDone={onDone}

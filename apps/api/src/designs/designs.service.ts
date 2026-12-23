@@ -658,7 +658,7 @@ export class DesignsService {
       subjectId: id,
       outcome: status,
       actorUserId: actorUserId ?? null,
-      notes: notes ?? null,
+      notes, // undefined keeps the stored notes (TTW-391)
       revisionHash: hashRevision({
         designData: design.designData,
         thumbnailUrl: design.thumbnailUrl,

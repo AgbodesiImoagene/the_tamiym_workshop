@@ -202,7 +202,7 @@ export class MediaService {
       subjectId: id,
       outcome: status,
       actorUserId: actorUserId ?? null,
-      notes: notes ?? null,
+      notes, // undefined keeps the stored notes (TTW-391)
       revisionHash: asset.checksum ?? asset.originalKey ?? null,
       withdrawPendingAppeals: true,
     });

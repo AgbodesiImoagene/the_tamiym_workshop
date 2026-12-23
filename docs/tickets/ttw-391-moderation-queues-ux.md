@@ -24,7 +24,7 @@ An audit of the admin moderation screens (`apps/admin`) found that the Designs a
 
 ## Proposal
 
-All in `apps/admin`, no API change.
+Mostly in `apps/admin`. Added after the reviews, at the product owner's request: one small API change (a decision without notes keeps the stored notes), the catalog list's `placehold.co` fallback, and a single field for the rejection reason on the detail pages.
 
 - **Shared component** `apps/admin/components/moderation-decision-actions.tsx` replacing the four copies. Two exports sharing one state hook: a compact row variant (list) and a panel variant (detail, with the notes box). Both take `subject` (`{ status }`), `noun` (`design` | `media asset`) and `onModerate(status, notes?) => Promise<void>`, so designs and media only pass their own API function.
 - **Errors**: a failed call shows an inline message with `role="alert"` next to the actions (list row and panel), keeps the row in place, and re-enables the buttons.
@@ -71,7 +71,7 @@ All in `apps/admin`, no API change.
 - [x] Reject (list and detail, designs and media) needs a confirmation and a non-empty reason; the reason is stored as `moderationNotes`.
 - [x] One shared component serves designs and media; the duplicated code is gone.
 - [x] The Designs and Media tabs show how many items wait for a human, without a new endpoint.
-- [x] No request to `placehold.co` remains in the moderation screens (designs and media lists). One remains outside this ticket: `apps/admin/app/admin/catalog/products/page.tsx:50` (catalog product list), see Out of scope.
+- [x] No request to `placehold.co` remains in the moderation screens (designs and media lists). One remains outside this ticket: `apps/admin/app/admin/catalog/products/page.tsx:50` (catalog product list) was fixed too (follow-up below), and `__tests__/lib/no-external-placeholder.test.ts` now fails if any admin source mentions `placehold.co`.
 - [x] Admin typecheck and lint pass; related Jest tests and the new e2e pass; the journey was played in the browser.
 
 ## Out of scope
@@ -79,8 +79,6 @@ All in `apps/admin`, no API change.
 - Sending the rejection reason to the user in the e-mail (needs a product decision on what the user may read, and an API change passing `customerExplanation`) → to be ticketed if wanted.
 - A dedicated counts endpoint (only if the two-request approach proves too slow).
 - Appeals queue → TTW-392.
-- `placehold.co` fallback in the catalog product list (`apps/admin/app/admin/catalog/products/page.tsx:50`): same one-line fix with `thumbnailFallbackSrc`, outside moderation → to be ticketed.
-- A later decision with no notes (for example approving a rejected design in one click) clears `moderationNotes`, because `designs.service.ts` sends `notes ?? null` and `applyProjection` overwrites it: an API contract question, not changed here.
 
 ## Design review
 
@@ -101,7 +99,15 @@ Self-review by the implementing session, 2026-12-23 (no independent reviewer yet
 7. Test weaknesses: counter tests could pass before the answers settled; no failed-rejection test on the panel. → Both fixed. Not fixed: no Jest test renders the full nav to check the tab's accessible name (covered by the existing e2e `moderation-workspace`), no e2e of a media rejection from the detail page (Jest covers the panel with "media asset").
 
 Confirmed by the reviewer: the API accepts and stores `notes` (internal only, not in the e-mail); no regression on the four screens; `moderation-queue-nav.tsx` diff is one import and one line (TTW-392 conflict: PASS).
-**Review 3** (independent: a second fresh sub-agent, read-only, on the fix commit `fde7edf`). Verdict: **PASS**, no blocking or important finding. It confirmed by reading the code that the focus handling, the enabled Reject button, the cleared errors, the error placement and `role="status"` are correct (the `Button` forwards `ref` as a prop under React 19). Minor findings: (a) no test covered "error cleared on Cancel" → tests added for the row and the panel; (b) the error placement had no test → a test now checks the error follows the reject form; (c) after a confirmed rejection on the detail page the focus falls back to `body` → left as is (not in the findings being fixed; the row disappears on the lists). The "Completion summary" was out of date → rewritten below. The tests added after this review were not reviewed by a third party.
+**Review 3** (independent: a second fresh sub-agent, read-only, on the fix commit `fde7edf`). Verdict: **PASS**, no blocking or important finding. It confirmed by reading the code that the focus handling, the enabled Reject button, the cleared errors, the error placement and `role="status"` are correct (the `Button` forwards `ref` as a prop under React 19). Minor findings: (a) no test covered "error cleared on Cancel" → tests added for the row and the panel; (b) the error placement had no test → a test now checks the error follows the reject form; (c) after a confirmed rejection on the detail page the focus falls back to `body` → fixed afterwards: the keyboard moves to the success message of the panel (test added). The "Completion summary" was out of date → rewritten below. The tests added after this review were not reviewed by a third party.
+
+## Follow-up after the reviews (requested by the user)
+
+1. **Catalog list** (`catalog/products/page.tsx`): the fallback uses `thumbnailFallbackSrc`; guard test `no-external-placeholder.test.ts` added (failed first, then passed).
+2. **API, notes survive a decision without notes**: `designs.service.ts` and `media.service.ts` now pass `notes` as given (undefined stays undefined) instead of `notes ?? null`, and `recordAdminDecisionInTx` only puts `notes` in the evidence when it is not undefined, so `applyProjection` leaves `moderationNotes` alone; an explicit `null` still clears it (campaign rejection keeps its own `notes ?? null`). Tests added first (2 failed before): `moderation-decision.service.spec.ts` (keeps / replaces / clears with null), `designs.service.spec.ts`, `media.service.spec.ts`. No migration, no contract change (`notes` was already optional); no change in Swagger.
+3. **One field on the detail pages**: the Notes box is also the rejection reason. Reject opens a confirmation ("Confirm rejection", disabled while the notes are empty, with a hint, focus on the notes box); the list rows keep their own reason field. Jest tests rewritten for this design (my own tests of this ticket, not older ones).
+
+Evidence: admin `pnpm jest` 33 suites / 308 tests passed, typecheck clean, lint 0 errors; api `jest src/moderation src/designs/designs.service.spec.ts src/media/media.service.spec.ts src/admin` 43 suites / 492 tests passed, `tsc --noEmit` clean, eslint clean on touched files (the api e2e specs `design-moderation-*.e2e-spec.ts` were not run). Playwright (own API build on port 3101): `moderation-queues`, `campaign-moderation-permissions`, `gated-page` passed; `catalog-products-list › pagination moves through pages` failed twice by timeout: the shared e2e database now holds 1229 products, so the test needs ~120 clicks on Next within 60 s (the 3 other tests of that file pass). Not caused by this change (only the thumbnail address changed there), not compared against `main`. These follow-up changes have not been reviewed independently.
 
 ## Verification evidence
 

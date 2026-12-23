@@ -375,6 +375,26 @@ describe('DesignsService', () => {
       expect(result.id).toBe('design-1');
     });
 
+    it('passes no notes at all when the admin gives none, so stored notes survive (TTW-391)', async () => {
+      (prisma.design.findUnique as jest.Mock).mockResolvedValue(mockDesign);
+      (prisma.design.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+        ...mockDesign,
+        user: { id: 'user-1', email: 'a@example.com' },
+        product: { id: 'prod-1', name: 'P', slug: 'p' },
+      });
+
+      await service.updateModeration(
+        'design-1',
+        ModerationStatus.APPROVED,
+        undefined,
+        'admin-1',
+      );
+
+      const calls: Array<[{ notes?: string | null }]> =
+        moderationDecisions.recordAdminDecision.mock.calls;
+      expect(calls.at(-1)?.[0].notes).toBeUndefined();
+    });
+
     it('throws NotFoundException when design does not exist', async () => {
       (prisma.design.findUnique as jest.Mock).mockResolvedValue(null);
       await expect(service.findOne('user-1', 'missing')).rejects.toThrow(

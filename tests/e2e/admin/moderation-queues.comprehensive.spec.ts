@@ -190,7 +190,7 @@ test.describe('Admin design and media queues @comprehensive @admin', () => {
 
     await adminPage.getByRole('button', { name: 'Reject' }).click();
     await expect(adminPage.getByRole('button', { name: /confirm rejection/i })).toBeDisabled();
-    await adminPage.getByLabel(/rejection reason/i).fill('Offensive text');
+    await adminPage.getByLabel(/^Notes and rejection reason/i).fill('Offensive text');
     await adminPage.getByRole('button', { name: /confirm rejection/i }).click();
 
     await expect(adminPage.getByText(/design rejected/i)).toBeVisible();

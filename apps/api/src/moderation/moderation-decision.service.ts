@@ -245,9 +245,10 @@ export class ModerationDecisionService {
   ) {
     const reasonCodes =
       input.reasonCodes ?? adminReasonCodesForOutcome(input.outcome);
-    const internalEvidence: Prisma.InputJsonValue = {
-      notes: input.notes ?? null,
-    };
+    // TTW-391: no notes given (undefined) leaves the notes already stored on the subject as they
+    // are; only an explicit null clears them.
+    const internalEvidence: Prisma.InputJsonValue =
+      input.notes === undefined ? {} : { notes: input.notes };
     return this.recordDecisionInTx(tx, {
       ...input,
       actorKind: ModerationActorKind.ADMIN,

@@ -199,76 +199,91 @@ describe('ModerationDecisionPanel', () => {
     expect(await screen.findByText(/design approved/i)).toBeInTheDocument();
   });
 
-  it('requires a reason to reject, even when the notes box is empty', () => {
-    const onModerate = ok();
-    render(
-      <ModerationDecisionPanel
-        status="PENDING"
-        noun="media asset"
-        initialNotes=""
-        onModerate={onModerate}
-      />
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    expect(onModerate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /confirm rejection/i })).toBeDisabled();
-  });
-
-  it('rejects with the reason typed in the confirmation', async () => {
-    const onModerate = ok();
-    render(
-      <ModerationDecisionPanel
-        status="PENDING"
-        noun="media asset"
-        initialNotes=""
-        onModerate={onModerate}
-      />
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    fireEvent.change(screen.getByLabelText(/rejection reason/i), {
-      target: { value: 'Copyrighted' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
-    await waitFor(() => expect(onModerate).toHaveBeenCalledWith('REJECTED', 'Copyrighted'));
-  });
-
-  it('shows the error of a failed rejection and keeps the reason', async () => {
+  // TTW-391: on the detail page the notes box is also the rejection reason: one field, not two.
+  const panel = (onModerate = ok(), initialNotes = '') =>
     render(
       <ModerationDecisionPanel
         status="PENDING"
         noun="design"
-        initialNotes=""
-        onModerate={jest.fn().mockRejectedValue(new Error('Server error'))}
+        initialNotes={initialNotes}
+        onModerate={onModerate}
       />
     );
+  const notesBox = () => screen.getByLabelText(/^notes/i);
+
+  it('asks to confirm a rejection, and needs the notes box filled in', () => {
+    const onModerate = ok();
+    panel(onModerate);
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    fireEvent.change(screen.getByLabelText(/rejection reason/i), { target: { value: 'Nudity' } });
+    expect(onModerate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /confirm rejection/i })).toBeDisabled();
+    expect(screen.getByText(/write the reason in the notes/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1); // one field, not two
+  });
+
+  it('keeps the confirmation disabled while the notes hold only spaces', () => {
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(notesBox(), { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: /confirm rejection/i })).toBeDisabled();
+  });
+
+  it('rejects with the trimmed notes as the reason', async () => {
+    const onModerate = ok();
+    panel(onModerate);
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(notesBox(), { target: { value: '  Copyrighted  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    await waitFor(() => expect(onModerate).toHaveBeenCalledWith('REJECTED', 'Copyrighted'));
+  });
+
+  it('can reject with notes that were already there', async () => {
+    const onModerate = ok();
+    panel(onModerate, 'AI: contains a logo');
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    await waitFor(() => expect(onModerate).toHaveBeenCalledWith('REJECTED', 'AI: contains a logo'));
+  });
+
+  it('moves the keyboard to the notes box when a reason is missing, and back on cancel', () => {
+    panel();
+    const reject = screen.getByRole('button', { name: 'Reject' });
+    fireEvent.click(reject);
+    expect(notesBox()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Reject' })).toHaveFocus();
+  });
+
+  it('shows the error of a failed rejection, keeps the notes, and puts it under the confirmation', async () => {
+    panel(jest.fn().mockRejectedValue(new Error('Server error')));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(notesBox(), { target: { value: 'Nudity' } });
     fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Server error');
-    expect(screen.getByLabelText(/rejection reason/i)).toHaveValue('Nudity');
-    // The error sits under the reject form, next to the action that failed.
+    expect(notesBox()).toHaveValue('Nudity');
     expect(
-      screen.getByLabelText(/rejection reason/i).compareDocumentPosition(alert) &
+      screen.getByRole('button', { name: /confirm rejection/i }).compareDocumentPosition(alert) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
   it('drops the error of a failed rejection when the admin cancels in the panel', async () => {
-    render(
-      <ModerationDecisionPanel
-        status="PENDING"
-        noun="design"
-        initialNotes=""
-        onModerate={jest.fn().mockRejectedValue(new Error('Server error'))}
-      />
-    );
+    panel(jest.fn().mockRejectedValue(new Error('Server error')));
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    fireEvent.change(screen.getByLabelText(/rejection reason/i), { target: { value: 'Nudity' } });
+    fireEvent.change(notesBox(), { target: { value: 'Nudity' } });
     fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('puts the keyboard on the confirmation once a rejection is done', async () => {
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(notesBox(), { target: { value: 'Nudity' } });
+    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    expect(await screen.findByRole('status')).toHaveFocus();
   });
 
   it('announces a success politely', async () => {

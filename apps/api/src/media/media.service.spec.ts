@@ -347,4 +347,40 @@ describe('MediaService', () => {
       }),
     );
   });
+
+  it('adminUpdateModeration passes no notes when the admin gives none, so stored notes survive (TTW-391)', async () => {
+    const decisions = {
+      recordAdminDecision: jest.fn().mockResolvedValue({ id: 'dec-10' }),
+    };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MediaService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: S3Service, useValue: s3Service },
+        { provide: ModerationDecisionService, useValue: decisions },
+        { provide: getQueueToken(MEDIA_QUEUE), useValue: queue },
+      ],
+    }).compile();
+    const media = module.get(MediaService);
+    (prisma.mediaAsset.findUnique as jest.Mock).mockResolvedValue({
+      id: 'asset-1',
+      checksum: 'abc',
+      originalKey: 'k',
+    });
+    (prisma.mediaAsset.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+      id: 'asset-1',
+    });
+
+    await media.adminUpdateModeration(
+      'asset-1',
+      ModerationStatus.APPROVED,
+      undefined,
+      'admin-1',
+    );
+
+    const input = decisions.recordAdminDecision.mock.calls[0][0] as {
+      notes?: string | null;
+    };
+    expect(input.notes).toBeUndefined();
+  });
 });
