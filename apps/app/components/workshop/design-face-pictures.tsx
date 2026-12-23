@@ -26,10 +26,29 @@ export interface DesignFace {
   url: string;
 }
 
-/** The print file of a drawn side, or null: it never stops the picture of the side. */
+/** Longest side tried first, then smaller ones when the file is too heavy to be sent. */
+const PRINT_FILE_SIDES = [3000, 2000, 1200];
+/** What the API accepts is 25 MB: a little less, to stay clear of the limit. */
+const PRINT_FILE_MAX_BYTES = 24 * 1024 * 1024;
+
+/** The bytes a `data:` URL of base64 stands for. */
+function dataUrlBytes(dataUrl: string): number {
+  return Math.floor(((dataUrl.length - dataUrl.indexOf(',') - 1) * 3) / 4);
+}
+
+/**
+ * The print file of a drawn side, or null: it never stops the picture of the side. A photo can
+ * weigh more than the API takes at full size, so the next size down is tried, and no file at
+ * all is better than one that would be refused.
+ */
 function printFileOf(controls: WorkshopCanvasControls): string | null {
   try {
-    return controls.toPrintFileDataURL();
+    for (const side of PRINT_FILE_SIDES) {
+      const dataUrl = controls.toPrintFileDataURL(side);
+      if (!dataUrl) return null;
+      if (dataUrlBytes(dataUrl) <= PRINT_FILE_MAX_BYTES) return dataUrl;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -119,6 +138,8 @@ export function useDesignFacePictures(design: Design | undefined): {
   faces: DesignFace[];
   /** TTW-384: the print file (PNG data URL) of each side drawn so far, by side key. */
   printFiles: Record<string, string>;
+  /** TTW-384: true while the sides are still being drawn (the print files come from there). */
+  busy: boolean;
   drawing: ReactNode;
 } {
   const artworkOf = (key: string) => {
@@ -172,6 +193,7 @@ export function useDesignFacePictures(design: Design | undefined): {
     }));
 
   return {
+    busy: hasArtwork && !!design && (workshopQuery.isLoading || pending.length > 0),
     printFiles: Object.fromEntries(
       Object.entries(printFiles).filter((entry): entry is [string, string] => !!entry[1])
     ),
@@ -198,12 +220,16 @@ export function useDesignFacePictures(design: Design | undefined): {
  * TTW-384: send the print file of each side of `design` to the API, once per saved version.
  * The files come from the same drawing as the pictures, so they always show what is saved. A
  * failed upload is not shown to the customer: the admin sees the side as having no print file.
+ * `pending` is true until every file drawn so far has been answered, well or not.
  */
 export function useUploadPrintFiles(
   design: Design | undefined,
   printFiles: Record<string, string>
-) {
+): { pending: boolean } {
   const sent = useRef(new Set<string>());
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  const idOf = (key: string) => `${design?.id} ${design?.updatedAt} ${key}`;
+
   useEffect(() => {
     if (!design) return;
     for (const [key, dataUrl] of Object.entries(printFiles)) {
@@ -214,12 +240,38 @@ export function useUploadPrintFiles(
       sent.current.add(id);
       void (async () => {
         try {
-          await uploadPrintFile(design.id, key, blob);
+          await uploadPrintFile(design.id, key, blob, design.updatedAt);
         } catch {
           // Tried again the next time the page draws this saved version.
           sent.current.delete(id);
+        } finally {
+          setAnswered((previous) => new Set(previous).add(id));
         }
       })();
     }
   }, [design, printFiles]);
+
+  const pending = Object.entries(printFiles).some(
+    ([key, dataUrl]) => dataUrl.startsWith('data:image/png;base64,') && !answered.has(idOf(key))
+  );
+  return { pending };
+}
+
+/**
+ * TTW-384: whether to hold the customer back while the files are made and sent. It is true
+ * while `busy`, but never longer than `maxMs`: a canvas that hangs must not keep anyone from
+ * buying, and an order placed too early only lacks the file (the admin sees it).
+ */
+export function useWaitForPrintFiles(busy: boolean, maxMs = 20_000): boolean {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setExpired(true), maxMs);
+    // Leaving the busy state (or a new one starting) forgets that the wait ran out.
+    return () => {
+      clearTimeout(timer);
+      setExpired(false);
+    };
+  }, [busy, maxMs]);
+  return busy && !expired;
 }

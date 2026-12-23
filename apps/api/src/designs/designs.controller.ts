@@ -42,6 +42,7 @@ import { OptionalJwtAuthGuard } from '../auth/guards/jwt/optional-jwt.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/strategies/jwt.strategy';
+import { PRINT_FILE_MAX_BYTES } from './design-print-file';
 
 @ApiTags('Designs')
 @Controller('designs')
@@ -214,13 +215,13 @@ export class DesignsController {
 
   /**
    * Upload the print file of one face (TTW-384): the design only, cropped to the print area,
-   * on a transparent PNG (≤ 8 MB). Stored privately; a new upload replaces the face's file.
+   * on a transparent PNG (≤ 25 MB). Stored privately; a new upload replaces the face's file.
    * Orders freeze the file by its hash, so replacing it never changes an order already placed.
    */
   @Put(':id/print-files/:viewKey')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 8 * 1024 * 1024 } }),
+    FileInterceptor('file', { limits: { fileSize: PRINT_FILE_MAX_BYTES } }),
   )
   @ApiOperation({ summary: 'Upload the print file of one face of a design' })
   @ApiConsumes('multipart/form-data')
@@ -231,7 +232,16 @@ export class DesignsController {
   @ApiBody({
     schema: {
       type: 'object',
-      properties: { file: { type: 'string', format: 'binary' } },
+      required: ['file', 'designUpdatedAt'],
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        designUpdatedAt: {
+          type: 'string',
+          format: 'date-time',
+          description:
+            'The `updatedAt` of the design the picture was drawn from. A newer save answers 409.',
+        },
+      },
     },
   })
   @ApiResponse({
@@ -248,22 +258,31 @@ export class DesignsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Not a PNG, too large, or unknown face',
+    description:
+      'Not a PNG, too large, unknown face, missing designUpdatedAt, or refused by the screening',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Not the owner of the design' })
   @ApiResponse({ status: 404, description: 'Design not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'The design was saved again since the file was drawn',
+  })
   async uploadPrintFile(
     @CurrentUser() user: RequestUser,
     @Param('id') id: string,
     @Param('viewKey') viewKey: string,
     @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('designUpdatedAt') designUpdatedAt: string | undefined,
   ) {
     if (!file) throw new BadRequestException('file is required');
-    return this.designsService.uploadPrintFile(user.id, id, viewKey, {
-      buffer: file.buffer,
-      mimetype: file.mimetype,
-    });
+    return this.designsService.uploadPrintFile(
+      user.id,
+      id,
+      viewKey,
+      { buffer: file.buffer, mimetype: file.mimetype },
+      typeof designUpdatedAt === 'string' ? designUpdatedAt : '',
+    );
   }
 
   /**

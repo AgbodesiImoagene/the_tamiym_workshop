@@ -6,6 +6,12 @@
  */
 export const PRINT_FILE_CONTENT_TYPE = 'image/png';
 
+/**
+ * Largest file accepted, in bytes. The customer app asks for up to 3000 px on the long side,
+ * which a photo can turn into well over 8 MB of PNG.
+ */
+export const PRINT_FILE_MAX_BYTES = 25 * 1024 * 1024;
+
 /** Longest side accepted, in pixels (a 40 cm print at 300 dpi is about 4700). */
 export const PRINT_FILE_MAX_SIDE = 6000;
 

@@ -710,7 +710,13 @@ export class OrdersService {
         designData: true,
         // TTW-384: the print file of each face, frozen by its hash in the same read.
         printFiles: {
-          select: { viewKey: true, sha256: true, width: true, height: true },
+          select: {
+            viewKey: true,
+            sha256: true,
+            width: true,
+            height: true,
+            fingerprint: true,
+          },
         },
         product: {
           select: {
@@ -746,7 +752,12 @@ export class OrdersService {
           new Map(
             (design.printFiles ?? []).map((file) => [
               file.viewKey,
-              { sha256: file.sha256, width: file.width, height: file.height },
+              {
+                sha256: file.sha256,
+                width: file.width,
+                height: file.height,
+                fingerprint: file.fingerprint,
+              },
             ]),
           ),
         ),

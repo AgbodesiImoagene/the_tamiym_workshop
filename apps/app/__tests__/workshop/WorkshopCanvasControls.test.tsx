@@ -481,6 +481,15 @@ describe('WorkshopCanvas controls', () => {
       expect(template.visible).not.toBe(false);
     });
 
+    it('takes a smaller picture when asked for a shorter side', async () => {
+      const { controls } = await setup({ objects: [] }, area);
+
+      controls.toPrintFileDataURL(1200);
+
+      const options = getCanvas().toDataURL.mock.calls.at(-1)[0];
+      expect(300 * options.multiplier).toBeCloseTo(1200);
+    });
+
     it('takes nothing when the face has no print area, and when the canvas cannot export', async () => {
       const without = await setup({ objects: [] }, null);
       expect(without.controls.toPrintFileDataURL()).toBeNull();

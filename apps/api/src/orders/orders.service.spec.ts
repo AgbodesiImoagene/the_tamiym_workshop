@@ -15,6 +15,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderStatus } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import { computeOrderRequestFingerprint } from './order-idempotency';
+import { faceFingerprintOf } from './order-item-design-snapshot';
 import { NotificationOutboxDeliveryService } from '../mail/notification-outbox-delivery.service';
 import { AdminNotifyService } from '../admin-notifications/admin-notify.service';
 import { InventoryLowStockNotifier } from '../admin-notifications/inventory-low-stock.notifier';
@@ -452,8 +453,20 @@ describe('OrdersService', () => {
                 sha256: 'e'.repeat(64),
                 width: 90,
                 height: 70,
+                fingerprint: faceFingerprintOf(designRow.designData, 'front', {
+                  x: 0.1,
+                  y: 0.2,
+                  width: 0.5,
+                  height: 0.4,
+                }),
               },
-              { viewKey: 'back', sha256: 'f'.repeat(64), width: 1, height: 1 },
+              {
+                viewKey: 'back',
+                sha256: 'f'.repeat(64),
+                width: 1,
+                height: 1,
+                fingerprint: 'x',
+              },
             ],
           },
         ]);
@@ -474,6 +487,54 @@ describe('OrdersService', () => {
           width: 90,
           height: 70,
         });
+      });
+
+      it('does not freeze a print file drawn from an older version of the face (TTW-384)', async () => {
+        txDesignFindMany.mockResolvedValue([
+          {
+            ...designRow,
+            printFiles: [
+              {
+                viewKey: 'front',
+                sha256: 'e'.repeat(64),
+                width: 90,
+                height: 70,
+                fingerprint: faceFingerprintOf(
+                  {
+                    views: {
+                      front: {
+                        fabricJson: {
+                          objects: [
+                            {
+                              type: 'Textbox',
+                              text: 'Old text',
+                              left: 5,
+                              top: 6,
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                  'front',
+                  { x: 0.1, y: 0.2, width: 0.5, height: 0.4 },
+                ),
+              },
+            ],
+          },
+        ]);
+        (pricingService.quoteStandard as jest.Mock).mockResolvedValue(
+          quoteWithDesign('design-1'),
+        );
+
+        await service.create('user-1', {
+          shippingAddressId: 'addr-1',
+          items: [{ variantId: 'var-1', designId: 'design-1', quantity: 1 }],
+        });
+
+        const line = orderCreateMock.mock.calls[0][0].data.items.create[0];
+        expect(line.designSnapshot.views).toHaveLength(1);
+        expect(line.designSnapshot.views[0]).not.toHaveProperty('printFile');
       });
 
       it('reads each design once, however many items share it', async () => {

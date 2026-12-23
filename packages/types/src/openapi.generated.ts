@@ -20080,8 +20080,13 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /**
+                     * Format: date-time
+                     * @description The `updatedAt` of the design the picture was drawn from. A newer save answers 409.
+                     */
+                    designUpdatedAt: string;
                     /** Format: binary */
-                    file?: string;
+                    file: string;
                 };
             };
         };
@@ -20102,7 +20107,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Not a PNG, too large, or unknown face */
+            /** @description Not a PNG, too large, unknown face, missing designUpdatedAt, or refused by the screening */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -20125,6 +20130,13 @@ export interface operations {
             };
             /** @description Design not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The design was saved again since the file was drawn */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -234,9 +234,12 @@ export async function uploadThumbnail(
 export async function uploadPrintFile(
   designId: string,
   viewKey: string,
-  blob: Blob
+  blob: Blob,
+  designUpdatedAt: string
 ): Promise<{ viewKey: string; width: number; height: number }> {
   const formData = new FormData();
+  // The save of the design the picture was drawn from: the API refuses it once a newer one exists.
+  formData.append('designUpdatedAt', designUpdatedAt);
   formData.append('file', blob, `${viewKey}.png`);
   const response = await apiFetch(
     `/designs/${encodeURIComponent(designId)}/print-files/${encodeURIComponent(viewKey)}`,

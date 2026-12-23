@@ -7,6 +7,7 @@ import { ProductLikeButton } from '@/components/product-like-button';
 import {
   useDesignFacePictures,
   useUploadPrintFiles,
+  useWaitForPrintFiles,
 } from '@/components/workshop/design-face-pictures';
 import { ApiError } from '@/lib/auth';
 import { addCartItem } from '@/lib/cart-store';
@@ -149,8 +150,10 @@ function ProductDetailContent({ productId }: { productId: string }) {
   // TTW-289: the pictures of a design that can be ordered lead the gallery.
   const orderable = product && design && !designError ? design : undefined;
   // TTW-292: one picture per side with artwork, drawn from the saved design.
-  const { faces, printFiles, drawing } = useDesignFacePictures(orderable);
-  useUploadPrintFiles(orderable, printFiles);
+  const { faces, printFiles, busy: drawingFaces, drawing } = useDesignFacePictures(orderable);
+  const { pending: sendingFiles } = useUploadPrintFiles(orderable, printFiles);
+  // TTW-384: an order placed now would freeze no print file for the sides still in the making.
+  const preparingFiles = useWaitForPrintFiles(drawingFaces || sendingFiles);
   const designImage = designThumbnailSrc(design?.thumbnailUrl);
   // The address never changes: a design saved again is another picture, worth another try.
   const designImageVersion = `${designImage} ${design?.updatedAt}`;
@@ -601,7 +604,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                       <Button
                         type="button"
                         onClick={proceedToCheckout}
-                        disabled={totalQuantity === 0}
+                        disabled={totalQuantity === 0 || preparingFiles}
                         className="h-11 px-6 font-semibold"
                       >
                         Proceed To Checkout
@@ -610,7 +613,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
                         type="button"
                         variant="outline"
                         onClick={addToCart}
-                        disabled={totalQuantity === 0}
+                        disabled={totalQuantity === 0 || preparingFiles}
                         className="h-11 px-6 font-semibold"
                       >
                         Add to cart
@@ -622,6 +625,11 @@ function ProductDetailContent({ productId }: { productId: string }) {
                         Go to cart
                       </Link>
                     </div>
+                    {preparingFiles ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        Preparing your print files…
+                      </p>
+                    ) : null}
                     {cartMessage ? (
                       <p role="status" className="text-sm text-primary">
                         {cartMessage}

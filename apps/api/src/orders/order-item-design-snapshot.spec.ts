@@ -1,6 +1,8 @@
 import {
   DESIGN_SNAPSHOT_VERSION,
   buildDesignSnapshot,
+  faceFingerprint,
+  faceFingerprintOf,
   toAdminPrintFiles,
 } from './order-item-design-snapshot';
 
@@ -528,6 +530,9 @@ describe('print file of a face (TTW-384)', () => {
       fabricJson: { objects: [imageLayer('da-1')] },
     },
   });
+  // The fingerprint a print file carries when it was drawn from exactly this face.
+  const plain = buildDesignSnapshot(data, productViews, NOW).views[0];
+  const fingerprint = faceFingerprint(plain.layers, plain.printArea);
 
   it('freezes the print file of a face by its hash, and only for faces that have one', () => {
     const snapshot = buildDesignSnapshot(
@@ -535,8 +540,8 @@ describe('print file of a face (TTW-384)', () => {
       productViews,
       NOW,
       new Map([
-        ['front', file],
-        ['back', { ...file, sha256: 'b'.repeat(64) }],
+        ['front', { ...file, fingerprint }],
+        ['back', { ...file, sha256: 'b'.repeat(64), fingerprint }],
       ]),
     );
     expect(snapshot.views).toHaveLength(1);
@@ -548,12 +553,53 @@ describe('print file of a face (TTW-384)', () => {
     expect(snapshot.views[0]).not.toHaveProperty('printFile');
   });
 
+  it('does not freeze a print file drawn from another version of the face', () => {
+    const edited = design({
+      front: {
+        productViewId: 'pv-front',
+        fabricJson: { objects: [imageLayer('da-1'), imageLayer('da-2')] },
+      },
+    });
+    const snapshot = buildDesignSnapshot(
+      edited,
+      productViews,
+      NOW,
+      new Map([['front', { ...file, fingerprint }]]),
+    );
+    expect(snapshot.views[0]).not.toHaveProperty('printFile');
+  });
+
+  it('does not freeze a print file when the print area changed, or when it has no fingerprint', () => {
+    const moved = productViews.map((view) => ({
+      ...view,
+      printArea: view.printArea
+        ? { ...view.printArea, x: view.printArea.x + 0.1 }
+        : { x: 0.3, y: 0.3, width: 0.2, height: 0.2 },
+    }));
+    expect(
+      buildDesignSnapshot(
+        data,
+        moved,
+        NOW,
+        new Map([['front', { ...file, fingerprint }]]),
+      ).views[0],
+    ).not.toHaveProperty('printFile');
+    expect(
+      buildDesignSnapshot(
+        data,
+        productViews,
+        NOW,
+        new Map([['front', { ...file, fingerprint: null }]]),
+      ).views[0],
+    ).not.toHaveProperty('printFile');
+  });
+
   it('gives the admin a path per face, and null when the face has none', () => {
     const withFile = buildDesignSnapshot(
       data,
       productViews,
       NOW,
-      new Map([['front', file]]),
+      new Map([['front', { ...file, fingerprint }]]),
     );
     expect(
       toAdminPrintFiles(withFile, new Map(), 'item-1')!.views[0],
@@ -565,5 +611,11 @@ describe('print file of a face (TTW-384)', () => {
     expect(
       toAdminPrintFiles(without, new Map(), 'item-1')!.views[0].printFilePath,
     ).toBeNull();
+  });
+
+  it('computes the same fingerprint from the stored design as from the frozen layers', () => {
+    expect(faceFingerprintOf(data.designData, 'front', plain.printArea)).toBe(
+      fingerprint,
+    );
   });
 });

@@ -41,7 +41,7 @@ export interface WorkshopCanvasControls {
    * product layers are hidden for the picture), cropped to the print area. Null when the face
    * has no print area or the canvas cannot export.
    */
-  toPrintFileDataURL: () => string | null;
+  toPrintFileDataURL: (targetSide?: number) => string | null;
 }
 
 export interface WorkshopHistoryState {
@@ -587,7 +587,7 @@ export default function WorkshopCanvas({
           }
         },
 
-        toPrintFileDataURL() {
+        toPrintFileDataURL(targetSide = PRINT_FILE_TARGET_SIDE) {
           const box = printBoxRef.current;
           if (!box || box.width <= 0 || box.height <= 0) return null;
           const product = canvas.getObjects().filter((o: FabricCanvas) => o.data?.isTemplateLayer);
@@ -600,7 +600,7 @@ export default function WorkshopCanvas({
               top: box.top,
               width: box.width,
               height: box.height,
-              multiplier: Math.max(1, PRINT_FILE_TARGET_SIDE / Math.max(box.width, box.height)),
+              multiplier: Math.max(1, targetSide / Math.max(box.width, box.height)),
               enableRetinaScaling: false,
             });
           } catch {

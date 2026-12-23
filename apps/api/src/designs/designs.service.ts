@@ -9,6 +9,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -53,6 +54,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { identifyImageBuffer } from '../media/image-identify';
+import { faceFingerprintOf } from '../orders/order-item-design-snapshot';
 import {
   PRINT_FILE_CONTENT_TYPE,
   PRINT_FILE_MAX_SIDE,
@@ -686,28 +688,54 @@ export class DesignsService {
    * print area, on a transparent PNG. The bytes decide what it is (the client's content type
    * is a hint), it is re-encoded (which drops any metadata) and written to the PRIVATE bucket
    * under its own hash, then the row of the face points to it. The object is written first,
-   * so no row ever points to a missing file. The moderation status is not touched: the
-   * artwork is the same text and uploads the design already holds.
+   * so no row ever points to a missing file.
+   *
+   * - `designUpdatedAt` is the save of the design the picture was drawn from. A newer save
+   *   answers 409, so a picture is never filed under a design it does not show.
+   * - The picture is moderated from its bytes, like a thumbnail: it can only tighten the
+   *   status of the design, never lift it, and a rejected picture is not stored.
+   * - The row records a fingerprint of the face (layers and print area): an order freezes the
+   *   file only while it still matches.
    */
   async uploadPrintFile(
     userId: string,
     id: string,
     viewKey: string,
     file: { buffer: Buffer; mimetype: string },
+    designUpdatedAt: string,
   ): Promise<{ viewKey: string; width: number; height: number }> {
     const design = await this.findOne(userId, id);
 
     if (!PRINT_FILE_VIEW_KEY.test(viewKey)) {
       throw new BadRequestException('Unknown face');
     }
+    if (!designUpdatedAt) {
+      throw new BadRequestException('designUpdatedAt is required');
+    }
+    if (new Date(designUpdatedAt).getTime() !== design.updatedAt.getTime()) {
+      throw new ConflictException(
+        'The design was saved again since this file was drawn',
+      );
+    }
     const faces = await this.prisma.productView.findMany({
       where: { productId: design.productId, key: viewKey },
-      select: { id: true },
+      select: {
+        id: true,
+        printAreas: {
+          select: { x: true, y: true, width: true, height: true },
+          take: 1,
+        },
+      },
       take: 1,
     });
     if (faces.length === 0) {
       throw new BadRequestException('Unknown face');
     }
+    const fingerprint = faceFingerprintOf(
+      design.designData,
+      viewKey,
+      faces[0].printAreas[0] ?? null,
+    );
 
     let png: Buffer;
     let width: number;
@@ -735,18 +763,95 @@ export class DesignsService {
     }
 
     const sha256 = createHash('sha256').update(png).digest('hex');
+    const data = { sha256, width, height, bytes: png.length, fingerprint };
+
+    // The same picture again (the page drew the same save twice): nothing to screen or store,
+    // only the fingerprint, which may have moved with the print area.
+    const existing = await this.prisma.designPrintFile.findUnique({
+      where: { designId_viewKey: { designId: id, viewKey } },
+      select: { sha256: true },
+    });
+    if (existing?.sha256 === sha256) {
+      await this.prisma.designPrintFile.update({
+        where: { designId_viewKey: { designId: id, viewKey } },
+        data: { fingerprint },
+      });
+      return { viewKey, width, height };
+    }
+
+    // TTW-384: what the print shop prints is screened like the thumbnail, from its bytes. A
+    // smaller, flat WebP stands in for the file (the AI needs no more, and a data URL stays
+    // small); no link leaves the system.
+    const preview = await sharp(png)
+      .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .webp({ quality: 80 })
+      .toBuffer();
+    const ai = await this.moderateDesign(
+      design.designData as Record<string, unknown>,
+      preview,
+    );
+    const outcome = await this.recordPictureModeration(
+      id,
+      ai,
+      `sha256:${sha256}`,
+    );
+    if (outcome === ModerationStatus.REJECTED) {
+      // Nothing is stored for a picture the screening rejected: the face has no print file.
+      throw new BadRequestException('This print file cannot be accepted');
+    }
+
     await this.s3.uploadPrivateObject({
       key: printFileKey(sha256),
       buffer: png,
       contentType: PRINT_FILE_CONTENT_TYPE,
     });
-    const data = { sha256, width, height, bytes: png.length };
     await this.prisma.designPrintFile.upsert({
       where: { designId_viewKey: { designId: id, viewKey } },
       create: { designId: id, viewKey, ...data },
       update: data,
     });
     return { viewKey, width, height };
+  }
+
+  /**
+   * Record what the AI made of a new picture of a design (thumbnail or print file). The status
+   * is committed under the row lock BEFORE the picture is stored, and can only get stricter:
+   * an admin's REJECTED or a pending/flagged review is never undone by the AI scoring a
+   * replacement. Returns the status the design has afterwards.
+   */
+  private async recordPictureModeration(
+    id: string,
+    ai: {
+      moderationStatus: ModerationStatus;
+      moderationNotes: string;
+      maxScore: number;
+    },
+    pictureRevision: string,
+  ): Promise<ModerationStatus> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await this.moderationDecisions.lockDesignReviewInTx(
+        tx,
+        id,
+      );
+      if (!current) throw new NotFoundException('Design not found');
+      const outcome = stricterStatus(current.status, ai.moderationStatus);
+      if (outcome === current.status) return current.status;
+      await this.moderationDecisions.recordAiDecisionInTx(tx, {
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: id,
+        outcome,
+        notes: ai.moderationNotes,
+        maxScore: ai.maxScore,
+        revisionHash: hashRevision({
+          designData: current.designData,
+          thumbnailUrl: pictureRevision,
+        }),
+        reasonCodes: aiReasonCodesForOutcome(outcome, ai.moderationNotes),
+        withdrawPendingAppeals: true,
+      });
+      return outcome;
+    });
   }
 
   /**
@@ -798,31 +903,11 @@ export class DesignsService {
     const thumbnailUrl = designThumbnailPath(id);
     // The status is committed BEFORE the picture replaces the old object, so a visitor can
     // never read a new, unscreened picture of a design that still shows as APPROVED.
-    await this.prisma.$transaction(async (tx) => {
-      // TTW-286: read under the row lock, so a decision taken during the screening stands.
-      const current = await this.moderationDecisions.lockDesignReviewInTx(
-        tx,
-        id,
-      );
-      if (!current) throw new NotFoundException('Design not found');
-      // A new picture can only tighten the status, never lift it: an admin's REJECTED or a
-      // pending/flagged review is not undone by the AI scoring a replacement picture.
-      const outcome = stricterStatus(current.status, ai.moderationStatus);
-      if (outcome === current.status) return;
-      await this.moderationDecisions.recordAiDecisionInTx(tx, {
-        subjectType: ModerationSubjectType.DESIGN,
-        subjectId: id,
-        outcome,
-        notes: ai.moderationNotes,
-        maxScore: ai.maxScore,
-        revisionHash: hashRevision({
-          designData: current.designData,
-          thumbnailUrl: `sha256:${createHash('sha256').update(webp).digest('hex')}`,
-        }),
-        reasonCodes: aiReasonCodesForOutcome(outcome, ai.moderationNotes),
-        withdrawPendingAppeals: true,
-      });
-    });
+    await this.recordPictureModeration(
+      id,
+      ai,
+      `sha256:${createHash('sha256').update(webp).digest('hex')}`,
+    );
 
     await this.s3.uploadPrivateObject({
       key: designThumbnailKey(id),

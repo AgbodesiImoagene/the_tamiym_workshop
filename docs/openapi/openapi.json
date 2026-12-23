@@ -30518,11 +30518,20 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
+                  "designUpdatedAt": {
+                    "description": "The `updatedAt` of the design the picture was drawn from. A newer save answers 409.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
                   "file": {
                     "format": "binary",
                     "type": "string"
                   }
                 },
+                "required": [
+                  "designUpdatedAt",
+                  "file"
+                ],
                 "type": "object"
               }
             }
@@ -30555,7 +30564,7 @@
             "description": "Print file stored"
           },
           "400": {
-            "description": "Not a PNG, too large, or unknown face"
+            "description": "Not a PNG, too large, unknown face, missing designUpdatedAt, or refused by the screening"
           },
           "401": {
             "description": "Unauthorized"
@@ -30565,6 +30574,9 @@
           },
           "404": {
             "description": "Design not found"
+          },
+          "409": {
+            "description": "The design was saved again since the file was drawn"
           }
         },
         "security": [

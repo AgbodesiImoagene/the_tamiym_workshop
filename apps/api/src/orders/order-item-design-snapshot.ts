@@ -15,6 +15,7 @@
  */
 
 import { layerKindOf } from '../designs/design-content.validator';
+import { createHash } from 'node:crypto';
 import { isSha256Hex } from '../designs/design-print-file';
 
 export const DESIGN_SNAPSHOT_VERSION = 1;
@@ -97,6 +98,11 @@ export interface SnapshotPrintFile {
   sha256: string;
   width: number;
   height: number;
+}
+
+/** A print file as stored for a design, with the fingerprint of the face it was drawn from. */
+export interface StoredPrintFile extends SnapshotPrintFile {
+  fingerprint: string | null;
 }
 
 export interface SnapshotView {
@@ -359,7 +365,7 @@ export function buildDesignSnapshot(
   design: SnapshotDesignInput,
   productViews: SnapshotProductView[],
   now: Date,
-  printFiles?: ReadonlyMap<string, SnapshotPrintFile>,
+  printFiles?: ReadonlyMap<string, StoredPrintFile>,
 ): DesignSnapshot {
   const data = isRecord(design.designData) ? design.designData : {};
   const rawViews = isRecord(data['views']) ? data['views'] : {};
@@ -386,7 +392,15 @@ export function buildDesignSnapshot(
     if (!isRecord(raw)) continue;
     const layers = layersOfView(raw);
     if (layers.length === 0) continue;
-    const printFile = printFiles?.get(productView.key);
+    const stored = printFiles?.get(productView.key);
+    // Only a file drawn from exactly this face, with this print area, is frozen: a design
+    // edited after the upload must not get the picture of its older self.
+    const printFile =
+      stored &&
+      stored.fingerprint ===
+        faceFingerprint(layers, productView.printArea ?? null)
+        ? stored
+        : undefined;
     views.push({
       key: productView.key,
       displayName: productView.displayName,
@@ -446,6 +460,39 @@ export interface AdminPrintFiles {
       printFilePath: string | null;
     }
   >;
+}
+
+/**
+ * Fingerprint of one face: its layers as the order copy keeps them, and the print area. Two
+ * drawings of the same face share it; any edit of a layer or of the print area changes it.
+ */
+export function faceFingerprint(
+  layers: readonly SnapshotLayer[],
+  printArea: SnapshotPrintArea | null,
+): string {
+  const area = printArea
+    ? {
+        x: printArea.x,
+        y: printArea.y,
+        width: printArea.width,
+        height: printArea.height,
+      }
+    : null;
+  return createHash('sha256')
+    .update(JSON.stringify({ layers, printArea: area }))
+    .digest('hex');
+}
+
+/** The same fingerprint, from the stored design document (what the upload route records). */
+export function faceFingerprintOf(
+  designData: unknown,
+  viewKey: string,
+  printArea: SnapshotPrintArea | null,
+): string {
+  const data = isRecord(designData) ? designData : {};
+  const views = isRecord(data['views']) ? data['views'] : {};
+  const raw = views[viewKey];
+  return faceFingerprint(isRecord(raw) ? layersOfView(raw) : [], printArea);
 }
 
 /** Ids of the uploads a stored snapshot uses, so the caller can read them in one query. */

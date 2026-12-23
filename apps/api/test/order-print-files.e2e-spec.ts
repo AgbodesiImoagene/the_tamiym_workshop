@@ -6,6 +6,7 @@ import { closeE2eApp, createE2eApp } from './utils/create-e2e-app';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { OrdersService } from '../src/orders/orders.service';
+import { faceFingerprintOf } from '../src/orders/order-item-design-snapshot';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { ensureLga } from './utils/geo-fixtures';
@@ -797,6 +798,33 @@ describe('Order print files (e2e)', () => {
     const SHA_FRONT = 'a'.repeat(64);
     const SHA_NEW = 'b'.repeat(64);
 
+    // What the upload route stores: the fingerprint of the face as saved, with its print area.
+    async function fingerprintOf(designId: string, viewKey: string) {
+      const design = await prisma.design.findUniqueOrThrow({
+        where: { id: designId },
+        select: {
+          designData: true,
+          product: {
+            select: {
+              views: {
+                where: { key: viewKey },
+                select: {
+                  printAreas: {
+                    select: { x: true, y: true, width: true, height: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      return faceFingerprintOf(
+        design.designData,
+        viewKey,
+        design.product.views[0]?.printAreas[0] ?? null,
+      );
+    }
+
     it('freezes the print file of a face with the order, and the admin gets a path only for that face', async () => {
       const s = await orderTwoSidedDesign('pf-freeze', async (designId) => {
         await prisma.designPrintFile.create({
@@ -807,6 +835,7 @@ describe('Order print files (e2e)', () => {
             width: 1200,
             height: 1000,
             bytes: 10,
+            fingerprint: await fingerprintOf(designId, 'front'),
           },
         });
       });
@@ -828,6 +857,30 @@ describe('Order print files (e2e)', () => {
       expect(back.printFilePath).toBeNull();
     });
 
+    it('does not freeze a print file that was drawn from an older version of the face', async () => {
+      const s = await orderTwoSidedDesign('pf-stale', async (designId) => {
+        await prisma.designPrintFile.create({
+          data: {
+            designId,
+            viewKey: 'front',
+            sha256: SHA_FRONT,
+            width: 1200,
+            height: 1000,
+            bytes: 10,
+            fingerprint: 'f'.repeat(64),
+          },
+        });
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(`/v1/admin/orders/${s.order.id}`)
+        .set('Authorization', adminAuth)
+        .expect(200);
+      const [front] = res.body.items[0].printFiles.views;
+      expect(front.printFile).toBeUndefined();
+      expect(front.printFilePath).toBeNull();
+    });
+
     it('does not change what the order prints when the design gets a new print file afterwards', async () => {
       const s = await orderTwoSidedDesign('pf-edit', async (designId) => {
         await prisma.designPrintFile.create({
@@ -838,6 +891,7 @@ describe('Order print files (e2e)', () => {
             width: 1200,
             height: 1000,
             bytes: 10,
+            fingerprint: await fingerprintOf(designId, 'front'),
           },
         });
       });
@@ -897,9 +951,16 @@ describe('Order print files (e2e)', () => {
         .png()
         .toBuffer();
 
+      const saved = await prisma.design.findUniqueOrThrow({
+        where: { id: s.design.id },
+        select: { updatedAt: true },
+      });
+      const designUpdatedAt = saved.updatedAt.toISOString();
+
       await request(app.getHttpServer())
         .put(`/v1/designs/${s.design.id}/print-files/front`)
         .set('Authorization', customerAuth)
+        .field('designUpdatedAt', designUpdatedAt)
         .attach('file', png, {
           filename: 'front.png',
           contentType: 'image/png',
@@ -910,11 +971,23 @@ describe('Order print files (e2e)', () => {
       const owner = await request(app.getHttpServer())
         .put(`/v1/designs/${s.design.id}/print-files/front`)
         .set('Authorization', `Bearer ${login.access_token}`)
+        .field('designUpdatedAt', designUpdatedAt)
         .attach('file', png, {
           filename: 'front.png',
           contentType: 'image/png',
         });
       expect([200, 500, 502, 503]).toContain(owner.status);
+
+      // A file drawn from an older save of the design is refused, never filed under the new one.
+      await request(app.getHttpServer())
+        .put(`/v1/designs/${s.design.id}/print-files/front`)
+        .set('Authorization', `Bearer ${login.access_token}`)
+        .field('designUpdatedAt', new Date(0).toISOString())
+        .attach('file', png, {
+          filename: 'front.png',
+          contentType: 'image/png',
+        })
+        .expect(409);
     });
   });
 });

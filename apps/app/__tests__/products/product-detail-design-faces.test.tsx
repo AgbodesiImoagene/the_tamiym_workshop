@@ -36,6 +36,9 @@ const mockDrawn: string[] = [];
 const mockNoProduct = new Set<string>();
 /** Sides whose canvas cannot give a print file. */
 const mockNoPrintFile = new Set<string>();
+/** The sizes asked of the canvas for a print file, and whether the biggest one is too heavy. */
+const mockPrintSides: Array<number | undefined> = [];
+let mockHeavyAbove = Infinity;
 const mockLoadFonts = jest.fn<Promise<boolean>, [unknown[]]>();
 
 jest.mock('@/lib/workshop-fonts', () => ({
@@ -64,10 +67,15 @@ jest.mock('next/dynamic', () => () => {
             mockDrawn.push(viewKey);
             return `data:image/webp;base64,${viewKey}-${text}`;
           },
-          toPrintFileDataURL: () =>
-            mockNoPrintFile.has(viewKey)
-              ? null
-              : `data:image/png;base64,${btoa(`print-${viewKey}`)}`,
+          toPrintFileDataURL: (side?: number) => {
+            mockPrintSides.push(side);
+            if (mockNoPrintFile.has(viewKey)) return null;
+            if ((side ?? 3000) > mockHeavyAbove) {
+              // About 27 MB of PNG: more than a print file may weigh.
+              return `data:image/png;base64,${'A'.repeat(36_000_000)}`;
+            }
+            return `data:image/png;base64,${btoa(`print-${viewKey}`)}`;
+          },
         };
         if (mockNoProduct.has(viewKey)) onTemplateFailed?.();
         onReadyChange(true);
@@ -214,6 +222,8 @@ beforeEach(() => {
   mockFonts = Promise.resolve();
   mockNoProduct.clear();
   mockNoPrintFile.clear();
+  mockPrintSides.length = 0;
+  mockHeavyAbove = Infinity;
   jest.mocked(uploadPrintFile).mockResolvedValue({ viewKey: 'front', width: 1, height: 1 });
   mockLoadFonts.mockResolvedValue(true);
   jest.mocked(getDashboardProductDetail).mockResolvedValue(detail);
@@ -433,7 +443,12 @@ describe('the print file of each side (TTW-384)', () => {
 
     await waitFor(() => expect(face('Front')).toBeInTheDocument());
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
-    expect(uploadMock).toHaveBeenCalledWith('d1', 'front', expect.any(Blob));
+    expect(uploadMock).toHaveBeenCalledWith(
+      'd1',
+      'front',
+      expect.any(Blob),
+      '2026-11-01T00:00:00Z'
+    );
     expect(faceButtons()).toEqual(['Show your design: Front', 'Show your design: Back']);
   });
 
@@ -453,5 +468,74 @@ describe('the print file of each side (TTW-384)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show your design: Back' }));
     await act(async () => {});
     expect(uploadMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the saved version of the design with each file, so the API can refuse an older one', async () => {
+    await renderPage();
+
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
+    for (const call of uploadMock.mock.calls) {
+      expect(call[3]).toBe('2026-11-01T00:00:00Z');
+    }
+  });
+
+  it('asks for a smaller picture when the first one is too heavy to send', async () => {
+    mockHeavyAbove = 2000;
+    await renderPage();
+
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
+    // The biggest size first, then the next one down, for each side.
+    expect(mockPrintSides.slice(0, 2)).toEqual([3000, 2000]);
+    const [, , blob] = uploadMock.mock.calls[0];
+    expect((blob as Blob).size).toBeLessThan(1000);
+  });
+
+  it('sends nothing for a side whose picture stays too heavy at every size', async () => {
+    mockHeavyAbove = 0;
+    await renderPage();
+
+    await waitFor(() => expect(face('Front')).toBeInTheDocument());
+    await act(async () => {});
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  describe('buying while the files are sent', () => {
+    const chooseOne = () =>
+      fireEvent.change(screen.getByLabelText('Quantity for S'), { target: { value: '1' } });
+    const addToCart = () => screen.getByRole('button', { name: 'Add to cart' });
+
+    it('keeps Add to cart and Proceed To Checkout disabled until every file is sent, then enables them', async () => {
+      const finish: Array<() => void> = [];
+      uploadMock.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish.push(() => resolve({ viewKey: 'front', width: 1, height: 1 }));
+          })
+      );
+      await renderPage();
+      await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
+      chooseOne();
+
+      expect(addToCart()).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Proceed To Checkout' })).toBeDisabled();
+      expect(screen.getByText(/preparing your print files/i)).toBeInTheDocument();
+
+      // One file answered is not enough: the other is still on its way.
+      await act(async () => finish[0]());
+      expect(addToCart()).toBeDisabled();
+
+      await act(async () => finish[1]());
+      await waitFor(() => expect(addToCart()).toBeEnabled());
+      expect(screen.queryByText(/preparing your print files/i)).not.toBeInTheDocument();
+    });
+
+    it('does not keep the customer from buying when a file cannot be sent', async () => {
+      uploadMock.mockRejectedValue({ message: 'down', statusCode: 500 });
+      await renderPage();
+      await waitFor(() => expect(uploadMock).toHaveBeenCalled());
+      chooseOne();
+
+      await waitFor(() => expect(addToCart()).toBeEnabled());
+    });
   });
 });
