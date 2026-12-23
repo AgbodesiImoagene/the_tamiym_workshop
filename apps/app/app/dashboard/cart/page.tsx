@@ -230,12 +230,22 @@ export default function DashboardCartPage() {
                   </div>
                 </div>
 
-                <Link
-                  href="/dashboard/checkout"
-                  className="hover:bg-tamiym-blue/90 transition flex h-12 items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white"
-                >
-                  Proceed to checkout
-                </Link>
+                {locked ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="enabled:hover:bg-tamiym-blue/90 transition flex h-12 w-full items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white disabled:opacity-40"
+                  >
+                    Proceed to checkout
+                  </button>
+                ) : (
+                  <Link
+                    href="/dashboard/checkout"
+                    className="hover:bg-tamiym-blue/90 transition flex h-12 items-center justify-center rounded-lg bg-[#004385] text-sm font-bold text-white"
+                  >
+                    Proceed to checkout
+                  </Link>
+                )}
               </div>
             </aside>
           </div>

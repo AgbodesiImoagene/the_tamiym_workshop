@@ -17,7 +17,7 @@ Only the checkout page tells the customer (`apps/app/app/dashboard/checkout/page
 - Cart page only: a calm banner at the top when the cart has a `pendingOrderId`: "You have an unpaid order for these items", with two actions:
   - "Pay now": link to `/orders/<id>/confirm` (the page that resumes payment).
   - "Edit cart": opens a confirmation dialog (`ConfirmDialog` of `@tamiym/ui`) warning that the unpaid order will be abandoned. Only "Edit anyway" lets the customer change the cart; "Cancel" keeps everything as is.
-- While the banner is shown and the customer has not confirmed, the line controls (`-`, `+`, "Remove") are disabled, so no edit can bypass the warning.
+- While the banner is shown and the customer has not confirmed, "Proceed to checkout" is a greyed button and the line controls (`-`, `+`, "Remove") are disabled, so no edit can bypass the warning.
 - No banner when `pendingOrderId` is `null`. No loading or error state is needed: the cart is read from local storage, no request is made.
 - Only existing theme tokens and `@tamiym/ui` components; no new design.
 
@@ -72,7 +72,7 @@ _To fill._
 - Tests written first: 5 of the 7 new cases failed on the old page (banner missing), then passed.
 - `pnpm --filter app typecheck`: OK.
 - `pnpm --filter app lint`: 0 errors, 1 existing warning (`fundraiser/page.tsx`, unused `useMemo`, outside this ticket).
-- `pnpm --filter app jest`: 91 suites, 988 tests, all pass (`__tests__/cart/cart-page.test.tsx`: 15 tests, 7 new).
+- `pnpm --filter app jest`: 91 suites, 989 tests, all pass (`__tests__/cart/cart-page.test.tsx`: 16 tests, 8 new). After the owner's review remark, "Proceed to checkout" is greyed while locked (test first, failed, then passed); not replayed in the browser.
 - Browser run (2026-12-23, app of this worktree on :3002, dev API, account user@mail.com): signed in; cart with 2 lines and `pendingOrderId` set in local storage (an invented id, no real order created) showed the banner with "Pay now" and "Edit cart", line controls greyed out; "Edit cart" opened the warning; "Edit anyway" unlocked the controls; `+` raised the quantity to 3 and cleared `pendingOrderId`, banner gone. Not played in the browser: "Pay now" click (its href is covered by the Jest test) and a real unpaid order from Paystack.
 - Observation: the "Edit anyway" button in the shared `ConfirmDialog` renders bright green (the dialog's default primary token, not changed here). Checked against `docs/design-rules.md` (primary action buttons use the green accent token): the green is by the rules. The Figma file itself could not be opened from here. "Pay now" uses the same blue as this page's existing "Proceed to checkout" button, for consistency on the page.
 

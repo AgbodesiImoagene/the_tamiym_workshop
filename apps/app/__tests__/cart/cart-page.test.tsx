@@ -152,6 +152,21 @@ describe('Cart page', () => {
         expect(getCart()?.pendingOrderId).toBe('order-1');
       });
 
+      it('greys out "Proceed to checkout" until the customer chooses to edit', () => {
+        render(<DashboardCartPage />);
+
+        expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
+        expect(screen.queryByRole('link', { name: 'Proceed to checkout' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit cart' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
+
+        expect(screen.getByRole('link', { name: 'Proceed to checkout' })).toHaveAttribute(
+          'href',
+          '/dashboard/checkout'
+        );
+      });
+
       it('"Edit cart" warns that the unpaid order will be abandoned, and changes nothing yet', () => {
         render(<DashboardCartPage />);
         fireEvent.click(screen.getByRole('button', { name: 'Edit cart' }));
