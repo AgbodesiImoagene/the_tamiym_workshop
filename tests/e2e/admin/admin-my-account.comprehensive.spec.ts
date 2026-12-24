@@ -1,4 +1,6 @@
-import { attachStrictPageGuards, e2eUsers, expect, test } from '../fixtures/test';
+import path from 'node:path';
+import { attachStrictPageGuards, authDir, e2eUsers, expect, test } from '../fixtures/test';
+import { urls } from '../fixtures/identities';
 
 /**
  * TTW-350: the signed-in admin edits their own profile and meets the password rules.
@@ -14,8 +16,9 @@ test.describe('Admin my account @comprehensive @admin', () => {
 
     await expect(adminPage).toHaveURL(/\/admin\/account$/);
     await expect(adminPage.getByRole('heading', { name: 'My account', level: 1 })).toBeVisible();
-    await expect(adminPage.getByLabel('Email')).toHaveValue(e2eUsers.admin.email);
-    await expect(adminPage.getByLabel('Email')).toBeDisabled();
+    // The sign-in email section also has a "New email address" field: match the label exactly.
+    await expect(adminPage.getByLabel('Email', { exact: true })).toHaveValue(e2eUsers.admin.email);
+    await expect(adminPage.getByLabel('Email', { exact: true })).toBeDisabled();
   });
 
   test('the profile form refuses an empty name and a phone without country code', async ({
@@ -35,20 +38,39 @@ test.describe('Admin my account @comprehensive @admin', () => {
   });
 
   test('the password form checks the rules and shows the API refusal of a wrong current password', async ({
-    adminPage,
+    browser,
   }) => {
-    await adminPage.goto('/admin/account');
-    await adminPage.getByLabel('Current password').fill('Wrong-password1!');
-    await adminPage.getByLabel('New password', { exact: true }).fill('weak');
-    await adminPage.getByLabel('Confirm new password').fill('other');
-    await adminPage.getByRole('button', { name: 'Change password' }).click();
-    await expect(adminPage.getByText(/Use at least 8 characters/)).toBeVisible();
-    await expect(adminPage.getByText('The two passwords must match.')).toBeVisible();
+    // The API answers 400 on purpose for the wrong current password, which the shared page guard
+    // would count as an error: this page only tolerates that one request.
+    const context = await browser.newContext({
+      baseURL: urls.admin,
+      storageState: path.join(authDir, 'admin.json'),
+    });
+    const adminPage = await context.newPage();
+    const assertClean = attachStrictPageGuards(adminPage, {
+      allowConsoleError: (message) => message.location().url.endsWith('/v1/auth/change-password'),
+    });
+    try {
+      await adminPage.goto('/admin/account');
+      // The sign-in email form also asks for a current password: stay inside the password form.
+      const passwordForm = adminPage.locator('form').filter({
+        has: adminPage.getByRole('button', { name: 'Change password' }),
+      });
+      await passwordForm.getByLabel('Current password').fill('Wrong-password1!');
+      await adminPage.getByLabel('New password', { exact: true }).fill('weak');
+      await adminPage.getByLabel('Confirm new password').fill('other');
+      await adminPage.getByRole('button', { name: 'Change password' }).click();
+      await expect(adminPage.getByText(/Use at least 8 characters/)).toBeVisible();
+      await expect(adminPage.getByText('The two passwords must match.')).toBeVisible();
 
-    await adminPage.getByLabel('New password', { exact: true }).fill('Fresh-pass1!');
-    await adminPage.getByLabel('Confirm new password').fill('Fresh-pass1!');
-    await adminPage.getByRole('button', { name: 'Change password' }).click();
-    await expect(adminPage.getByRole('alert').filter({ hasText: /incorrect/i })).toBeVisible();
-    await expect(adminPage).toHaveURL(/\/admin\/account$/);
+      await adminPage.getByLabel('New password', { exact: true }).fill('Fresh-pass1!');
+      await adminPage.getByLabel('Confirm new password').fill('Fresh-pass1!');
+      await adminPage.getByRole('button', { name: 'Change password' }).click();
+      await expect(adminPage.getByRole('alert').filter({ hasText: /incorrect/i })).toBeVisible();
+      await expect(adminPage).toHaveURL(/\/admin\/account$/);
+      assertClean();
+    } finally {
+      await context.close();
+    }
   });
 });
