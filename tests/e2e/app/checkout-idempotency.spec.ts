@@ -68,6 +68,14 @@ test.describe('Customer checkout retry @app @journey', () => {
 
     await customerPage.goto('/dashboard/cart');
     await expect(customerPage.getByRole('heading', { name: 'Classic Tee' })).toBeVisible();
-    await expect(customerPage.getByRole('link', { name: 'Proceed to checkout' })).toBeVisible();
+    // TTW-389: the cart keeps its lines, says an unpaid order exists, sends the customer to pay
+    // that same order, and no longer offers a second checkout until the cart is edited.
+    await expect(customerPage.getByText('You have an unpaid order for these items')).toBeVisible();
+    await expect(customerPage.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+      'href',
+      `/orders/${createdOrderIds[0]}/confirm`
+    );
+    await expect(customerPage.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
+    await expect(customerPage.getByRole('link', { name: 'Proceed to checkout' })).toHaveCount(0);
   });
 });
