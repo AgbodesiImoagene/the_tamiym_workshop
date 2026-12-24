@@ -24,7 +24,7 @@ export function ModerationQueueCount({ href }: { href: string }) {
     <span
       data-testid={`queue-count-${queue}`}
       aria-hidden="true"
-      className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary"
+      className="ml-1.5 rounded-full bg-primary-100 px-1.5 py-0.5 text-xs font-semibold text-primary-800"
     >
       {data}
     </span>
