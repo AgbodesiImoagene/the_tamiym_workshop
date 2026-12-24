@@ -243,7 +243,10 @@ test.describe('Admin user details @comprehensive @admin', () => {
     await pickAction(adminPage, e2eUsers.customer.email, 'Make organizer');
     await row.getByRole('textbox').fill('Verified by phone, runs a local club.');
     await row.getByRole('button', { name: 'Confirm' }).click();
-    await pickAction(adminPage, e2eUsers.customer.email, 'View details');
+    // While the promotion runs, the row shows Confirm and Cancel in place of the actions menu:
+    // the drawer opens from a click on the row.
+    await row.getByText('Customer', { exact: true }).click();
+    await expect(drawerOf(adminPage)).toBeVisible();
     await adminPage.keyboard.press('Escape');
     await expect(drawerOf(adminPage)).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Confirm' })).toBeDisabled();
@@ -345,7 +348,8 @@ test.describe('Admin account suspension @comprehensive @admin', () => {
       await adminPage.keyboard.press('Escape');
     }
 
-    await actionsButton(adminPage, target).click();
+    // The first menu is still open unless a reinstatement just closed it.
+    if (!(await suspendRow.isVisible())) await actionsButton(adminPage, target).click();
     await suspendRow.click();
     const confirm = drawer.getByRole('button', { name: 'Confirm suspension' });
     await expect(confirm).toBeDisabled();
