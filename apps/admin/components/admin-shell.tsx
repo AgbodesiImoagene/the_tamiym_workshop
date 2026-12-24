@@ -366,9 +366,11 @@ export function AdminShell({ activeNav, title, description, actions, children }:
     };
   }, [router]);
 
+  // The entries that need a permission appear once it is known, and push the current entry down:
+  // reveal it again then.
   useEffect(() => {
     if (sidebarRef.current) revealCurrentEntry(sidebarRef.current);
-  }, [isLoading, activeNav, menuOpen]);
+  }, [isLoading, activeNav, menuOpen, permissions.isLoading, permissions.isError]);
 
   // Below `lg` the menu is a drawer: Escape closes it and hands the focus back to its button.
   useEffect(() => {
