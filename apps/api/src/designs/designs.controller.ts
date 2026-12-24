@@ -112,12 +112,16 @@ export class DesignsController {
   @ApiBearerAuth('JWT-auth')
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'id', description: 'Design ID' })
-  @ApiResponse({ status: 200, description: 'Design' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Design, with `moderation`: for a rejected or flagged design (or one whose appeal was resolved), the decision id to appeal, the customer-safe reason, the appeal deadline and the latest appeal; null otherwise',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Design not found' })
   async findOne(@CurrentUser() user: RequestUser, @Param('id') id: string) {
-    return this.designsService.findOne(user.id, id);
+    return this.designsService.findOneWithModeration(user.id, id);
   }
 
   /**

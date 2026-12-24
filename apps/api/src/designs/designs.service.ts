@@ -428,7 +428,17 @@ export class DesignsService {
           },
         }),
     });
-    return { ...page, items: page.items.map((d) => this.toOwnerDesign(d)) };
+    const views = await this.moderationDecisions.ownerDesignViews(
+      userId,
+      page.items.map((d) => d.id),
+    );
+    return {
+      ...page,
+      items: page.items.map((d) => ({
+        ...this.toOwnerDesign(d),
+        moderation: views.get(d.id) ?? null,
+      })),
+    };
   }
 
   /** TTW-356: every design of the customer (capped), id and name only, for pickers. */
@@ -466,6 +476,13 @@ export class DesignsService {
       throw new ForbiddenException('Access denied');
     }
     return this.toOwnerDesign(design);
+  }
+
+  /** TTW-393: `findOne` for the owner's own screens, with the verdict and appeal state. */
+  async findOneWithModeration(userId: string, id: string) {
+    const design = await this.findOne(userId, id);
+    const views = await this.moderationDecisions.ownerDesignViews(userId, [id]);
+    return { ...design, moderation: views.get(id) ?? null };
   }
 
   /**

@@ -16,14 +16,15 @@ This matrix is the working source of truth for immutable decisions, owner appeal
 
 ## Appeal window and cardinality
 
-| Rule                    | Value                                                               |
-| ----------------------- | ------------------------------------------------------------------- |
-| Window                  | 14 days from `decision.createdAt`                                   |
-| Active appeals          | At most one `PENDING` appeal per decision (DB partial unique index) |
-| Who may appeal          | Subject owner only                                                  |
-| Statement               | Required; max 2000 characters                                       |
-| Evidence binary uploads | Deferred (not in slice 1)                                           |
-| Withdraw                | Allowed while status is `PENDING`                                   |
+| Rule                    | Value                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| Window                  | 14 days from `decision.createdAt`                                                               |
+| Active appeals          | At most one `PENDING` appeal per decision (DB partial unique index)                             |
+| Who may appeal          | Subject owner only                                                                              |
+| Statement               | Required; max 2000 characters                                                                   |
+| Evidence binary uploads | Deferred (not in slice 1)                                                                       |
+| Withdraw                | Allowed while status is `PENDING`                                                               |
+| Upheld appeal           | Final: the decision that upheld it cannot be appealed again (TTW-393, product owner 2026-12-24) |
 
 ## Ownership
 

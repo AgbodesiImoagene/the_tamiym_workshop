@@ -236,7 +236,7 @@ describe('Design moderation across saves (e2e, TTW-286)', () => {
     http()
       .post(`/v1/admin/moderation/appeals/${appealId}/resolve`)
       .set(as(token))
-      .send({ resolution })
+      .send({ resolution, notes: 'Reviewed by a second admin.' })
       .expect((res) => expect([200, 201]).toContain(res.status));
 
   const row = (id: string) =>

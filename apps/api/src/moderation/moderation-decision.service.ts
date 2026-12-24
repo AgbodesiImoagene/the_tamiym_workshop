@@ -57,6 +57,20 @@ export type RecordDecisionInput = {
   withdrawPendingAppeals?: boolean;
 };
 
+export type OwnerDesignModerationView = {
+  decisionId: string;
+  outcome: ModerationStatus;
+  customerExplanation: string | null;
+  decidedAt: Date;
+  appealableUntil: Date;
+  canAppeal: boolean;
+  appeal: {
+    id: string;
+    status: ModerationAppealStatus;
+    createdAt: Date;
+  } | null;
+};
+
 export type ResolveAppealInput = {
   resolution: 'UPHELD' | 'OVERTURNED';
   status?: ModerationStatus;
@@ -320,6 +334,20 @@ export class ModerationDecisionService {
     if (existingPending) {
       throw new ConflictException(
         'An active appeal already exists for this decision',
+      );
+    }
+
+    // TTW-393: an appeal that was upheld is final; the decision that upheld it cannot be appealed.
+    const upheld = await this.prisma.moderationAppeal.findFirst({
+      where: {
+        resolutionDecisionId: decisionId,
+        status: ModerationAppealStatus.UPHELD,
+      },
+      select: { id: true },
+    });
+    if (upheld) {
+      throw new BadRequestException(
+        'An upheld appeal is final: this decision cannot be appealed again',
       );
     }
 
@@ -776,6 +804,106 @@ export class ModerationDecisionService {
         throw new ForbiddenException('Access denied');
       }
     }
+  }
+
+  /**
+   * TTW-393: what the owner of designs may read about their latest verdict: the decision to
+   * appeal, the reason meant for customers, the appeal deadline and the owner's latest appeal on
+   * it. Built from the latest decision only; never `internalEvidence`, notes or reason codes.
+   * `null` when there is nothing to act on or follow (no decision, or an approval that did not
+   * come from an appeal).
+   */
+  async ownerDesignViews(ownerUserId: string, designIds: string[]) {
+    const views = new Map<string, OwnerDesignModerationView | null>();
+    if (designIds.length === 0) return views;
+    // Defence in depth: only the owner's own designs, whatever ids a caller passes.
+    const owned = await this.prisma.design.findMany({
+      where: { id: { in: designIds }, userId: ownerUserId },
+      select: { id: true },
+    });
+    designIds = owned.map((d) => d.id);
+    if (designIds.length === 0) return views;
+    const latest = await this.prisma.moderationDecision.findMany({
+      where: {
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: { in: designIds },
+      },
+      distinct: ['subjectId'],
+      orderBy: [{ subjectId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        subjectId: true,
+        outcome: true,
+        customerExplanation: true,
+        createdAt: true,
+      },
+    });
+    const appeals = latest.length
+      ? await this.prisma.moderationAppeal.findMany({
+          where: {
+            ownerUserId,
+            OR: [
+              { decisionId: { in: latest.map((d) => d.id) } },
+              { resolutionDecisionId: { in: latest.map((d) => d.id) } },
+            ],
+          },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            decisionId: true,
+            resolutionDecisionId: true,
+            createdAt: true,
+          },
+        })
+      : [];
+    const now = Date.now();
+    for (const id of designIds) views.set(id, null);
+    for (const d of latest) {
+      const adverse =
+        d.outcome === ModerationStatus.REJECTED ||
+        d.outcome === ModerationStatus.FLAGGED;
+      // Latest appeal that concerns this decision (appealed it, or was resolved by it).
+      const appeal =
+        appeals.find(
+          (a) => a.decisionId === d.id || a.resolutionDecisionId === d.id,
+        ) ?? null;
+      const resolvedHere = appeal?.resolutionDecisionId === d.id;
+      // Same rule as `createAppeal`: any appeal this decision upheld makes it final.
+      const upheldHere = appeals.some(
+        (a) =>
+          a.resolutionDecisionId === d.id &&
+          a.status === ModerationAppealStatus.UPHELD,
+      );
+      if (!adverse && !resolvedHere) continue;
+      const appealableUntil = new Date(
+        d.createdAt.getTime() + APPEAL_WINDOW_MS,
+      );
+      const pending = appeals.some(
+        (a) =>
+          a.decisionId === d.id && a.status === ModerationAppealStatus.PENDING,
+      );
+      views.set(d.subjectId, {
+        decisionId: d.id,
+        outcome: d.outcome,
+        customerExplanation: d.customerExplanation,
+        decidedAt: d.createdAt,
+        appealableUntil,
+        canAppeal:
+          adverse &&
+          !pending &&
+          !upheldHere &&
+          now <= appealableUntil.getTime(),
+        appeal: appeal
+          ? {
+              id: appeal.id,
+              status: appeal.status,
+              createdAt: appeal.createdAt,
+            }
+          : null,
+      });
+    }
+    return views;
   }
 
   private toOwnerAppealView<

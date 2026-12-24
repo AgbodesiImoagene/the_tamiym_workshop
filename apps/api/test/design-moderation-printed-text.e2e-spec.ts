@@ -4,6 +4,7 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { generateTotpCode } from '../src/auth/admin-mfa.totp';
+import { SUPER_ADMIN_ROLE_ID } from '../src/auth/admin-permissions';
 import { AuthService, isMfaChallengeResponse } from '../src/auth/auth.service';
 import { ModerationService } from '../src/moderation/moderation.service';
 import type { ModerationInput } from '../src/moderation/moderation.types';
@@ -197,6 +198,7 @@ describe('Design moderation reads every printed text (e2e, TTW-287)', () => {
         email: `printed-${stamp}-${counter}@example.com`,
         passwordHash: await bcrypt.hash(PASSWORD, 10),
         role,
+        adminRoleId: role === UserRole.ADMIN ? SUPER_ADMIN_ROLE_ID : null,
         status: UserStatus.ACTIVE,
         firstName: 'Printed',
         lastName: 'Text',

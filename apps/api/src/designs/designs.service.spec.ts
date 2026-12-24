@@ -62,6 +62,7 @@ describe('DesignsService', () => {
     recordDecisionInTx: jest.Mock;
     lockDesignReviewInTx: jest.Mock;
     latestHumanDesignDecisionId: jest.Mock;
+    ownerDesignViews: jest.Mock;
   };
   let s3: jest.Mocked<S3Service>;
   let config: { get: jest.Mock };
@@ -122,6 +123,7 @@ describe('DesignsService', () => {
       recordAdminDecision: jest.fn().mockResolvedValue({ id: 'dec-1' }),
       recordDecisionInTx: jest.fn().mockResolvedValue({ id: 'dec-1' }),
       latestHumanDesignDecisionId: jest.fn().mockResolvedValue(null),
+      ownerDesignViews: jest.fn().mockResolvedValue(new Map()),
       // TTW-286: the locked read, answered from the design the test gave to `findUnique`.
       lockDesignReviewInTx: jest.fn(async () => {
         const design = await (
@@ -360,6 +362,22 @@ describe('DesignsService', () => {
       expect(items).toHaveLength(1);
       expect(items[0]).not.toHaveProperty('moderationNotes');
       expect(items[0].moderationStatus).toBe(ModerationStatus.APPROVED);
+      expect(items[0].moderation).toBeNull();
+    });
+
+    it('attaches the verdict and appeal state of each design (TTW-393)', async () => {
+      const view = { decisionId: 'dec-1', canAppeal: true };
+      (prisma.design.findMany as jest.Mock).mockResolvedValue([mockDesign]);
+      (prisma.design.count as jest.Mock).mockResolvedValue(1);
+      moderationDecisions.ownerDesignViews.mockResolvedValue(
+        new Map([[mockDesign.id, view]]),
+      );
+      const { items } = await service.findAll('user-1');
+      expect(moderationDecisions.ownerDesignViews).toHaveBeenCalledWith(
+        'user-1',
+        [mockDesign.id],
+      );
+      expect(items[0].moderation).toEqual(view);
     });
   });
 

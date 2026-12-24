@@ -423,6 +423,42 @@ describe('ModerationDecisionService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('createAppeal refuses a decision that upheld an earlier appeal (final, TTW-393)', async () => {
+    (
+      prisma.moderationDecision as { findUnique: jest.Mock }
+    ).findUnique.mockResolvedValue({
+      id: 'dec-2',
+      subjectType: ModerationSubjectType.DESIGN,
+      subjectId: 'design-1',
+      outcome: ModerationStatus.REJECTED,
+      createdAt: new Date(),
+    });
+    (prisma.design as { findUnique: jest.Mock }).findUnique.mockResolvedValue({
+      userId: 'user-1',
+    });
+    (
+      prisma.moderationDecision as { findFirst: jest.Mock }
+    ).findFirst.mockResolvedValue({ id: 'dec-2' });
+    const findAppeal = (prisma.moderationAppeal as { findFirst: jest.Mock })
+      .findFirst;
+    // No pending appeal; but an UPHELD appeal was resolved by this very decision.
+    findAppeal.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'appeal-1',
+      status: ModerationAppealStatus.UPHELD,
+    });
+
+    await expect(
+      service.createAppeal('user-1', 'dec-2', 'please reconsider'),
+    ).rejects.toThrow(/final/i);
+    expect(findAppeal).toHaveBeenLastCalledWith({
+      where: {
+        resolutionDecisionId: 'dec-2',
+        status: ModerationAppealStatus.UPHELD,
+      },
+      select: { id: true },
+    });
+  });
+
   it('withdrawAppeal only works for owner PENDING appeals', async () => {
     (
       prisma.moderationAppeal as { findUnique: jest.Mock }
