@@ -1,7 +1,7 @@
 # TTW-398 — Update two admin users e2e tests to the row actions menu
 
 **Epic:** 9 — CI health  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -55,7 +55,7 @@ Not required for a low-risk ticket.
 
 ## Implementation reviews
 
-Not done yet.
+1. Independent reviewer (read-only, fresh context), 2026-12-24, commit `610a6dd`: **PASS**, no blocking or important finding. Intent of both tests preserved (drawer opened from the row while a promotion runs, with one added visibility assertion; the actions menu reopened only when closed). Minor: `isVisible()` does not wait, a menu closing animation could in theory skip the click; no flake seen. The reviewer ran the admin Jest tests of the counter only; the Playwright evidence below was not replayed by them.
 
 ## Verification evidence
 
@@ -65,4 +65,4 @@ Not done yet.
 
 ## Completion summary
 
-To do.
+Two admin users tests follow the row actions menu. Merged into local `main` and pushed on 2026-12-24; `Playwright Comprehensive` passed on `6312faa`. No migration. Follow-up: none.

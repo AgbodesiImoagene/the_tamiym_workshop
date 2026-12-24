@@ -1,7 +1,7 @@
 # TTW-397 — Make the My account e2e tests match one field each
 
 **Epic:** 9 — CI health  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -58,7 +58,7 @@ Not required for a low-risk ticket.
 
 ## Implementation reviews
 
-Not done yet.
+1. Independent reviewer (read-only, fresh context), 2026-12-24, commit `0f5425c`: **PASS with minor remarks**, no blocking or important finding. No assertion removed; the password form is isolated by its Change password button; the context is closed in a `finally`. Minor: the tolerated console error covers any status from `/v1/auth/change-password` (same compromise as `moderation-appeals.comprehensive.spec.ts`), and `endsWith` would not match a query string. The reviewer ran the admin Jest tests of the counter only; the Playwright evidence below was not replayed by them.
 
 ## Verification evidence
 
@@ -68,4 +68,4 @@ Not done yet.
 
 ## Completion summary
 
-To do.
+The three My account tests match one field each and tolerate only the expected 400. Merged into local `main` and pushed on 2026-12-24; `Playwright Comprehensive` passed on `6312faa`. No migration. Follow-up: none.
