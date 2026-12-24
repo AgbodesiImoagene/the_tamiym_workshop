@@ -35,7 +35,11 @@ describe('LayerCompositePreview frame', () => {
 describe('PrintAreaEditor frame', () => {
   it('is square too, so both show the same rectangle', () => {
     render(
-      <PrintAreaEditor baseImageUrl="https://example.com/b.png" printArea={area} onSave={jest.fn()} />
+      <PrintAreaEditor
+        baseImageUrl="https://example.com/b.png"
+        printArea={area}
+        onSave={jest.fn()}
+      />
     );
     const img = screen.getByAltText('Product base');
     expect(img.className).toContain('object-fill');

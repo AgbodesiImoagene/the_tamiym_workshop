@@ -230,10 +230,7 @@ function ViewWorkshopPanel({
               <CardTitle>Live composite preview</CardTitle>
             </CardHeader>
             <CardContent>
-              <LayerCompositePreview
-                layers={view.templateLayers}
-                printArea={printArea}
-              />
+              <LayerCompositePreview layers={view.templateLayers} printArea={printArea} />
             </CardContent>
           </Card>
 

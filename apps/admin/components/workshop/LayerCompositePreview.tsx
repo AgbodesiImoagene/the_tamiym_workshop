@@ -13,26 +13,19 @@ interface LayerCompositePreviewProps {
  * using CSS mix-blend-mode, in a square frame like the customer workshop canvas. An optional print area rectangle is shown as a
  * dashed overlay so admins can see where user artwork will be placed.
  */
-export function LayerCompositePreview({
-  layers,
-  printArea,
-}: LayerCompositePreviewProps) {
+export function LayerCompositePreview({ layers, printArea }: LayerCompositePreviewProps) {
   const sorted = [...layers].sort((a, b) => a.zIndex - b.zIndex);
 
   if (sorted.length === 0) {
     return (
-      <div
-        className="flex aspect-square w-full items-center justify-center rounded-xl border-2 border-dashed border-border bg-gray-50"
-      >
+      <div className="flex aspect-square w-full items-center justify-center rounded-xl border-2 border-dashed border-border bg-gray-50">
         <p className="text-sm text-muted-foreground">No layers uploaded yet</p>
       </div>
     );
   }
 
   return (
-    <div
-      className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-gray-100 shadow-inner"
-    >
+    <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-gray-100 shadow-inner">
       {sorted.map((layer, i) => {
         const url =
           layer.imageUrl ??
