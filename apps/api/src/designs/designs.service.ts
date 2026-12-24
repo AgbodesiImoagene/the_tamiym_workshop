@@ -33,6 +33,8 @@ import {
   hashRevision,
   isAdverseOutcome,
   MODERATION_REASON,
+  normalizeOwnerReason,
+  OWNER_REASON_MAX_CHARS,
 } from '../moderation/moderation.constants';
 import { S3Service } from '../storage/s3.service';
 import {
@@ -638,6 +640,7 @@ export class DesignsService {
     status: ModerationStatus,
     notes?: string | null,
     actorUserId?: string,
+    reasonForOwner?: string,
   ) {
     const design = await this.prisma.design.findUnique({ where: { id } });
     if (!design) {
@@ -653,11 +656,30 @@ export class DesignsService {
       );
     }
 
+    // TTW-394: the reason the owner reads. Only a rejection has one; text that is blank or not
+    // safe to show a customer is refused, never replaced silently.
+    let customerExplanation: string | undefined;
+    if (reasonForOwner !== undefined) {
+      if (status !== ModerationStatus.REJECTED) {
+        throw new BadRequestException(
+          'reasonForOwner can only be sent when rejecting a design',
+        );
+      }
+      const normalized = normalizeOwnerReason(reasonForOwner);
+      if (!normalized) {
+        throw new BadRequestException(
+          `reasonForOwner must be plain wording for the owner (at most ${OWNER_REASON_MAX_CHARS} characters, no scores, decimal numbers or category labels)`,
+        );
+      }
+      customerExplanation = normalized;
+    }
+
     await this.moderationDecisions.recordAdminDecision({
       subjectType: ModerationSubjectType.DESIGN,
       subjectId: id,
       outcome: status,
       actorUserId: actorUserId ?? null,
+      customerExplanation,
       notes, // undefined keeps the stored notes (TTW-391)
       revisionHash: hashRevision({
         designData: design.designData,

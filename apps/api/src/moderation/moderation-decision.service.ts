@@ -28,6 +28,7 @@ import {
   adminReasonCodesForOutcome,
   aiReasonCodesForOutcome,
   customerExplanationForOutcome,
+  normalizeOwnerReason,
   isAdverseOutcome,
   type ModerationReasonCode,
 } from './moderation.constants';
@@ -607,8 +608,8 @@ export class ModerationDecisionService {
   /**
    * TTW-109: tell the design owner about a human decision (admin or appeal
    * resolution) through the outbox, in the same transaction as the decision.
-   * The email carries no moderation notes: only the design, product and first
-   * name. `dedupeKey` ties it to the decision row, so it cannot be sent twice.
+   * The email never carries the internal moderation notes: only the design, product,
+   * first name and, for a rejection, the reason written for the owner (TTW-394). `dedupeKey` ties it to the decision row, so it cannot be sent twice.
    * An admin repeating what an earlier human decision already said sends
    * nothing (an earlier automatic decision does not count: the owner was never
    * emailed for it). An appeal resolved to APPROVED or REJECTED always answers
@@ -661,6 +662,16 @@ export class ModerationDecisionService {
       }
     }
 
+    // The generic copy (an appeal resolved without a text for the owner) is not a reason.
+    const written = input.customerExplanation
+      ? normalizeOwnerReason(input.customerExplanation)
+      : null;
+    const ownerReason =
+      written &&
+      written !== customerExplanationForOutcome(ModerationStatus.REJECTED)
+        ? written
+        : null;
+
     await this.notifications.dispatch({
       tx,
       eventName,
@@ -673,6 +684,15 @@ export class ModerationDecisionService {
         designName: design.name,
         productName: design.product?.name ?? '',
         firstName: design.user.firstName,
+        // TTW-394: a rejection carries the reason an admin wrote for the owner, never the
+        // generic copy and never the internal notes. An appeal can be offered after an
+        // admin rejection only.
+        ...(input.outcome === ModerationStatus.REJECTED
+          ? {
+              ...(ownerReason ? { reason: ownerReason } : {}),
+              canAppeal: input.actorKind === ModerationActorKind.ADMIN,
+            }
+          : {}),
       },
     });
   }

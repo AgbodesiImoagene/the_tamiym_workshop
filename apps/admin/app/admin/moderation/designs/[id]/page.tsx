@@ -60,7 +60,10 @@ function ModerationPanel({ design, onDone }: { design: AdminDesignDetail; onDone
           noun="design"
           initialNotes={design.moderationNotes ?? ''}
           notesPlaceholder="Reason for decision, AI flags, context…"
-          onModerate={(status, notes) => moderateDesign(design.id, status, notes)}
+          ownerReason
+          onModerate={(status, notes, reasonForOwner) =>
+            moderateDesign(design.id, status, notes, reasonForOwner)
+          }
           onDone={onDone}
         />
 

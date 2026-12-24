@@ -491,6 +491,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "ADMIN-MODERATION-OWNER-REASON",
+      "surface": "admin",
+      "feature": "An admin rejects a customer's design on its detail page: Confirm stays disabled until a reason for the owner is written, wording the API refuses (a score) is explained and records nothing, plain wording is accepted, and the database holds that reason in the decision and in the rejection e-mail queued for the owner, never the internal note",
+      "prd_ref": "Admin Dashboard",
+      "automation": "automated",
+      "tests": ["tests/e2e/admin/moderation-owner-reason.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@admin"]
+    },
+    {
       "id": "ADMIN-PLATFORM-PERMISSIONS",
       "surface": "admin",
       "feature": "An admin without the analytics, notifications, settings or users rights sees no Users, Notifications or Settings entry, no figures or CSV buttons on the overview, and is told there is no access by URL, while still reading the Admin team; a Super admin keeps every entry and figure and can edit the payout settings",

@@ -216,7 +216,14 @@ describe('Design moderation across saves (e2e, TTW-286)', () => {
     http()
       .patch(`/v1/admin/designs/${id}/moderation`)
       .set(as(admin.token))
-      .send({ status, notes: 'admin decision' })
+      .send({
+        status,
+        notes: 'admin decision',
+        // TTW-394: a rejection needs the reason the owner reads.
+        ...(status === ModerationStatus.REJECTED
+          ? { reasonForOwner: 'Not suitable for printing' }
+          : {}),
+      })
       .expect(200);
 
   async function appeal(id: string) {
@@ -540,7 +547,11 @@ describe('Design moderation across saves (e2e, TTW-286)', () => {
           http()
             .patch(`/v1/admin/designs/${id}/moderation`)
             .set(as(admin.token))
-            .send({ status: ModerationStatus.REJECTED, notes: 'again' }),
+            .send({
+              status: ModerationStatus.REJECTED,
+              notes: 'again',
+              reasonForOwner: 'Not suitable for printing',
+            }),
       ],
       [
         'the owner saves a change',

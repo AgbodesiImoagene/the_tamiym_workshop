@@ -174,6 +174,27 @@ describe('resolveOutboxMail', () => {
     });
   });
 
+  it('maps the reason and the appeal flag of DesignModerationRejected (TTW-394)', () => {
+    const r = resolveOutboxMail(OUTBOX_EVENT_DESIGN_MODERATION_REJECTED, {
+      designId: 'd2',
+      designName: 'Camp tee',
+      productName: 'Tee',
+      firstName: 'Ada',
+      reason: 'The logo is not yours.',
+      canAppeal: true,
+    });
+    expect(r?.context).toMatchObject({
+      reason: 'The logo is not yours.',
+      canAppeal: true,
+    });
+    const without = resolveOutboxMail(OUTBOX_EVENT_DESIGN_MODERATION_REJECTED, {
+      designId: 'd2',
+      reason: { nested: 'object' },
+      canAppeal: 'yes',
+    });
+    expect(without?.context).toMatchObject({ reason: '', canAppeal: false });
+  });
+
   it('maps OrganizerPayoutSucceeded', () => {
     const r = resolveOutboxMail(OUTBOX_EVENT_ORGANIZER_PAYOUT_SUCCEEDED, {
       payoutId: 'po_1',

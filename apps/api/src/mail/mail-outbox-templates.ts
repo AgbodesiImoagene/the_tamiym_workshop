@@ -154,7 +154,14 @@ export function resolveOutboxMail(
       return {
         template: 'design-moderation-rejected',
         subject: 'Update on your design',
-        context: { designId, designName, productName, firstName },
+        context: {
+          designId,
+          designName,
+          productName,
+          firstName,
+          reason: asScalarString(p.reason),
+          canAppeal: p.canAppeal === true,
+        },
       };
     }
     case OUTBOX_EVENT_ORGANIZER_PAYOUT_SUCCEEDED: {

@@ -72,7 +72,11 @@ async function createDesign(customer: Session, productId: string, name: string) 
 async function rejectDesign(admin: APIRequestContext, csrf: string | null, designId: string) {
   const res = await admin.patch(`admin/designs/${designId}/moderation`, {
     headers: csrf ? { 'X-CSRF-Token': csrf } : undefined,
-    data: { status: 'REJECTED', notes: 'Printed text breaks the content policy.' },
+    data: {
+      status: 'REJECTED',
+      notes: 'Printed text breaks the content policy.',
+      reasonForOwner: 'The printed text breaks our content policy.',
+    },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
   return latestDecisionId(designId);

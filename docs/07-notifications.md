@@ -47,6 +47,10 @@ documented by Termii as not meant for OTP or transactional messages: the `dnd` r
 enabled by their support, the sender ID validated, and a written Nigeria rate card obtained.
 The sign-up code today goes by email only.
 
+## Design moderation e-mails (TTW-109, TTW-394)
+
+The owner of a design is e-mailed when an admin or an appeal resolution approves or rejects it. The rejection e-mail carries the reason an admin wrote for the owner, never the internal notes: see the customer vs internal table in `moderation/ttw-027-interim-policy.md`.
+
 ## Implementation
 
 - Use an outbox table to guarantee delivery (transactional events).

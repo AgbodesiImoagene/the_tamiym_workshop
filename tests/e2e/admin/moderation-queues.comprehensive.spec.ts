@@ -18,7 +18,7 @@ interface Row {
 
 interface Patch {
   id: string;
-  body: { status: Status; notes?: string };
+  body: { status: Status; notes?: string; reasonForOwner?: string };
 }
 
 const OWNER = { id: 'u-1', email: 'owner@example.com', firstName: 'Ada', lastName: 'Obi' };
@@ -153,12 +153,14 @@ test.describe('Admin design and media queues @comprehensive @admin', () => {
     const confirm = adminPage.getByRole('button', { name: /confirm rejection/i });
     await expect(confirm).toBeDisabled();
 
-    await adminPage.getByLabel(/rejection reason/i).fill('Contains a protected logo');
+    // TTW-394: a design rejection needs the reason the owner reads; the notes stay optional.
+    await adminPage.getByLabel(/reason sent to the owner/i).fill('Contains a protected logo');
+    await expect(confirm).toBeEnabled();
     await confirm.click();
 
     await expect(adminPage.getByText('Design d1')).toBeHidden();
     expect(patches).toEqual([
-      { id: 'd1', body: { status: 'REJECTED', notes: 'Contains a protected logo' } },
+      { id: 'd1', body: { status: 'REJECTED', reasonForOwner: 'Contains a protected logo' } },
     ]);
   });
 
@@ -190,11 +192,17 @@ test.describe('Admin design and media queues @comprehensive @admin', () => {
 
     await adminPage.getByRole('button', { name: 'Reject' }).click();
     await expect(adminPage.getByRole('button', { name: /confirm rejection/i })).toBeDisabled();
-    await adminPage.getByLabel(/^Notes and rejection reason/i).fill('Offensive text');
+    await adminPage.getByLabel(/^Internal notes/i).fill('Repeat offender');
+    await adminPage.getByLabel(/reason sent to the owner/i).fill('Offensive text');
     await adminPage.getByRole('button', { name: /confirm rejection/i }).click();
 
     await expect(adminPage.getByText(/design rejected/i)).toBeVisible();
-    expect(patches).toEqual([{ id: 'd1', body: { status: 'REJECTED', notes: 'Offensive text' } }]);
+    expect(patches).toEqual([
+      {
+        id: 'd1',
+        body: { status: 'REJECTED', notes: 'Repeat offender', reasonForOwner: 'Offensive text' },
+      },
+    ]);
   });
 
   test('shows the error when a decision on the detail page fails', async ({ browser }) => {

@@ -91,7 +91,10 @@ function DesignRow({ design, onRefresh }: { design: AdminDesign; onRefresh: () =
         <ModerationRowActions
           status={design.moderationStatus}
           noun="design"
-          onModerate={(status, notes) => moderateDesign(design.id, status, notes)}
+          ownerReason
+          onModerate={(status, notes, reasonForOwner) =>
+            moderateDesign(design.id, status, notes, reasonForOwner)
+          }
           onDone={onRefresh}
         />
         <Link href={`/admin/moderation/designs/${design.id}`}>

@@ -107,6 +107,8 @@ For AI actors: `omni-moderation-latest`.
 | `internalEvidence`    | Admin only | Notes, optional `maxScore`, structured evidence                                                                     |
 | Projection notes      | Internal   | `moderationNotes` mirrors internal notes; campaigns set `rejectionReason` from customer explanation when `REJECTED` |
 
+**Design rejection e-mail (TTW-394, product owner 2026-12-24).** When an admin rejects a design, the admin writes a reason for the owner in a field of its own (`reasonForOwner`, required, at most 500 characters, plain wording: no scores, decimal numbers or category labels, refused with a 400 otherwise). It is stored as the decision's `customerExplanation` and printed in the rejection e-mail ("Reason from our team"), escaped, with the sentence that the owner can appeal within 14 days. The internal `notes` (`internalEvidence`, `moderationNotes`) never go to the owner. An appeal resolved to `REJECTED` shows its own customer explanation when it has one, without the appeal sentence. Media rejections and flags send no e-mail.
+
 ## Legacy backfill
 
 Migration inserts one `LEGACY_BACKFILL` / `SYSTEM` decision per existing `Design`, `MediaAsset`, and `Campaign` using current projection fields. Customer explanation is generic; `internalEvidence` is `{ "source": "legacy_backfill" }`.

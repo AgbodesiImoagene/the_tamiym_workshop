@@ -88,6 +88,32 @@ export function isSafeCustomerExplanationOverride(text: string): boolean {
   return true;
 }
 
+/** TTW-394: max length of the reason an admin writes for the owner of a rejected design. */
+export const OWNER_REASON_MAX_CHARS = CUSTOMER_EXPLANATION_OVERRIDE_MAX_CHARS;
+
+/**
+ * TTW-394: the text an admin wrote for the owner, as one paragraph (line breaks and runs of
+ * spaces become single spaces), or `null` when it is blank, too long or not safe to show a
+ * customer (scores, taxonomy). The caller answers 400 for `null`: nothing is replaced silently.
+ */
+export function normalizeOwnerReason(text: string): string | null {
+  const oneParagraph = text
+    // Control characters become spaces; invisible and direction-changing characters vanish,
+    // so they can neither break the database write nor hide a word from the safety filter.
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(
+      /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!oneParagraph || !isSafeCustomerExplanationOverride(oneParagraph)) {
+    return null;
+  }
+  return oneParagraph;
+}
+
 /**
  * Customer-safe explanation for an outcome. Never includes AI scores or internal notes.
  * Score-like / taxonomy overrides are rejected and the template is used instead.

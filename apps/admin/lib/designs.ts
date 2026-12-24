@@ -77,10 +77,13 @@ export async function getAdminDesign(id: string) {
 export async function moderateDesign(
   id: string,
   status: 'APPROVED' | 'REJECTED' | 'FLAGGED',
-  notes?: string | null
+  notes?: string | null,
+  reasonForOwner?: string
 ) {
   return apiClient.patch<AdminDesignDetail>(`/admin/designs/${id}/moderation`, {
     status,
     notes,
+    // TTW-394: what the owner reads in the rejection e-mail; only sent with a rejection.
+    ...(reasonForOwner === undefined ? {} : { reasonForOwner }),
   });
 }

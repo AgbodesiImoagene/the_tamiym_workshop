@@ -250,7 +250,14 @@ describe('Design moderation reads every printed text (e2e, TTW-287)', () => {
     http()
       .patch(`/v1/admin/designs/${id}/moderation`)
       .set(as(admin.token))
-      .send({ status, notes: 'admin decision' })
+      .send({
+        status,
+        notes: 'admin decision',
+        // TTW-394: a rejection needs the reason the owner reads.
+        ...(status === ModerationStatus.REJECTED
+          ? { reasonForOwner: 'Not suitable for printing' }
+          : {}),
+      })
       .expect(200);
 
   const status = async (id: string) =>

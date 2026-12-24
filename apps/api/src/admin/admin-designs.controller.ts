@@ -16,7 +16,7 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { DesignsService } from '../designs/designs.service';
-import { ModerationActionDto } from '../designs/dto/moderation-action.dto';
+import { DesignModerationActionDto } from '../designs/dto/design-moderation-action.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { RolesGuard } from '../auth/guards/roles/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -72,19 +72,25 @@ export class AdminDesignsController {
   @ApiCookieAuth('access_token')
   @ApiParam({ name: 'id', description: 'Design ID' })
   @ApiResponse({ status: 200, description: 'Design moderation updated' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'reasonForOwner missing on a rejection, sent with another status, or not safe to show the owner',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Design not found' })
   async updateModeration(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
-    @Body() dto: ModerationActionDto,
+    @Body() dto: DesignModerationActionDto,
   ) {
     return this.designsService.updateModeration(
       id,
       dto.status,
       dto.notes,
       actor.id,
+      dto.reasonForOwner,
     );
   }
 }

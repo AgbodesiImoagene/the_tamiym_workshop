@@ -332,6 +332,135 @@ describe('ModerationDecisionPanel', () => {
   });
 });
 
+/** TTW-394: a design rejection also asks for the reason the owner reads in the e-mail. */
+describe('rejection with a reason for the owner', () => {
+  const ownerField = () => screen.getByLabelText(/reason sent to the owner/i);
+
+  describe('on a list row', () => {
+    const open = (onModerate = ok(), onDone = jest.fn()) => {
+      render(
+        <ModerationRowActions
+          status="PENDING"
+          noun="design"
+          ownerReason
+          onModerate={onModerate}
+          onDone={onDone}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      return { onModerate, onDone };
+    };
+
+    it('asks for the owner reason, and says the owner will read it', () => {
+      open();
+      expect(ownerField()).toBeRequired();
+      expect(ownerField()).toHaveAttribute('maxlength', '500');
+      expect(screen.getByText(/the owner will read this in an e-mail/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/internal notes/i)).toBeInTheDocument();
+    });
+
+    it('keeps the rejection disabled until the owner reason has text, notes or not', () => {
+      open();
+      const confirm = screen.getByRole('button', { name: /confirm rejection/i });
+      fireEvent.change(screen.getByLabelText(/internal notes/i), { target: { value: 'Stolen' } });
+      expect(confirm).toBeDisabled();
+      fireEvent.change(ownerField(), { target: { value: '   ' } });
+      expect(confirm).toBeDisabled();
+      fireEvent.change(ownerField(), { target: { value: 'Not your logo' } });
+      expect(confirm).toBeEnabled();
+    });
+
+    it('sends the notes and the owner reason as two separate values', async () => {
+      const { onModerate, onDone } = open();
+      fireEvent.change(screen.getByLabelText(/internal notes/i), {
+        target: { value: ' repeat offender ' },
+      });
+      fireEvent.change(ownerField(), { target: { value: '  Not your logo  ' } });
+      fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(onModerate).toHaveBeenCalledWith('REJECTED', 'repeat offender', 'Not your logo');
+    });
+
+    it('leaves the stored notes alone when none are typed', async () => {
+      const { onModerate, onDone } = open();
+      fireEvent.change(ownerField(), { target: { value: 'Blurry text' } });
+      fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(onModerate).toHaveBeenCalledWith('REJECTED', undefined, 'Blurry text');
+    });
+
+    it('shows the API refusal (for example unsafe wording) and keeps both texts', async () => {
+      const onModerate = jest.fn().mockRejectedValue(new Error('reasonForOwner must be plain'));
+      open(onModerate);
+      fireEvent.change(ownerField(), { target: { value: 'hate 0.9' } });
+      fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('reasonForOwner must be plain');
+      expect(ownerField()).toHaveValue('hate 0.9');
+    });
+
+    it('approving and flagging never send an owner reason', async () => {
+      const onModerate = ok();
+      render(
+        <ModerationRowActions status="PENDING" noun="design" ownerReason onModerate={onModerate} />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      await waitFor(() => expect(onModerate).toHaveBeenCalledWith('APPROVED', undefined));
+    });
+  });
+
+  describe('on a detail page', () => {
+    const open = (onModerate = ok(), onDone = jest.fn()) => {
+      render(
+        <ModerationDecisionPanel
+          status="PENDING"
+          noun="design"
+          ownerReason
+          initialNotes=""
+          onModerate={onModerate}
+          onDone={onDone}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      return { onModerate, onDone };
+    };
+
+    it('labels the notes box as internal and asks for the owner reason in the confirmation', () => {
+      open();
+      expect(screen.getByLabelText(/not shown to the owner/i)).toBeInTheDocument();
+      expect(ownerField()).toHaveAttribute('maxlength', '500');
+      expect(screen.getByText(/the owner will read this in an e-mail/i)).toBeInTheDocument();
+    });
+
+    it('does not need the notes, only the owner reason', async () => {
+      const { onModerate, onDone } = open();
+      const confirm = screen.getByRole('button', { name: /confirm rejection/i });
+      expect(confirm).toBeDisabled();
+      fireEvent.change(ownerField(), { target: { value: ' Blurry text ' } });
+      expect(confirm).toBeEnabled();
+      fireEvent.click(confirm);
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(onModerate).toHaveBeenCalledWith('REJECTED', undefined, 'Blurry text');
+    });
+
+    it('sends the internal notes and the owner reason apart', async () => {
+      const { onModerate, onDone } = open();
+      fireEvent.change(screen.getByLabelText(/not shown to the owner/i), {
+        target: { value: 'internal remark' },
+      });
+      fireEvent.change(ownerField(), { target: { value: 'Blurry text' } });
+      fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(onModerate).toHaveBeenCalledWith('REJECTED', 'internal remark', 'Blurry text');
+    });
+  });
+
+  it("keeps today's single required reason when the owner is not told (media)", () => {
+    render(<ModerationRowActions status="PENDING" noun="media asset" onModerate={ok()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.queryByLabelText(/reason sent to the owner/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('thumbnailFallbackSrc', () => {
   it('is a local image, never an address on another site', () => {
     const src = thumbnailFallbackSrc('Poster');

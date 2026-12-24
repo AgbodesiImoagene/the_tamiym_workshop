@@ -186,7 +186,11 @@ test.describe('Order saved designs @comprehensive @app', () => {
       const admin = await createAdminApi();
       try {
         const rejected = await admin.patch(`admin/designs/${design.id}/moderation`, {
-          data: { status: 'REJECTED', notes: 'Not printable' },
+          data: {
+            status: 'REJECTED',
+            notes: 'Not printable',
+            reasonForOwner: 'This design cannot be printed.',
+          },
         });
         expect(rejected.ok(), await rejected.text()).toBeTruthy();
       } finally {

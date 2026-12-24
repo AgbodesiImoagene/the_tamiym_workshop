@@ -6408,6 +6408,23 @@ export interface components {
             total: number;
             totalPages: number;
         };
+        DesignModerationActionDto: {
+            /**
+             * @description Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.
+             * @example Contains prohibited text in front-view layer
+             */
+            notes?: string | null;
+            /**
+             * @description Reason shown to the owner of the design in the rejection e-mail. Required when status is REJECTED, refused otherwise. Never put internal remarks here: they go in `notes`. Refused (400) when it contains scores or category labels. Line breaks become spaces.
+             * @example The logo on the front belongs to another brand.
+             */
+            reasonForOwner?: string;
+            /**
+             * @description Moderation outcome (APPROVED, REJECTED, or FLAGGED)
+             * @enum {string}
+             */
+            status: "APPROVED" | "FLAGGED" | "REJECTED";
+        };
         EnableVariantsDto: {
             /** @description Set to true to also enable variants that have no own price (they would sell at the base price) or no tracked stock row (unlimited stock). Without it, the request is refused with 409 VARIANTS_NOT_READY and nothing is written. */
             acknowledgeUnpriced?: boolean;
@@ -10152,6 +10169,11 @@ export interface operations {
                      */
                     notes?: string | null;
                     /**
+                     * @description Reason shown to the owner of the design in the rejection e-mail. Required when status is REJECTED, refused otherwise. Never put internal remarks here: they go in `notes`. Refused (400) when it contains scores or category labels. Line breaks become spaces.
+                     * @example The logo on the front belongs to another brand.
+                     */
+                    reasonForOwner?: string;
+                    /**
                      * @description Moderation outcome (APPROVED, REJECTED, or FLAGGED)
                      * @enum {string}
                      */
@@ -10162,6 +10184,13 @@ export interface operations {
         responses: {
             /** @description Design moderation updated */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description reasonForOwner missing on a rejection, sent with another status, or not safe to show the owner */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

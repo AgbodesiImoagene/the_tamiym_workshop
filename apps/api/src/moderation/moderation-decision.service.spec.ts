@@ -272,6 +272,102 @@ describe('ModerationDecisionService', () => {
       expect(JSON.stringify(arg)).not.toContain('INTERNAL');
     });
 
+    it('puts the owner reason, not the internal notes, in the rejection email (TTW-394)', async () => {
+      mockDecision('dec-r1', ModerationStatus.REJECTED);
+      await service.recordAdminDecision({
+        ...adminInput(ModerationStatus.REJECTED),
+        customerExplanation: 'The logo belongs to another brand.',
+      });
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(arg.payload).toMatchObject({
+        reason: 'The logo belongs to another brand.',
+        canAppeal: true,
+      });
+      expect(JSON.stringify(arg)).not.toContain('stolen logo');
+      expect(
+        (prisma.moderationDecision as { create: jest.Mock }).create,
+      ).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          customerExplanation: 'The logo belongs to another brand.',
+        }),
+      });
+    });
+
+    it('leaves the reason out when the text is unsafe or only the generic copy applies (TTW-394)', async () => {
+      mockDecision('dec-r2', ModerationStatus.REJECTED);
+      await service.recordAdminDecision({
+        ...adminInput(ModerationStatus.REJECTED),
+        customerExplanation: 'hate score 0.91',
+      });
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(arg.payload.reason).toBeUndefined();
+      expect(JSON.stringify(arg)).not.toContain('0.91');
+
+      dispatch.dispatch.mockClear();
+      mockDecision('dec-r3', ModerationStatus.REJECTED);
+      await service.recordAdminDecision(adminInput(ModerationStatus.REJECTED));
+      const plain = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(plain.payload.reason).toBeUndefined();
+    });
+
+    it('does not offer an appeal after an appeal was resolved (TTW-394)', async () => {
+      mockDecision('dec-r5', ModerationStatus.REJECTED);
+      await service.recordDecision({
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: 'design-1',
+        outcome: ModerationStatus.REJECTED,
+        actorKind: ModerationActorKind.APPEAL_RESOLUTION,
+        actorUserId: 'admin-2',
+        reasonCodes: ['APPEAL_UPHELD'],
+        customerExplanation: 'We looked again and the decision stands.',
+      });
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(arg.payload).toMatchObject({
+        reason: 'We looked again and the decision stands.',
+        canAppeal: false,
+      });
+    });
+
+    it('does not present the generic copy of an appeal resolution as a personal reason (TTW-394)', async () => {
+      mockDecision('dec-r6', ModerationStatus.REJECTED);
+      await service.recordDecision({
+        subjectType: ModerationSubjectType.DESIGN,
+        subjectId: 'design-1',
+        outcome: ModerationStatus.REJECTED,
+        actorKind: ModerationActorKind.APPEAL_RESOLUTION,
+        actorUserId: 'admin-2',
+        reasonCodes: ['APPEAL_UPHELD'],
+        // What resolveAppeal passes when the admin wrote nothing for the owner.
+        customerExplanation: customerExplanationForOutcome(
+          ModerationStatus.REJECTED,
+        ),
+      });
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(arg.payload).not.toHaveProperty('reason');
+    });
+
+    it('never adds a reason to an approval email (TTW-394)', async () => {
+      mockDecision('dec-r4', ModerationStatus.APPROVED);
+      await service.recordAdminDecision({
+        ...adminInput(ModerationStatus.APPROVED),
+        customerExplanation: 'Looks good',
+      });
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(arg.payload).not.toHaveProperty('reason');
+    });
+
     it('sends the email when an admin confirms what only the AI had decided', async () => {
       setPreviousDecision(ModerationStatus.REJECTED, ModerationActorKind.AI);
       mockDecision('dec-3b', ModerationStatus.REJECTED);

@@ -5884,6 +5884,35 @@
         ],
         "type": "object"
       },
+      "DesignModerationActionDto": {
+        "properties": {
+          "notes": {
+            "description": "Optional admin notes stored alongside the moderation decision (internal only). Omit to keep the notes already stored; send null to clear them.",
+            "example": "Contains prohibited text in front-view layer",
+            "nullable": true,
+            "type": "string"
+          },
+          "reasonForOwner": {
+            "description": "Reason shown to the owner of the design in the rejection e-mail. Required when status is REJECTED, refused otherwise. Never put internal remarks here: they go in `notes`. Refused (400) when it contains scores or category labels. Line breaks become spaces.",
+            "example": "The logo on the front belongs to another brand.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "description": "Moderation outcome (APPROVED, REJECTED, or FLAGGED)",
+            "enum": [
+              "APPROVED",
+              "FLAGGED",
+              "REJECTED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "EnableVariantsDto": {
         "properties": {
           "acknowledgeUnpriced": {
@@ -14412,6 +14441,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "reasonForOwner": {
+                    "description": "Reason shown to the owner of the design in the rejection e-mail. Required when status is REJECTED, refused otherwise. Never put internal remarks here: they go in `notes`. Refused (400) when it contains scores or category labels. Line breaks become spaces.",
+                    "example": "The logo on the front belongs to another brand.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
                   "status": {
                     "description": "Moderation outcome (APPROVED, REJECTED, or FLAGGED)",
                     "enum": [
@@ -14434,6 +14469,9 @@
         "responses": {
           "200": {
             "description": "Design moderation updated"
+          },
+          "400": {
+            "description": "reasonForOwner missing on a rejection, sent with another status, or not safe to show the owner"
           },
           "401": {
             "description": "Unauthorized"

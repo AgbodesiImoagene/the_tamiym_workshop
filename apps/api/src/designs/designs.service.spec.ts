@@ -537,6 +537,106 @@ describe('DesignsService', () => {
       );
     });
 
+    describe('reason for the owner (TTW-394)', () => {
+      beforeEach(() => {
+        (prisma.design.findUnique as jest.Mock).mockResolvedValue(mockDesign);
+        (prisma.design.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+          ...mockDesign,
+          user: { id: 'user-1', email: 'a@example.com' },
+          product: { id: 'prod-1', name: 'P', slug: 'p' },
+        });
+      });
+
+      it('sends the reason as the customer explanation, apart from the notes', async () => {
+        await service.updateModeration(
+          'design-1',
+          ModerationStatus.REJECTED,
+          'internal remark',
+          'admin-1',
+          '  The logo\n is not   yours.  ',
+        );
+        expect(moderationDecisions.recordAdminDecision).toHaveBeenCalledWith(
+          expect.objectContaining({
+            notes: 'internal remark',
+            customerExplanation: 'The logo is not yours.',
+          }),
+        );
+      });
+
+      it('strips control and invisible characters from the reason', async () => {
+        await service.updateModeration(
+          'design-1',
+          ModerationStatus.REJECTED,
+          undefined,
+          'admin-1',
+          'Not\u0000 your\u200B logo\u202E.',
+        );
+        expect(moderationDecisions.recordAdminDecision).toHaveBeenCalledWith(
+          expect.objectContaining({ customerExplanation: 'Not your logo.' }),
+        );
+      });
+
+      it('refuses a reason that hides a forbidden word with invisible characters', async () => {
+        await expect(
+          service.updateModeration(
+            'design-1',
+            ModerationStatus.REJECTED,
+            undefined,
+            'admin-1',
+            'ha\u200Bte speech',
+          ),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it.each([
+        ['a score', 'hate score 0.91'],
+        ['a category label', 'category: violence'],
+        ['more than 500 characters', 'a'.repeat(501)],
+        ['only spaces', '   '],
+      ])('refuses a reason with %s and records nothing', async (_l, reason) => {
+        await expect(
+          service.updateModeration(
+            'design-1',
+            ModerationStatus.REJECTED,
+            undefined,
+            'admin-1',
+            reason,
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(moderationDecisions.recordAdminDecision).not.toHaveBeenCalled();
+      });
+
+      it.each([ModerationStatus.APPROVED, ModerationStatus.FLAGGED])(
+        'refuses a reason on %s',
+        async (status) => {
+          await expect(
+            service.updateModeration(
+              'design-1',
+              status,
+              undefined,
+              'admin-1',
+              'Some reason',
+            ),
+          ).rejects.toThrow(BadRequestException);
+          expect(
+            moderationDecisions.recordAdminDecision,
+          ).not.toHaveBeenCalled();
+        },
+      );
+
+      it('keeps working without a reason (older callers)', async () => {
+        await service.updateModeration(
+          'design-1',
+          ModerationStatus.REJECTED,
+          'n',
+          'admin-1',
+        );
+        expect(moderationDecisions.recordAdminDecision).toHaveBeenCalledWith(
+          expect.objectContaining({ customerExplanation: undefined }),
+        );
+      });
+    });
+
     it('throws NotFoundException when design does not exist', async () => {
       (prisma.design.findUnique as jest.Mock).mockResolvedValue(null);
       await expect(
