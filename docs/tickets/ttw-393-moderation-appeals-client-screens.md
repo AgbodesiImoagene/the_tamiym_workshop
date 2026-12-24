@@ -1,7 +1,7 @@
 # TTW-393 — Add the customer moderation appeal screens
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review (code done, not committed)\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None

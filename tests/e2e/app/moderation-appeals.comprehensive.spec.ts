@@ -67,10 +67,17 @@ async function createDesign(customer: Session, productId: string, name: string) 
   return ((await res.json()) as { id: string }).id;
 }
 
+const OWNER_REASON = 'Please use a different picture.';
+
 async function rejectDesign(approver: Session, designId: string) {
   const res = await approver.api.patch(`admin/designs/${designId}/moderation`, {
     headers: { 'X-CSRF-Token': approver.csrf },
-    data: { status: 'REJECTED', notes: 'internal: printed text breaks the content policy' },
+    data: {
+      status: 'REJECTED',
+      notes: 'internal: printed text breaks the content policy',
+      // TTW-394: a rejection must carry the reason the owner will read.
+      reasonForOwner: OWNER_REASON,
+    },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
 }
@@ -99,7 +106,8 @@ test.describe('Moderation appeals, customer side @comprehensive @app', () => {
     await page.goto('/dashboard/design');
     const card = page.getByRole('article').filter({ hasText: name });
     await expect(card.getByText('Rejected', { exact: true })).toBeVisible();
-    await expect(card.getByText(/rejected under our content policy/i)).toBeVisible();
+    // TTW-394: the owner reads the reason the admin wrote for them.
+    await expect(card.getByText(OWNER_REASON)).toBeVisible();
     // Internal notes never reach the owner.
     await expect(card.getByText(/internal|breaks the content policy/i)).toHaveCount(0);
     await expect(card.getByText(/You can appeal until/)).toBeVisible();
@@ -158,7 +166,10 @@ test.describe('Moderation appeals, customer side @comprehensive @app', () => {
     await expect(card.getByText(/waiting for review/i)).toBeVisible();
 
     await card.getByRole('button', { name: 'Withdraw appeal' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Withdraw', exact: true }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Withdraw', exact: true })
+      .click();
     await expect(card.getByText('You withdrew your appeal.')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Appeal', exact: true })).toBeVisible();
     expect((await ownDesign(customer, designId)).moderation?.appeal?.status).toBe('WITHDRAWN');

@@ -1,7 +1,7 @@
 # TTW-394 — Tell the owner why a design was rejected, in the rejection e-mail
 
 **Epic:** Admin moderation  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** High (notifications, user data; design review, security review and API integration tests required by `AGENTS.md`)  
 **Blocked by:** None (decision recorded)  
 **Blocks:** None

@@ -1,7 +1,7 @@
 # TTW-392 — Add the admin moderation appeals queue
 
 **Epic:** 8 — Client review delivery\
-**Status:** In review\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None

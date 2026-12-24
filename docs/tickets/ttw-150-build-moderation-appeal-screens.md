@@ -1,7 +1,7 @@
 # TTW-150 — Build the moderation appeal screens
 
 **Epic:** 8 — Client review delivery\
-**Status:** Scoped\
+**Status:** Complete\
 **Risk:** High\
 **Blocked by:** None\
 **Blocks:** None
