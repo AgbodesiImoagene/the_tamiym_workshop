@@ -23,6 +23,7 @@ describe('DesignsController', () => {
       create: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
+      findOneWithModeration: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
       createShareLink: jest.fn(),
@@ -86,12 +87,17 @@ describe('DesignsController', () => {
 
   describe('findOne', () => {
     it('should return design by id', async () => {
-      designsService.findOne.mockResolvedValue(mockDesign as never);
+      designsService.findOneWithModeration.mockResolvedValue(
+        mockDesign as never,
+      );
       const user = { id: 'user-1' } as never;
 
       const result = await controller.findOne(user, 'design-1');
 
-      expect(designsService.findOne).toHaveBeenCalledWith('user-1', 'design-1');
+      expect(designsService.findOneWithModeration).toHaveBeenCalledWith(
+        'user-1',
+        'design-1',
+      );
       expect(result).toEqual(mockDesign);
     });
   });

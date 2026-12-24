@@ -19946,7 +19946,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Design */
+            /** @description Design, with `moderation`: for a rejected or flagged design (or one whose appeal was resolved), the decision id to appeal, the customer-safe reason, the appeal deadline and the latest appeal; null otherwise */
             200: {
                 headers: {
                     [name: string]: unknown;

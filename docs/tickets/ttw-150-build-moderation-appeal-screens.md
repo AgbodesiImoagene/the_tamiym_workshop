@@ -12,6 +12,12 @@ From the client review of 2026-10-21 (`revue-client/Tamiym_Workshop_Review_2026-
 
 - **Row 9.1, Moderation appeals have no screens** (Medium, P2, 15–20 h, status "To do"): Neither for customers nor for admins (7 existing routes).
 
+## Split (2026-12-23)
+
+- **Admin part: done in [TTW-392](ttw-392-moderation-appeals-admin-queue.md)** (queue, detail, resolve, API extension).
+- **Customer part (appeal, follow, withdraw in `apps/app`): tracked by [TTW-393](ttw-393-moderation-appeals-client-screens.md).** No mock-up shows it; it reuses the existing My Designs page, decided by the product owner.
+- This ticket closes when TTW-393 does.
+
 ## Proposal
 
 - Add customer screens to appeal, follow and withdraw, and an admin queue to resolve, on the existing appeal routes.

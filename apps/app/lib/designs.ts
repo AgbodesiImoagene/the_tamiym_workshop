@@ -14,6 +14,24 @@ export interface DesignView {
   layerCount: number;
 }
 
+export type AppealStatus = 'PENDING' | 'WITHDRAWN' | 'UPHELD' | 'OVERTURNED';
+
+/**
+ * TTW-393: what the owner may read about the latest verdict of a design (`GET /designs`,
+ * `GET /designs/:id`). Only the customer-safe reason; never notes or internal evidence.
+ */
+export interface DesignModeration {
+  /** The decision an appeal is filed against. */
+  decisionId: string;
+  outcome: ModerationStatus;
+  customerExplanation: string | null;
+  decidedAt: string;
+  appealableUntil: string;
+  /** True only when the API would accept an appeal now (right outcome, in time, none pending). */
+  canAppeal: boolean;
+  appeal: { id: string; status: AppealStatus; createdAt: string } | null;
+}
+
 export interface Design {
   id: string;
   userId?: string;
@@ -23,6 +41,8 @@ export interface Design {
   designData: DesignData;
   thumbnailUrl?: string | null;
   moderationStatus: ModerationStatus;
+  /** Absent on responses that do not carry the verdict (create, update). */
+  moderation?: DesignModeration | null;
   shareToken?: string | null;
   shareTokenExpiresAt?: string | null;
   createdAt: string;

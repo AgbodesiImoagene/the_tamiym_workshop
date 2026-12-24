@@ -10,6 +10,7 @@ import { getDashboardProducts } from '@/lib/products';
 import { designThumbnailSrc } from '@/lib/design-thumbnail';
 import { Badge, Button, ConfirmDialog, Pagination, useClampPage, useLocalPage } from '@tamiym/ui';
 import { useCurrentUser } from '@/lib/current-user';
+import { DesignModerationPanel } from '@/components/design-moderation-panel';
 
 type BadgeVariant = 'brand' | 'accent' | 'neutral' | 'danger';
 
@@ -74,6 +75,32 @@ export default function DashboardDesignPage() {
 
           {designsQuery.isLoading ? (
             <p className="text-sm text-zinc-500">Loading designs…</p>
+          ) : designsQuery.isError ? (
+            <div
+              role="alert"
+              className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-sm"
+            >
+              {(designsQuery.error as { statusCode?: number } | null)?.statusCode === 401 ? (
+                <>
+                  <p className="text-destructive">Your session has ended. Sign in again.</p>
+                  <Link
+                    href="/auth/login"
+                    className="inline-block font-medium text-foreground underline hover:text-primary"
+                  >
+                    Sign in
+                  </Link>
+                </>
+              ) : (designsQuery.error as { statusCode?: number } | null)?.statusCode === 403 ? (
+                <p className="text-destructive">You are not allowed to see these designs.</p>
+              ) : (
+                <>
+                  <p className="text-destructive">We could not load your designs.</p>
+                  <Button type="button" variant="outline" onClick={() => designsQuery.refetch()}>
+                    Try again
+                  </Button>
+                </>
+              )}
+            </div>
           ) : designs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-300 bg-white py-16 text-center">
               <p className="text-sm text-zinc-500">
@@ -117,6 +144,10 @@ export default function DashboardDesignPage() {
                         <Badge variant={moderation.variant}>{moderation.label}</Badge>
                       </div>
                       <p className="text-xs text-zinc-500">{design.product.name}</p>
+                      <DesignModerationPanel
+                        designName={design.name}
+                        moderation={design.moderation}
+                      />
 
                       {/* Actions */}
                       <div className="flex flex-wrap gap-1.5 pt-1">

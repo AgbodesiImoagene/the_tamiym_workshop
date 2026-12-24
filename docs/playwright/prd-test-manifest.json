@@ -481,6 +481,16 @@
       "tags": ["@admin"]
     },
     {
+      "id": "APP-MODERATION-APPEALS",
+      "surface": "app",
+      "feature": "An admin rejects a customer's design; the owner sees it rejected with the reason meant for them and no internal note, must write a message to appeal, sends it and sees it waiting for review, an admin overturns it and the owner sees the design approved with the explanation; the owner withdraws a pending appeal after a confirmation and can appeal again; another customer can neither read, appeal nor withdraw it",
+      "prd_ref": "Design Workshop",
+      "automation": "automated",
+      "tests": ["tests/e2e/app/moderation-appeals.comprehensive.spec.ts"],
+      "browser_tiers": ["comprehensive"],
+      "tags": ["@app"]
+    },
+    {
       "id": "ADMIN-MODERATION-APPEALS",
       "surface": "admin",
       "feature": "An admin rejects a customer's design, the customer appeals through the real API, and a different admin opens the Appeals queue, reads the item, the decision, the owner's message and the history, must give a reason, confirms, and resolves the appeal; the same admin who made the decision is told another reviewer must resolve it; an admin without the moderation right sees no Appeals tab and is told there is no access by URL",
