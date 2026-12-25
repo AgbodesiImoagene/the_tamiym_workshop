@@ -9,6 +9,9 @@
   "setupFilesAfterEnv": ["<rootDir>/setup-after-env.ts"],
   "globalSetup": "<rootDir>/global-setup.ts",
   "globalTeardown": "<rootDir>/global-teardown.ts",
+  "moduleNameMapper": {
+    "^sanitize-html$": "<rootDir>/stubs/sanitize-html.ts"
+  },
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   }

@@ -107,4 +107,60 @@ describe('AdminEmailBroadcastService', () => {
     );
     expect(audit.log).toHaveBeenCalled();
   });
+
+  describe('HTML sanitization (TTW-400 characterization)', () => {
+    const sentBody = async (htmlBody: string): Promise<string> => {
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'u1', email: 'a@x.com', firstName: 'A' },
+      ]);
+      await service.execute(
+        {
+          audience: AdminEmailAudience.VERIFIED_ORGANIZERS,
+          subject: 'S',
+          htmlBody,
+        },
+        'admin-1',
+      );
+      const arg = dispatch.dispatch.mock.calls[0][0] as {
+        payload: { bodyHtml: string };
+      };
+      return arg.payload.bodyHtml;
+    };
+
+    it('strips scripts, event handlers and javascript: links', async () => {
+      const out = await sentBody(
+        '<p onclick="x()">Hi</p><script>alert(1)</script>' +
+          '<a href="javascript:alert(1)">bad</a><a href="https://ok.test/p">ok</a>',
+      );
+      expect(out).not.toMatch(/<script|onclick|javascript:/i);
+      expect(out).toContain('<p>Hi</p>');
+      expect(out).toContain('href="https://ok.test/p"');
+    });
+
+    it('keeps the allowed layout tags and attributes', async () => {
+      const out = await sentBody(
+        '<h1>T</h1><table><tbody><tr><td colspan="2">c</td></tr></tbody></table>' +
+          '<img src="https://ok.test/i.png" alt="i" width="10">',
+      );
+      expect(out).toContain('<h1>T</h1>');
+      expect(out).toContain('<td colspan="2">c</td>');
+      expect(out).toContain('src="https://ok.test/i.png"');
+    });
+
+    it('refuses a body that is empty once sanitized', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'u1', email: 'a@x.com', firstName: 'A' },
+      ]);
+      await expect(
+        service.execute(
+          {
+            audience: AdminEmailAudience.VERIFIED_ORGANIZERS,
+            subject: 'S',
+            htmlBody: '<script>alert(1)</script>',
+          },
+          'admin-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });
