@@ -1,7 +1,7 @@
 # TTW-395 — Make the moderation queue counters readable
 
 **Epic:** 9 — Moderation  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -55,7 +55,7 @@ Not required for a low-risk ticket.
 
 ## Implementation reviews
 
-Not done yet: a low-risk ticket needs one independent implementation review before it is Complete.
+1. Independent reviewer (read-only, fresh context), 2026-12-24, commit `f6ba3b8`: **PASS with minor remarks**, no blocking or important finding. Contrast maths (WCAG luminance, sRGB alpha composition, `primary` alias) and the two tab backgrounds checked; new badge #0e3d66 on #cceaff is 8.94:1, old one 2.67:1 on white and 2.46:1 on gray-100. Minor: the test hard-codes white as #ffffff (the theme defines #fefefe) and the tab backgrounds; ticket figures 2.46 (CI, gray-100) and 2.68 (local, white) are both true. The reviewer ran the admin Jest tests of the counter only; the Playwright evidence below was not replayed by them.
 
 ## Verification evidence
 
@@ -66,4 +66,4 @@ Not done yet: a low-risk ticket needs one independent implementation review befo
 
 ## Completion summary
 
-To do.
+The Designs and Media tab counters use `bg-primary-100` and `text-primary-800` (8.94:1). A unit test computes the contrast from the theme tokens. Merged into local `main` and pushed on 2026-12-24; `Playwright Comprehensive` passed on `6312faa`. No migration. Follow-up: none.

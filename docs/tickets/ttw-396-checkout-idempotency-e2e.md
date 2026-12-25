@@ -1,7 +1,7 @@
 # TTW-396 — Align the checkout retry e2e with the unpaid-order cart
 
 **Epic:** 9 — CI health  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Low  
 **Blocked by:** None  
 **Blocks:** None
@@ -49,7 +49,7 @@ Not required for a low-risk ticket.
 
 ## Implementation reviews
 
-Not done yet.
+1. Independent reviewer (read-only, fresh context), 2026-12-24, commit `0399afe`: **PASS**, no blocking or important finding. Only the last assertion changed; the one-order checks (two initiate calls, one distinct order id, cart kept) are intact. New assertions match `apps/app/app/dashboard/cart/page.tsx` (banner line 57, Pay now line 66, locked button). The reviewer ran the admin Jest tests of the counter only; the Playwright evidence below was not replayed by them.
 
 ## Verification evidence
 
@@ -59,4 +59,4 @@ Not done yet.
 
 ## Completion summary
 
-To do.
+The checkout retry spec now follows the unpaid-order cart of TTW-389. Merged into local `main` and pushed on 2026-12-24; `Playwright Comprehensive` passed on `6312faa`. No migration. Follow-up: none.

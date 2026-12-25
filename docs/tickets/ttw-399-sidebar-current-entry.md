@@ -1,7 +1,7 @@
 # TTW-399 — Keep the current page's entry in view when the permissions arrive
 
 **Epic:** 9 — CI health  
-**Status:** In review  
+**Status:** Complete  
 **Risk:** Standard  
 **Blocked by:** None  
 **Blocks:** None
@@ -54,7 +54,7 @@ Record before implementation for standard tickets: one effect re-runs on two mor
 
 ## Implementation reviews
 
-Not done yet.
+1. Independent reviewer (read-only, fresh context), 2026-12-24, commit `d6dc42a`: **PASS with minor remarks**, no blocking or important finding. `permissions` is defined before the effect; `isLoading` and `isError` are stable booleans, no loop, a refetch does not set `isLoading` again; `revealCurrentEntry` only moves the sidebar and is idempotent. No dedicated unit test: the two sidebar Playwright specs that failed before are the reproduction. Design review: the reviewer confirms the author's design note. The reviewer ran the admin Jest tests of the counter only; the Playwright evidence below was not replayed by them.
 
 ## Verification evidence
 
@@ -64,4 +64,4 @@ Not done yet.
 
 ## Completion summary
 
-To do.
+The sidebar brings the current page's entry into view again once the permissions have loaded. Merged into local `main` and pushed on 2026-12-24; `Playwright Comprehensive` passed on `6312faa`. No migration. Follow-up: none.
