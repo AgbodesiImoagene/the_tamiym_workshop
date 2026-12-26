@@ -54,7 +54,8 @@ COPY --from=build --chown=tamiym:tamiym /repo/apps/api/dist ./dist
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/package.json ./package.json
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/prisma ./prisma
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/prisma.config.ts ./prisma.config.ts
-COPY --from=build --chown=tamiym:tamiym /repo/apps/api/src/generated ./src/generated
+# Whole src (incl. the generated Prisma client): operator scripts import from it.
+COPY --from=build --chown=tamiym:tamiym /repo/apps/api/src ./src
 # Operator scripts (e.g. admin:create) run with ts-node from this image.
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/scripts ./scripts
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/tsconfig.json ./tsconfig.json

@@ -78,8 +78,8 @@ The owner asked for production at minimum cost.
 
 - [x] Production infrastructure applied (Droplet, reserved IP, VPC, firewall, buckets).
 - [x] Droplet bootstrapped; generated secrets on the host only.
-- [ ] `Deploy Production` deploys a green `main` commit after approval.
-- [ ] API, web, app and admin answer over HTTPS.
+- [x] `Deploy Production` deploys a green `main` commit after approval.
+- [x] API, web, app and admin answer over HTTPS.
 - [ ] Owner fills Paystack and SMTP values; DNS for `thetamiymworkshop.com` points at the reserved IP.
 
 ## Out of scope
@@ -107,6 +107,19 @@ Nothing else in the repo was deployed before, so there is no existing deployment
 
 - `bash infra/scripts/validate-all.sh` → `all infra validations passed`.
 - `tofu apply` (production) → 11 resources added, 0 changed, 0 destroyed.
+- Rehearsal on the Droplet with the fixed api image: data services healthy in 46 s,
+  `db-roles.sql` applied, `All migrations have been successfully applied.`, api/worker/scheduler
+  healthy, `/v1/health/ready` → `{"status":"ok","database":"connected","redis":"connected"}` as
+  `tamiym_app`.
+- Branch CI run 51937170799 → success; main CI run 51938650726 → success.
+- Deploy Production run 51939696170 → success: approval, deployment record for `82184bb7`, Droplet
+  status `deployed` 2 min 15 s after pickup, smoke check green.
+- External: `https://api.46-101-67-31.sslip.io/v1/health/ready` ok; www/app/admin 200; apex 301 to
+  www; `/__mail/` 401 without login.
+- Sign-up through the real flow (code email → Mailpit → `register/verify` 201), password reset
+  (200) and customer login (200) verified; admin created with `create-admin-user.ts`.
+- Memory after deploy: about 1.5 GiB used by containers (ClamAV 756 MiB, api/worker/scheduler about
+  175 MiB each, fronts about 55 MiB each); 1.2 GiB host memory available.
 
 ## Completion summary
 
