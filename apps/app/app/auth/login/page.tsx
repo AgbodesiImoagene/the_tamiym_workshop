@@ -1,10 +1,11 @@
 'use client';
 
 import { PasswordInput } from '@/components/password-input';
-import { authApi, ApiError, getGoogleSignInUrl, GOOGLE_SIGN_IN_ERROR_MESSAGES } from '@/lib/auth';
+import { authApi, ApiError, getGoogleSignInUrl } from '@/lib/auth';
+import { useGoogleSignInError } from '@/lib/use-google-sign-in-error';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,22 +23,12 @@ const WEB_URL = (process.env.NEXT_PUBLIC_WEB_URL?.trim() || 'http://localhost:30
   ''
 );
 
-function readGoogleSignInErrorFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const code = new URLSearchParams(window.location.search).get('error');
-  if (!code) return null;
-  return GOOGLE_SIGN_IN_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.';
-}
-
 export default function LoginPage() {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(readGoogleSignInErrorFromUrl);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!new URLSearchParams(window.location.search).get('error')) return;
-    window.history.replaceState(null, '', window.location.pathname);
-  }, []);
+  const googleError = useGoogleSignInError();
+  // Undefined until the form sets or clears it: the Google message shows until then.
+  const [formError, setError] = useState<string | null>();
+  const error = formError === undefined ? googleError : formError;
 
   const {
     register,

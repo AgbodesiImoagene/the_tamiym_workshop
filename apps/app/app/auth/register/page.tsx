@@ -1,6 +1,7 @@
 'use client';
 
-import { authApi, ApiError, getGoogleSignInUrl, GOOGLE_SIGN_IN_ERROR_MESSAGES } from '@/lib/auth';
+import { authApi, ApiError, getGoogleSignInUrl } from '@/lib/auth';
+import { useGoogleSignInError } from '@/lib/use-google-sign-in-error';
 import { PasswordInput } from '@/components/password-input';
 import { SignupCodeForm } from '@/components/signup-code-form';
 import {
@@ -12,7 +13,7 @@ import {
 } from '@/lib/signup-session';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -39,16 +40,12 @@ const registerSchema = z
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
-function readGoogleSignInErrorFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const code = new URLSearchParams(window.location.search).get('error');
-  if (!code) return null;
-  return GOOGLE_SIGN_IN_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.';
-}
-
 export default function RegisterPage() {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(readGoogleSignInErrorFromUrl);
+  const googleError = useGoogleSignInError();
+  // Undefined until the form sets or clears it: the Google message shows until then.
+  const [formError, setError] = useState<string | null>();
+  const error = formError === undefined ? googleError : formError;
   // TTW-254: after the form, the person confirms the emailed code; no account exists before that.
   const pendingSnapshot = useSyncExternalStore(
     subscribePendingSignup,
@@ -56,12 +53,6 @@ export default function RegisterPage() {
     () => ''
   );
   const pending = useMemo(() => parsePendingSignup(pendingSnapshot), [pendingSnapshot]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!new URLSearchParams(window.location.search).get('error')) return;
-    window.history.replaceState(null, '', window.location.pathname);
-  }, []);
 
   const {
     register,
