@@ -5,7 +5,8 @@
  * Scans OpenTofu HCL under infra/ for digitalocean_firewall inbound_rule blocks
  * and fails if:
  * - inbound exposes forbidden data/management ports (5432, 6379, 27017, 2375, 9000)
- * - inbound TCP/22 (or a range covering 22) is open to 0.0.0.0/0 or ::/0
+ * - inbound TCP/22 (or a range covering 22) is open to 0.0.0.0/0 or ::/0, except
+ *   the firewall module's ssh_allow_all opt-in with cloud-init hardening (TTW-402)
  *
  * Usage: node assert-network-invariants.mjs <repo-root>
  */
@@ -99,6 +100,34 @@ function checkInboundBlock(file, block, index) {
   }
 
   const opensSsh = range && rangeIncludes(range, 22);
+  // TTW-402: the firewall module may open SSH publicly only behind ssh_allow_all,
+  // and only while the cloud-init hardening (key-only, fail2ban) is intact.
+  if (opensSsh && /var\.ssh_allow_all\s*\?/.test(block)) {
+    const ci = path.join(infraRoot, 'runtime', 'cloud-init', 'droplet.yaml');
+    const cloudInit = fs.existsSync(ci) ? fs.readFileSync(ci, 'utf8') : '';
+    for (const needle of [
+      'PasswordAuthentication no',
+      'PermitRootLogin prohibit-password',
+      'fail2ban',
+    ]) {
+      if (!cloudInit.includes(needle)) {
+        failures.push(`${label}: ssh_allow_all needs cloud-init hardening "${needle}"`);
+      }
+    }
+    if (/[^\x00-\x7F]/.test(cloudInit)) {
+      failures.push(
+        `${label}: cloud-init must be ASCII-only (DigitalOcean drops non-ASCII user data)`
+      );
+    }
+    if (
+      !/ssh_allow_all[^\n]*\?\s*\[\s*"0\.0\.0\.0\/0",\s*"::\/0"\s*\]\s*:\s*var\.ssh_source_cidrs/.test(
+        block
+      )
+    ) {
+      failures.push(`${label}: SSH sources must be ssh_allow_all ? public : var.ssh_source_cidrs`);
+    }
+    return;
+  }
   const publicSource = sources.some((s) => PUBLIC_CIDRS.has(s));
   if (opensSsh && publicSource) {
     failures.push(

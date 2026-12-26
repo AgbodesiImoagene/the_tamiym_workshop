@@ -1,6 +1,11 @@
 #cloud-config
-# TTW-065 — Droplet host hardening sketch for The Tamiym Workshop.
+# TTW-065 - Droplet host hardening sketch for The Tamiym Workshop.
 # Wire into Droplet create (TTW-063). Review before live apply; no secrets here.
+#
+# Keep this file ASCII-only: DigitalOcean's metadata service garbles UTF-8, and
+# cloud-init then ignores the whole file (TTW-402).
+# The sshd drop-in is named 10-* because sshd keeps the first value it reads and
+# the image ships 50-cloud-init.conf and 60-cloudimg-settings.conf.
 #
 # Goals:
 # - SSH key-only (PasswordAuthentication no)
@@ -30,11 +35,11 @@ users:
 ssh_pwauth: false
 
 write_files:
-  - path: /etc/ssh/sshd_config.d/99-tamiym-hardening.conf
+  - path: /etc/ssh/sshd_config.d/10-tamiym-hardening.conf
     owner: root:root
     permissions: "0644"
     content: |
-      # TTW-065 — password auth off; keys only
+      # TTW-065 - password auth off; keys only
       PasswordAuthentication no
       KbdInteractiveAuthentication no
       ChallengeResponseAuthentication no
@@ -55,7 +60,7 @@ write_files:
     owner: root:root
     permissions: "0644"
     content: |
-      // TTW-065 — security updates; controlled reboot window (adjust as needed)
+      // TTW-065 - security updates; controlled reboot window (adjust as needed)
       Unattended-Upgrade::Allowed-Origins {
         "${distro_id}:${distro_codename}-security";
         "${distro_id}ESMApps:${distro_codename}-apps-security";
@@ -70,7 +75,7 @@ write_files:
     owner: root:root
     permissions: "0644"
     content: |
-      # TTW-065 — fail2ban sketch for sshd (tune after first soak)
+      # TTW-065 - fail2ban sketch for sshd (tune after first soak)
       [sshd]
       enabled = true
       port = ssh
@@ -85,7 +90,7 @@ write_files:
     permissions: "0640"
     content: |
       Place runtime secrets at /etc/tamiym/secrets.env (root:root 0600).
-      See infra/runtime/secrets/README.md — values never enter OpenTofu state.
+      See infra/runtime/secrets/README.md - values never enter OpenTofu state.
 
 runcmd:
   - systemctl enable --now fail2ban

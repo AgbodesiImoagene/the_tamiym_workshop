@@ -122,3 +122,10 @@ docker run --rm --network tamiym-prod_tamiym_internal --env-file /etc/tamiym/sec
   $(grep ^API_IMAGE= release.env | cut -d= -f2) \
   node_modules/.bin/ts-node -r tsconfig-paths/register scripts/create-admin-user.ts
 ```
+
+## SSH access
+
+SSH is open to every address (`ssh_allow_all = true`, TTW-402) and accepts keys only, with fail2ban
+banning repeated failures. To give someone access, append their public key to
+`/root/.ssh/authorized_keys` on the Droplet; to remove it, delete that line. Keep the default
+`ssh_allow_all = false` for any environment without the cloud-init hardening.

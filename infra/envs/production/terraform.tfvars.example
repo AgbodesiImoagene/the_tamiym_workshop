@@ -32,4 +32,6 @@ droplet_image                    = "ubuntu-24-04-x64"
 droplet_ssh_key_fingerprints     = []
 # TTW-401 low-cost single host: PostgreSQL in Compose on the Droplet, dumps to Spaces.
 enable_managed_postgres = false
+# TTW-402 owner opt-in: SSH from anywhere, key-only.
+ssh_allow_all = true
 backups_bucket_name     = "ttw-prod-backups"
