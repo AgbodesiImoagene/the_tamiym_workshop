@@ -48,8 +48,15 @@
 	request_body {
 		max_size 2MB
 	}
-	# Paystack webhooks: preserve raw body; do not buffer/mutate.
-	reverse_proxy api:3001
+	# TTW-401: public deploy status (commit + state, no secrets) written by deploy.sh.
+	handle /__release.json {
+		root * /srv/public
+		file_server
+	}
+	handle {
+		# Paystack webhooks: preserve raw body; do not buffer/mutate.
+		reverse_proxy api:3001
+	}
 }
 
 {$APEX_HOSTNAME:thetamiymworkshop.com} {

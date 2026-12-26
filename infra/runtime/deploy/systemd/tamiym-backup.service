@@ -1,0 +1,8 @@
+[Unit]
+Description=Tamiym Workshop nightly PostgreSQL dump to Spaces (TTW-401)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tamiym/bin/tamiym-backup

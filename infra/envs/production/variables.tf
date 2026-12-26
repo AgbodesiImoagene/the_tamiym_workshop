@@ -125,6 +125,24 @@ variable "admin_cookie_domain" {
   default     = "admin.thetamiymworkshop.com"
 }
 
+variable "enable_managed_postgres" {
+  description = "When true, create DigitalOcean Managed PostgreSQL. When false (low-cost single-host mode, TTW-401) PostgreSQL runs in Compose on the app Droplet; see infra/runtime/compose/docker-compose.single-host.yml."
+  type        = bool
+  default     = true
+}
+
+variable "backups_bucket_name" {
+  description = "Private Spaces bucket for nightly PostgreSQL logical dumps in single-host mode (TTW-401). Empty disables it."
+  type        = string
+  default     = ""
+}
+
+variable "backups_retention_days" {
+  description = "Days a database dump is kept in the backups bucket before Spaces deletes it."
+  type        = number
+  default     = 30
+}
+
 variable "postgres_name" {
   description = "Managed PostgreSQL cluster name."
   type        = string

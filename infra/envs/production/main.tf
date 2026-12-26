@@ -89,6 +89,7 @@ module "droplet" {
 }
 
 module "postgres" {
+  count  = var.enable_managed_postgres ? 1 : 0
   source = "../../modules/postgres"
 
   name                = var.postgres_name
@@ -123,4 +124,28 @@ module "spaces" {
 
 module "valkey_config" {
   source = "../../modules/valkey_config"
+}
+
+# TTW-401 — nightly PostgreSQL dumps when PostgreSQL runs on the Droplet.
+resource "digitalocean_spaces_bucket" "backups" {
+  count  = var.backups_bucket_name == "" ? 0 : 1
+  name   = var.backups_bucket_name
+  region = var.spaces_region
+  acl    = "private"
+
+  versioning {
+    enabled = false
+  }
+
+  lifecycle_rule {
+    id      = "expire-dumps"
+    enabled = true
+    expiration {
+      days = var.backups_retention_days
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }

@@ -80,22 +80,22 @@ output "root_domain" {
 
 output "postgres_id" {
   description = "Managed PostgreSQL cluster id."
-  value       = module.postgres.id
+  value       = one(module.postgres[*].id)
 }
 
 output "postgres_private_host" {
   description = "Private VPC hostname for PostgreSQL."
-  value       = module.postgres.private_host
+  value       = one(module.postgres[*].private_host)
 }
 
 output "postgres_port" {
   description = "PostgreSQL port."
-  value       = module.postgres.port
+  value       = one(module.postgres[*].port)
 }
 
 output "postgres_deletion_protection" {
   description = "Whether OpenTofu prevent_destroy is enabled for PostgreSQL."
-  value       = module.postgres.deletion_protection
+  value       = one(module.postgres[*].deletion_protection)
 }
 
 output "spaces_buckets" {
@@ -126,4 +126,9 @@ output "valkey_maxmemory_policy" {
 output "valkey_conf_path" {
   description = "Shipped Valkey config path for TTW-063 Compose."
   value       = module.valkey_config.conf_path
+}
+
+output "backups_bucket" {
+  description = "Private Spaces bucket for PostgreSQL dumps (single-host mode)."
+  value       = one(digitalocean_spaces_bucket.backups[*].name)
 }
