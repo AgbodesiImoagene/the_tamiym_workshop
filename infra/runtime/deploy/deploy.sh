@@ -52,11 +52,17 @@ dc() {
 }
 
 fail() {
+  trap - ERR
   log "FAILED: $*"
   echo "$sha" >"$STATE/failed-sha"
   status failed "$*"
   exit 1
 }
+
+trap 'fail "unexpected error at line $LINENO"' ERR
+
+# Optional Compose profiles from deploy.conf, e.g. COMPOSE_PROFILES=testmode.
+export COMPOSE_PROFILES="${COMPOSE_PROFILES:-}"
 
 status deploying "pulling images"
 
@@ -86,7 +92,9 @@ mv "$dir/release.env.tmp" "$dir/release.env"
 
 # 2. Data services first (no-op when already running the same image/config).
 status deploying "starting data services"
-dc "$dir" up -d --wait --wait-timeout 600 postgres valkey clamav \
+data_services=(postgres valkey clamav)
+[[ ",${COMPOSE_PROFILES}," == *",testmode,"* ]] && data_services+=(mailpit)
+dc "$dir" up -d --wait --wait-timeout 600 "${data_services[@]}" \
   || fail "data services did not become healthy"
 
 # 2b. Database roles (idempotent; passwords stay inside the postgres container env).
@@ -107,6 +115,7 @@ dc "$dir" --profile migrate run --rm migrate || fail "migrations failed; the run
 
 # 5. Start everything and wait for health checks.
 status deploying "starting services"
+trap - ERR
 if ! dc "$dir" up -d --wait --wait-timeout 600 --remove-orphans; then
   prev="$(cat "$STATE/current-sha" 2>/dev/null || true)"
   if [[ -n "$prev" && -f "$RELEASES/$prev/release.env" ]]; then
@@ -118,6 +127,8 @@ if ! dc "$dir" up -d --wait --wait-timeout 600 --remove-orphans; then
   fi
   fail "services unhealthy and no previous release to restore"
 fi
+
+trap 'fail "unexpected error at line $LINENO"' ERR
 
 # 6. Success bookkeeping.
 cp -f "$STATE/current-sha" "$STATE/previous-sha" 2>/dev/null || true
@@ -143,6 +154,7 @@ if [[ "$units_changed" == 1 ]]; then
   systemctl enable --now tamiym-deploy.timer tamiym-backup.timer >/dev/null 2>&1 || true
 fi
 
+trap - ERR
 # Prune: keep the last 5 release directories and images younger than 14 days.
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
   [[ "$old" == "$dir/" ]] || rm -rf "$old"

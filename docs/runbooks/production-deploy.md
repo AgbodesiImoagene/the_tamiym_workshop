@@ -5,7 +5,7 @@ How code reaches production, what lives where, and what to do when a deploy fail
 ## Topology and cost
 
 One DigitalOcean Droplet `ttw-prod-app` (`s-2vcpu-4gb`, `lon1`, reserved IP) runs everything in
-Docker Compose: Caddy, web, app, admin, api, worker, scheduler, Valkey, PostgreSQL 16 and ClamAV.
+Docker Compose: Caddy, web, app, admin, api, worker, scheduler, Valkey, PostgreSQL 16 and ClamAV (plus Mailpit in test mode).
 Media lives in Spaces (`ams3`): `ttw-prod-derived` (public), `ttw-prod-originals` and
 `ttw-prod-quarantine` (private). Nightly database dumps go to `ttw-prod-backups` (private, deleted
 after 30 days).
@@ -29,8 +29,9 @@ recovery) can be switched on later; the app only needs a new `DATABASE_URL`.
    web, app and admin images and pushes them to GHCR as `ghcr.io/agbodesiimoagene/tamiym-<name>:sha-<commit>`.
 3. The `release` job waits for approval in the `production` environment (reviewers: the owner and
    Rokib). A newer commit replaces an older run still waiting.
-4. On approval it moves the `deploy/production` branch to the commit, then waits for the Droplet.
-5. The Droplet checks that branch every minute (`tamiym-deploy.timer` → `/opt/tamiym/bin/tamiym-poll`).
+4. On approval it records a GitHub deployment (environment `droplet`) for the commit, then waits for
+   the Droplet.
+5. The Droplet reads the newest `droplet` deployment from the public GitHub API every minute (`tamiym-deploy.timer` → `/opt/tamiym/bin/tamiym-poll`).
    For a new commit it fetches that commit's `infra/runtime/` and runs its `deploy/deploy.sh`:
    pull and pin image digests → start PostgreSQL/Valkey/ClamAV → set database roles → dump the
    database locally → `prisma migrate deploy` → start everything and wait for health checks.
@@ -90,3 +91,34 @@ creates the files above with generated passwords and keys, and enables the timer
 
 DigitalOcean may block outbound SMTP on new accounts. The firewall allows 465, 587 and 2525; use your
 mail provider's 2525 port if the others time out.
+
+## Test mode (no provider accounts yet)
+
+Bootstrapped with `TEST_MODE=1` (`COMPOSE_PROFILES=testmode` in `/etc/tamiym/deploy.conf`):
+
+- Every email the API sends (sign-up codes, password resets, order mail) lands in a Mailpit inbox at
+  `https://<admin host>/__mail/`. The login is `MP_UI_AUTH` in `/etc/tamiym/mailpit.env`. Nothing is
+  delivered to real mailboxes.
+- `PAYSTACK_SECRET_KEY` is a dummy value so the API starts; checkout cannot complete.
+
+Leaving test mode, once the accounts exist:
+
+1. In `/etc/tamiym/secrets.env` set the real `MAIL_*` values (`MAIL_SECURE=false` for port 587 or
+   2525, `true` for 465) and the Paystack keys (`sk_test_`/`pk_test_` first, `sk_live_`/`pk_live_`
+   at launch).
+2. Clear `COMPOSE_PROFILES` in `/etc/tamiym/deploy.conf`, then `dc stop mailpit && dc rm -f mailpit`.
+3. `dc up -d --force-recreate api worker scheduler`.
+4. In the Paystack dashboard set the webhook URL to `https://<api host>/v1/webhooks/paystack`.
+
+## Test accounts
+
+Customers sign up normally; their code shows up in the Mailpit inbox. Admins are created with the
+script in the api image (the admin enrolls TOTP at first login):
+
+```bash
+cd /opt/tamiym/releases/$(cat /srv/tamiym/state/current-sha)
+docker run --rm --network tamiym-prod_tamiym_internal --env-file /etc/tamiym/secrets.env \
+  -e ADMIN_EMAIL=someone@example.com -e ADMIN_PASSWORD='…' \
+  $(grep ^API_IMAGE= release.env | cut -d= -f2) \
+  node_modules/.bin/ts-node -r tsconfig-paths/register scripts/create-admin-user.ts
+```

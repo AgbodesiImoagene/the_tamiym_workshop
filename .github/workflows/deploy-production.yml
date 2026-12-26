@@ -5,8 +5,10 @@ name: Deploy Production
 # 1. After CI passes on main (or on manual dispatch), build the api/web/app/admin
 #    images and push them to GHCR tagged sha-<commit>.
 # 2. The `release` job waits for approval in the protected `production`
-#    environment, then moves the `deploy/production` branch to that commit.
-# 3. The Droplet polls that branch every minute (infra/runtime/deploy/poll.sh),
+#    environment, then records a GitHub deployment (environment `droplet`) for
+#    that commit.
+# 3. The Droplet reads the newest `droplet` deployment every minute
+#    (infra/runtime/deploy/poll.sh),
 #    deploys the commit (migrations, health checks, rollback on failure) and
 #    publishes its state at https://<api host>/__release.json, which this job
 #    waits for.
@@ -34,11 +36,6 @@ on:
 permissions:
   contents: read
 
-# A newer run replaces an older one that is still building or waiting for approval.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: true
-
 env:
   IMAGE_PREFIX: ghcr.io/agbodesiimoagene/tamiym
 
@@ -60,6 +57,11 @@ jobs:
     name: Build ${{ matrix.name }}
     needs: resolve
     runs-on: ubuntu-latest
+    # Per job, not per workflow: a run skipped by `resolve` must not cancel one
+    # that is waiting for approval.
+    concurrency:
+      group: deploy-production-build-${{ matrix.name }}
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: write
@@ -121,26 +123,27 @@ jobs:
     name: Release to production
     needs: [resolve, build]
     runs-on: ubuntu-latest
+    # A newer run replaces an older one still waiting for approval.
+    concurrency:
+      group: deploy-production-release
+      cancel-in-progress: true
     environment:
       name: production
       url: ${{ vars.PUBLIC_WEB_URL }}
     permissions:
-      contents: write
+      contents: read
+      deployments: write
     steps:
-      - name: Move deploy/production to the approved commit
+      - name: Record the approved commit for the Droplet
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           set -euo pipefail
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/deploy/production" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/deploy/production" \
-              -f sha="$SHA" -F force=true >/dev/null
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f ref=refs/heads/deploy/production -f sha="$SHA" >/dev/null
-          fi
-          echo "deploy/production -> $SHA"
+          printf '{"ref":"%s","environment":"droplet","auto_merge":false,"required_contexts":[],"description":"Deploy Production run %s"}' \
+            "$SHA" "$GITHUB_RUN_ID" \
+            | gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '"deployment \(.id) -> \(.sha)"'
+
       - name: Wait for the Droplet to deploy it
         env:
           SHA: ${{ needs.resolve.outputs.sha }}

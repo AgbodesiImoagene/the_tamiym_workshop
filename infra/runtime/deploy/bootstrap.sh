@@ -3,15 +3,20 @@
 # Run as root on a fresh Ubuntu 24.04 Droplet created by OpenTofu
 # (cloud-init from infra/runtime/cloud-init/droplet.yaml has already run):
 #
-#   REPO_URL=https://github.com/AgbodesiImoagene/the_tamiym_workshop.git \
+#   GITHUB_REPO=AgbodesiImoagene/the_tamiym_workshop \
 #   IMAGE_PREFIX=ghcr.io/agbodesiimoagene/tamiym \
 #   ROOT_DOMAIN=thetamiymworkshop.com CADDY_ACME_EMAIL=ops@thetamiymworkshop.com \
-#   bash bootstrap.sh
+#   [TEST_MODE=1] bash bootstrap.sh
+#
+# TEST_MODE=1 (no provider accounts yet): email goes to a Mailpit inbox on the
+# server instead of an SMTP provider, and PAYSTACK_SECRET_KEY gets a dummy value
+# so the API starts (payments fail until a real test or live key is set).
 #
 # Idempotent: existing secret files are never overwritten.
 set -euo pipefail
 
-: "${REPO_URL:?}" "${IMAGE_PREFIX:?}" "${ROOT_DOMAIN:?}" "${CADDY_ACME_EMAIL:?}"
+: "${GITHUB_REPO:?}" "${IMAGE_PREFIX:?}" "${ROOT_DOMAIN:?}" "${CADDY_ACME_EMAIL:?}"
+TEST_MODE="${TEST_MODE:-0}"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 log() { printf '[bootstrap] %s\n' "$*"; }
@@ -31,10 +36,11 @@ if ! command -v docker >/dev/null; then
   DEBIAN_FRONTEND=noninteractive apt-get install -yq docker.io docker-compose-v2 git
   systemctl enable --now docker
 fi
-cat >/etc/docker/daemon.json <<'EOF'
-{ "log-driver": "local", "log-opts": { "max-size": "20m", "max-file": "5" } }
-EOF
-systemctl restart docker
+daemon='{ "log-driver": "local", "log-opts": { "max-size": "20m", "max-file": "5" } }'
+if [[ "$(cat /etc/docker/daemon.json 2>/dev/null)" != "$daemon" ]]; then
+  echo "$daemon" >/etc/docker/daemon.json
+  systemctl restart docker
+fi
 
 install -d -m 0750 /etc/tamiym /opt/tamiym /opt/tamiym/bin /opt/tamiym/releases /srv/tamiym /srv/tamiym/state
 install -d -m 0755 /srv/tamiym/public
@@ -43,8 +49,11 @@ install -d -m 0700 /var/backups/tamiym
 if [[ ! -f /etc/tamiym/deploy.conf ]]; then
   cat >/etc/tamiym/deploy.conf <<EOF
 # Non-secret deploy settings (TTW-401). Change hostnames here, then redeploy.
-REPO_URL=${REPO_URL}
-DEPLOY_REF=deploy/production
+GITHUB_REPO=${GITHUB_REPO}
+REPO_URL=https://github.com/${GITHUB_REPO}.git
+DEPLOY_ENVIRONMENT=droplet
+# testmode runs Mailpit (see docker-compose.single-host.yml). Empty for real mail.
+COMPOSE_PROFILES=$([[ "$TEST_MODE" == 1 ]] && echo testmode)
 IMAGE_PREFIX=${IMAGE_PREFIX}
 APEX_HOSTNAME=${ROOT_DOMAIN}
 WEB_HOSTNAME=www.${ROOT_DOMAIN}
@@ -98,7 +107,24 @@ if [[ ! -f /etc/tamiym/secrets.env ]]; then
     -e "s|^API_PUBLIC_URL=.*|API_PUBLIC_URL=https://${API_HOSTNAME}/v1|" \
     -e "s|^DESIGN_SHARE_PUBLIC_ORIGIN=.*|DESIGN_SHARE_PUBLIC_ORIGIN=https://${APP_HOSTNAME}|" \
     -e "s|^\(OTEL_EXPORTER_OTLP_[A-Z_]*=PLACEHOLDER\)|# \1|" \
+    -e "s|^MAIL_SECURE=.*|MAIL_SECURE=false|" \
     "$here/../secrets/.env.example" >/etc/tamiym/secrets.env
+  # No telemetry destination yet (TTW-066): do not export to a missing collector.
+  echo 'OTEL_SDK_DISABLED=true' >>/etc/tamiym/secrets.env
+fi
+
+if [[ "$TEST_MODE" == 1 && ! -f /etc/tamiym/mailpit.env ]]; then
+  log "test mode: Mailpit inbox and dummy Paystack key"
+  echo "MP_UI_AUTH=tester:$(rand 12)" >/etc/tamiym/mailpit.env
+  set_secret() { sed -i "s|^$1=.*|$1=$2|" /etc/tamiym/secrets.env; }
+  set_secret MAIL_HOST mailpit
+  set_secret MAIL_PORT 1025
+  set_secret MAIL_SECURE false
+  set_secret MAIL_USER tamiym
+  set_secret MAIL_PASSWORD "$(rand 16)"
+  set_secret MAIL_FROM "The Tamiym Workshop <no-reply@${ROOT_DOMAIN}>"
+  set_secret PAYSTACK_SECRET_KEY sk_test_not_configured
+  set_secret PAYSTACK_PUBLIC_KEY pk_test_not_configured
 fi
 chmod 0600 /etc/tamiym/*.env
 

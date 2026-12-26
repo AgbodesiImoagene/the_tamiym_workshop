@@ -30,8 +30,15 @@ The owner asked for production at minimum cost.
   `DATABASE_URL` change. Rejected: Managed PostgreSQL (+15 USD/month) and an 8 GiB Droplet
   (+24 USD/month) until real load needs them.
 - **Pull-based CD:** `Deploy Production` builds and pushes images to GHCR, waits for approval in the
-  `production` environment, then moves `deploy/production`. The Droplet polls that branch and runs
-  the commit's own `infra/runtime/deploy/deploy.sh`. Rejected: SSH from GitHub Actions, which would
+  `production` environment, then records a GitHub deployment (environment `droplet`). The Droplet
+  polls the public deployments API (ETag, so unchanged answers cost no quota) and runs the commit's
+  own `infra/runtime/deploy/deploy.sh`. A branch was rejected: `GITHUB_TOKEN` may not move a ref
+  across commits that change workflow files.
+- **Test mode** (`TEST_MODE=1`): Mailpit catches all mail, Paystack gets a dummy key, until the
+  owner has provider accounts.
+- **API image fix:** `docker/Dockerfile.api` ran `dist/main.js` from `/app`, where pnpm's layout
+  leaves the api dependencies unreachable, and omitted `prisma.config.ts`. It now runs from
+  `/app/apps/api` and carries the Prisma config, scripts and shared tsconfig. Rejected: SSH from GitHub Actions, which would
   need port 22 open to GitHub's address ranges (forbidden by `assert-network-invariants`) or a
   DigitalOcean token in CI.
 - **Backups:** pre-migration dump on the host (last 5) plus a nightly `pg_dump` to the private
@@ -88,7 +95,13 @@ Nothing else in the repo was deployed before, so there is no existing deployment
 
 ## Implementation reviews
 
-Pending.
+1. Independent review (2026-12-26), blockers fixed: ClamAV `command` disabled clamd (now
+   `CLAMD_CONF_ConcurrentDatabaseReload`); `/__release.json` 404 (rewrite added); api image could not
+   resolve dependencies; S3 placeholders. High/medium fixed: workflow-level concurrency cancelled
+   waiting runs; branch move vs workflow-file guard (deployments API); no ERR trap; `MAIL_SECURE=true`
+   on 587; `pg_isready` over the socket; OTel exporting to a missing collector; Docker restart on
+   every bootstrap. Verified sound: flock across exec, sparse fetch, Compose env-file/merge
+   semantics, `db-roles.sql` against postgres:16 with the real migration shapes.
 
 ## Verification evidence
 

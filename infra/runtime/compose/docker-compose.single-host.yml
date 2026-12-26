@@ -85,7 +85,8 @@ services:
     mem_limit: 512m
     stop_grace_period: 60s
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d tamiym"]
+      # TCP, not the socket: the image's temporary init server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tamiym"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -97,14 +98,10 @@ services:
     image: clamav/clamav:1.4
     restart: unless-stopped
     # One signature database in memory during reloads (the default keeps two,
-    # ~2 GiB peak) so clamd fits the 4 GiB Droplet.
-    command:
-      - sh
-      - -c
-      - |
-        grep -q '^ConcurrentDatabaseReload no' /etc/clamav/clamd.conf \
-          || echo 'ConcurrentDatabaseReload no' >> /etc/clamav/clamd.conf
-        exec /init
+    # ~2 GiB peak) so clamd fits the 4 GiB Droplet. The image's /init rewrites
+    # clamd.conf from CLAMD_CONF_* variables.
+    environment:
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
     volumes:
       - clamav_db:/var/lib/clamav
     networks:
@@ -119,6 +116,30 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Test mode only (COMPOSE_PROFILES=testmode in /etc/tamiym/deploy.conf): catches
+  # every email the API sends; nothing leaves the server. Web inbox at
+  # https://<admin host>/__mail/ behind MP_UI_AUTH from /etc/tamiym/mailpit.env.
+  mailpit:
+    profiles: ["testmode"]
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    env_file:
+      - /etc/tamiym/mailpit.env
+    environment:
+      MP_WEBROOT: /__mail/
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "5000"
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - tamiym_internal
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
+  mailpit_data:
   postgres_data:
   clamav_db:

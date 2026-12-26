@@ -34,7 +34,13 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
-	reverse_proxy admin:3003
+	# TTW-401 test mode: Mailpit inbox (own login, MP_UI_AUTH). 502 when test mode is off.
+	handle /__mail/* {
+		reverse_proxy mailpit:8025
+	}
+	handle {
+		reverse_proxy admin:3003
+	}
 }
 
 {$API_HOSTNAME:api.thetamiymworkshop.com} {
@@ -51,6 +57,7 @@
 	# TTW-401: public deploy status (commit + state, no secrets) written by deploy.sh.
 	handle /__release.json {
 		root * /srv/public
+		rewrite * /release.json
 		file_server
 	}
 	handle {
