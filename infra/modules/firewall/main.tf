@@ -11,7 +11,8 @@ terraform {
 # Invariants (enforced here + infra/policy/assert-network-invariants.sh):
 # - Public ingress only for SSH (restricted CIDRs), HTTP, HTTPS, and ICMP.
 # - Never publish PostgreSQL/Redis/Mongo/Docker/MinIO ports.
-# - SSH must never be open to 0.0.0.0/0 or ::/0.
+# - SSH is open to 0.0.0.0/0 or ::/0 only through the explicit ssh_allow_all
+#   opt-in (TTW-402), which requires the key-only cloud-init hardening.
 # - Outbound allows HTTPS/DNS/HTTP (ACME/mirrors), NTP, and private DB ports inside the VPC.
 
 resource "digitalocean_firewall" "this" {
@@ -24,7 +25,7 @@ resource "digitalocean_firewall" "this" {
   inbound_rule {
     protocol         = "tcp"
     port_range       = "22"
-    source_addresses = var.ssh_source_cidrs
+    source_addresses = var.ssh_allow_all ? ["0.0.0.0/0", "::/0"] : var.ssh_source_cidrs
   }
 
   inbound_rule {

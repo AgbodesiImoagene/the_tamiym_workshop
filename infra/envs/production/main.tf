@@ -63,6 +63,7 @@ module "firewall" {
   tags             = module.labeling.tag_list
   droplet_ids      = var.enable_app_droplet ? [module.droplet[0].id] : []
   ssh_source_cidrs = var.ssh_source_cidrs
+  ssh_allow_all    = var.ssh_allow_all
   vpc_ip_range     = var.vpc_ip_range
 }
 

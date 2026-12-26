@@ -20,6 +20,12 @@ variable "droplet_ids" {
   default     = []
 }
 
+variable "ssh_allow_all" {
+  description = "Owner opt-in (TTW-402): open TCP/22 to the whole internet instead of ssh_source_cidrs. Only safe with key-only SSH, no root password login and fail2ban, which infra/runtime/cloud-init/droplet.yaml applies and assert-network-invariants checks."
+  type        = bool
+  default     = false
+}
+
 variable "ssh_source_cidrs" {
   description = "CIDRs allowed to reach TCP/22. Must be non-empty and must not include the public internet."
   type        = list(string)

@@ -125,6 +125,12 @@ variable "admin_cookie_domain" {
   default     = "admin.thetamiymworkshop.com"
 }
 
+variable "ssh_allow_all" {
+  description = "Open SSH to every address (key-only, fail2ban). Owner decision 2026-12-26 (TTW-402): operators have changing IPs."
+  type        = bool
+  default     = false
+}
+
 variable "enable_managed_postgres" {
   description = "When true, create DigitalOcean Managed PostgreSQL. When false (low-cost single-host mode, TTW-401) PostgreSQL runs in Compose on the app Droplet; see infra/runtime/compose/docker-compose.single-host.yml."
   type        = bool
