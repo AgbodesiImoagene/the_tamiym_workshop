@@ -70,6 +70,26 @@ resource "digitalocean_firewall" "this" {
     destination_addresses = ["0.0.0.0/0", "::/0"]
   }
 
+  # Mail submission to the SMTP provider (TTW-401). DigitalOcean may block 465/587
+  # on new accounts; 2525 is the usual alternative most providers accept.
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "465"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "587"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "2525"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+
   # NTP for TLS/ACME validity and coherent logs.
   outbound_rule {
     protocol              = "udp"

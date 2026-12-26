@@ -30,6 +30,14 @@ ENV NEXT_PUBLIC_S3_PUBLIC_URL=$NEXT_PUBLIC_S3_PUBLIC_URL
 # TTW-360: "false" hides campaigns and fundraiser. Fixed at build time; the API has FUNDRAISING_ENABLED.
 ARG NEXT_PUBLIC_FUNDRAISING_ENABLED=
 ENV NEXT_PUBLIC_FUNDRAISING_ENABLED=$NEXT_PUBLIC_FUNDRAISING_ENABLED
+# TTW-401: public origins the fronts link to (password reset, cross-app links).
+# Fixed at build time like the others; unset falls back to localhost.
+ARG NEXT_PUBLIC_WEB_URL=
+ENV NEXT_PUBLIC_WEB_URL=$NEXT_PUBLIC_WEB_URL
+ARG NEXT_PUBLIC_CUSTOMER_APP_URL=
+ENV NEXT_PUBLIC_CUSTOMER_APP_URL=$NEXT_PUBLIC_CUSTOMER_APP_URL
+ARG NEXT_PUBLIC_ADMIN_APP_URL=
+ENV NEXT_PUBLIC_ADMIN_APP_URL=$NEXT_PUBLIC_ADMIN_APP_URL
 COPY . .
 # Dummy DATABASE_URL for workspace packages that may touch Prisma tooling.
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build?schema=public

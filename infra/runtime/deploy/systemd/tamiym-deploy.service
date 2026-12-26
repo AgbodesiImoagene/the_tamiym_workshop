@@ -1,0 +1,10 @@
+[Unit]
+Description=Tamiym Workshop pull-based deploy (TTW-401)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tamiym/bin/tamiym-poll
+TimeoutStartSec=45min

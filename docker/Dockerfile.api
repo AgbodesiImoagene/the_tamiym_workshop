@@ -6,6 +6,12 @@ ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
+# OpenSSL before install (TTW-401): Prisma picks its schema-engine build from the
+# OpenSSL it finds; without it, it downloads the 1.1 engine and migrate fails at
+# runtime on bookworm's OpenSSL 3.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /repo
 
@@ -31,7 +37,10 @@ ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOSTNAME=0.0.0.0
 ENV API_ROLE=api
-WORKDIR /app
+# TTW-401: keep the workspace layout. pnpm only links a package's dependencies
+# into that package's own node_modules (apps/api/node_modules -> ../../node_modules/.pnpm),
+# so the app must run from /app/apps/api for Node to resolve them.
+WORKDIR /app/apps/api
 
 RUN groupadd --system --gid 10001 tamiym \
   && useradd --system --uid 10001 --gid tamiym --create-home tamiym \
@@ -39,12 +48,17 @@ RUN groupadd --system --gid 10001 tamiym \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+COPY --from=build --chown=tamiym:tamiym /repo/node_modules /app/node_modules
+COPY --from=build --chown=tamiym:tamiym /repo/apps/api/node_modules ./node_modules
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/dist ./dist
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/package.json ./package.json
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/prisma ./prisma
+COPY --from=build --chown=tamiym:tamiym /repo/apps/api/prisma.config.ts ./prisma.config.ts
 COPY --from=build --chown=tamiym:tamiym /repo/apps/api/src/generated ./src/generated
-COPY --from=build --chown=tamiym:tamiym /repo/node_modules ./node_modules
-COPY --from=build --chown=tamiym:tamiym /repo/apps/api/node_modules ./apps/api/node_modules
+# Operator scripts (e.g. admin:create) run with ts-node from this image.
+COPY --from=build --chown=tamiym:tamiym /repo/apps/api/scripts ./scripts
+COPY --from=build --chown=tamiym:tamiym /repo/apps/api/tsconfig.json ./tsconfig.json
+COPY --from=build --chown=tamiym:tamiym /repo/packages/config /app/packages/config
 
 USER tamiym
 EXPOSE 3001

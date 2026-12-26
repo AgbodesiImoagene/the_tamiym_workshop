@@ -93,6 +93,11 @@ Local development, CI, tests, and production builds use the same contract:
 
 Application images live under `docker/` (`Dockerfile.next` for web/app/admin, `Dockerfile.api` for api/worker/scheduler). They use Node 24 + Corepack/`pnpm@9` and run as non-root. Production Compose is `infra/runtime/compose/docker-compose.prod.yml`. Local `docker-compose.yml` still provisions datastore and observability sidecars only.
 
+## Production deploy (TTW-401)
+
+Production runs on one DigitalOcean Droplet with PostgreSQL and ClamAV in Compose, deployed by the
+`Deploy Production` workflow after approval. See `docs/runbooks/production-deploy.md`.
+
 ## Current deployment reality
 
 - The backend is the only part of the repo that is close to deployable infrastructure-wise.

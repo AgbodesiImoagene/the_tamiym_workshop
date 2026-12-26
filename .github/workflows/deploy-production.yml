@@ -1,0 +1,185 @@
+name: Deploy Production
+
+# TTW-401 — build, approve, deploy.
+#
+# 1. After CI passes on main (or on manual dispatch), build the api/web/app/admin
+#    images and push them to GHCR tagged sha-<commit>.
+# 2. The `release` job waits for approval in the protected `production`
+#    environment, then records a GitHub deployment (environment `droplet`) for
+#    that commit.
+# 3. The Droplet reads the newest `droplet` deployment every minute
+#    (infra/runtime/deploy/poll.sh),
+#    deploys the commit (migrations, health checks, rollback on failure) and
+#    publishes its state at https://<api host>/__release.json, which this job
+#    waits for.
+#
+# No DigitalOcean token and no SSH key live in GitHub: the Droplet pulls.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   PUBLIC_WEB_URL, PUBLIC_APP_URL, PUBLIC_ADMIN_URL   e.g. https://www.thetamiymworkshop.com
+#   PUBLIC_API_URL                                     e.g. https://api.thetamiymworkshop.com/v1
+#   PUBLIC_S3_URL                                      public Spaces URL of the derived bucket
+#   FUNDRAISING_ENABLED                                "false" hides campaigns (TTW-360)
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA or branch to deploy (default main)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/agbodesiimoagene/tamiym
+
+jobs:
+  resolve:
+    name: Resolve commit
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref || 'main' }}
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    # Per job, not per workflow: a run skipped by `resolve` must not cancel one
+    # that is waiting for approval.
+    concurrency:
+      group: deploy-production-build-${{ matrix.name }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: web
+            file: docker/Dockerfile.next
+            app_name: web
+            app_port: '3000'
+          - name: app
+            file: docker/Dockerfile.next
+            app_name: app
+            app_port: '3002'
+          - name: admin
+            file: docker/Dockerfile.next
+            app_name: admin
+            app_port: '3003'
+          - name: api
+            file: docker/Dockerfile.api
+            app_name: ''
+            app_port: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:sha-${{ needs.resolve.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.resolve.outputs.sha }}
+          build-args: |
+            APP_NAME=${{ matrix.app_name }}
+            APP_PORT=${{ matrix.app_port }}
+            NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_API_URL }}
+            NEXT_PUBLIC_WEB_URL=${{ vars.PUBLIC_WEB_URL }}
+            NEXT_PUBLIC_CUSTOMER_APP_URL=${{ vars.PUBLIC_APP_URL }}
+            NEXT_PUBLIC_ADMIN_APP_URL=${{ vars.PUBLIC_ADMIN_URL }}
+            NEXT_PUBLIC_S3_PUBLIC_URL=${{ vars.PUBLIC_S3_URL }}
+            NEXT_PUBLIC_FUNDRAISING_ENABLED=${{ vars.FUNDRAISING_ENABLED }}
+          cache-from: type=gha,scope=deploy-${{ matrix.name }}
+          cache-to: type=gha,mode=min,scope=deploy-${{ matrix.name }}
+          provenance: true
+          sbom: true
+
+  release:
+    name: Release to production
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    # A newer run replaces an older one still waiting for approval.
+    concurrency:
+      group: deploy-production-release
+      cancel-in-progress: true
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_WEB_URL }}
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Record the approved commit for the Droplet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -euo pipefail
+          printf '{"ref":"%s","environment":"droplet","auto_merge":false,"required_contexts":[],"description":"Deploy Production run %s"}' \
+            "$SHA" "$GITHUB_RUN_ID" \
+            | gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '"deployment \(.id) -> \(.sha)"'
+
+      - name: Wait for the Droplet to deploy it
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          API_URL: ${{ vars.PUBLIC_API_URL }}
+        run: |
+          set -euo pipefail
+          origin="${API_URL%/v1}"
+          deadline=$(( $(date +%s) + 2400 ))
+          last=""
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            body="$(curl -fsS --max-time 10 "${origin}/__release.json?t=$(date +%s)" || true)"
+            if [ "$body" != "$last" ]; then echo "$body"; last="$body"; fi
+            if printf '%s' "$body" | grep -q "\"sha\":\"${SHA}\""; then
+              case "$body" in
+                *'"status":"deployed"'*) echo "Deployed ${SHA}"; exit 0 ;;
+                *'"status":"failed"'*|*'"status":"rolled_back"'*)
+                  echo "::error::Deploy of ${SHA} failed on the Droplet: ${body}"
+                  echo "Logs: journalctl -u tamiym-deploy.service on the Droplet"
+                  exit 1 ;;
+              esac
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for ${SHA}; check journalctl -u tamiym-deploy.service"
+          exit 1
+      - name: Smoke check
+        env:
+          API_URL: ${{ vars.PUBLIC_API_URL }}
+          WEB_URL: ${{ vars.PUBLIC_WEB_URL }}
+          APP_URL: ${{ vars.PUBLIC_APP_URL }}
+          ADMIN_URL: ${{ vars.PUBLIC_ADMIN_URL }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 15 "${API_URL}/health/ready"; echo
+          for u in "$WEB_URL" "$APP_URL" "$ADMIN_URL"; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$u")"
+            echo "$u -> $code"
+            case "$code" in 2*|3*) ;; *) echo "::error::$u returned $code"; exit 1 ;; esac
+          done

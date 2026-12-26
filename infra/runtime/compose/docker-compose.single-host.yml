@@ -1,0 +1,145 @@
+# TTW-401 — low-cost single-host overlay for docker-compose.prod.yml.
+#
+# Runs PostgreSQL and ClamAV on the app Droplet instead of Managed PostgreSQL
+# and a separate scanner host. Used by infra/runtime/deploy/deploy.sh:
+#
+#   docker compose -p tamiym-prod \
+#     -f docker-compose.prod.yml -f docker-compose.single-host.yml \
+#     --env-file /etc/tamiym/secrets.env --env-file <release.env> up -d --wait
+#
+# Interpolated values (never secrets in this file):
+#   RELEASE_SHA, *_IMAGE digests, *_HOSTNAME, CADDY_ACME_EMAIL  -> release.env
+#   POSTGRES_PASSWORD is read by the postgres container from /etc/tamiym/postgres.env only.
+
+services:
+  proxy:
+    environment:
+      WEB_HOSTNAME: ${WEB_HOSTNAME:?WEB_HOSTNAME is required}
+      APP_HOSTNAME: ${APP_HOSTNAME:?APP_HOSTNAME is required}
+      ADMIN_HOSTNAME: ${ADMIN_HOSTNAME:?ADMIN_HOSTNAME is required}
+      API_HOSTNAME: ${API_HOSTNAME:?API_HOSTNAME is required}
+      APEX_HOSTNAME: ${APEX_HOSTNAME:?APEX_HOSTNAME is required}
+      CADDY_ACME_EMAIL: ${CADDY_ACME_EMAIL:?CADDY_ACME_EMAIL is required}
+    volumes:
+      # Public deploy status (commit + state only) served at https://<api>/__release.json.
+      - /srv/tamiym/public:/srv/public:ro
+
+  api:
+    environment:
+      APP_VERSION: ${RELEASE_SHA:-unknown}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  worker:
+    environment:
+      APP_VERSION: ${RELEASE_SHA:-unknown}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  scheduler:
+    environment:
+      APP_VERSION: ${RELEASE_SHA:-unknown}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - /etc/tamiym/postgres.env
+    environment:
+      POSTGRES_DB: tamiym
+      POSTGRES_USER: postgres
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+      - -c
+      - password_encryption=scram-sha-256
+    shm_size: 128m
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tamiym_internal
+    # Never published: reachable only on the internal Compose network.
+    mem_limit: 512m
+    stop_grace_period: 60s
+    healthcheck:
+      # TCP, not the socket: the image's temporary init server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tamiym"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    # One signature database in memory during reloads (the default keeps two,
+    # ~2 GiB peak) so clamd fits the 4 GiB Droplet. The image's /init rewrites
+    # clamd.conf from CLAMD_CONF_* variables.
+    environment:
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks:
+      - tamiym_internal
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "echo PING | nc -w 2 127.0.0.1 3310 | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+    security_opt:
+      - no-new-privileges:true
+
+  # Test mode only (COMPOSE_PROFILES=testmode in /etc/tamiym/deploy.conf): catches
+  # every email the API sends; nothing leaves the server. Web inbox at
+  # https://<admin host>/__mail/ behind MP_UI_AUTH from /etc/tamiym/mailpit.env.
+  mailpit:
+    profiles: ["testmode"]
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    env_file:
+      - /etc/tamiym/mailpit.env
+    environment:
+      MP_WEBROOT: /__mail/
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "5000"
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - tamiym_internal
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mailpit_data:
+  postgres_data:
+  clamav_db:

@@ -30,3 +30,6 @@ droplet_name                     = "ttw-prod-app"
 droplet_size                     = "s-2vcpu-4gb"
 droplet_image                    = "ubuntu-24-04-x64"
 droplet_ssh_key_fingerprints     = []
+# TTW-401 low-cost single host: PostgreSQL in Compose on the Droplet, dumps to Spaces.
+enable_managed_postgres = false
+backups_bucket_name     = "ttw-prod-backups"
